@@ -144,6 +144,7 @@ export class VaultManager {
     password: string,
     records: readonly EncryptedRecord[] | ((key: CryptoKey) => Promise<readonly EncryptedRecord[]>),
     blobs: import("../storage/storage-adapter.ts").StoredBlob[] = [],
+    beforeCommit?: () => void,
   ): Promise<{ meta: VaultMeta; secrets: VaultSecrets }> {
     const salt = fromBase64Url(meta.salt);
     const masterKey = await deriveMasterKey(password, salt, meta.kdfParams);
@@ -165,6 +166,7 @@ export class VaultManager {
       }
       if (!secrets)
         throw new CryptoError("CORRUPTED_ENVELOPE","Invalid cloud vault.");
+      beforeCommit?.();
       await this.storage.replaceVault(verified, records, undefined, true, blobs);
 
       this.lockVault();

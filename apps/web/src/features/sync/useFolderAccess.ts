@@ -1,16 +1,18 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { usePlatform } from '@laifos/platform';
-import type { FolderKind } from '@laifos/core';
+import type { FolderKind, RestoreOptions, RestoreProgress } from '@laifos/core';
 import { androidRedirect, authorize, takeCallback } from './oauth';
 import type { Grant } from './SyncOrchestrator';
 
-type Link = (grant: Grant, password?: string) => Promise<void>;
+type Link = (grant: Grant, password?: string, options?: RestoreOptions) => Promise<void>;
 
 export function useFolderAccess(link: Link, unlocked: boolean, onboarding: boolean) {
   const platform = usePlatform();
   const desktop = platform.runtime === 'desktop';
   const [busy, setBusy] = useState(false);
   const attempt = useRef(0);
+  const controller = useRef<AbortController | null>(null);
+  const [progress, setProgress] = useState<RestoreProgress>();
   const cancel = useCallback(() => {
     setBusy(false);
     attempt.current++;
@@ -68,20 +70,34 @@ export function useFolderAccess(link: Link, unlocked: boolean, onboarding: boole
   }, [onboarding, unlocked, start]);
 
   async function restore(password: string) {
-    if (!grant) return;
+    if (!grant || controller.current) return;
+    const task = new AbortController();
+    controller.current = task;
+    setProgress({ stage: 'listing' });
     setBusy(true);
     setError('');
     try {
-      await link(grant, password);
+      await link(grant, password, { signal: task.signal, onProgress: setProgress });
       setGrant(undefined);
-    } catch {
-      setError('No se pudo abrir la bóveda. Comprueba la cuenta, la contraseña y la conexión.');
+    } catch (error) {
+      if (task.signal.aborted) setError('Descarga cancelada. Puedes volver a intentarlo.');
+      else if (error instanceof DOMException && error.name === 'TimeoutError')
+        setError('La nube tardó demasiado en responder. Revisa tu conexión e inténtalo de nuevo.');
+      else if (error instanceof Error && 'code' in error && error.code === 'INVALID_PASSWORD')
+        setError('La contraseña maestra no coincide con esta bóveda.');
+      else setError('No se pudo abrir la bóveda. Comprueba la cuenta, la contraseña y la conexión.');
     } finally {
+      controller.current = null;
+      setProgress(undefined);
       setBusy(false);
     }
   }
 
   return {
+    progress,
+    stopRestore: () => {
+      if (progress?.stage !== 'saving') controller.current?.abort();
+    },
     cancelPending: cancel,
     busy,
     error,

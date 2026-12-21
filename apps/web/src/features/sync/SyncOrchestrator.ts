@@ -1,6 +1,6 @@
 import {
   CloudFolderSyncEngine, DropboxFolderAdapter, GoogleDriveFolderAdapter, SyncEngine,
-  type FolderKind, type FolderCredentials, type IndexedDbVaultAdapter, type VaultManager,
+  type RestoreOptions, type FolderKind, type FolderCredentials, type IndexedDbVaultAdapter, type VaultManager,
 } from '@laifos/core';
 import { validCredentials } from './oauth';
 
@@ -9,8 +9,8 @@ export interface Grant {
   credentials: FolderCredentials;
 }
 
-function adapter({ provider, credentials }: Grant) {
-  return provider === 'dropbox' ? new DropboxFolderAdapter(credentials.accessToken)
+function adapter({ provider, credentials }: Grant, signal?: AbortSignal) {
+  return provider === 'dropbox' ? new DropboxFolderAdapter(credentials.accessToken, signal)
     : new GoogleDriveFolderAdapter(credentials.accessToken);
 }
 
@@ -24,10 +24,10 @@ export class SyncOrchestrator {
     this.folders = new CloudFolderSyncEngine({ storage, manager });
   }
 
-  async link(grant: Grant, password?: string) {
+  async link(grant: Grant, password?: string, options?: RestoreOptions) {
     const { provider, credentials } = grant;
     if (password !== undefined) {
-      await this.folders.connectCloudFolderVault(adapter(grant), password, provider, credentials);
+      await this.folders.connectCloudFolderVault(adapter(grant, options?.signal), password, provider, credentials, options);
     } else {
       await this.folders.registerCloudFolderVault(adapter(grant), provider, credentials);
     }

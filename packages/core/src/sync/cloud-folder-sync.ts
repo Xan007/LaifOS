@@ -6,7 +6,7 @@ import { vaultMetaSchema, aeadEnvelopeSchema, type VaultMeta } from "../schemas/
 import type { IndexedDbVaultAdapter } from "../storage/indexeddb-adapter.ts";
 import type { VaultManager } from "../vault/vault-session.ts";
 import { validateRecord } from "../vault/staging.ts";
-import type { CloudFolderAdapter, FolderCredentials, FolderKind, FolderState } from "./cloud-folder.ts";
+import type { CloudFolderAdapter, FolderCredentials, FolderKind, FolderState, RemoteFileMeta } from "./cloud-folder.ts";
 import { changeSchema, localChanges, mergeChanges, type Change } from "./folder-merge.ts";
 
 const metaPath = "vault-meta.json";
@@ -28,8 +28,17 @@ export interface CompactCloudFolderResult {
   removedFiles: number;
 }
 
-async function metadata(adapter: CloudFolderAdapter) {
-  const files = await adapter.listFiles();
+export type RestoreProgress =
+  | { stage: "listing" | "password" | "checking" | "saving" }
+  | { stage: "changes" | "assets"; done: number; total: number };
+
+export interface RestoreOptions {
+  signal?: AbortSignal;
+  onProgress?: (progress: RestoreProgress) => void;
+}
+
+async function metadata(adapter: CloudFolderAdapter, inventory?: RemoteFileMeta[]) {
+  const files = inventory ?? await adapter.listFiles();
   const matches = files.filter(f => f.path === metaPath);
   if (matches.length > 1 || (!matches.length && files.some(f => deltaPath.test(f.path))))
     throw new Error("No se pudo identificar una única bóveda en esta carpeta.");
@@ -46,21 +55,45 @@ function checkpoint(state: FolderState, changes: Change[], ids: Set<string>): Fo
     heads: changes.map(({record, ancestors}) => ({ id: record.id, iv: record.envelope.iv, ancestors })) };
 }
 
-async function pull(adapter: CloudFolderAdapter, key: CryptoKey, meta: VaultMeta, ids: Set<string>) {
+// Bound memory and parallel requests while preserving provider order for validation.
+async function* downloads<T>(items: T[], load: (item: T) => Promise<Uint8Array>, options?: RestoreOptions) {
+  const width = options ? 4 : 1;
+  for (let i = 0; i < items.length; i += width) {
+    options?.signal?.throwIfAborted();
+    const chunk = items.slice(i, i + width);
+    const data = await Promise.all(chunk.map(load));
+    for (const [index, item] of chunk.entries()) {
+      options?.signal?.throwIfAborted();
+      yield { item, raw: data[index]! };
+    }
+  }
+}
+
+async function pull(adapter: CloudFolderAdapter, key: CryptoKey, meta: VaultMeta, ids: Set<string>,
+  inventory?: RemoteFileMeta[], options?: RestoreOptions) {
   const changes: Change[] = [];
-  const snapshotFiles = await adapter.listFiles("snapshots/");
-  const deltaFiles = await adapter.listFiles("devices/");
+  const files = inventory ?? await adapter.listFiles();
+  const snapshotFiles = files.filter(f => f.path.startsWith("snapshots/"));
+  const deltaFiles = files.filter(f => f.path.startsWith("devices/"));
+  const pending = (files: RemoteFileMeta[], pattern: RegExp) => files.filter(file => {
+    if (ids.has(file.id)) return false;
+    if (pattern.test(file.path)) return true;
+    if (file.path.endsWith(".enc")) throw new Error("Nombre de archivo inválido.");
+    return false;
+  });
+  const snapshots = pending(snapshotFiles, snapshotPath);
+  const deltas = pending(deltaFiles, deltaPath);
+  const total = snapshots.length + deltas.length;
+  let done = 0;
+  const progress = () => options?.onProgress?.({ stage: "changes", done, total });
+  progress();
+  const read = (file: RemoteFileMeta) => adapter.readFile(file.id);
   const present = new Set([...snapshotFiles, ...deltaFiles].map(file => file.id));
   const compactedBySnapshot = new Set<string>();
 
-  for (const file of snapshotFiles) {
-    const match = snapshotPath.exec(file.path);
-    if (!match) {
-      if (file.path.endsWith(".enc")) throw new Error("Nombre de snapshot inválido.");
-      continue;
-    }
-    if (ids.has(file.id)) continue;
-    const envelope = aeadEnvelopeSchema.parse(decode(await adapter.readFile(file.id)));
+  for await (const { item: file, raw } of downloads(snapshots, read, options)) {
+    const match = snapshotPath.exec(file.path)!;
+    const envelope = aeadEnvelopeSchema.parse(decode(raw));
     const bytes = await decryptPayload(key, envelope, "laifos-v1|snapshot|" + meta.vaultId + "|" + match[1]);
     try {
       const data = snapshotBatch.parse(decode(bytes));
@@ -71,6 +104,8 @@ async function pull(adapter: CloudFolderAdapter, key: CryptoKey, meta: VaultMeta
       }
       for (const oldId of data.compactedFileIds) compactedBySnapshot.add(oldId);
       ids.add(file.id);
+      done++;
+      progress();
     } finally { wipeBytes(bytes); }
   }
 
@@ -83,14 +118,9 @@ async function pull(adapter: CloudFolderAdapter, key: CryptoKey, meta: VaultMeta
     if (!present.has(oldId)) ids.delete(oldId);
   }
 
-  for (const file of deltaFiles) {
-    if (ids.has(file.id)) continue;
-    const match = deltaPath.exec(file.path);
-    if (!match) {
-      if (file.path.endsWith(".enc")) throw new Error("Nombre de lote inválido.");
-      continue;
-    }
-    const envelope = aeadEnvelopeSchema.parse(decode(await adapter.readFile(file.id)));
+  for await (const { item: file, raw } of downloads(deltas, read, options)) {
+    const match = deltaPath.exec(file.path)!;
+    const envelope = aeadEnvelopeSchema.parse(decode(raw));
     const bytes = await decryptPayload(key, envelope, "laifos-v1|delta|" + meta.vaultId + "|" + match[1] + "|" + match[2]);
     try {
       const data = batch.parse(decode(bytes));
@@ -100,6 +130,8 @@ async function pull(adapter: CloudFolderAdapter, key: CryptoKey, meta: VaultMeta
         changes.push(change);
       }
       ids.add(file.id);
+      done++;
+      progress();
     } finally { wipeBytes(bytes); }
   }
   return changes;
@@ -113,15 +145,20 @@ async function assetIds(key: CryptoKey, changes: Change[]) {
   return blobIds(profiles);
 }
 
-async function missingAssets(adapter: CloudFolderAdapter, key: CryptoKey, changes: Change[], storage?: IndexedDbVaultAdapter) {
+async function missingAssets(adapter: CloudFolderAdapter, key: CryptoKey, changes: Change[], storage?: IndexedDbVaultAdapter, options?: RestoreOptions) {
   const assets: StoredBlob[] = [];
+  const missing: string[] = [];
   for (const id of await assetIds(key, changes)) {
-    if (await storage?.getBlob(id)) continue;
-    const raw = await adapter.readFile(blobPath(id));
+    if (!await storage?.getBlob(id)) missing.push(id);
+  }
+  const progress = () => options?.onProgress?.({ stage: "assets", done: assets.length, total: missing.length });
+  if (missing.length) progress();
+  for await (const { item: id, raw } of downloads(missing, id => adapter.readFile(blobPath(id)), options)) {
     if (raw.length > 5 * 1024 * 1024) throw new Error("Archivo demasiado grande.");
     const envelope = aeadEnvelopeSchema.parse(decode(raw));
     wipeBytes(await decryptPayload(key, envelope, "laifos-v1|blob|" + id));
     assets.push({ id, envelope });
+    progress();
   }
   return assets;
 }
@@ -155,21 +192,31 @@ export class CloudFolderSyncEngine {
   }
 
   async connectCloudFolderVault(adapter: CloudFolderAdapter, password: string,
-    provider: FolderKind = "dropbox", credentials?: FolderCredentials) {
+    provider: FolderKind = "dropbox", credentials?: FolderCredentials, options: RestoreOptions = {}) {
     const {storage, manager} = this.options;
     if (await manager.hasVault()) throw new Error("Ya existe una bóveda en este dispositivo.");
-    const remote = await metadata(adapter);
+    options.signal?.throwIfAborted();
+    options.onProgress?.({ stage: "listing" });
+    const inventory = await adapter.listFiles();
+    const remote = await metadata(adapter, inventory);
+    options.signal?.throwIfAborted();
+    options.onProgress?.({ stage: "password" });
     if (!remote) throw new Error("No encontramos una bóveda en esta cuenta.");
     const meta = { ...remote, createdAt: remote.updatedAt };
     let state = initial(meta, provider, credentials);
     const assets: StoredBlob[] = [];
     await manager.restoreFromCloudSync(meta, password, async key => {
       const ids = new Set<string>();
-      const merged = await mergeChanges(key, await pull(adapter, key, meta, ids));
-      assets.push(...await missingAssets(adapter, key, merged));
+      const merged = await mergeChanges(key, await pull(adapter, key, meta, ids, inventory, options));
+      assets.push(...await missingAssets(adapter, key, merged, undefined, options));
+      options.signal?.throwIfAborted();
+      options.onProgress?.({ stage: "checking" });
       state = checkpoint(state, merged, ids);
       return merged.map(c => c.record);
-    }, assets);
+    }, assets, () => {
+      options.signal?.throwIfAborted();
+      options.onProgress?.({ stage: "saving" });
+    });
     await storage.folder.save(state, { start: true });
   }
 

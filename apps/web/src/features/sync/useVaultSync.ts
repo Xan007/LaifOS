@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   providerKind,
+  type RestoreOptions,
   type FolderKind,
   SyncClient,
   sessionFetch,
@@ -59,9 +60,9 @@ export function useVaultSync({ storage, manager, unlocked, onboarding, onRestore
     void refreshMeta().catch(() => setSyncError('No se pudo leer la sesión local.'));
   }, [refreshMeta, unlocked]);
 
-  const link = useCallback(async (grant: Grant, password?: string) => {
+  const link = useCallback(async (grant: Grant, password?: string, options?: RestoreOptions) => {
     try {
-      await engine.link(grant, password);
+      await engine.link(grant, password, options);
       await onRemoteDataApplied();
       if (password !== undefined) onRestored();
       setSyncError(null);

@@ -1,3 +1,4 @@
+import type { RestoreProgress } from '@laifos/core';
 import { CancelAuthorization } from './CancelAuthorization';
 import { useState } from 'react';
 import { Button } from '../../components/ui/Controls';
@@ -40,6 +41,17 @@ export function FolderOptions({ restore = false }: { restore?: boolean }) {
   );
 }
 
+function restoreLabel(progress: RestoreProgress) {
+  switch (progress.stage) {
+    case 'listing': return 'Buscando la copia cifrada…';
+    case 'password': return 'Comprobando la contraseña…';
+    case 'changes': return 'Cambios verificados: ' + progress.done + ' de ' + progress.total;
+    case 'assets': return 'Archivos verificados: ' + progress.done + ' de ' + progress.total;
+    case 'checking': return 'Comprobando la copia…';
+    case 'saving': return 'Guardando en este dispositivo…';
+  }
+}
+
 export function FolderRestore() {
   const { access } = useVault().sync;
   const [password, setPassword] = useState('');
@@ -65,8 +77,12 @@ export function FolderRestore() {
           className="h-12 w-full rounded-[14px] text-[15px]">
           {access.busy ? 'Abriendo…' : 'Abrir mi bóveda'}
         </Button>
-        <Button variant="quiet" disabled={access.busy} onClick={access.cancel} className="min-h-11">
-          Volver
+        {access.progress && <p role="status" className="text-center text-sm text-[var(--ink-soft)]">
+          {restoreLabel(access.progress)}
+        </p>}
+        <Button variant="quiet" type="button" disabled={access.busy && (!access.progress || access.progress.stage === 'saving')}
+          onClick={access.busy ? access.stopRestore : access.cancel} className="min-h-11">
+          {access.busy ? 'Cancelar' : 'Volver'}
         </Button>
       </div>
     </form>

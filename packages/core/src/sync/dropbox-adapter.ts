@@ -13,11 +13,17 @@ function path(value: string) {
 }
 
 export class DropboxFolderAdapter implements CloudFolderAdapter {
-  constructor(private token: string) {}
+  constructor(private token: string, private signal?: AbortSignal) {}
+
+  private deadline() {
+    if (!this.signal) return AbortSignal.timeout(60000);
+    const timeout = AbortSignal.timeout(30000);
+    return AbortSignal.any ? AbortSignal.any([this.signal, timeout]) : timeout;
+  }
 
   private async rpc(action: string, args: object) {
     return request("https://api.dropboxapi.com/2/files/" + action, this.token, {
-      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(args),
+      method: "POST", signal: this.deadline(), headers: { "Content-Type": "application/json" }, body: JSON.stringify(args),
     });
   }
 
@@ -35,6 +41,7 @@ export class DropboxFolderAdapter implements CloudFolderAdapter {
           if (entry.path.startsWith(prefix)) files.push(entry);
         }
       }
+      if (page.has_more && (!page.cursor || page.cursor === cursor)) throw new Error("No se pudo listar la carpeta.");
       cursor = page.has_more ? page.cursor : "";
     } while (cursor);
     return files;
@@ -42,7 +49,7 @@ export class DropboxFolderAdapter implements CloudFolderAdapter {
 
   async readFile(id: string) {
     const res = await request("https://content.dropboxapi.com/2/files/download", this.token, {
-      method: "POST", headers: { "Dropbox-API-Arg": JSON.stringify({ path: path(id) }) },
+      method: "POST", signal: this.deadline(), headers: { "Dropbox-API-Arg": JSON.stringify({ path: path(id) }) },
     });
     return new Uint8Array(await res.arrayBuffer());
   }
@@ -50,7 +57,7 @@ export class DropboxFolderAdapter implements CloudFolderAdapter {
   async writeFile(name: string, bytes: Uint8Array) {
     const args = { path: path(name), mode: "add", autorename: false, strict_conflict: true };
     const res = await request("https://content.dropboxapi.com/2/files/upload", this.token, {
-      method: "POST", headers: { "Dropbox-API-Arg": JSON.stringify(args), "Content-Type": "application/octet-stream" },
+      method: "POST", signal: this.deadline(), headers: { "Dropbox-API-Arg": JSON.stringify(args), "Content-Type": "application/octet-stream" },
       body: new Uint8Array(bytes),
     });
     return meta(await res.json());

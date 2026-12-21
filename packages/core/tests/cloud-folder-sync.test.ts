@@ -348,3 +348,44 @@ it("compacts verified snapshots, preserves journal conflicts and active blobs, a
   expect(cEntries.map((e) => e.content.plainText).sort()).toEqual(["pc-tip", "phone-tip"]);
   expect(await c.manager.getRepo().getBlob("sprite-keep")).toEqual(blobBytes);
 });
+
+it("restores a long history with one listing and bounded parallel reads", async () => {
+  const { a, b, folder } = await setup();
+  await a.engine.registerCloudFolderVault(folder, "dropbox");
+  for (let i = 1; i <= 12; i++) {
+    await a.manager.getRepo().put("journal_entry", journalEntrySchema, entry("update-" + i));
+    await a.engine.syncNow(folder);
+  }
+  let active = 0, peak = 0, listings = 0;
+  const list = folder.listFiles.bind(folder), read = folder.readFile.bind(folder);
+  folder.listFiles = async prefix => { listings++; return list(prefix); };
+  folder.readFile = async path => {
+    peak = Math.max(peak, ++active);
+    await new Promise(resolve => setTimeout(resolve, 20));
+    active--;
+    return read(path);
+  };
+  const counts: number[] = [];
+  await b.engine.connectCloudFolderVault(folder, password, "dropbox", undefined, {
+    onProgress: event => { if (event.stage === "changes") counts.push(event.done); },
+  });
+  expect(listings).toBe(1);
+  expect(peak).toBe(4);
+  expect(counts).toEqual(Array.from({ length: 14 }, (_, i) => i));
+  const last = await b.manager.getRepo().get("journal_entry", journalEntrySchema, "entry");
+  expect(last?.content.plainText).toBe("update-12");
+});
+
+it("cancels before committing a restore and allows retry on the same device", async () => {
+  const { a, b, folder } = await setup();
+  await a.engine.registerCloudFolderVault(folder, "dropbox");
+  const controller = new AbortController();
+  await expect(b.engine.connectCloudFolderVault(folder, password, "dropbox", undefined, {
+    signal: controller.signal,
+    onProgress: event => { if (event.stage === "checking") controller.abort(); },
+  })).rejects.toMatchObject({ name: "AbortError" });
+  expect(await b.manager.hasVault()).toBe(false);
+  expect(b.manager.isUnlocked()).toBe(false);
+  await b.engine.connectCloudFolderVault(folder, password);
+  expect(b.manager.isUnlocked()).toBe(true);
+});
