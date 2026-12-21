@@ -88,3 +88,22 @@ Activa la entidad desde Mi base o la bandeja. La segunda ventana solo se crea co
 Los recordatorios locales se reanudan al desbloquear. La app debe seguir abierta, también sirve la bandeja. La inactividad se cuenta desde que la ventana tuvo el foco durante esta ejecución. El texto personalizado de un aviso puede aparecer en la pantalla de bloqueo del sistema.
 
 Antes de distribuir, comprueba la firma de cada instalador, el retorno OAuth de ambos proveedores, la entrega de avisos y el cierre de la entidad al bloquear en un equipo Windows con WebView2.
+
+## Actualizar LaifOS
+
+Desde la versión 0.1.3, LaifOS comprueba si hay novedades al abrirse y cada seis horas mientras está visible y con conexión. En **Hoy** o al desbloquear puedes elegir **Actualizar** o **Más tarde**. El aviso se aplaza un día. En **Ajustes → Mi base** puedes comprobar la versión y recuperar el aviso. La comprobación nativa consulta el archivo público de la última versión en GitHub sin enviar contenido de la bóveda.
+
+- La web prepara la versión nueva en segundo plano. Al aceptar, se recarga la pestaña.
+- Windows comprueba la firma del instalador y la versión antes de ejecutarlo. La app se reinicia al terminar.
+- Android puede pedirte que permitas instalar desde LaifOS. Vuelve a la app y toca **Actualizar** otra vez. El sistema pide confirmación después de comprobar el paquete, la firma y la versión.
+
+Las versiones anteriores a 0.1.3 necesitan una última instalación manual sobre la existente. Conserva tus datos locales y un respaldo.
+
+### Preparar una publicación en Windows
+
+Usa PowerShell 7 en la raíz del repositorio. Incrementa la versión de Tauri, Cargo, Android y escritorio y el código entero de Android. Ejecuta `npm run configure:releases` antes de compilar para generar los orígenes locales desde el remoto Git. Configura los identificadores públicos de OAuth en el entorno de compilación.
+
+1. Compila el escritorio con `npm run build --workspace=@laifos/desktop -- --bundles nsis`. Después ejecuta `npm run build:mobile` y desde `apps/mobile/android` ejecuta `.\gradlew.bat assembleRelease testReleaseUnitTest`. La compilación móvil debe ser la última porque también prepara la PWA.
+2. Ejecuta `./scripts/package-release.ps1`. El script utiliza las claves locales bajo `%LOCALAPPDATA%\LaifOS\Signing`, protegidas con la cuenta de Windows. Conserva un respaldo seguro de las claves y contraseñas fuera de Git. El archivo de firma de Tauri incluye la versión. No sustituye un certificado Authenticode.
+3. Comprueba los paquetes y publica el commit de `main`. Ejecuta `./scripts/publish-release.ps1 -Notes <archivo>` con las notas públicas. Publica los seis archivos verificados en GitHub Releases y activa `latest.json` al final.
+4. Despliega `apps/web/dist` en el proyecto de producción de Cloudflare Pages y comprueba los enlaces. Si solo cambias la web, basta con desplegar la nueva PWA.
