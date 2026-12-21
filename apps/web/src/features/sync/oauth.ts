@@ -8,6 +8,12 @@ export const names = { dropbox: 'Dropbox', gdrive: 'Google Drive' };
 const helper = import.meta.env.VITE_GOOGLE_OAUTH_SERVER_URL?.trim();
 const androidPath = '/api/v1/oauth/android/callback';
 export function androidRedirect(provider: FolderKind) {
+  const root = import.meta.env.VITE_DROPBOX_ANDROID_REDIRECT_URI?.trim();
+  if (provider === 'dropbox' && root) {
+    const url = new URL(root);
+    if (url.protocol !== 'https:' || root !== url.origin + '/') throw Error('Revisa el retorno de Dropbox.');
+    return root;
+  }
   const server=provider==='gdrive'?helper:import.meta.env.VITE_ANDROID_OAUTH_SERVER_URL?.trim() || helper;
   if(!server || !server.startsWith('https://'))throw Error('Falta configurar el retorno HTTPS de Android.');
   const origin=new URL(server);
@@ -133,7 +139,9 @@ export async function authorize(
   if (provider === 'gdrive' && !helper && nativeTransport)
     throw new Error('Falta configurar el servidor de conexión de Google Drive.');
   const verifier = base64(crypto.getRandomValues(new Uint8Array(48)));
-  const state = crypto.randomUUID();
+  const androidRoot = provider === 'dropbox' && nativeTransport?.redirectUri.startsWith('https://')
+    && new URL(nativeTransport.redirectUri).pathname === '/';
+  const state = (androidRoot ? 'android-' : '') + crypto.randomUUID();
   const activeRedirect = nativeTransport?.redirectUri ?? redirect;
   const flow = { provider, verifier, state, time: Date.now() };
   const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier));

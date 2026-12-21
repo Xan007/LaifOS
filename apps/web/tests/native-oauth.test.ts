@@ -74,3 +74,31 @@ it.each(['dropbox', 'gdrive'] as const)(
     else expect(JSON.parse(String(body))).toMatchObject({ android: true });
   },
 );
+
+it('routes only Android Dropbox responses through the registered web root', async () => {
+  vi.stubGlobal('location', { origin: 'https://localhost' });
+  vi.stubEnv('VITE_DROPBOX_CLIENT_ID', 'test');
+  vi.stubEnv('VITE_DROPBOX_ANDROID_REDIRECT_URI', 'https://example.invalid/');
+  const { androidReturn } = await import('../src/features/sync/androidReturn');
+  const { androidRedirect, authorize } = await import('../src/features/sync/oauth');
+  const redirectUri = androidRedirect('dropbox');
+  const exchange = vi.fn(async (_url: string, _init: RequestInit) =>
+    Response.json({ access_token: 'demo', expires_in: 60 }),
+  );
+  vi.stubGlobal('fetch', exchange);
+  await authorize('dropbox', {
+    redirectUri,
+    start: async (raw) => {
+      const query = new URL(raw).searchParams;
+      expect(query.get('redirect_uri')).toBe('https://example.invalid/');
+      const state = query.get('state')!;
+      const callback = new URLSearchParams({ state, code: 'demo', next: 'ignored' });
+      expect(androidReturn(callback)).toBe('laifos://oauth/callback?state=' + state + '&code=demo');
+      callback.append('code', 'duplicate');
+      expect(androidReturn(callback)).toBeUndefined();
+      expect(androidReturn(new URLSearchParams({ state: crypto.randomUUID(), code: 'web' }))).toBeUndefined();
+      return { code: 'demo', state, redirectUri };
+    },
+  });
+  expect((exchange.mock.calls[0][1].body as URLSearchParams).get('redirect_uri')).toBe(redirectUri);
+});

@@ -42,7 +42,8 @@ function validate(raw: string) {
   )
     throw Error(invalid);
   const redirect = new URL(redirectUri);
-  if (redirect.protocol !== 'https:' || redirectUri !== redirect.origin + '/api/v1/oauth/android/callback')
+  const appRoot = dropbox && /^android-[0-9a-f-]{36}$/.test(state) && redirectUri === redirect.origin + '/';
+  if (redirect.protocol !== 'https:' || (!appRoot && redirectUri !== redirect.origin + '/api/v1/oauth/android/callback'))
     throw Error(invalid);
   return { state, redirectUri };
 }

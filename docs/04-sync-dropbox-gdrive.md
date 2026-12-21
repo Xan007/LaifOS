@@ -59,6 +59,8 @@ Prueba con una cuenta de ensayo en dos perfiles. Confirma la subida y restauraci
 
 ## Retorno de Android
 
-Publica el Worker con la ruta pública `GET /api/v1/oauth/android/callback`. En Dropbox y en el cliente web de Google registra exactamente `<origen HTTPS del Worker>/api/v1/oauth/android/callback`, sin barra final. Antes de compilar configura `VITE_GOOGLE_OAUTH_SERVER_URL` con ese origen. Dropbox usa el mismo origen salvo que definas `VITE_ANDROID_OAUTH_SERVER_URL`. Para Google permite `https://localhost` en `ALLOWED_ORIGINS` y mantén el secreto del cliente solo en el Worker.
+Para Dropbox puedes usar la misma raíz HTTPS registrada para la PWA, con barra final. Configura `VITE_DROPBOX_ANDROID_REDIRECT_URI` con esa dirección antes de compilar el APK y despliega la PWA actualizada. El estado distingue el retorno de Android del navegador. Si el navegador no abre la app automáticamente, toca **Abrir LaifOS**. El APK valida el estado y canjea el código directamente con Dropbox.
+
+Para Google y para Dropbox sin esa variable, publica el Worker con la ruta pública `GET /api/v1/oauth/android/callback`. En el proveedor que use el Worker registra exactamente `<origen HTTPS del Worker>/api/v1/oauth/android/callback`, sin barra final. Antes de compilar configura `VITE_GOOGLE_OAUTH_SERVER_URL` con ese origen. Dropbox usa el mismo origen salvo que definas `VITE_ANDROID_OAUTH_SERVER_URL`. Para Google permite `https://localhost` en `ALLOWED_ORIGINS` y mantén el secreto del cliente solo en el Worker.
 
 El proveedor vuelve por HTTPS. El Worker redirige a `laifos://oauth/callback` con el estado y un código temporal o un error. Excluye las consultas de esta ruta de los registros del proxy y del Worker. El verificador PKCE del salto de autorización queda en la app hasta el intercambio. Si se cierra el proceso durante la autorización, inicia otra conexión.

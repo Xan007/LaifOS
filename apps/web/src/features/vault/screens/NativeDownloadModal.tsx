@@ -43,6 +43,7 @@ export function NativeDownloadModal({
   const selected = target ?? 'windows';
   const pc = selected === 'windows';
   const url = releases[selected];
+  const version = url?.match(/\/download\/v(\d+\.\d+\.\d+)\//)?.[1] ?? releases.version;
   const [qr, setQr] = useState('');
   const link =
     target === 'android' && ['windows', 'macos', 'linux'].includes(os)
@@ -104,7 +105,7 @@ export function NativeDownloadModal({
       </ul>
       <p className="my-5 border-b border-[var(--line)] pb-4 text-xs text-[var(--ink-soft)]">
         {pc ? 'Windows 10 u 11 con WebView2' : 'Android 6 o posterior con WebView actualizado'} /{' '}
-        {releases.version ? 'Versión ' + releases.version : 'Versión por confirmar'}
+        {version ? 'Versión ' + version : 'Versión por confirmar'}
       </p>
       {url ? (
         <>
