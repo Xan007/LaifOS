@@ -1,0 +1,173 @@
+.emotion-body, .emotion-arrival {
+  transform-origin: 50% 87%;
+  animation: 4s ease-in-out infinite;
+}
+.emotion-arrival { animation: emotion-arrive 200ms ease-out both; }
+.emotion-eyes {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: emotion-blink 4.8s ease-in-out infinite;
+}
+.emotion-effect { animation: emotion-puff 4s ease-in-out infinite; }
+.emotion-tear { animation: emotion-fall 4s ease-in-out infinite; }
+.emotion-actor:is([data-pose="ansiedad"], [data-pose="curiosidad"], [data-pose="confusion"]) .emotion-face {
+  animation: emotion-look 3.2s ease-in-out infinite;
+}
+.emotion-actor[data-pose="soledad"] .emotion-body { transform: scale(.78); }
+
+@keyframes emotion-arrive {
+  from { opacity: .45; transform: scale(1.06,.88); }
+  65% { transform: scale(.98,1.035); }
+}
+@keyframes emotion-blink {
+  0%, 44%, 49%, 100% { transform: scaleY(1); }
+  46% { transform: scaleY(.1); }
+}
+@keyframes emotion-look {
+  20%, 40% { transform: translateX(4%); }
+  62%, 80% { transform: translateX(-3%); }
+}
+@keyframes emotion-puff {
+  0%, 75%, 100% { transform: translateY(4%); opacity: 0; }
+  28% { opacity: 1; }
+  74% { transform: translateY(-4%); opacity: 0; }
+}
+@keyframes emotion-fall {
+  0%, 56%, 100% { opacity: 0; }
+  60% { opacity: 1; transform: translateY(0); }
+  90% { opacity: 0; transform: translateY(16%); }
+}
+@keyframes emotion-breathe { 46% { transform: scale(.96,1.09); } }
+@keyframes emotion-exhale {
+  22% { transform: scale(.93,1.13); }
+  52%, 73% { transform: scale(1.09,.86); }
+}
+@keyframes emotion-rise {
+  20% { transform: scale(1.09,.9); }
+  54%, 65% { transform: translateY(-6%) scale(.94,1.07) rotate(4deg); }
+}
+@keyframes emotion-bounce {
+  10% { transform: scale(1.15,.77); }
+  17% { transform: translateY(-6%) scale(.88,1.13); }
+  30% { transform: translateY(-17%) rotate(-8deg); }
+  42% { transform: scale(.93,1.06); }
+  48% { transform: scale(1.17,.79); }
+  59% { transform: translateY(-5%) scale(.95,1.04) rotate(4deg); }
+  70% { transform: scale(1.05,.95); }
+  80% { transform: none; }
+}
+@keyframes emotion-peek {
+  25%, 38% { transform: rotate(10deg) scale(.95,1.07); }
+  68%, 78% { transform: rotate(-8deg); }
+}
+@keyframes emotion-nod {
+  42%, 56% { transform: skewX(8deg) scale(1.09,.78); }
+  64% { transform: scale(.96,1.05); }
+}
+@keyframes emotion-melt { 66%, 78% { transform: scale(1.1,.68); } }
+@keyframes emotion-sigh {
+  27% { transform: scale(.98,1.045); }
+  50%, 64% { transform: scale(1.07,.87) rotate(-4deg); }
+}
+@keyframes emotion-shrink { 55% { transform: translateX(-7%) scale(.66); } }
+@keyframes emotion-float { 50% { transform: translate(5%,-12%) rotate(6deg); opacity: .68; } }
+@keyframes emotion-wobble {
+  20%, 63% { transform: rotate(-8deg) scale(1.04,.94); }
+  40%, 80% { transform: rotate(7deg) scale(.96,1.04); }
+}
+@keyframes emotion-bow { 42%, 65% { transform: skewX(-9deg) scale(.96,.8); } }
+@keyframes emotion-quiver {
+  12%, 24%, 36% { transform: translateX(2%) scale(.94,1.07); }
+  18%, 30%, 42% { transform: translateX(-2%) scale(.96,1.04); }
+  60% { transform: scale(1.06,.92); }
+}
+@keyframes emotion-squeeze {
+  20%, 48% { transform: scale(.82,1.08); }
+  32%, 62% { transform: scale(1.09,.88); }
+}
+@keyframes emotion-rock {
+  18%, 50% { transform: skewX(12deg) scale(1.02,.94); }
+  31%, 63% { transform: skewX(-10deg) scale(1.06,.89); }
+}
+@keyframes emotion-stomp {
+  14%, 42% { transform: translateY(-6%) scale(.91,1.09); }
+  21%, 49% { transform: scale(1.19,.72); }
+  29%, 58% { transform: scale(.98,1.03); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .emotion-actor * { animation: none !important; }
+}
+.emotion-gaze { transition: transform 150ms ease-out; }
+.emotion-liquid {
+  transform-origin: 50% 75%;
+  animation: emotion-slosh 4s ease-in-out infinite;
+}
+.emotion-mouth, .emotion-shadow, .emotion-effect {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.emotion-orbit {
+  transform-origin: 50% 52%;
+  animation: emotion-orbit 5s ease-in-out infinite;
+}
+.emotion-actor[data-pose="alegria"] .emotion-shadow { animation: emotion-land 2.1s ease-in-out infinite; }
+.emotion-actor:is([data-pose="alivio"], [data-pose="cansancio"]) .emotion-mouth {
+  animation: emotion-yawn 4s ease-in-out infinite;
+}
+.emotion-actor[data-pose="culpa"] .emotion-face { animation: emotion-lower 4.6s ease-in-out infinite; }
+.fx-ripples { animation-name: emotion-pool; }
+.fx-air { animation-name: emotion-wind; }
+.fx-sweat { animation-name: emotion-bead; }
+.fx-pressure, .fx-coil { animation-name: emotion-twist; }
+.fx-rays { animation-name: emotion-rays; }
+.fx-steam, .fx-sleep, .fx-bubbles { animation-name: emotion-rise-away; }
+@keyframes emotion-slosh {
+  0%, 100% { transform: translateX(-13%) rotate(-4deg); }
+  46% { transform: translate(12%,2%) rotate(4deg); }
+  78% { transform: translate(-3%,-2%); }
+}
+@keyframes emotion-orbit { 50% { transform: rotate(32deg); opacity: .45; } }
+@keyframes emotion-land {
+  10%, 48% { transform: scaleX(1.16); opacity: .34; }
+  30% { transform: scale(.61); opacity: .12; }
+  60% { transform: scale(.88); }
+}
+@keyframes emotion-yawn { 20% { transform: scale(.8); } 48% { transform: scale(1.5,1.75); } }
+@keyframes emotion-lower { 48%, 62% { transform: translate(-4%,5%); } }
+@keyframes emotion-pool {
+  from { opacity: 0; transform: scale(.77); }
+  30% { opacity: .84; }
+  to { opacity: 0; transform: scale(1.1,1.6); }
+}
+@keyframes emotion-wind {
+  0%, 24%, 78%, 100% { opacity: 0; }
+  25% { transform: translateX(-4%) scale(.8); }
+  45% { opacity: 1; }
+  76% { transform: translateX(38%) scale(1.1); }
+}
+@keyframes emotion-bead {
+  0%, 8%, 75%, 100% { opacity: 0; }
+  10% { transform: scale(.58); }
+  25% { transform: translate(20%,-28%); opacity: 1; }
+  62% { transform: translate(60%,65%); }
+}
+@keyframes emotion-twist {
+  0%, 100% { transform: rotate(-6deg); }
+  25%, 64% { transform: rotate(8deg) scale(.94); }
+  45%, 85% { transform: rotate(-8deg) scale(1.06); }
+}
+@keyframes emotion-rays {
+  0%, 12%, 51%, 100% { opacity: 0; }
+  13% { transform: scale(.74); }
+  29% { opacity: 1; transform: translateY(-29%) scale(1.04); }
+  50% { transform: scale(1.1); }
+}
+@keyframes emotion-rise-away {
+  0%, 12%, 80%, 100% { opacity: 0; }
+  14% { transform: translateY(40%) scale(.86); }
+  42% { opacity: 1; }
+  78% { transform: translateY(-44%) rotate(6deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .emotion-gaze { transition: none; transform: none !important; }
+}

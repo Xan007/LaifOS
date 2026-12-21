@@ -1,0 +1,87 @@
+import { useBackHandler } from '../../lib/navigation-history';
+import { useSheetMotion, setTriggerOrigin } from './hooks/useSheetMotion';
+import { timing } from '../../lib/motion';
+import type { ReactNode } from 'react';
+import { createPortal } from 'react-dom';
+import { AnimatePresence, motion } from 'motion/react';
+import { Dialog } from '@base-ui/react/dialog';
+import { FocusScope, trapTab } from './FocusScope';
+
+type OverlayProps = { open: boolean; onClose: () => void; children: ReactNode };
+type ModalProps = OverlayProps & {
+  label: string;
+  compact?: boolean;
+  size?: 'sm' | 'md' | 'lg';
+  portalTarget?: HTMLElement | null;
+};
+const widths = { sm: 'sm:max-w-sm', md: 'sm:max-w-md', lg: 'sm:max-w-lg [scrollbar-width:none]' };
+export function Modal({
+  open,
+  onClose,
+  children,
+  compact = false,
+  size = 'md',
+  label,
+  portalTarget,
+}: ModalProps) {
+  const { desktop, panel } = useSheetMotion(onClose);
+  useBackHandler(open, onClose, `modal:${label}`);
+  if (typeof document === 'undefined') return null;
+  return createPortal(
+    <AnimatePresence>
+      {open && (
+        <>
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1, pointerEvents: 'auto' }}
+            exit={{ opacity: 0, pointerEvents: 'none' }}
+            transition={timing.quick}
+            onClick={onClose}
+            className="fixed inset-0 z-50 bg-black/48"
+          />
+          <FocusScope onClose={onClose}>
+            <motion.div
+              role="dialog"
+              aria-modal="true"
+              data-journal-dialog={size === 'lg' ? undefined : ''}
+              aria-label={label}
+              {...panel}
+              ref={desktop ? setTriggerOrigin : undefined}
+              className={`fixed inset-x-0 bottom-0 z-[60] ${compact ? 'max-h-[82svh]' : 'max-h-[85svh]'} ${widths[size]} overflow-y-auto rounded-t-[1.5rem] border border-[var(--line)] bg-[var(--bg-elevated)] p-5 safe-bottom sm:inset-x-auto sm:bottom-auto sm:left-1/2 sm:top-1/2 sm:w-full sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-[var(--radius-outer)] sm:p-6`}
+            >
+              {children}
+            </motion.div>
+          </FocusScope>
+        </>
+      )}
+    </AnimatePresence>,
+    portalTarget ?? document.body,
+  );
+}
+
+export function PanelModal({
+  open,
+  onClose,
+  children,
+  backdrop,
+  className,
+}: OverlayProps & { backdrop: string; className: string }) {
+  useBackHandler(open, onClose, 'panel-modal');
+  return (
+    <Dialog.Root
+      open={open}
+      onOpenChange={(next) => {
+        if (!next) onClose();
+      }}
+    >
+      <Dialog.Portal>
+        <Dialog.Backdrop className={backdrop} />
+        <Dialog.Popup onKeyDown={(event) => trapTab(event.currentTarget, event)} className={className}>
+          {children}
+        </Dialog.Popup>
+      </Dialog.Portal>
+    </Dialog.Root>
+  );
+}
+export const ModalTitle = Dialog.Title;
+export const ModalClose = Dialog.Close;

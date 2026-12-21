@@ -1,0 +1,70 @@
+.emotion-field {
+  cursor: crosshair;
+  isolation: isolate;
+  overflow: clip;
+  overflow-clip-margin: 3px;
+}
+.emotion-weather {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: inherit;
+  pointer-events: none;
+  background: light-dark(oklch(.88 .045 310), oklch(.36 .065 300));
+}
+.emotion-current {
+  position: absolute;
+  inset: -14%;
+  background:
+    radial-gradient(ellipse 56% 53% at 14% 12%, light-dark(oklch(.77 .17 21), oklch(.61 .16 18)), transparent),
+    radial-gradient(ellipse 64% 54% at 89% 11%, light-dark(oklch(.89 .16 86), oklch(.72 .15 78)), transparent),
+    radial-gradient(ellipse 55% 64% at 9% 85%, light-dark(oklch(.71 .14 265), oklch(.53 .16 266)), transparent),
+    radial-gradient(ellipse 57% 63% at 86% 89%, light-dark(oklch(.83 .13 168), oklch(.56 .12 175)), transparent),
+    radial-gradient(ellipse 50% 47% at 57% 28%, light-dark(oklch(.85 .12 52), oklch(.53 .1 42)), transparent);
+  animation: emotion-tide 12s ease-in-out infinite alternate;
+}
+.emotion-light, .emotion-cursor {
+  position: absolute;
+  left: 0;
+  top: 0;
+  pointer-events: none;
+}
+.emotion-light {
+  width: 156px;
+  height: 156px;
+  margin: -78px;
+  background: radial-gradient(closest-side, oklch(.98 .02 90 / .88), currentColor 18%, transparent);
+  opacity: .68;
+}
+.emotion-weather > div:last-child {
+  transition: transform 200ms cubic-bezier(.23,1,.32,1);
+}
+.emotion-cursor {
+  width: 26px;
+  height: 26px;
+  margin: -13px;
+  border-radius: 50%;
+  border: 3px solid oklch(.99 .01 100);
+  background: oklch(.99 .01 100 / .17);
+  box-shadow: 0 1px 4px oklch(.24 .04 260 / .34), inset 0 1px 3px oklch(.24 .04 260 / .24);
+}
+.emotion-ring {
+  position: absolute;
+  inset: -9px;
+  border: 1px solid oklch(.99 0 0 / .78);
+  border-radius: inherit;
+  animation: emotion-ripple 2.8s ease-out infinite;
+}
+@keyframes emotion-tide {
+  0% { transform: translate(-3%, -2%) rotate(-4deg); }
+  48% { transform: translate(2%, 4%) rotate(3deg) scale(1.07); }
+  100% { transform: translate(4%, -3%) rotate(-2deg); }
+}
+@keyframes emotion-ripple {
+  from { transform: scale(.74); opacity: .94; }
+  70%, to { transform: scale(1.58); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .emotion-current, .emotion-ring { animation: none; }
+  .emotion-weather > div:last-child { transition: none; }
+}

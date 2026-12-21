@@ -1,0 +1,31 @@
+.skeleton {
+  pointer-events: none;
+  user-select: none;
+  animation: skeleton-in var(--motion-quick) var(--loading-delay) backwards;
+}
+.skeleton-bar {
+  position: relative;
+  overflow: hidden;
+  background: color-mix(in oklch, var(--ink) 8%, transparent);
+}
+@keyframes skeleton-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .skeleton-bar::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(105deg, transparent 20%, color-mix(in oklch, var(--ink) 7%, transparent), transparent 80%);
+    animation: skeleton-sweep var(--loading-sweep) ease-in-out var(--loading-delay) infinite both;
+  }
+  @keyframes skeleton-sweep {
+    0% { transform: translateX(-100%); opacity: 0; }
+    35%, 55% { opacity: 1; }
+    85%, 100% { transform: translateX(100%); opacity: 0; }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .skeleton { animation-duration: 140ms !important; }
+}

@@ -1,0 +1,22 @@
+{
+  "name": "@laifos/mobile",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "typecheck": "tsc --strict --noEmit --skipLibCheck --target ES2022 --module ESNext --moduleResolution bundler capacitor.config.ts",
+    "sync": "cap sync android",
+    "open:android": "cap open android"
+  },
+  "dependencies": {
+    "@capacitor/android": "^7.4.0",
+    "@capacitor/app": "^7.0.2",
+    "@capacitor/browser": "^7.0.2",
+    "@capacitor/core": "^7.4.0",
+    "@capacitor/keyboard": "^7.0.2",
+    "@capacitor/local-notifications": "^7.0.2",
+    "@capacitor/status-bar": "^7.0.2"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^7.4.0"
+  }
+}

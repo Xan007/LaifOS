@@ -1,0 +1,78 @@
+.journal,
+[data-journal-dialog] {
+  overflow-wrap: anywhere;
+}
+[data-journal-dialog],
+[data-journal-dialog] * {
+  scrollbar-width: none;
+}
+[data-journal-dialog] {
+  overscroll-behavior: contain;
+}
+body:has(.journal):has([aria-modal='true']) {
+  overflow: hidden;
+}
+.journal .tiptap {
+  caret-color: var(--accent);
+  scroll-margin-block: 7rem;
+}
+.journal .tiptap :is(p, h1, h2, li) {
+  scroll-margin-bottom: 7rem;
+}
+.journal .tiptap pre {
+  white-space: pre-wrap;
+}
+.journal .tiptap li + li {
+  margin-top: 0.35em;
+}
+.journal .tiptap li > div {
+  min-width: 0;
+}
+.journal .tiptap ul[data-type='taskList'] li > label {
+  display: grid;
+  place-items: center;
+  margin: 0;
+  min-height: 1.7em;
+  min-width: 1.6em;
+}
+.journal .tiptap li[data-checked='true'] > div > p {
+  color: var(--ink-soft);
+  text-decoration: line-through;
+}
+.journal .tiptap blockquote {
+  opacity: 1;
+  color: var(--ink-soft);
+}
+.journal .tiptap img {
+  max-height: 65dvh;
+  object-fit: contain;
+}
+.journal .tiptap img.ProseMirror-selectednode {
+  outline: 2px solid var(--accent);
+}
+:is(.journal, [data-journal-dialog], .journal-bubble) :is(input, textarea):focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+  border-radius: 0.5rem;
+}
+@media (max-width: 639px) {
+  .journal aside button,
+  [data-journal-dialog] button {
+    min-height: 44px;
+  }
+  .journal aside button[aria-label^='Vista'] {
+    min-width: 44px;
+  }
+  .journal aside button[aria-pressed] {
+    min-width: 44px;
+  }
+  .journal .tiptap {
+    padding-bottom: 6rem;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .journal *,
+  [data-journal-dialog] * {
+    transition-duration: 0s;
+  }
+}

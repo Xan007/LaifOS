@@ -1,0 +1,41 @@
+.when { min-width: 0; font-size: 13px; color: var(--ink); }
+.when .when-options { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.when.when button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-width: 0;
+  min-height: 40px;
+  padding: 6px 10px;
+  border-radius: 12px;
+  font-size: 12px;
+  cursor: pointer;
+}
+.when.when button.when-toggle { width: 100%; min-height: 44px; justify-content: start; padding-inline: 3px; }
+.when.when button.when-toggle span, .when-hint { color: var(--ink-soft); }
+.when.when button[aria-pressed=true] { background: var(--bg-inset); color: var(--accent); }
+.when.when button[aria-current=date] { text-decoration: underline; text-underline-offset: 4px; }
+.when.when button:disabled { cursor: default; opacity: .55; }
+.when.when .grid button { padding: 0; }
+.when.when .when-options > span { background: var(--bg-inset); border-radius: 20px; }
+.when.when .when-options > span button { min-width: 38px; }
+@media (hover:hover) { .when.when button:hover { background: var(--bg-inset); } }
+@media (pointer:coarse) { .when.when button { min-height: 44px; } }
+
+.when.when input.when-amount {
+  text-align: center;
+  width: 32px;
+  padding: 0;
+  border: 0;
+  min-height: 34px;
+  font: inherit;
+  font-weight: 600;
+}
+.when.when .grid button[data-in-range=true] {
+  background: color-mix(in oklch, var(--accent) 10%, transparent);
+}
+.when.when .grid button[aria-pressed=true] {
+  background: var(--accent);
+  color: var(--accent-ink);
+}

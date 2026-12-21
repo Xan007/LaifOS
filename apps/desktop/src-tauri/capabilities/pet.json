@@ -1,0 +1,12 @@
+{
+  "identifier": "desktop-pet",
+  "windows": [
+    "desktop-pet"
+  ],
+  "permissions": [
+    "core:event:allow-listen",
+    "core:event:allow-unlisten",
+    "allow-pet-ready",
+    "allow-set-pet-ignore-cursor"
+  ]
+}

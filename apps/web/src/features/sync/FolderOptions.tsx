@@ -1,0 +1,110 @@
+import { CancelAuthorization } from './CancelAuthorization';
+import { useState } from 'react';
+import { Button } from '../../components/ui/Controls';
+import { useVault } from '../vault/VaultContext';
+import { PasswordField } from '../vault/screens/PasswordField';
+import { ids, names } from './oauth';
+
+export function FolderOptions({ restore = false }: { restore?: boolean }) {
+  const { access } = useVault().sync;
+
+  return (
+    <div className={restore ? 'space-y-3' : 'divide-y divide-[var(--line)]'}>
+      {(['dropbox', 'gdrive'] as const).map(provider => (
+        <div key={provider} className={restore ? 'space-y-1' : 'flex flex-wrap items-center justify-between gap-3 py-5'}>
+          {!restore && <div className="space-y-1">
+            <h3 className="text-sm font-semibold">{names[provider]}</h3>
+            <p className="text-xs leading-relaxed text-[var(--ink-soft)]">
+              {provider === 'dropbox' ? 'Tu carpeta privada. Recomendado para empezar rápido.'
+                : 'Una carpeta oculta en tu cuenta de Google.'}
+            </p>
+          </div>}
+          {ids[provider] ? (
+            <Button disabled={access.busy} variant={restore ? 'quiet' : 'primary'}
+              className={restore ? 'min-h-11 w-full bg-[var(--bg-inset)]' : 'min-h-11'}
+              onClick={() => void access.connect(provider)}>
+              {restore ? 'Traer desde ' : 'Conectar con '}{names[provider]}
+            </Button>
+          ) : (
+            <div className="space-y-1">
+              {restore && <p className="text-sm font-medium">Traer desde {names[provider]}</p>}
+              <p className="text-xs text-[var(--ink-soft)]">Disponible al configurar el acceso de la app</p>
+            </div>
+          )}
+        </div>
+      ))}
+      {access.busy && <p role="status" className="py-2 text-xs">Conectando…</p>}
+      <CancelAuthorization/>
+      {access.error && <p role="alert" className="py-2 text-sm text-[var(--danger)]">{access.error}</p>}
+    </div>
+  );
+}
+
+export function FolderRestore() {
+  const { access } = useVault().sync;
+  const [password, setPassword] = useState('');
+  if (!access.restoring) return null;
+  return (
+    <form className="w-full space-y-5" onSubmit={event => {
+      event.preventDefault();
+      if (password && !access.busy) void access.restore(password);
+    }}>
+      <div className="space-y-1">
+        <h1 className="text-[24px] font-semibold tracking-[-0.03em] text-[var(--ink)]">
+          Traer desde {names[access.restoring]}
+        </h1>
+        <p className="text-sm text-[var(--ink-soft)]">
+          Tu contraseña abre la copia cifrada aquí, en este dispositivo
+        </p>
+      </div>
+      <PasswordField id="folder-password" label="Contraseña maestra" autoComplete="current-password"
+        placeholder="Tu contraseña" value={password} onChange={setPassword} disabled={access.busy} />
+      {access.error && <p role="alert" className="text-xs font-medium text-[var(--danger)]">{access.error}</p>}
+      <div className="flex flex-col gap-2">
+        <Button variant="primary" type="submit" disabled={access.busy || !password} aria-busy={access.busy}
+          className="h-12 w-full rounded-[14px] text-[15px]">
+          {access.busy ? 'Abriendo…' : 'Abrir mi bóveda'}
+        </Button>
+        <Button variant="quiet" disabled={access.busy} onClick={access.cancel} className="min-h-11">
+          Volver
+        </Button>
+      </div>
+    </form>
+  );
+}
+
+export function FolderStatus({ now }: { now: number }) {
+  const { sync } = useVault();
+  const { folder, access } = sync;
+  if (!folder) return null;
+  const name = names[folder.provider];
+  const elapsed = folder.lastSyncedAt ? Math.max(0, Math.floor((now - Date.parse(folder.lastSyncedAt)) / 60000)) : 0;
+  const busy = sync.syncStatus === 'syncing' || access.busy;
+  const error = access.error || sync.syncError;
+  return (
+    <section className="space-y-4">
+      <div className="space-y-1">
+        <h2 className="text-lg font-semibold">{folder.lastSyncedAt ? 'Sincronizado' : 'Conectado'} con {name}</h2>
+        <p role="status" className="text-sm text-[var(--ink-soft)]">
+          {folder.lastSyncedAt ? (elapsed ? `Hace ${elapsed} min` : 'Hace un momento') : 'Primera copia pendiente'}
+          {sync.pendingCount > 0 && (sync.pendingCount === 1 ? ' — 1 cambio pendiente' : ` — ${sync.pendingCount} cambios pendientes`)}
+        </p>
+      </div>
+      {error && <p role="status" className="text-sm text-[var(--ink-soft)]">{error}</p>}
+      <div className="flex flex-wrap gap-2">
+        <Button disabled={busy} variant="primary" className="min-h-11" onClick={() => void sync.syncNow()}>
+          {busy ? 'Sincronizando…' : 'Sincronizar ahora'}
+        </Button>
+        <CancelAuthorization/>
+        {error && ids[folder.provider] && <Button disabled={busy} variant="quiet"
+          onClick={() => void access.connect(folder.provider)}>Reconectar {name}</Button>}
+      </div>
+      <div className="flex flex-wrap items-center gap-2 border-t border-[var(--line)] pt-4">
+        <Button disabled={busy} variant="quiet" onClick={() => { access.cancel(); void sync.disconnectCloud(); }}>
+          Desconectar
+        </Button>
+        <p className="text-xs text-[var(--ink-soft)]">Tus datos se quedan en este dispositivo.</p>
+      </div>
+    </section>
+  );
+}

@@ -1,0 +1,186 @@
+import type { RuntimeEngine } from './runtime-engine.ts';
+type Actor = { engine: RuntimeEngine; center: number; feet: number; size: number; paused: boolean };
+type Encounter = { left: Actor; right: Actor; start: number; fight: boolean; phase: number };
+export class PetWorld {
+  private actors = new Map<RuntimeEngine, Actor>();
+  private encounter?: Encounter;
+  private nextMeeting = 0;
+  private nextSpeech = 0;
+  private checked = false;
+  private eventAfter = 0;
+  allowEvent(now: number) {
+    if (now < this.eventAfter) return false;
+    this.eventAfter = now + 600000;
+    return true;
+  }
+  private last = '';
+  private lastSpacing = 0;
+  private lastTick = -1;
+  private now = 0;
+  constructor(private random = () => Math.random()) {}
+  remove(engine: RuntimeEngine) {
+    this.actors.delete(engine);
+    if (!this.actors.size) {
+      this.checked = false;
+      this.last = '';
+    }
+    if (this.encounter && [this.encounter.left.engine, this.encounter.right.engine].includes(engine))
+      this.end();
+  }
+  private end() {
+    this.encounter = undefined;
+    this.nextMeeting = this.now + 45000 + this.random() * 45000;
+  }
+  private meet(a: Actor, b: Actor, fight: boolean) {
+    const [left, right] = a.center <= b.center ? [a, b] : [b, a];
+    this.encounter = { left, right, start: this.now, fight, phase: 0 };
+    left.engine.play('wave', 1);
+    right.engine.play('wave', -1);
+  }
+  invite(engine: RuntimeEngine, fight = false) {
+    const a = this.actors.get(engine);
+    if (!a || !engine.available || this.encounter) return false;
+    const b = Array.from(this.actors.values())
+      .filter(
+        (p) =>
+          p !== a &&
+          !p.paused &&
+          p.engine.available &&
+          Math.abs(p.feet - a.feet) < 18 &&
+          Math.abs(p.center - a.center) < 240,
+      )
+      .sort((u, v) => Math.abs(u.center - a.center) - Math.abs(v.center - a.center))[0];
+    if (!b) return false;
+    this.meet(a, b, fight);
+    return true;
+  }
+  sceneFor(engine: RuntimeEngine) {
+    const s = this.encounter;
+    if (!s || s.phase === 0 || (engine !== s.left.engine && engine !== s.right.engine)) return '';
+    return s.fight ? 'scuffle' : 'play';
+  }
+  private scene() {
+    const scene = this.encounter!;
+    const { left: a, right: b, start, fight, phase } = scene;
+    const elapsed = this.now - start;
+    if (
+      [a, b].some((p) => p.paused || !p.engine.available) ||
+      Math.abs(b.center - a.center) > 270 ||
+      Math.abs(a.feet - b.feet) > 85
+    ) {
+      this.end();
+      return;
+    }
+    if (elapsed > 4200) {
+      a.engine.play('sit', 1);
+      b.engine.play('happy', -1);
+      this.end();
+      return;
+    }
+    if (elapsed < 500 + phase * 810) return;
+    const gap = b.center - a.center - (a.size + b.size) * 0.39;
+    const speed = Math.max(-145, Math.min(280, gap * 1.7 + (fight ? (phase % 2 ? -80 : 80) : 0)));
+    const mood = fight ? 'annoyed' : 'happy';
+    a.engine.play(mood, 1, speed || 1);
+    b.engine.play(mood, -1, -speed || -1);
+    scene.phase++;
+  }
+  private spread(width: number, floor: number, reduced: boolean) {
+    const actors = Array.from(this.actors.values())
+      .filter((a) => !a.paused && Math.abs(a.feet - floor) < 1 && !this.sceneFor(a.engine))
+      .sort((a, b) => a.center - b.center);
+    if (actors.length < 2) return;
+    const total = actors.reduce((sum, a) => sum + a.size, 0);
+    const scale = Math.min(
+      0.8,
+      Math.max(
+        0,
+        (width - (actors[0].size + actors.at(-1)!.size) / 2) /
+          (total - (actors[0].size + actors.at(-1)!.size) / 2),
+      ),
+    );
+    for (let i = 1; i < actors.length; i++) {
+      const a = actors[i - 1],
+        b = actors[i];
+      const gap = (a.size + b.size) * 0.5 * scale - (b.center - a.center);
+      if (gap <= 0) continue;
+      const step = Math.min(gap / 2, reduced ? gap : 6);
+      a.engine.makeRoom(-step, width);
+      b.engine.makeRoom(step, width);
+    }
+  }
+  update(
+    engine: RuntimeEngine,
+    x: number,
+    y: number,
+    size: number,
+    paused: boolean,
+    now: number,
+    canTalk: boolean,
+    reduced: boolean,
+    width = 0,
+    floor = 0,
+  ) {
+    this.now = now;
+    let actor = this.actors.get(engine);
+    if (!actor) {
+      actor = { engine, center: 0, feet: 0, size, paused };
+      this.actors.set(engine, actor);
+    }
+    actor.center = x + size / 2;
+    actor.feet = y + size;
+    actor.paused = paused;
+    if (this.lastTick === now) return;
+    this.lastTick = now;
+    if (width && this.actors.size > 1 && now - this.lastSpacing >= 48) {
+      this.lastSpacing = now;
+      this.spread(width, floor, reduced);
+    }
+    if (this.encounter) {
+      if (now - this.encounter.start < 250) return;
+      this.scene();
+      return;
+    }
+    const idle = engine.idleFor;
+    if (idle < 5000) this.checked = false;
+    if (!canTalk || paused) return;
+    const considerSpeech =
+      !this.checked && now >= this.eventAfter && now >= this.nextSpeech && idle > 75000 && idle < 145000;
+    if (!considerSpeech && (reduced || now < this.nextMeeting || this.actors.size < 2)) return;
+    const group = Array.from(this.actors.values());
+    if (group.some((p) => p.paused)) return;
+    if (considerSpeech) {
+      const candidates = group.filter(
+        (p) => p.engine.resting && p.engine.ambientLines.length && p.engine.idleFor > 75000,
+      );
+      if (candidates.length) {
+        this.checked = true;
+        if (this.random() < 0.4) {
+          const speaker = candidates[Math.floor(this.random() * candidates.length)].engine;
+          const lines = speaker.ambientLines.filter((line) => line !== this.last);
+          this.last = lines[Math.floor(this.random() * lines.length)] ?? speaker.ambientLines[0];
+          speaker.speak(this.last);
+          this.nextSpeech = now + 1200000;
+          this.eventAfter = now + 600000;
+        }
+      }
+    }
+    if (reduced || now < this.nextMeeting || group.length < 2) return;
+    this.nextMeeting = now + 800;
+    for (const a of group) {
+      if (!a.engine.resting || a.engine.mode !== 'wander') continue;
+      const b = group.find(
+        (p) =>
+          p !== a &&
+          p.engine.resting &&
+          p.engine.mode === 'wander' &&
+          Math.abs(a.feet - p.feet) < 8 &&
+          Math.abs(a.center - p.center) < (a.size + p.size) * 0.68,
+      );
+      if (b) {
+        this.meet(a, b, this.random() < 0.32);
+        break;
+      }
+    }
+  }
+}

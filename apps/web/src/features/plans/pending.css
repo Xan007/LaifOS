@@ -1,0 +1,191 @@
+.pl-desk nav.todo-filters {
+  padding: 0;
+  gap: 3px;
+  overflow: visible;
+}
+.pl .todo-filters button {
+  justify-content: space-between;
+  padding-inline: 14px;
+  color: var(--ink-soft);
+  font-size: 14px;
+}
+.todo-filters button span {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-soft);
+}
+.pl .todo-filters button[aria-pressed='true'] {
+  color: var(--ink);
+  background: var(--bg-inset);
+}
+.todo-filters button:last-child {
+  position: relative;
+  margin-top: 20px;
+}
+.todo-filters button:last-child::before {
+  content: '';
+  position: absolute;
+  inset: -11px 8px auto;
+  height: 1px;
+  background: var(--line);
+}
+.todo-capture {
+  border-radius: 16px;
+  background: var(--bg-elevated);
+  padding: 4px 6px 4px 14px;
+  margin-bottom: 16px;
+}
+.pl .todo-capture input {
+  border: 0;
+  padding-inline: 9px;
+  flex: 1;
+}
+.pl .todo-capture > input {
+  border-top: 1px solid var(--line);
+  font-size: 13px;
+}
+.pl .todo-capture button.todo-add {
+  color: var(--accent);
+  padding: 0;
+}
+.pl .todo-trigger {
+  white-space: nowrap;
+  color: var(--ink-soft);
+  gap: 4px;
+}
+.todo-capture .todo-trigger {
+  background: var(--bg-inset);
+}
+.todo-popup {
+  min-width: 166px;
+  padding: 5px;
+  border: 1px solid var(--line);
+  border-radius: 17px;
+  background: var(--bg-elevated);
+  color: var(--ink);
+}
+.todo-popup [role='menuitem'] {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  cursor: pointer;
+  font-size: 13px;
+  padding: 0 12px;
+  border-radius: 12px;
+}
+.todo-popup [data-highlighted] {
+  background: var(--bg-inset);
+}
+.todo-row {
+  display: flex;
+  align-items: center;
+  border-bottom: 1px solid var(--line);
+  padding-block: 9px;
+}
+.pl .todo-row .todo-text {
+  flex: 1;
+  min-width: 0;
+  flex-direction: column;
+  align-items: start;
+  text-align: left;
+  font-size: 15px;
+  font-weight: 450;
+  line-height: 1.45;
+  padding: 6px 8px;
+  gap: 3px;
+}
+.todo-row small {
+  font-size: 13px;
+  color: var(--ink-soft);
+}
+.todo-check { color: var(--ink-soft); }
+.todo-check span {
+  width: 22px;
+  height: 22px;
+  display: grid;
+  place-items: center;
+  border: 1.5px solid color-mix(in oklch, var(--ink-soft) 72%, transparent);
+  border-radius: 8px;
+}
+.todo-check span[data-checked='true'] {
+  background: var(--accent);
+  color: var(--accent-ink);
+  border-color: var(--accent);
+}
+.todo-help {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-top: 18px;
+  color: var(--ink-soft);
+  font-size: 13px;
+}
+.pl .todo-help button {
+  flex-shrink: 0;
+  background: var(--bg-elevated);
+  color: var(--ink);
+  border-radius: 24px;
+  padding-inline: 16px;
+}
+.todo-notice {
+  position: fixed;
+  z-index: 40;
+  bottom: calc(28px + env(safe-area-inset-bottom));
+  left: 50%;
+  translate: -50% 0;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-height: 48px;
+  padding-inline: 20px;
+  border-radius: 24px;
+  background: var(--ink);
+  color: var(--bg-canvas);
+  font-size: 13px;
+  white-space: nowrap;
+}
+.todo-notice button {
+  min-height: 44px;
+  cursor: pointer;
+  font-weight: 650;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+@media (max-width: 1023px) {
+  .pl-desk nav.todo-filters {
+    display: grid;
+    grid-template-columns: 0.87fr .66fr 1.49fr 1.1fr 1.24fr .94fr;
+    margin-bottom: 18px;
+    gap: 0;
+  }
+  .pl .todo-filters button {
+    flex-direction: column;
+    justify-content: center;
+    gap: 2px;
+    padding: 5px 0;
+    font-size: clamp(10px, 2.8vw, 13px);
+    line-height: 1.35;
+    min-width: 0;
+  }
+  .todo-filters button span { font-size: 11px; }
+  .todo-filters button:last-child { margin: 0; }
+  .todo-filters button:last-child::before {
+    inset: 8px auto 8px 0;
+    width: 1px;
+    height: auto;
+  }
+  .todo-notice { bottom: calc(96px + env(safe-area-inset-bottom)); }
+}
+@media (max-width: 639px) {
+  .pl .todo-trigger { padding-inline: 4px; font-size: 11px; }
+  .pl .todo-row .todo-text { padding-inline: 3px; font-size: 14px; }
+  .todo-capture { padding-left: 9px; }
+  .pl .todo-capture input { font-size: 14px; padding-inline: 5px; }
+  .pl .todo-capture .todo-trigger { padding-inline: 5px; }
+  .pl .todo-row time { max-width: 52px; }
+  .pl .todo-row .todo-text { overflow-wrap: anywhere; }
+  .pl .todo-filters button { text-align: center; overflow-wrap: normal; }
+  .todo-help { font-size: 12px; }
+}

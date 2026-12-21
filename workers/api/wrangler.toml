@@ -1,0 +1,35 @@
+name = "laifos-api"
+main = "src/index.ts"
+compatibility_date = "2025-05-01"
+compatibility_flags = ["nodejs_compat"]
+
+# Replace database_id with the output of:
+#   npx wrangler d1 create laifos-db
+[[d1_databases]]
+binding = "DB"
+database_name = "laifos-db"
+database_id = "00000000-0000-0000-0000-000000000000"
+migrations_dir = "migrations"
+
+# Create bucket with:
+#   npx wrangler r2 bucket create laifos-blobs
+[[r2_buckets]]
+binding = "BLOBS"
+bucket_name = "laifos-blobs"
+
+[vars]
+# Comma-separated list of allowed frontend origins (configure local development explicitly).
+ALLOWED_ORIGINS = "https://laifos.pages.dev"
+# Set to "true" to allow only the first vault registration on a personal instance.
+SINGLE_USER_MODE = "false"
+
+[triggers]
+crons = ["0 * * * *"]
+
+# Secrets (never commit real values):
+#   npx wrangler secret put SERVER_ENC_KEY
+#   npx wrangler secret put VAPID_PUBLIC_KEY
+#   npx wrangler secret put VAPID_PRIVATE_KEY
+#   npx wrangler secret put VAPID_SUBJECT
+# Generate a strong 32-byte key with:
+#   openssl rand -base64 32

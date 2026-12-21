@@ -1,0 +1,39 @@
+.es-preview {
+  position: relative;
+  height: 174px;
+  overflow: hidden;
+  background: oklch(95% 0.012 80);
+  border-radius: 22px;
+  margin-block: 14px;
+}
+.es-preview[data-dark='true'] {
+  background: oklch(22% 0.012 60);
+}
+.es-preview[data-dark='false'] canvas {
+  filter: drop-shadow(0 0 1px #1e1b18) drop-shadow(0 0 1px #1e1b18);
+}
+.es-preview span {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  right: 12px;
+  text-align: center;
+}
+.es-sprite {
+  transform-origin: 50% 100%;
+  position: absolute;
+  left: 0;
+  top: 0;
+
+  touch-action: none;
+  cursor: grab;
+}
+.es-sprite canvas {
+  width: 100% !important;
+}
+.es-preview span {
+  border-radius: 18px;
+  background: var(--bg-elevated);
+  padding: 9px 14px;
+  overflow-wrap: anywhere;
+}

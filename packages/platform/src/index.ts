@@ -1,0 +1,19 @@
+export { buildCapabilities, detectRuntime, detectClientOs, type ClientOs } from './detect.ts';
+export { PlatformProvider, usePlatform } from './react.tsx';
+export { createWebAdapter } from './web-adapter.ts';
+export type {
+  DesktopPetReactionEvent,
+  DesktopPetVisualPayload,
+  HomeWidgetPayload,
+  LocalReminderMode,
+  LocalReminderSchedule,
+  OAuthCallbackResult,
+  PlatformAdapter,
+  PlatformAppAction,
+  PlatformCapabilities,
+  PlatformHomeWidgetService,
+  PlatformNotificationsService,
+  PlatformOAuthService,
+  PlatformRuntime,
+  PlatformWindowControl,
+} from './types.ts';

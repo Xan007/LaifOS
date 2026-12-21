@@ -1,0 +1,532 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-serif: "Lora", ui-serif, Georgia, serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "Cascadia Code", monospace;
+  --font-hand: "Patrick Hand", cursive;
+
+  --radius-outer: 1.25rem;
+  --radius-inner: 0.75rem;
+  --workspace-title: 1.125rem;
+  --workspace-action: 0.8125rem;
+  --workspace-gap: 1rem;
+}
+
+:root {
+  color-scheme: light;
+  --hue-a: 38;
+  --hue-b: 18;
+  --grad-intensity: 0.42;
+
+  /* Solid matte theme-tinted surfaces (zero backdrop-filter) */
+  --bg-canvas: oklch(0.96 0.012 var(--hue-a));
+  --bg-elevated: oklch(0.93 0.015 var(--hue-a));
+  --bg-inset: oklch(0.895 0.018 var(--hue-a));
+  --ink: oklch(0.2 0.018 var(--hue-a));
+  --ink-soft: oklch(0.42 0.018 var(--hue-a));
+  --ink-faint: oklch(0.45 0.015 var(--hue-a));
+  --line: oklch(0.2 0.018 var(--hue-a) / 0.1);
+  --accent: oklch(0.44 0.1 var(--hue-b));
+  --accent-ink: oklch(0.97 0.008 var(--hue-a));
+  --danger: oklch(0.48 0.14 26);
+  --danger-soft: oklch(0.48 0.14 26 / 0.14);
+  --focus-ring: oklch(0.5 0.1 var(--hue-b) / 0.45);
+}
+
+:root.dark {
+  color-scheme: dark;
+  --bg-canvas: oklch(0.145 0.012 var(--hue-a));
+  --bg-elevated: oklch(0.185 0.014 var(--hue-a));
+  --bg-inset: oklch(0.23 0.016 var(--hue-a));
+  --ink: oklch(0.92 0.01 var(--hue-a));
+  --ink-soft: oklch(0.72 0.014 var(--hue-a));
+  --ink-faint: oklch(0.66 0.012 var(--hue-a));
+  --line: oklch(0.92 0.01 var(--hue-a) / 0.1);
+  --accent: oklch(0.78 0.09 var(--hue-b));
+  --accent-ink: oklch(0.15 0.014 var(--hue-a));
+  --danger: oklch(0.7 0.13 28);
+  --danger-soft: oklch(0.7 0.13 28 / 0.16);
+  --focus-ring: oklch(0.78 0.09 var(--hue-b) / 0.42);
+}
+
+::selection {
+  background-color: oklch(0.78 0.09 var(--hue-b) / 0.25);
+  color: var(--ink);
+}
+
+input,
+textarea {
+  caret-color: var(--accent);
+}
+
+* {
+  scrollbar-width: none;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  min-height: 100%;
+  font-family: var(--font-sans);
+  background-color: var(--bg-canvas);
+  color: var(--ink);
+  -webkit-font-smoothing: antialiased;
+
+}
+
+/* Soft rounded keyboard-only focus ring */
+button:focus,
+a:focus,
+input:focus,
+textarea:focus,
+[contenteditable="true"]:focus {
+  outline: none;
+}
+
+input:focus-visible,
+textarea:focus-visible,
+button:focus-visible,
+summary:focus-visible,
+a:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+/* Layered Raycast-style matte ambient auras */
+.aura-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  opacity: var(--grad-intensity);
+
+  background-image:
+    radial-gradient(
+      62vw 55vh at 10% -8%,
+      oklch(0.78 0.11 var(--hue-a) / 0.72),
+      transparent 68%
+    ),
+    radial-gradient(
+      54vw 50vh at 92% 6%,
+      oklch(0.76 0.12 var(--hue-b) / 0.58),
+      transparent 66%
+    ),
+    radial-gradient(
+      70vw 45vh at 50% 108%,
+      oklch(0.82 0.08 calc((var(--hue-a) + var(--hue-b)) / 2) / 0.45),
+      transparent 70%
+    );
+}
+
+:root.dark .aura-layer {
+  background-image:
+    radial-gradient(
+      65vw 58vh at 8% -10%,
+      oklch(0.42 0.12 var(--hue-a) / 0.65),
+      transparent 68%
+    ),
+    radial-gradient(
+      56vw 52vh at 92% 8%,
+      oklch(0.38 0.13 var(--hue-b) / 0.55),
+      transparent 66%
+    ),
+    radial-gradient(
+      68vw 46vh at 48% 108%,
+      oklch(0.32 0.09 calc((var(--hue-a) + var(--hue-b)) / 2) / 0.5),
+      transparent 70%
+    );
+}
+
+/* Deep matte radial backdrop + ultra-subtle analog grain for vault access screens */
+.access-aura {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background-image:
+    radial-gradient(
+      ellipse 78% 58% at 50% 18%,
+      oklch(0.86 0.045 var(--hue-a) / 0.48),
+      transparent 72%
+    ),
+    radial-gradient(
+      ellipse 62% 52% at 80% 82%,
+      oklch(0.88 0.038 var(--hue-b) / 0.34),
+      transparent 74%
+    ),
+    radial-gradient(
+      ellipse 55% 48% at 16% 86%,
+      oklch(0.9 0.03 var(--hue-a) / 0.32),
+      transparent 70%
+    );
+}
+
+:root.dark .access-aura {
+  background-image:
+    radial-gradient(
+      ellipse 74% 56% at 50% 16%,
+      oklch(0.28 0.055 var(--hue-a) / 0.55),
+      transparent 72%
+    ),
+    radial-gradient(
+      ellipse 60% 48% at 82% 84%,
+      oklch(0.26 0.052 var(--hue-b) / 0.38),
+      transparent 74%
+    ),
+    radial-gradient(
+      ellipse 52% 46% at 15% 86%,
+      oklch(0.22 0.04 var(--hue-a) / 0.35),
+      transparent 70%
+    );
+}
+
+.access-grain {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  opacity: 0.025;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E");
+  background-repeat: repeat;
+  background-size: 220px 220px;
+}
+
+/* Single calm border on mouse focus; crisp rounded ring strictly on keyboard :focus-visible */
+.access-input:focus {
+  outline: none;
+}
+
+.access-input:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
+}
+
+/* Safe area bottom padding for Android/iOS */
+.safe-bottom {
+  padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+}
+
+/* Tiptap / ProseMirror clean Notion-style typography */
+.tiptap {
+  min-height: 240px;
+  outline: none;
+}
+
+.tiptap > * + * {
+  margin-top: 0.72em;
+}
+
+.tiptap h1 {
+  font-size: 1.55em;
+  font-weight: 650;
+  line-height: 1.25;
+  letter-spacing: -0.02em;
+  margin-top: 1.35em;
+}
+
+.tiptap h2 {
+  font-size: 1.2em;
+  font-weight: 600;
+  line-height: 1.32;
+  letter-spacing: -0.015em;
+  margin-top: 1.25em;
+}
+
+.tiptap > h1:first-child,
+.tiptap > h2:first-child {
+  margin-top: 0;
+}
+
+.tiptap h3 {
+  font-size: 1.15em;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.tiptap ul {
+  list-style: disc;
+  padding-left: 1.35rem;
+}
+
+.tiptap ol {
+  list-style: decimal;
+  padding-left: 1.35rem;
+}
+
+.tiptap ul[data-type="taskList"] {
+  list-style: none;
+  padding-left: 0;
+}
+
+.tiptap ul[data-type="taskList"] li {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.6rem;
+}
+
+.tiptap ul[data-type="taskList"] li > label {
+  flex: 0 0 auto;
+  margin-top: 0.28rem;
+  user-select: none;
+}
+
+.tiptap ul[data-type="taskList"] li > label input {
+  accent-color: var(--accent);
+  width: 1rem;
+  height: 1rem;
+  cursor: pointer;
+}
+
+.tiptap ul[data-type="taskList"] li > div {
+  flex: 1 1 auto;
+}
+
+.tiptap blockquote {
+  border-left: 3px solid var(--accent);
+  padding-left: 1rem;
+  opacity: 0.85;
+}
+
+.tiptap code {
+  font-family: var(--font-mono);
+  font-size: 0.88em;
+  background: var(--bg-inset);
+  padding: 0.15em 0.35em;
+  border-radius: 0.35rem;
+}
+
+.tiptap pre {
+  font-family: var(--font-mono);
+  font-size: 0.85em;
+  background: var(--bg-canvas);
+  padding: 0.9rem 1rem;
+  border-radius: var(--radius-inner);
+  overflow-x: auto;
+}
+
+.tiptap pre code {
+  background: none;
+  padding: 0;
+}
+
+.tiptap hr {
+  border: none;
+  border-top: 1px solid var(--line);
+  margin: 1.5rem 0;
+}
+
+.tiptap a {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.tiptap img {
+  max-width: 100%;
+  height: auto;
+  border-radius: var(--radius-inner);
+  margin: 0.75rem 0;
+}
+
+.tiptap mark {
+  background-color: oklch(0.84 0.13 92 / 0.55);
+  color: inherit;
+  border-radius: 0.25rem;
+  padding: 0.05em 0.2em;
+}
+
+.tiptap p.is-editor-empty:first-child::before {
+  content: attr(data-placeholder);
+  float: left;
+  color: var(--ink-faint);
+  pointer-events: none;
+  height: 0;
+}
+
+@layer components {
+  .workspace-page {
+    @apply mx-auto w-full max-w-5xl text-sm text-[var(--ink)];
+  }
+  .workspace-header {
+    @apply flex min-h-11 flex-wrap items-center justify-between gap-2;
+    margin-bottom: var(--workspace-gap);
+  }
+  .workspace-split {
+    @apply grid items-start gap-6 lg:grid-cols-[272px_minmax(0,1fr)] lg:gap-8;
+  }
+}
+
+@media (max-width: 639px) {
+  [data-sheet-grip] {
+    touch-action: none;
+    user-select: none;
+  }
+  [data-sheet-grip].h-1 {
+    position: relative;
+  }
+  [data-sheet-grip].h-1::after {
+    content: '';
+    position: absolute;
+    inset: -14px -32px;
+  }
+}
+
+button:where(:not(.pl-grip)) {
+  touch-action: manipulation;
+}
+
+.transition-colors {
+  transition-property: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .transition-transform { transition: transform var(--motion-quick); }
+  .transition-opacity { transition: opacity var(--motion-quick); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .transition-transform, .transition-opacity { transition: none; }
+}
+
+.theme-swatch {
+  display: grid;
+  place-items: center;
+  height: 44px;
+  border-radius: 10px;
+  color: var(--ink);
+}
+.theme-choice[aria-pressed='true'] {
+  color: var(--ink);
+  font-weight: 600;
+}
+.theme-choice[aria-pressed='true'] .theme-swatch {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+@keyframes ambient-drift {
+  0%, 100% { transform: scale(1.02); }
+  35% { transform: translate3d(4%, 2%, 0) scale(1.13); }
+  70% { transform: translate3d(-4%, 4%, 0) scale(1.16); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .aura-layer[data-moving='true'] {
+    animation-name: ambient-drift;
+    animation-timing-function: ease-in-out;
+    animation-iteration-count: infinite;
+  }
+  body:has(:is(input, textarea, [contenteditable='true']):focus, canvas:active, .pl-focus) .aura-layer {
+    animation-play-state: paused;
+  }
+}
+
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  button > svg:only-child, .hover-write, .hover-send, .theme-swatch {
+    transition: transform var(--motion-quick);
+  }
+  :where(button:enabled:hover > svg:only-child) { transform: scale(1.13); }
+  button:enabled:hover > svg.hover-gear { transform: rotate(45deg) scale(1.12); }
+  button:enabled:hover > svg.hover-palette { transform: rotate(-18deg) scale(1.13); }
+  button:enabled:hover > svg.hover-contract { transform: scale(0.83); }
+  button:enabled:hover .hover-write { transform: translate(2px, -2px) rotate(-15deg) scale(1.12); }
+  button:enabled:hover .hover-send { transform: translate(2px, -2px); }
+  .theme-choice:hover .theme-swatch { transform: translateY(-3px); }
+}
+
+@media (max-width: 639px) {
+  body button:not(.pet):not(.dock-item):not(.chat-send) {
+    min-height: 44px;
+    min-width: 44px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Keep CSS feedback separate from Motion and from draggable entities. */
+@media (prefers-reduced-motion: no-preference) {
+  :where(button:not([data-motion-control], .pet), [data-field]) {
+    transition: transform var(--motion-quick), opacity var(--motion-quick);
+  }
+  :where(button:not([data-motion-control], .pet)):enabled:active {
+    transform: scale(.98);
+  }
+  [data-field]:enabled:active { transform: scale(.995); }
+}
+@media (hover: hover) and (pointer: fine) {
+  :where(button:not([data-motion-control], .pet), [data-field]):enabled:hover {
+    opacity: .91;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  :where(button:not([data-motion-control], .pet), [data-field]):enabled:active { opacity: .76; }
+  :where(button:not([data-motion-control], .pet), [data-field]) {
+    transition: opacity var(--motion-quick);
+    transition-duration: 160ms !important;
+  }
+}
+
+/* The same heading and touch targets across all primary views. */
+.workspace-title,
+.workspace-header .workspace-tabs button {
+  font-size: var(--workspace-title);
+  font-weight: 600;
+  line-height: 1.35;
+  letter-spacing: -0.025em;
+}
+.workspace-tabs {
+  display: flex;
+  align-items: center;
+  gap: 1.25rem;
+}
+.workspace-header .workspace-tabs button {
+  position: relative;
+  display: inline-flex;
+  cursor: pointer;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.75rem;
+  padding: 0;
+  color: var(--ink-soft);
+}
+.workspace-tabs button[aria-pressed='true'],
+.workspace-header .workspace-tabs button:is(:hover, [aria-pressed='true']) {
+  color: var(--ink);
+}
+.workspace-tabs button > .workspace-underline {
+  position: absolute;
+  inset: auto 0 1px;
+  height: 2px;
+  border-radius: 1rem;
+  background: currentColor;
+}
+.workspace-header .workspace-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.375rem;
+  min-height: 2.5rem;
+  padding: 0 1rem;
+  font-size: var(--workspace-action);
+  font-weight: 500;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+@media (max-width: 63.999rem) {
+  :root { --workspace-title: 1rem; }
+  .workspace-tabs { gap: 0.875rem; }
+  .workspace-header .workspace-action {
+    min-height: 2.75rem;
+    padding-inline: 0.75rem;
+  }
+}
+@media (max-width: 23rem) {
+  .workspace-tabs { gap: 0.625rem; }
+  .workspace-header .workspace-action { padding-inline: 0.625rem; }
+}

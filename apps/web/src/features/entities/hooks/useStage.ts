@@ -1,0 +1,217 @@
+import { measureStage } from '../placement';
+import { useRef, useLayoutEffect, type RefObject } from 'react';
+import { type PetWorld, type Bounds, RuntimeEngine, sizes, type EntityProfile } from '@laifos/entities';
+import type { EncryptedRepo } from '@laifos/core';
+import { subscribe } from '../../../lib/events';
+import { context } from '../canvas';
+
+import { readSprite, type Sprite } from '../sprite';
+function bounds(): Bounds {
+  const dock = document.querySelector('.mobile-dock')?.getBoundingClientRect();
+  return {
+    width: innerWidth,
+    height: innerHeight,
+    top: Math.max(0, document.querySelector('.app-frame>header')?.getBoundingClientRect().bottom ?? 0),
+    dock: dock?.height ? Math.max(0, innerHeight - dock.top) : 0,
+  };
+}
+export function useStage(
+  repo: Pick<EncryptedRepo, 'signal' | 'getBlob'>,
+  profile: EntityProfile,
+  engine: RuntimeEngine,
+  ref: RefObject<HTMLButtonElement | null>,
+  menu: boolean,
+  world: PetWorld,
+) {
+  const paused = useRef(menu);
+  useLayoutEffect(() => {
+    paused.current = menu;
+  }, [menu]);
+  useLayoutEffect(() => {
+    engine.configure(profile);
+    const button = ref.current!,
+      canvas = button.querySelector('canvas')!,
+      line = button.querySelector('span')!;
+    const hearts = button.querySelector('svg')!;
+    const images = new Map<string, Sprite>();
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+    let bubbleHeight = 0;
+    let done = false,
+      raf = 0,
+      time = performance.now(),
+      start = time,
+      last = '',
+      previous = -1,
+      layout = 0;
+    let b = bounds(),
+      typing = false;
+    let dialog = false;
+    const size = sizes[profile.scale];
+    const idle = profile.clips.idle!;
+    async function load() {
+      for (const clip of [idle, ...Object.values(profile.clips).filter((c) => c.state !== 'idle')]) {
+        if (done) return;
+        const id = clip.spriteBlobId;
+        if (images.has(id)) continue;
+        let image: ImageBitmap | undefined;
+        let bytes: Uint8Array | undefined;
+        try {
+          bytes = await repo.getBlob(id);
+          if (done) return;
+          image = await createImageBitmap(new Blob([new Uint8Array(bytes)]));
+          if (done) return;
+          const sprite = readSprite(image, clip);
+          if (sprite) {
+            images.set(id, sprite);
+            image = undefined;
+          }
+        } catch {
+          // Keep loading the other drawings even when this asset is unavailable.
+        } finally {
+          image?.close();
+          bytes?.fill(0);
+        }
+      }
+    }
+    void load();
+    const unsubscribe = subscribe((event) => {
+      if (event.type === 'journal:typing') typing = event.payload.active;
+      if (event.type === 'app:view_changed') typing = false;
+      engine.handle(event);
+      layout = 0;
+    });
+    const track = (e: PointerEvent) => {
+      if (e.pointerType === 'mouse') engine.pointer(e.clientX, e.clientY);
+      else engine.activity();
+    };
+    window.addEventListener('pointermove', track);
+    const activity = () => engine.activity();
+    const refresh = () => {
+      layout = 0;
+    };
+    const resume = () => {
+      cancelAnimationFrame(raf);
+      if (done || document.hidden) return;
+      raf = requestAnimationFrame(step);
+      time = performance.now();
+      activity();
+      refresh();
+    };
+    window.addEventListener('focus', resume);
+    document.addEventListener('visibilitychange', resume);
+    window.addEventListener('wheel', activity, { passive: true });
+    window.addEventListener('pointerdown', activity);
+    window.addEventListener('keydown', activity);
+    window.addEventListener('resize', refresh);
+    const scroll = () => {
+      refresh();
+      activity();
+    };
+    window.addEventListener('scroll', scroll, true);
+    function step(now: number) {
+      if (done || document.hidden) return;
+      raf = requestAnimationFrame(step);
+      if (now >= layout) {
+        layout = now + 180;
+        b = bounds();
+        b.platforms = measureStage(b, size);
+        dialog = !!document.querySelector('[role=dialog],dialog[open],.pet-menu');
+      }
+      const pose = engine.tick(paused.current ? 0 : Math.min(50, now - time), b, reduced.matches);
+      time = now;
+      const sprite =
+        images.get(pose.clip.spriteBlobId) ?? images.get(idle.spriteBlobId) ?? images.values().next().value;
+      if (!sprite) {
+        button.hidden = true;
+        return;
+      }
+      const { image, clip, margin, frames } = sprite;
+      const left = pose.x,
+        y = pose.y;
+      const editing = document.activeElement?.matches('input,textarea,[contenteditable=true]');
+      world.update(
+        engine,
+        left,
+        y,
+        size,
+        paused.current,
+        now,
+        !dialog && !editing && document.hasFocus() && !document.hidden,
+        reduced.matches,
+        b.width,
+        b.height - b.dock,
+      );
+      const scene = world.sceneFor(engine);
+      if (button.dataset.scene !== scene) button.dataset.scene = scene;
+      if (button.dataset.supported !== String(pose.supported))
+        button.dataset.supported = String(pose.supported);
+      const poseName = pose.climbing ? 'climb' : pose.state;
+      if (button.dataset.pose !== poseName) button.dataset.pose = poseName;
+      if (button.hidden !== pose.hidden) button.hidden = pose.hidden;
+      button.style.pointerEvents = typing ? 'none' : 'auto';
+      button.style.transform = 'translate3d(' + left + 'px,' + y + 'px,0)';
+      canvas.style.transform = pose.transform;
+      hearts.style.opacity = pose.hearts < 0 ? '0' : String(1 - pose.hearts);
+      hearts.style.transform = 'translateY(' + -pose.hearts * 36 + 'px)';
+      if (last !== clip.state) {
+        start = now;
+        last = clip.state;
+        previous = -1;
+        canvas.width = clip.frameWidth;
+        canvas.height = clip.frameHeight;
+        button.dataset.state = last;
+      }
+      const elapsed = reduced.matches ? 0 : Math.floor(((now - start) * clip.fps) / 1000);
+      const frame = frames[clip.loop ? elapsed % clip.frameCount : Math.min(elapsed, clip.frameCount - 1)];
+      if (previous !== frame) {
+        const ctx = context(canvas),
+          w = canvas.width,
+          h = canvas.height;
+        ctx.clearRect(0, 0, w, h);
+        ctx.drawImage(image, frame * w, 0, w, h, 0, margin, w, h);
+        previous = frame;
+      }
+      const text = paused.current ? '' : pose.line;
+      if (line.textContent !== text) {
+        line.textContent = text;
+        bubbleHeight = text ? line.offsetHeight + 6 : 0;
+      }
+      if (!text) hearts.style.top = '-28%';
+      if (text) {
+        const offset = Math.max(5 - left, Math.min(size / 2 - 95, b.width - left - 195));
+        line.style.left = offset + 'px';
+        line.style.bottom = y - bubbleHeight < b.top ? 'auto' : 'calc(100% + 6px)';
+        line.style.top = y - bubbleHeight < b.top ? 'calc(100% + 6px)' : 'auto';
+        hearts.style.top = -(bubbleHeight + size * 0.28) + 'px';
+      }
+    }
+    if (!document.hidden) raf = requestAnimationFrame(step);
+    function stop() {
+      done = true;
+      world.remove(engine);
+      unsubscribe();
+      cancelAnimationFrame(raf);
+      images.forEach(({ image }) => image.close());
+      images.clear();
+      canvas.width = 0;
+      button.hidden = true;
+      line.textContent = '';
+      window.removeEventListener('pointermove', track);
+      window.removeEventListener('focus', resume);
+      document.removeEventListener('visibilitychange', resume);
+      window.removeEventListener('wheel', activity);
+      window.removeEventListener('pointerdown', activity);
+      window.removeEventListener('keydown', activity);
+      window.removeEventListener('resize', refresh);
+      window.removeEventListener('scroll', scroll, true);
+
+      repo.signal.removeEventListener('abort', stop);
+    }
+    repo.signal.addEventListener('abort', stop);
+    return stop;
+  }, [engine, repo, profile, ref, world]);
+}
+export function dragTo(engine: RuntimeEngine, size: number, x: number, y: number, vx: number, vy: number) {
+  const b = bounds();
+  engine.drag(x / Math.max(1, b.width - size), (y - b.top) / Math.max(1, b.height - b.top - b.dock - size), vx, vy);
+}

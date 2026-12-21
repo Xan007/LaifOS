@@ -1,0 +1,23 @@
+{
+  "name": "laifos",
+  "private": true,
+  "version": "0.0.1",
+  "workspaces": [
+    "apps/*",
+    "packages/*",
+    "workers/*"
+  ],
+  "scripts": {
+    "configure:releases": "node scripts/configure-releases.mjs",
+    "dev": "npm run dev --workspace=@laifos/web",
+    "dev:web": "npm run dev --workspace=@laifos/web",
+    "dev:desktop": "npm run dev --workspace=@laifos/desktop",
+    "build": "npm run build --workspace=@laifos/web",
+    "build:web": "npm run build --workspace=@laifos/web",
+    "build:desktop": "npm run build --workspace=@laifos/desktop",
+    "build:mobile": "npm run build --workspace=@laifos/web && npm run sync --workspace=@laifos/mobile",
+    "open:android": "npm run open:android --workspace=@laifos/mobile",
+    "typecheck": "npm run typecheck --workspace=@laifos/crypto && npm run typecheck --workspace=@laifos/core && npm run typecheck --workspace=@laifos/platform && npm run typecheck --workspace=@laifos/api && npm run typecheck --workspace=@laifos/web && npm run typecheck --workspace=@laifos/entities && npm run typecheck --workspace=@laifos/mobile",
+    "test": "npm run test --workspace=@laifos/crypto && npm run test --workspace=@laifos/core && npm run test --workspace=@laifos/platform && npm run test --workspace=@laifos/api && npm run test --workspace=@laifos/entities && npm run test --workspace=@laifos/web"
+  }
+}

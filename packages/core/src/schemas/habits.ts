@@ -1,0 +1,79 @@
+import { timingSchema } from "./schedule.ts";
+import { z } from "zod";
+import { civilDateSchema, idSchema, isoTimestampSchema, timeHmSchema } from "./common.ts";
+
+export const habitTypeSchema = z.enum(["positive", "negative", "dual"]);
+export const habitScheduleSchema = z.enum(["free", "weekly"]);
+
+export const habitRootSchema = z.object({
+  id: idSchema,
+  kind: z.enum(["friction", "experiment"]),
+  text: z.string().trim().min(1).max(1000),
+  status: z.enum(["active", "crossed", "working"]),
+  parentId: idSchema.optional(),
+  createdAt: isoTimestampSchema,
+});
+
+export type HabitRoot = z.infer<typeof habitRootSchema>;
+const hue = z.number().min(0).max(360);
+
+export const habitSchema = z.object({
+  id: idSchema,
+  name: z.string().min(1).max(160),
+  type: habitTypeSchema,
+  successDefinition: z.string().max(240).optional(),
+  minimalDefinition: z.string().max(240).optional(),
+  fullLeafHue: hue.optional(),
+  minimalLeafHue: hue.optional(),
+  roots: z.array(habitRootSchema).optional(),
+  positiveLabel: z.string().max(100).optional(),
+  negativeLabel: z.string().max(100).optional(),
+  schedule: habitScheduleSchema,
+  timing: timingSchema.optional(),
+  /** Weekday indices (0 = Monday .. 6 = Sunday) when schedule === "weekly". */
+  daysOfWeek: z.array(z.number().int().min(0).max(6)).max(7).optional(),
+  /** Optional gentle reminder time in HH:mm format. */
+  reminderTime: timeHmSchema.nullable().optional(),
+  pinnedToToday: z.boolean(),
+  paused: z.boolean(),
+  order: z.number().int().min(0),
+  createdAt: isoTimestampSchema,
+  updatedAt: isoTimestampSchema,
+  deletedAt: isoTimestampSchema.nullable().optional(),
+});
+
+export const habitLogSchema = z.object({
+  id: idSchema,
+  habitId: idSchema,
+  leafType: z.enum(["full", "minimal"]).optional(),
+  frictionNote: z.string().max(1000).optional(),
+  date: civilDateSchema,
+  positiveCount: z.number().int().min(0),
+  negativeCount: z.number().int().min(0),
+  updatedAt: isoTimestampSchema,
+});
+
+export type HabitType = z.infer<typeof habitTypeSchema>;
+export type HabitSchedule = z.infer<typeof habitScheduleSchema>;
+export type Habit = z.infer<typeof habitSchema>;
+export type HabitLog = z.infer<typeof habitLogSchema>;
+
+export function dailyLeaf(log: Pick<HabitLog, "positiveCount" | "leafType">) {
+  return log.positiveCount > 0 ? log.leafType ?? "full" : undefined;
+}
+
+export function countLeaves(logs: readonly HabitLog[]) {
+  const days = new Map<string, "full" | "minimal">();
+  for (const log of logs) {
+    const leaf = dailyLeaf(log);
+    const key = JSON.stringify([log.habitId, log.date]);
+    if (leaf && days.get(key) !== "full") days.set(key, leaf);
+  }
+  const counts = { full: 0, minimal: 0 };
+  for (const leaf of days.values()) counts[leaf]++;
+  return counts;
+}
+
+export function setRootStatus(roots: HabitRoot[], id: string, status: HabitRoot["status"]) {
+  return roots.map(root => root.id === id ? { ...root, status } : root);
+}
