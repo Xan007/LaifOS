@@ -1,5 +1,5 @@
-import { useEffect, useState, useSyncExternalStore } from 'react';
-import { usePlatform } from '@laifos/platform';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { usePlatform, type PetOptions, type PetAction, type DesktopPetPayload } from '@laifos/platform';
 import type { EntityProfile } from '@laifos/entities';
 import type { DrawingStore } from './project';
 import { subscribe } from '../../lib/events';
@@ -35,7 +35,7 @@ async function sprite(repo: DrawingStore, clip: NonNullable<EntityProfile['clips
   try {
     if (repo.signal.aborted || bytes.length > 8 * 1024 * 1024) throw Error();
     const bitmap = await createImageBitmap(new Blob([new Uint8Array(bytes)]));
-    const sheet = new OffscreenCanvas(128 * clip.frameCount, 128);
+    const sheet = new OffscreenCanvas(bitmap.width, bitmap.height);
     try {
       if (
         repo.signal.aborted ||
@@ -46,7 +46,7 @@ async function sprite(repo: DrawingStore, clip: NonNullable<EntityProfile['clips
       const context = sheet.getContext('2d');
       if (!context) throw Error();
       context.drawImage(bitmap, 0, 0, sheet.width, sheet.height);
-      const raster = await sheet.convertToBlob({ type: 'image/webp', quality: 0.9 });
+      const raster = await sheet.convertToBlob({ type: 'image/png' });
       repo.signal.throwIfAborted();
       return await new Promise<string>((resolve, reject) => {
         const reader = new FileReader();
@@ -63,69 +63,202 @@ async function sprite(repo: DrawingStore, clip: NonNullable<EntityProfile['clips
   }
 }
 
-export function useDesktopPet(repo: DrawingStore | null, profile?: EntityProfile) {
+const defaults = { autoPause: true, shelves: true, presence: false, reminder: false };
+function options() {
+  try {
+    return (Object.keys(defaults) as (keyof PetOptions)[])
+      .map((k) =>
+        Number(localStorage.getItem('pet-' + k) === null ? defaults[k] : localStorage.getItem('pet-' + k) === '1'),
+      )
+      .join('');
+  } catch {
+    return '1100';
+  }
+}
+export function usePetOptions() {
+  const bits = useSyncExternalStore(listen, options, () => '1100');
+  const value: PetOptions = {
+    autoPause: bits[0] === '1',
+    shelves: bits[1] === '1',
+    presence: bits[2] === '1',
+    reminder: bits[3] === '1',
+  };
+  return [
+    value,
+    (k: keyof PetOptions, next: boolean) => {
+      localStorage.setItem('pet-' + k, next ? '1' : '0');
+      window.dispatchEvent(new Event(changed));
+    },
+    bits,
+  ] as const;
+}
+export async function visual(
+  p: EntityProfile,
+  load: (c: NonNullable<EntityProfile['clips']['idle']>) => Promise<string>,
+): Promise<DesktopPetPayload> {
+  const { id, name, movementMode, autonomyLevel, respectDespejar, elasticity } = p;
+  const spritesheet: DesktopPetPayload['spritesheet'] = [];
+  for (const c of Object.values(p.clips)) {
+    const { state, frameWidth, frameHeight, frameCount, fps, loop } = c;
+    spritesheet.push({ state, frameWidth, frameHeight, frameCount, fps, loop, data: await load(c) });
+  }
+  return {
+    id,
+    name,
+    movementMode,
+    autonomyLevel,
+    respectDespejar,
+    elasticity,
+    size: p.scale,
+    sleeping: !!p.sleeping,
+    phrases: p.dialogues,
+    spritesheet,
+  };
+}
+function theme() {
+  const root = document.documentElement;
+  const css = getComputedStyle(root);
+  return {
+    dark: root.classList.contains('dark'),
+    hue: Number(css.getPropertyValue('--hue-a')),
+    aura: Number(css.getPropertyValue('--hue-b')),
+    intensity: Number(css.getPropertyValue('--grad-intensity')),
+  };
+}
+export function desktopOwnsStage(runtime: string, visible: boolean, unlocked: boolean) {
+  return runtime === 'desktop' && visible && unlocked;
+}
+export function onPetLock(signal: AbortSignal, cache: Map<string, Promise<string>>, close: () => void) {
+  const reset = () => {
+    cache.clear();
+    close();
+  };
+  signal.addEventListener('abort', reset, { once: true });
+  return () => signal.removeEventListener('abort', reset);
+}
+export function useDesktopPet(
+  repo: DrawingStore | null,
+  profiles: EntityProfile[],
+  clear: boolean,
+  typing: boolean,
+  action: (id: string, a: PetAction) => void,
+) {
   const { runtime, windowControl: control } = usePlatform();
   const [visible] = usePetPreference();
-  const [ready, setReady] = useState(false);
-  const show = runtime === 'desktop' && visible && !!profile?.clips.idle && !!repo;
+  const [opts, , bits] = usePetOptions();
+  const [ready, setReady] = useState(0);
+  const [palette, setPalette] = useState('');
+  const desktop = desktopOwnsStage(runtime, visible, !!repo);
+  const show = desktop && profiles.length > 0;
+  const latest = useRef({ action, typing });
+  latest.current = { action, typing };
+  const cache = useRef(new Map<string, Promise<string>>());
   useEffect(() => control.onPetRequest?.(() => setEnabled(!enabled())), [control]);
   useEffect(() => {
     if (!show || !repo) return;
     let live = true;
-    const clear = () => {
+    const reset = () => {
+      if (!live) return;
       live = false;
-      setReady(false);
+      cache.current.clear();
+      setReady(0);
       void control.clearDesktopPetSession().catch(() => undefined);
     };
     const stop = control.onPetReady?.(() => {
-      if (live) setReady(true);
+      if (live) setReady((n) => n + 1);
     });
-    repo.signal.addEventListener('abort', clear, { once: true });
-    window.addEventListener('pagehide', clear);
+    const off = control.petSignal?.('action', ([id, a]) => {
+      if (live) latest.current.action(id, a);
+    });
+    let paletteTimer = 0;
+    const observer = new MutationObserver(() => {
+      clearTimeout(paletteTimer);
+      paletteTimer = window.setTimeout(() => setPalette(JSON.stringify(theme())), 100);
+    });
+    observer.observe(document.documentElement, { attributes: true, attributeFilter: ['class', 'style'] });
+    const unbind = onPetLock(repo.signal, cache.current, reset);
+    window.addEventListener('pagehide', reset);
     void control.toggleDesktopPetOverlay(true).catch(() => {
       if (live) setEnabled(false);
     });
     return () => {
       stop?.();
-      repo.signal.removeEventListener('abort', clear);
-      window.removeEventListener('pagehide', clear);
-      if (live) clear();
+      off?.();
+      observer.disconnect();
+      clearTimeout(paletteTimer);
+      unbind();
+      window.removeEventListener('pagehide', reset);
+      reset();
     };
-  }, [control, show, repo]);
+  }, [show, repo, control]);
   useEffect(() => {
-    const clip = profile?.clips.idle;
-    if (!ready || !show || !repo || !profile || !clip) return;
+    if (!show || !ready || !repo) return;
     let live = true;
-    void sprite(repo, clip)
-      .then((spriteDataUrl) => {
-        if (live && !repo.signal.aborted)
-          return control.syncDesktopPetVisual({
-            name: profile.name,
-            movementMode: profile.movementMode,
-            spriteDataUrl,
-            frames: clip.frameCount,
-            fps: clip.fps,
-          });
-      })
-      .catch(() => {
-        if (live) setEnabled(false);
-      });
-    const stop = subscribe(({ type }) => {
-      if (repo.signal.aborted) return;
-      const kind = type === 'plan:step_done' || type === 'plan:completed' ? 'plan:step' : type;
-      if (
-        kind === 'habit:positive' ||
-        kind === 'habit:negative' ||
-        kind === 'emotion:checkin' ||
-        kind === 'plan:step' ||
-        kind === 'journal:saved'
-      ) {
-        void control.sendDesktopPetReaction({ kind }).catch(() => undefined);
+    const used = new Set<string>();
+    const send = async () => {
+      const entities = [];
+      for (const p of profiles) {
+        if (!live || repo.signal.aborted) return;
+        entities.push(
+          await visual(p, (c) => {
+            if(!live)throw Error();
+            repo.signal.throwIfAborted();
+            const key = c.spriteBlobId;
+            used.add(key);
+            let data = cache.current.get(key);
+            if (!data) {
+              data = sprite(repo, c);
+              cache.current.set(key, data);
+            }
+            return data;
+          }),
+        );
       }
+      if (!live || repo.signal.aborted) return;
+      for (const key of cache.current.keys()) if (!used.has(key)) cache.current.delete(key);
+      await control.syncDesktopPetVisual({
+        entities,
+        clear,
+        typing: latest.current.typing,
+        options: opts,
+        theme: theme(),
+      });
+    };
+    void send().catch(() => {
+      if (live && !repo.signal.aborted) setEnabled(false);
     });
     return () => {
       live = false;
-      stop();
     };
-  }, [ready, show, control, profile, repo]);
+  }, [show, ready, repo, control, profiles, bits, palette, clear]);
+  useEffect(() => {
+    if (!show || !repo) return;
+    return subscribe((event) => {
+      if (repo.signal.aborted) return;
+      const { type } = event;
+      if (type === 'entity:command') {
+        const { id, action } = event.payload;
+        for (const kind of ['celebrate', 'jump', 'left', 'right', 'sleep', 'wake'] as const)
+          if (action === kind) void control.sendDesktopPetReaction({ kind, id });
+        return;
+      }
+      if (type === 'ui:despejar' || type === 'app:view_changed') return;
+      const kind =
+        type === 'emotion:checkin'
+          ? event.payload.valence === 'draining'
+            ? 'comfort'
+            : event.payload.valence === 'grounding'
+              ? 'happy'
+              : 'emotion:checkin'
+          : type === 'journal:typing'
+            ? event.payload.active
+              ? 'journal:typing'
+              : 'journal:idle'
+            : type === 'plan:step_done'
+              ? 'plan:step'
+              : type;
+      void control.sendDesktopPetReaction({ kind }).catch(() => undefined);
+    });
+  }, [show, repo, control]);
+  return desktop;
 }

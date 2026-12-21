@@ -15,19 +15,23 @@ export function EntityStage({
   start,
   hide,
   changeMode,
+  resize,
+  sleep,
+  desktopAction,
 }: {
-  repo: DrawingStore;
+  repo: Pick<DrawingStore, 'getBlob' | 'signal' | 'put'>;
+  resize?: (size: EntityProfile['scale']) => void;
+  sleep?: (value: boolean) => void;
+  desktopAction?: (action: 'talk' | 'quick' | 'open') => void;
   profile: EntityProfile;
   world: PetWorld;
-  saveLines: (lines: string[]) => Promise<boolean>;
+  saveLines?: (lines: string[]) => Promise<boolean>;
   open: () => void;
   start: number;
   hide: () => void;
   changeMode: (mode: EntityProfile['movementMode']) => void;
 }) {
-  const [engine] = useState(
-    () => new RuntimeEngine(profile, start, () => world.allowEvent(performance.now())),
-  );
+  const [engine] = useState(() => new RuntimeEngine(profile, start, () => world.allowEvent(performance.now())));
   const [talk, chat] = useState(false);
   const [menu, show] = useState<{ left: number; top: number }>();
   const ref = useRef<HTMLButtonElement>(null),
@@ -53,7 +57,7 @@ export function EntityStage({
     const r = ref.current!.getBoundingClientRect();
     show({
       left: Math.max(8, Math.min(innerWidth - 212, r.left)),
-      top: Math.max(8, Math.min(innerHeight - 402, r.top - 402)),
+      top: Math.max(8, Math.min(innerHeight - (desktopAction ? 510 : 430), r.top - (desktopAction ? 510 : 430))),
     });
   }
   useEffect(() => {
@@ -63,16 +67,25 @@ export function EntityStage({
     function escape(e: KeyboardEvent) {
       if (e.key === 'Escape') show(undefined);
     }
+    function cancel() {
+      finish();
+      show(undefined);
+    }
+    window.addEventListener('blur', cancel);
+    window.addEventListener('pet-resume', cancel);
     window.addEventListener('pointerdown', outside);
     window.addEventListener('keydown', escape);
     return () => {
       clearTimeout(press.current?.timer);
+      window.removeEventListener('blur', cancel);
+      window.removeEventListener('pet-resume', cancel);
       window.removeEventListener('pointerdown', outside);
       window.removeEventListener('keydown', escape);
     };
   }, []);
   function finish(toss = false) {
     const p = press.current;
+    ref.current?.removeAttribute('data-captured');
     clearTimeout(p?.timer);
     if (toss && p && !p.pet && performance.now() - p.at < 90) engine.release(p.vx, p.vy);
     else engine.release();
@@ -81,6 +94,7 @@ export function EntityStage({
   return (
     <>
       <button
+        data-id={profile.id}
         className="pet"
         aria-label={profile.name}
         ref={ref}
@@ -94,6 +108,7 @@ export function EntityStage({
           if (e.button !== 0 || !e.isPrimary) return;
           rub.current.at = 0;
           const r = e.currentTarget.getBoundingClientRect();
+          e.currentTarget.dataset.captured = 'true';
           e.currentTarget.setPointerCapture(e.pointerId);
           press.current = {
             x: e.clientX,
@@ -177,22 +192,17 @@ export function EntityStage({
         </svg>
         <span className="pet-line" />
       </button>
-      {talk && (
-        <PetTalk
-          profile={profile}
-          world={world}
-          engine={engine}
-          close={() => chat(false)}
-          saveLines={saveLines}
-        />
+      {talk && saveLines && (
+        <PetTalk profile={profile} world={world} engine={engine} close={() => chat(false)} saveLines={saveLines} />
       )}
       {menu && (
         <div ref={popup} className="pet-menu" style={menu}>
-          {repo.put && (
+          {(repo.put || desktopAction) && (
             <Button
               onClick={() => {
                 show(undefined);
-                chat(true);
+                if (desktopAction) desktopAction('talk');
+                else chat(true);
               }}
             >
               Hablar y jugar
@@ -209,6 +219,7 @@ export function EntityStage({
           <Button
             onClick={() => {
               engine.sleeping = !engine.sleeping;
+              sleep?.(engine.sleeping);
               show(undefined);
             }}
           >
@@ -234,7 +245,50 @@ export function EntityStage({
               {['Caminar libre', 'Posarse', 'Quieto'][i]}
             </Button>
           ))}
-          <Button onClick={open}>Editar en Estudio</Button>
+          {resize && (
+            <div className="flex justify-around">
+              {(['sm', 'md', 'lg'] as const).map((size, i) => (
+                <Button
+                  key={size}
+                  aria-pressed={size === profile.scale}
+                  onClick={() => {
+                    resize(size);
+                    show(undefined);
+                  }}
+                >
+                  {['Chico', 'Medio', 'Grande'][i]}
+                </Button>
+              ))}
+            </div>
+          )}
+          {desktopAction && (
+            <>
+              <Button
+                onClick={() => {
+                  show(undefined);
+                  desktopAction('quick');
+                }}
+              >
+                Entrada rápida
+              </Button>
+              <Button
+                onClick={() => {
+                  show(undefined);
+                  desktopAction('open');
+                }}
+              >
+                Abrir LaifOS
+              </Button>
+            </>
+          )}
+          <Button
+            onClick={() => {
+              show(undefined);
+              open();
+            }}
+          >
+            Editar en Estudio
+          </Button>
           <Button onClick={hide}>Ocultar hoy</Button>
         </div>
       )}

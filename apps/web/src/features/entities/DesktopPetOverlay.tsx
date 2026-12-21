@@ -1,35 +1,137 @@
-import {useState,useEffect,useRef} from 'react';
-import {motion,useReducedMotion} from 'motion/react';
-import {usePlatform,type DesktopPetVisualPayload} from '@laifos/platform';
+import { memo, useState, useEffect, useLayoutEffect, useMemo } from 'react';
+import { EntityProfile } from '@laifos/entities';
+import {
+  usePlatform,
+  type DesktopPetPayload,
+  type DesktopPetVisualPayload,
+  type PetAction,
+} from '@laifos/platform';
+import { EntityStage } from './EntityStage';
+import { DesktopWorld } from './desktopWorld';
+import { useDesktopHits } from './hooks/useDesktopHits';
+import { emit } from '../../lib/events';
 
-export function DesktopPetOverlay(){
- const {windowControl:control}=usePlatform();
- const [visual,setVisual]=useState<DesktopPetVisualPayload|null>(null);
- const [pulse,setPulse]=useState(0);
- const image=useRef<HTMLImageElement>(null);
- const reduce=useReducedMotion();
- useEffect(()=>{
-   const nodes=[document.documentElement,document.body,document.getElementById('root')!];
-   const previous=nodes.map(node=>node.style.background);
-   nodes.forEach(node=>{node.style.background='transparent'});
-   void control.setIgnoreCursorEvents(true).catch(()=>undefined);
-   const stop=control.onDesktopPetVisual(setVisual);
-   const reactions=control.onDesktopPetReaction(()=>setPulse(n=>n+1));
-   return ()=>{stop();reactions();nodes.forEach((node,i)=>{node.style.background=previous[i]})};
- },[control]);
- useEffect(()=>{
-   if(!visual||!image.current||reduce||visual.frames<2)return;
-   const animation=image.current.animate([{transform:'translateX(0)'},{transform:'translateX(-100%)'}],{
-     duration:1000*visual.frames/visual.fps,easing:'steps('+visual.frames+')',iterations:Infinity
-   });
-   return ()=>animation.cancel();
- },[visual,reduce,pulse]);
- if(!visual)return null;
- const wander=!reduce && visual.movementMode==='wander';
- return <motion.main className="absolute bottom-4 left-1/2 -ml-16 size-32"
-   animate={{x:wander?[-120,120,-120]:0}} transition={{duration:wander?18:0,repeat:wander?Infinity:0}}>
-   <motion.div key={pulse} className="size-full overflow-hidden" animate={{y:!reduce&&pulse?[0,-16,0]:0}} transition={{duration:.48}}>
-     <img ref={image} src={visual.spriteDataUrl} alt={visual.name} className="h-full max-w-none" style={{width:visual.frames*128}}/>
-   </motion.div>
- </motion.main>;
+const DesktopActor = memo(
+  function DesktopActor({ pet, world, start }: { pet: DesktopPetPayload; world: DesktopWorld; start: number }) {
+    const { windowControl: control } = usePlatform();
+    const { repo, profile } = useMemo(() => {
+      const controller = new AbortController();
+      const sheets = new Map(pet.spritesheet.map(({ state, data }) => [state, data]));
+      const repo = {
+        signal: controller.signal,
+        async getBlob(id: string) {
+          const data = sheets.get(id);
+          if (!data) throw Error();
+          const bytes = atob(data.slice(data.indexOf(',') + 1));
+          return Uint8Array.from(bytes, (c) => c.charCodeAt(0));
+        },
+      };
+      const date = new Date(0).toISOString();
+      const profile = EntityProfile.parse({
+        ...pet,
+        active: true,
+        createdAt: date,
+        updatedAt: date,
+        elasticity: pet.elasticity ?? undefined,
+        scale: pet.size,
+        dialogues: pet.phrases,
+        clips: Object.fromEntries(pet.spritesheet.map((c) => [c.state, { ...c, spriteBlobId: c.state }])),
+      });
+      return { repo, profile };
+    }, [pet]);
+    function act(action: PetAction) {
+      void control.petAction?.(pet.id, action);
+    }
+    return (
+      <EntityStage
+        repo={repo}
+        world={world}
+        profile={profile}
+        start={start}
+        open={() => act('studio')}
+        changeMode={act}
+        hide={() => act('hide')}
+        desktopAction={act}
+        resize={act}
+        sleep={(sleeping) => act(sleeping ? 'sleep' : 'wake')}
+      />
+    );
+  },
+  (a, b) =>
+    a.world === b.world &&
+    a.pet.id === b.pet.id &&
+    a.pet.size === b.pet.size &&
+    a.pet.sleeping === b.pet.sleeping &&
+    a.pet.movementMode === b.pet.movementMode &&
+    a.pet.autonomyLevel === b.pet.autonomyLevel &&
+    a.pet.name === b.pet.name &&
+    a.pet.respectDespejar === b.pet.respectDespejar &&
+    a.pet.elasticity === b.pet.elasticity &&
+    JSON.stringify(a.pet.phrases) === JSON.stringify(b.pet.phrases) &&
+    a.pet.spritesheet.length === b.pet.spritesheet.length &&
+    a.pet.spritesheet.every((clip, i) => {
+      const next = b.pet.spritesheet[i];
+      return (
+        clip.state === next.state &&
+        clip.data === next.data &&
+        clip.loop === next.loop &&
+        clip.frameCount === next.frameCount &&
+        clip.fps === next.fps &&
+        clip.frameWidth === next.frameWidth &&
+        clip.frameHeight === next.frameHeight
+      );
+    }),
+);
+export function DesktopPetOverlay() {
+  const { windowControl: control } = usePlatform();
+  const [world] = useState(() => new DesktopWorld());
+  const [paused, pause] = useState(false);
+  const [visual, setVisual] = useState<DesktopPetVisualPayload | null>(null);
+  useDesktopHits(control, !!visual && !paused);
+  useLayoutEffect(() => {
+    const root = document.documentElement;
+    for (const node of [root, document.body, document.getElementById('root')!])
+      node.style.background = 'transparent';
+    root.classList.add('desktop-stage');
+    if (!visual) return;
+    const t = visual.theme;
+    root.classList.toggle('dark', t.dark);
+    root.style.setProperty('--hue-a', String(t.hue));
+    root.style.setProperty('--hue-b', String(t.aura));
+    root.style.setProperty('--grad-intensity', String(t.intensity));
+    emit('ui:despejar', { active: visual.clear });
+    emit('journal:typing', { active: visual.typing });
+  }, [visual]);
+  useEffect(() => {
+    const stops = [
+      control.petSignal?.('paused', (value) => {
+        world.paused = value;
+        pause(value);
+        window.dispatchEvent(new Event('pet-resume'));
+      }),
+      control.petSignal?.('away', (value) => world.presence(value)),
+      control.petSignal?.('shelf', (shelf) => {
+        world.shelf = shelf;
+      }),
+      control.petSignal?.('bring', (point) => world.bring(point)),
+      control.petSignal?.('break', () =>
+        [...world.pets.values()]
+          .find((p) => p.engine.available)
+          ?.engine.speak('Llevas rato seguido, estira tantito.'),
+      ),
+      control.onDesktopPetReaction((event) => world.react(event)),
+      control.onDesktopPetVisual(setVisual),
+    ];
+    return () => stops.forEach((stop) => stop?.());
+  }, [control, world]);
+  return (
+    visual?.entities.map((pet, i, all) => (
+      <DesktopActor
+        key={pet.id}
+        pet={pet}
+        world={world}
+        start={all.length === 1 ? 0.18 : 0.06 + (0.88 * i) / (all.length - 1)}
+      />
+    )) ?? null
+  );
 }

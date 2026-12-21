@@ -1,3 +1,5 @@
+import {DesktopWorld} from '../desktopWorld'
+import {shelfPlatforms} from '@laifos/entities'
 import { measureStage } from '../placement';
 import { useRef, useLayoutEffect, type RefObject } from 'react';
 import { type PetWorld, type Bounds, RuntimeEngine, sizes, type EntityProfile } from '@laifos/entities';
@@ -29,6 +31,12 @@ export function useStage(
   }, [menu]);
   useLayoutEffect(() => {
     engine.configure(profile);
+    const desktop=world instanceof DesktopWorld?world:null;
+    if(desktop){
+      engine.desktop=true
+      engine.away=desktop.away
+      desktop.pets.set(profile.id,{engine,size:sizes[profile.scale]})
+    }
     const button = ref.current!,
       canvas = button.querySelector('canvas')!,
       line = button.querySelector('span')!;
@@ -89,14 +97,18 @@ export function useStage(
     const refresh = () => {
       layout = 0;
     };
+    let suspendedAt=0
     const resume = () => {
+      if(desktop?.paused&&!suspendedAt)suspendedAt=performance.now()
+      if(!desktop?.paused&&suspendedAt){start+=performance.now()-suspendedAt;suspendedAt=0}
       cancelAnimationFrame(raf);
-      if (done || document.hidden) return;
+      if (done || document.hidden || desktop?.paused) return;
       raf = requestAnimationFrame(step);
       time = performance.now();
       activity();
       refresh();
     };
+    window.addEventListener('pet-resume',resume);
     window.addEventListener('focus', resume);
     document.addEventListener('visibilitychange', resume);
     window.addEventListener('wheel', activity, { passive: true });
@@ -109,12 +121,12 @@ export function useStage(
     };
     window.addEventListener('scroll', scroll, true);
     function step(now: number) {
-      if (done || document.hidden) return;
+      if (done || document.hidden || desktop?.paused) return;
       raf = requestAnimationFrame(step);
       if (now >= layout) {
         layout = now + 180;
         b = bounds();
-        b.platforms = measureStage(b, size);
+        b.platforms = desktop?shelfPlatforms(desktop.shelf,size):measureStage(b, size);
         dialog = !!document.querySelector('[role=dialog],dialog[open],.pet-menu');
       }
       const pose = engine.tick(paused.current ? 0 : Math.min(50, now - time), b, reduced.matches);
@@ -136,7 +148,7 @@ export function useStage(
         size,
         paused.current,
         now,
-        !dialog && !editing && document.hasFocus() && !document.hidden,
+        !dialog && !editing && (!!desktop||document.hasFocus()) && !document.hidden,
         reduced.matches,
         b.width,
         b.height - b.dock,
@@ -185,7 +197,7 @@ export function useStage(
         hearts.style.top = -(bubbleHeight + size * 0.28) + 'px';
       }
     }
-    if (!document.hidden) raf = requestAnimationFrame(step);
+    if (!desktop?.paused&&!document.hidden) raf = requestAnimationFrame(step);
     function stop() {
       done = true;
       world.remove(engine);
@@ -197,6 +209,8 @@ export function useStage(
       button.hidden = true;
       line.textContent = '';
       window.removeEventListener('pointermove', track);
+      desktop?.pets.delete(profile.id);
+      window.removeEventListener('pet-resume',resume);
       window.removeEventListener('focus', resume);
       document.removeEventListener('visibilitychange', resume);
       window.removeEventListener('wheel', activity);

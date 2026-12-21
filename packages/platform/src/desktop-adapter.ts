@@ -91,9 +91,9 @@ export function createDesktopAdapter(): PlatformAdapter {
       async toggleDesktopPetOverlay(visible: boolean) {
         await queue('toggle_desktop_pet', { visible });
       },
-      async setIgnoreCursorEvents(ignore: boolean) {
-        await invokeTauri('set_pet_ignore_cursor', { ignore });
-      },
+      petAction:(id,action)=>invokeTauri<void>('pet_action',{id,action}),
+      petHits:(rects,pointerCaptureLock)=>invokeTauri<void>('pet_hitboxes',{hits:{rects,pointerCaptureLock}}),
+      petSignal:(name,listener)=>listenTauri('pet:'+name,listener),
       onPetRequest: (listener) => listenTauri('laifos://pet-request', listener),
       onPetReady: (listener) => listenTauri('laifos://pet-ready', listener),
       onQuickEntryShortcut(listener: () => void) {
@@ -103,7 +103,7 @@ export function createDesktopAdapter(): PlatformAdapter {
         await invokeTauri('sync_desktop_pet_visual', { payload });
       },
       async sendDesktopPetReaction(event: DesktopPetReactionEvent) {
-        await invokeTauri('send_desktop_pet_reaction', { event: event.kind });
+        await invokeTauri('send_desktop_pet_reaction', { event: event.kind, id:event.id??null });
       },
       async clearDesktopPetSession() {
         await queue('clear_desktop_pet_session');
@@ -125,8 +125,8 @@ export function createDesktopAdapter(): PlatformAdapter {
         };
       },
       onDesktopPetReaction(listener: (event: DesktopPetReactionEvent) => void) {
-        return listenTauri<DesktopPetReactionEvent['kind']>('laifos://pet-reaction', (event) => {
-          listener({ kind: event });
+        return listenTauri<[DesktopPetReactionEvent['kind'],string]>('laifos://pet-reaction', ([kind,id]) => {
+          listener({kind,id});
         });
       },
       onNativeBack() {

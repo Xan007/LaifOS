@@ -63,12 +63,17 @@ export class RuntimeEngine {
     private allowEvent = () => true,
   ) {
     this.mode = profile.movementMode;
+    this.sleeping=!!profile.sleeping;
     this.body.x = clamp(start);
   }
   configure(profile: EntityProfile) {
     this.profile = profile;
     this.mode = profile.movementMode;
+    this.sleeping=!!profile.sleeping;
   }
+  desktop=false;
+  away=false;
+  private get inactive(){return this.desktop?this.away:this.idleFor>=180000}
   private get quiet() {
     return this.typing || this.focus || this.clear || this.sleeping;
   }
@@ -196,7 +201,7 @@ export class RuntimeEngine {
     if (!this.held && !this.wander.climbing) this.body.makeRoom(dx, width - sizes[this.profile.scale]);
   }
   get available() {
-    return !this.quiet && !this.held && this.time - this.lastAction < 180000;
+    return !this.quiet && !this.held && !this.inactive;
   }
   get resting() {
     return this.available && !this.wander.climbing && this.body.grounded && this.until <= this.time;
@@ -223,6 +228,10 @@ export class RuntimeEngine {
     }
     this.react(state);
   }
+  greet(state:'wave'|'happy',direction:number){
+    this.play(state,direction);
+    this.until=this.time+1100;
+  }
   tick(ms: number, b: Bounds, reduced = false) {
     this.time += Math.max(0, ms);
     const dt = Math.min(64, Math.max(0, ms)) / 1000;
@@ -239,7 +248,7 @@ export class RuntimeEngine {
       this.body.x += ((this.body.x < 0.5 ? 0 : 1) - this.body.x) * factor;
       state = this.focus ? 'focus' : 'idle';
     } else if (this.held) state = 'dragged';
-    else if (this.time - this.lastAction >= 180000) state = 'sleep';
+    else if (this.inactive) state = 'sleep';
     else if (this.until > this.time) state = this.reaction;
     else if (!reduced && this.mode === 'wander')
       state = this.wander.step(this.time, dt, b, size, this.profile.autonomyLevel, this.idleFor);

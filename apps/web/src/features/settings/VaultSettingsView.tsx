@@ -1,5 +1,5 @@
 import { UpdateNotice } from '../updates/UpdateNotice';
-import { usePetPreference } from '../entities/useDesktopPet';
+import { usePetOptions, usePetPreference } from '../entities/useDesktopPet';
 import { NativeAccess } from '../vault/screens/NativeDownloadModal';
 import { useContext, useEffect, useState } from 'react';
 import { usePlatform } from '@laifos/platform';
@@ -29,6 +29,7 @@ export function VaultSettingsView({ studioLink }: { studioLink?: React.ReactNode
   const platform = usePlatform();
   const [tab, setTab] = useState<SettingsTab>('base');
   const [integrationsDirty, setIntegrationsDirty] = useState(false);
+  const [options, change] = usePetOptions();
   const [desktopPetVisible, setDesktopPetVisible] = usePetPreference();
 
   const { route, current } = useContext(AgentRoute);
@@ -62,9 +63,7 @@ export function VaultSettingsView({ studioLink }: { studioLink?: React.ReactNode
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="space-y-1">
             <h1 className="workspace-title flex min-h-11 items-center text-[var(--ink)]">Ajustes</h1>
-            <p className="text-xs text-[var(--ink-soft)]">
-              Todo se guarda cifrado en tu bóveda local.
-            </p>
+            <p className="text-xs text-[var(--ink-soft)]">Todo se guarda cifrado en tu bóveda local.</p>
           </div>
           {platform.runtime === 'web' && <InstallAppButton />}
         </div>
@@ -91,35 +90,46 @@ export function VaultSettingsView({ studioLink }: { studioLink?: React.ReactNode
       {tab === 'base' && <UpdateNotice settings />}
       {tab === 'base' && studioLink}
       {tab === 'base' && platform.capabilities.homeWidget && <HomeWidgetSection />}
-      {tab === 'base' && <NativeAccess/>}
+      {tab === 'base' && <NativeAccess />}
       {tab === 'base' && platform.capabilities.desktopPetOverlay && (
-        <div className="flex flex-wrap items-center justify-between gap-4 border-t border-[var(--line)] pt-5">
-          <div className="space-y-1">
-            <span className="block text-sm font-medium text-[var(--ink)]">
-              Mostrar entidad sobre el escritorio
-            </span>
-            <span className="block text-xs text-[var(--ink-soft)]">
-              Se muestra al activar una entidad y se cierra al bloquear la bóveda.
-            </span>
-          </div>
-          <button
-            type="button"
-            role="switch"
-            aria-checked={desktopPetVisible}
-            aria-label="Mostrar entidad sobre el escritorio"
-            onClick={() => {
-              const next = !desktopPetVisible;
-              setDesktopPetVisible(next);
-            }}
-            className="relative inline-flex h-8 w-14 shrink-0 cursor-pointer items-center rounded-full border border-[var(--line)] bg-[var(--bg-inset)] p-1 transition-colors aria-checked:bg-[var(--accent)]"
-          >
-            <span
-              className={`size-6 rounded-full bg-[var(--bg-elevated)] transition-transform ${
-                desktopPetVisible ? 'translate-x-6' : 'translate-x-0'
-              }`}
-            />
-          </button>
-        </div>
+        <section aria-label="Entidades en el escritorio" className="grid gap-3 border-t border-[var(--line)] pt-5">
+          <h3>Entidades en el escritorio</h3>
+          <p className="text-xs text-[var(--ink-soft)]">Al bloquear la bóveda se cierran todas.</p>
+          {(
+            [
+              ['visible', 'Mostrar entidad sobre el escritorio'],
+              ['autoPause', 'Pausar en pantalla completa'],
+              ['shelves', 'Repisas de ventanas'],
+              ['presence', 'Dormir tras cinco minutos de inactividad'],
+              ['reminder', 'Recordarme una pausa después de una hora'],
+            ] as const
+          ).map(([key, label]) => {
+            const checked = key === 'visible' ? desktopPetVisible : options[key];
+            return (
+              <div key={key} className="flex items-center justify-between gap-4 text-sm">
+                {label}
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={checked}
+                  aria-label={label}
+                  onClick={() => {
+                    const next = !checked;
+                    if (key === 'visible') setDesktopPetVisible(next);
+                    else change(key, next);
+                  }}
+                  className="relative inline-flex h-8 w-14 shrink-0 cursor-pointer items-center rounded-full border border-[var(--line)] bg-[var(--bg-inset)] p-1 transition-colors aria-checked:bg-[var(--accent)]"
+                >
+                  <span
+                    className={`size-6 rounded-full bg-[var(--bg-elevated)] transition-transform ${
+                      checked ? 'translate-x-6' : 'translate-x-0'
+                    }`}
+                  />
+                </button>
+              </div>
+            );
+          })}
+        </section>
       )}
       {tab === 'base' ? (
         <MyBaseSection

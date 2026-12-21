@@ -178,7 +178,12 @@ export class PetWorld {
           Math.abs(a.center - p.center) < (a.size + p.size) * 0.68,
       );
       if (b) {
-        this.meet(a, b, this.random() < 0.32);
+        this.nextMeeting=now+12000;
+        if(this.random()<0.4){
+          a.engine.greet('wave',a.center<b.center?1:-1);
+          b.engine.greet('happy',a.center<b.center?-1:1);
+          this.nextMeeting=now+45000+this.random()*45000;
+        }
         break;
       }
     }

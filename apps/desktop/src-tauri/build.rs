@@ -19,7 +19,8 @@ fn main() {
             "cancel_local_reminder",
             "send_local_test_notification",
             "pet_ready",
-            "set_pet_ignore_cursor",
+            "pet_hitboxes",
+            "pet_action",
         ]),
     ))
     .expect("Tauri build failed");

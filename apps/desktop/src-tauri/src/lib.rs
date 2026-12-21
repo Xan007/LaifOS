@@ -1,4 +1,7 @@
 mod pet;
+mod pet_overlay;
+#[cfg(windows)]
+mod pet_windows;
 use pet::*;
 mod commands;
 mod updates;
@@ -38,6 +41,7 @@ pub fn run() {
     let result = tauri::Builder::default()
         .manage(commands::oauth::Pending::default())
         .manage(commands::reminders::Scheduler::default())
+        .manage(pet_overlay::Session::default())
         .manage(TrayState {
             minimize_on_close: AtomicBool::new(true),
         })
@@ -68,7 +72,19 @@ pub fn run() {
                 None::<&str>,
             )?;
             let quit_item = MenuItem::with_id(app, "quit", "Salir", true, None::<&str>)?;
-            let menu = Menu::with_items(app, &[&open_item, &quick_item, &pet_item, &quit_item])?;
+            let bring = MenuItem::with_id(app, "bring", "Traer todas aquí", true, None::<&str>)?;
+            let calm = MenuItem::with_id(app, "calm", "Modo calma (dormir)", true, None::<&str>)?;
+            let menu = Menu::with_items(
+                app,
+                &[
+                    &open_item,
+                    &quick_item,
+                    &pet_item,
+                    &bring,
+                    &calm,
+                    &quit_item,
+                ],
+            )?;
 
             TrayIconBuilder::new()
                 .icon(
@@ -85,6 +101,10 @@ pub fn run() {
                     }
                     "toggle-pet" => {
                         let _ = app.emit_to("main", "laifos://pet-request", ());
+                    }
+                    "bring" => pet_overlay::bring(app),
+                    "calm" => {
+                        let _ = app.emit_to("main", "pet:action", ("", "calm"));
                     }
                     "quit" => app.exit(0),
                     _ => {}
@@ -126,7 +146,8 @@ pub fn run() {
             toggle_desktop_pet,
             pet_ready,
             commands::oauth::cancel_oauth_loopback,
-            set_pet_ignore_cursor,
+            pet_hitboxes,
+            pet_action,
             sync_desktop_pet_visual,
             send_desktop_pet_reaction,
             clear_desktop_pet_session,

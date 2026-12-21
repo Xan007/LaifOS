@@ -8,13 +8,14 @@ import { X } from 'lucide-react';
 import { commands, parseCommand, suggestions } from './talk';
 type Props = {
   profile: EntityProfile;
-  engine: RuntimeEngine;
-  world: PetWorld;
+  engine?: RuntimeEngine;
+  world?: PetWorld;
+  remote?:(command:(typeof commands)[number])=>void;
   close: () => void;
   saveLines: (lines: string[]) => Promise<boolean>;
 };
 type Turn = { role: 'user' | 'assistant'; content: string };
-export function PetTalk({ profile, engine, world, close, saveLines }: Props) {
+export function PetTalk({ profile, engine, world, remote, close, saveLines }: Props) {
   const { hasConfiguredModel, runChat } = useVaultAi();
   const { settings } = useVault();
   const [message, write] = useState(''),
@@ -25,7 +26,7 @@ export function PetTalk({ profile, engine, world, close, saveLines }: Props) {
   const [review, show] = useState<'chat' | 'ideas'>();
   const controller = useRef<AbortController | null>(null);
   useEffect(() => () => controller.current?.abort(), []);
-  const lines = engine.ambientLines;
+  const lines = profile.dialogues.find(d=>d.trigger==='ambient')?.lines??[];
   const seeds = [
     ...lines,
     ...profile.dialogues
@@ -56,6 +57,7 @@ export function PetTalk({ profile, engine, world, close, saveLines }: Props) {
   const messages: Turn[] = buildMessages(review ?? 'chat');
   function act(command: (typeof commands)[number]) {
     report('');
+    if(!engine||!world){remote?.(command);close();return}
     engine.activity();
     engine.sleeping = false;
     if (command === 'Juega' || command === 'Pelea') {
@@ -106,7 +108,7 @@ export function PetTalk({ profile, engine, world, close, saveLines }: Props) {
       } else {
         const answer = reply.slice(0, 120);
         remember([...history, turnMessages.at(-1)!, { role: 'assistant', content: answer }].slice(-6) as Turn[]);
-        engine.speak(answer);
+        engine?.speak(answer);
         write('');
       }
       show(undefined);

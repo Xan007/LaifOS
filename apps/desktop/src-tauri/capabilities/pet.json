@@ -7,6 +7,6 @@
     "core:event:allow-listen",
     "core:event:allow-unlisten",
     "allow-pet-ready",
-    "allow-set-pet-ignore-cursor"
+    "allow-pet-hitboxes", "allow-pet-action"
   ]
 }

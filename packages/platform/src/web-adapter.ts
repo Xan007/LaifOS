@@ -31,9 +31,6 @@ export function createWebAdapter(win?: unknown): PlatformAdapter {
       async toggleDesktopPetOverlay() {
         // Safe no-op on web.
       },
-      async setIgnoreCursorEvents() {
-        // Safe no-op on web.
-      },
       onQuickEntryShortcut() {
         return () => undefined;
       },

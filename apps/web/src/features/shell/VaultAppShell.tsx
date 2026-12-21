@@ -46,17 +46,6 @@ export function VaultAppShell() {
     }
   }, [platform.runtime]);
 
-  const latestView=useRef(setRawView);
-  latestView.current=setRawView;
-  useEffect(() => {
-    const unlisten = platform.windowControl.onQuickEntryShortcut(() => {
-      startTransition(() => {
-        setSimpleView(false);
-        latestView.current('today', true);
-      });
-    });
-    return unlisten;
-  }, [platform.windowControl]);
   const [moving, setMoving] = useState(false);
   const [themeOpen, setThemeOpen] = useState(false);
   const [selectedJournalId, setSelectedJournalId] = useState<string | null>(null);
@@ -141,6 +130,9 @@ export function VaultAppShell() {
     navigationHistory?.pushView('journal');
     setRawView('journal');
   };
+  const quickEntry=useRef(handleOpenJournalToday);
+  quickEntry.current=()=>{setQuick(false);handleOpenJournalToday()};
+  useEffect(()=>platform.windowControl.onQuickEntryShortcut(()=>quickEntry.current()),[platform.windowControl]);
   const activeEntity = entities.activeEntity;
   useLocalReminders();
   useAndroidBridge({

@@ -1,6 +1,6 @@
 [package]
 name = "laifos-desktop"
-version = "0.1.3"
+version = "0.1.4"
 description = "LaifOS native desktop shell (Tauri v2)"
 edition = "2021"
 
@@ -23,6 +23,9 @@ serde_json = "1"
 tokio = { version = "1", features = ["net", "time", "io-util", "sync", "macros"] }
 
 chrono = { version = "0.4", default-features = false, features = ["clock"] }
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61.2", features = ["Win32_Foundation", "Win32_Graphics_Dwm", "Win32_UI_WindowsAndMessaging", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_Shell", "Win32_System_SystemInformation"] }
 
 [profile.release]
 strip = true

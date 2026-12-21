@@ -42,16 +42,90 @@ export interface OAuthCallbackResult {
   readonly redirectUri: string;
 }
 
-export interface DesktopPetVisualPayload {
-  readonly name: string;
-  readonly movementMode: string;
-  readonly spriteDataUrl: string;
-  readonly fps: number;
-  readonly frames: number;
+export type PetAction =
+  | 'sm'
+  | 'md'
+  | 'lg'
+  | 'sleep'
+  | 'wake'
+  | 'wander'
+  | 'perch'
+  | 'stationary'
+  | 'studio'
+  | 'hide'
+  | 'quick'
+  | 'open'
+  | 'talk'
+  | 'calm';
+export interface PetOptions {
+  autoPause: boolean;
+  shelves: boolean;
+  presence: boolean;
+  reminder: boolean;
 }
-
+export interface DesktopPetPayload {
+  id: string;
+  name: string;
+  size: 'sm' | 'md' | 'lg';
+  movementMode: 'wander' | 'stationary' | 'perch';
+  autonomyLevel: 'quiet' | 'balanced' | 'lively';
+  respectDespejar: boolean;
+  elasticity?: 'soft' | 'light';
+  sleeping: boolean;
+  phrases: { trigger: string; lines: string[] }[];
+  spritesheet: {
+    state: string;
+    frameCount: number;
+    frameWidth: number;
+    frameHeight: number;
+    fps: number;
+    loop: boolean;
+    data: string;
+  }[];
+}
+export interface DesktopPetVisualPayload {
+  entities: DesktopPetPayload[];
+  theme: { dark: boolean; hue: number; aura: number; intensity: number };
+  options: PetOptions;
+  clear: boolean;
+  typing: boolean;
+}
+export interface PetSignals {
+  paused: boolean;
+  shelf: { left: number; right: number; top: number } | null;
+  away: boolean;
+  break: null;
+  bring: [number, number];
+  action: [string, PetAction];
+}
 export interface DesktopPetReactionEvent {
-  readonly kind: 'habit:positive' | 'habit:negative' | 'emotion:checkin' | 'journal:saved' | 'plan:step';
+  readonly kind:
+    | 'habit:positive'
+    | 'habit:negative'
+    | 'emotion:checkin'
+    | 'journal:saved'
+    | 'plan:step'
+    | 'plan:completed'
+    | 'focus:started'
+    | 'focus:ended'
+    | 'journal:typing'
+    | 'journal:idle'
+    | 'app:unlocked'
+    | 'happy'
+    | 'comfort'
+    | 'jump'
+    | 'climb'
+    | 'wave'
+    | 'sit'
+    | 'play'
+    | 'fight'
+    | 'pet'
+    | 'celebrate'
+    | 'left'
+    | 'right'
+    | 'sleep'
+    | 'wake';
+  readonly id?: string;
 }
 
 export interface PlatformNotificationsService {
@@ -69,7 +143,12 @@ export interface PlatformWindowControl {
   minimizeToTray(): Promise<void>;
   setMinimizeOnClose(enabled: boolean): Promise<void>;
   toggleDesktopPetOverlay(visible: boolean): Promise<void>;
-  setIgnoreCursorEvents(ignore: boolean): Promise<void>;
+  petAction?(id: string, action: PetAction): Promise<void>;
+  petHits?(
+    rects: { x: number; y: number; width: number; height: number }[],
+    pointerCaptureLock: boolean,
+  ): Promise<void>;
+  petSignal?<K extends keyof PetSignals>(name: K, listener: (value: PetSignals[K]) => void): () => void;
   onPetRequest?(listener: () => void): () => void;
   onPetReady?(listener: () => void): () => void;
   onQuickEntryShortcut(listener: () => void): () => void;

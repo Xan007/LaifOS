@@ -1,3 +1,7 @@
+export type WindowShelf = {left:number;right:number;top:number};
+export function shelfPlatforms(shelf:WindowShelf|null,size:number):Platform[]{
+ return shelf && shelf.top>=size ? [{...shelf,id:-1,bottom:shelf.top}]:[]
+}
 export type Platform = { id: number; left: number; right: number; top: number; bottom: number };
 export type Bounds = {
   width: number;
@@ -18,6 +22,7 @@ export class Body {
   support?: Platform;
   // Positive contacts compress vertically, negative ones horizontally.
   contact = 0;
+  private ignoreShelf=false;
   private dropped = false;
   private lastWidth = 0;
   makeRoom(dx: number, width: number) {
@@ -39,6 +44,12 @@ export class Body {
     const previous = this.support;
     if (!previous) return;
     const current = b.platforms?.find((p) => p.id === previous.id);
+    if(previous.id===-1 && current && (current.top!==previous.top||current.left!==previous.left||current.right!==previous.right)){
+      this.support=undefined;
+      this.ignoreShelf=true;
+      return;
+    }
+    if(!current&&previous.id===-1)this.ignoreShelf=true;
     this.support = current;
     if (!current) return;
     const w = Math.max(1, b.width - size);
@@ -83,7 +94,8 @@ export class Body {
       ceiling = b.top + size,
       floor = b.height - b.dock,
       height = Math.max(1, floor - ceiling);
-    const platforms = b.platforms ?? [];
+    if(this.y===1||this.dropped)this.ignoreShelf=false;
+    const platforms = this.ignoreShelf ? [] : b.platforms ?? [];
     const center = () => this.x * width + size / 2;
     if (retreat) {
       this.support = undefined;

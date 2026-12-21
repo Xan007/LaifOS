@@ -174,9 +174,6 @@ export function createAndroidAdapter(overrides?: Partial<AndroidBridgeDeps>): Pl
       async toggleDesktopPetOverlay() {
         // Safe no-op on Android.
       },
-      async setIgnoreCursorEvents() {
-        // Safe no-op on Android.
-      },
       onQuickEntryShortcut() {
         return () => undefined;
       },

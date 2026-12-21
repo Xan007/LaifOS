@@ -3,3 +3,4 @@ export * from './presets/starter-entities.ts';
 export * from './event-bus.ts';
 export * from './runtime-engine.ts';
 export * from './world.ts';
+export {shelfPlatforms,type WindowShelf} from './physics.ts';

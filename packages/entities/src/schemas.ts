@@ -48,6 +48,7 @@ export const EntityProfile = z.object({
   id,
   name: z.string().trim().min(1).max(60),
   active: z.boolean(),
+  sleeping:z.boolean().optional(),
   movementMode: z.enum(['wander', 'perch', 'stationary']).default('wander'),
   elasticity: z.enum(['light', 'soft']).optional(),
   scale: z.enum(['sm', 'md', 'lg']),

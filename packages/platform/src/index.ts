@@ -2,7 +2,7 @@ export { buildCapabilities, detectRuntime, detectClientOs, type ClientOs } from 
 export { PlatformProvider, usePlatform } from './react.tsx';
 export { createWebAdapter } from './web-adapter.ts';
 export type {
-  DesktopPetReactionEvent,
+  PetSignals,PetAction,PetOptions,DesktopPetPayload,DesktopPetReactionEvent,
   DesktopPetVisualPayload,
   HomeWidgetPayload,
   LocalReminderMode,

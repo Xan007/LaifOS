@@ -1,33 +1,25 @@
-import { useDesktopPet } from './useDesktopPet';
+import { useDesktopActions } from './DesktopTalk';
 import { useBackHandler } from '../../lib/navigation-history';
 import { LoadSurface } from '../../components/ui/LoadSurface';
-import { lazy, useEffect, useState, useRef } from 'react';
+import { lazy, useMemo, useEffect, useState, useRef } from 'react';
 import { EntityProfile, PetWorld } from '@laifos/entities';
 import { starterBook } from './starterBook';
 import { EntityList } from './EntityList';
-import { emit } from '../../lib/events';
+import { useEntityEvents } from './hooks/useEntityEvents';
 import { useVault } from '../vault/VaultContext';
 import type { ViewId } from '../shell/navigation';
 import { EntityStage } from './EntityStage';
 import { starterLines, type Book } from './types';
 
 const Studio = lazy(() => import('./EntityStudio').then((m) => ({ default: m.EntityStudio })));
-const names = {
-  today: 'hoy',
-  journal: 'diario',
-  plans: 'planes',
-  habits: 'habitos',
-  chat: 'chat',
-  settings: 'ajustes',
-} as const;
 export function useEntityBridge(
   view: ViewId,
   simple: boolean,
   settings: () => void,
   saveState: 'idle' | 'saving' | 'saved',
 ) {
-  const { agentRevision,getRepo, sync, status, saveSettings, settings: preferences } = useVault();
-  const dirty=useRef(false);
+  const { agentRevision, getRepo, sync, status, saveSettings, settings: preferences } = useVault();
+  const dirty = useRef(false);
   const [world] = useState(() => new PetWorld());
   const [profiles, set] = useState<EntityProfile[]>([]);
   const [editing, edit] = useState<{ initial: EntityProfile; original: Book }>();
@@ -39,15 +31,14 @@ export function useEntityBridge(
       ...profiles.map((p) => (p.hiddenUntil ? Date.parse(p.hiddenUntil) : 0)).filter((time) => time > now),
     );
     if (!Number.isFinite(wake)) return;
-    const timer = window.setTimeout(
-      () => refresh(Date.now()),
-      Math.min(86400000, Math.max(0, wake - Date.now())),
-    );
+    const timer = window.setTimeout(() => refresh(Date.now()), Math.min(86400000, Math.max(0, wake - Date.now())));
     return () => clearTimeout(timer);
   }, [now, profiles]);
   async function savePreference(
     p: EntityProfile,
-    patch: Partial<Pick<EntityProfile, 'active' | 'movementMode' | 'hiddenUntil' | 'dialogues'>>,
+    patch: Partial<
+      Pick<EntityProfile, 'active' | 'movementMode' | 'hiddenUntil' | 'dialogues' | 'sleeping' | 'scale'>
+    >,
   ) {
     if (!repo) return;
 
@@ -95,67 +86,43 @@ export function useEntityBridge(
       live = false;
       repo.signal.removeEventListener('abort', clear);
     };
-  }, [repo, last,getRepo,agentRevision.entity]);
-  useEffect(()=>{
- if(!editing||!repo||dirty.current||!editing.initial.clips.idle)return
- const next=profiles.find(p=>p.id===editing.initial.id)
- if(!next){edit(undefined);return}
- if(next.updatedAt===editing.initial.updatedAt)return
- let live=true
- void import('./project').then(m=>m.openBook(repo,next)).then(original=>{if(live&&!dirty.current)edit({initial:next,original})}).catch(()=>report('No se pudo actualizar el dibujo.'))
- return ()=>{live=false}
- },[profiles,editing,repo])
-  const active = profiles.filter(
-    (p) => p.active && !p.deletedAt && (!p.hiddenUntil || Date.parse(p.hiddenUntil) <= now),
+  }, [repo, last, getRepo, agentRevision.entity]);
+  useEffect(() => {
+    if (!editing || !repo || dirty.current || !editing.initial.clips.idle) return;
+    const next = profiles.find((p) => p.id === editing.initial.id);
+    if (!next) {
+      edit(undefined);
+      return;
+    }
+    if (next.updatedAt === editing.initial.updatedAt) return;
+    let live = true;
+    void import('./project')
+      .then((m) => m.openBook(repo, next))
+      .then((original) => {
+        if (live && !dirty.current) edit({ initial: next, original });
+      })
+      .catch(() => report('No se pudo actualizar el dibujo.'));
+    return () => {
+      live = false;
+    };
+  }, [profiles, editing, repo]);
+  const active = useMemo(
+    () => profiles.filter((p) => p.active && !p.deletedAt && (!p.hiddenUntil || Date.parse(p.hiddenUntil) <= now)),
+    [profiles, now],
   );
-  const activeEntity = active.find(item=>item.id===preferences.companion.activeEntityId) ?? active[0];
-  useDesktopPet(repo, activeEntity);
+  const activeEntity = active.find((item) => item.id === preferences.companion.activeEntityId) ?? active[0];
+  const { desktop, dialog } = useDesktopActions(
+    repo,
+    active,
+    simple,
+    saveState === 'saving',
+    open,
+    savePreference,
+  );
   const studioVisible = !!editing && view === 'settings' && !simple;
   const mounted = !!repo && !studioVisible && active.length > 0;
-  const greeted = useRef(false);
-  useEffect(() => {
-    if (mounted && !greeted.current) {
-      greeted.current = true;
-      emit('app:unlocked');
-    }
-  }, [mounted]);
-  useEffect(() => {
-    emit('app:view_changed', names[view]);
-  }, [view, mounted]);
-  useEffect(() => {
-    emit('ui:despejar', { active: simple });
-  }, [simple, mounted]);
-  useEffect(() => {
-    if (!mounted) return;
-    emit('journal:typing', { active: saveState === 'saving' });
-  }, [mounted, saveState]);
-  useEffect(() => {
-    if (saveState === 'saved') emit('journal:saved');
-  }, [saveState]);
-  useEffect(() => {
-    if (!mounted || !repo) return;
-    return repo.onHabitMark(mark => emit(mark === 'positive' ? 'habit:positive' : 'habit:negative'));
-  }, [mounted, repo]);
-  useEffect(() => {
-    if (!mounted || !repo) return;
-    return repo.onPlanProgress((complete) => emit(complete ? 'plan:completed' : 'plan:step_done'));
-  }, [mounted, repo]);
-  useEffect(() => {
-    if (!mounted || view !== 'plans') return;
-    let focused = false;
-    const update = () => {
-      const next = !!document.querySelector('.pl-focus');
-      if (next !== focused) emit(next ? 'focus:started' : 'focus:ended');
-      focused = next;
-    };
-    const observer = new MutationObserver(update);
-    observer.observe(document.body, { subtree: true, childList: true });
-    update();
-    return () => {
-      observer.disconnect();
-      if (focused) emit('focus:ended');
-    };
-  }, [view, mounted]);
+
+  useEntityEvents(mounted, view, simple, saveState, repo);
   async function open(initial: EntityProfile) {
     if (!repo || busy) return;
     settings();
@@ -233,25 +200,31 @@ export function useEntityBridge(
     'entity-studio',
   );
   return {
-    studio: studioVisible,dirty,open,profiles,activeEntity,editingId:editing?.initial.id,
-    editor: editing && repo ? (
-      <div hidden={!studioVisible}>
-        <LoadSurface kind="studio">
-          <Studio
-            repo={repo}
-            useBase={(key) => edit(starterBook(key))}
-            key={editing.initial.id + editing.initial.updatedAt}
-            dirty={dirty}
-            {...editing}
-            close={close}
-            onDelete={editing.initial.clips.idle ? () => void remove(editing.initial) : undefined}
-          />
-        </LoadSurface>
-      </div>
-    ) : null,
+    studio: studioVisible,
+    dirty,
+    open,
+    profiles,
+    activeEntity,
+    editingId: editing?.initial.id,
+    editor:
+      editing && repo ? (
+        <div hidden={!studioVisible}>
+          <LoadSurface kind="studio">
+            <Studio
+              repo={repo}
+              useBase={(key) => edit(starterBook(key))}
+              key={editing.initial.id + editing.initial.updatedAt}
+              dirty={dirty}
+              {...editing}
+              close={close}
+              onDelete={editing.initial.clips.idle ? () => void remove(editing.initial) : undefined}
+            />
+          </LoadSurface>
+        </div>
+      ) : null,
     link: (
       <EntityList
-        add={async key => {
+        add={async (key) => {
           if (!repo || busy) return;
           wait(true);
           report('');
@@ -260,7 +233,8 @@ export function useEntityBridge(
             const { initial, original } = starterBook(key);
             const saved = await saveBook(repo, initial, original, {});
             if (profiles.length === 0) close(saved);
-            else if (!repo.signal.aborted) set(items => [saved, ...items.filter(item=>item.id!==saved.id)]);
+            else if (!repo.signal.aborted)
+              set((items) => [saved, ...items.filter((item) => item.id !== saved.id)]);
           } catch {
             report('No se pudo añadir el garabato. Revisa el espacio disponible.');
           } finally {
@@ -284,31 +258,32 @@ export function useEntityBridge(
         }}
       />
     ),
-    stage:
-      mounted && repo &&
-      active.map((p, i) => (
-        <EntityStage
-          repo={repo}
-          key={p.id}
-          world={world}
-          saveLines={async (lines) =>
-            !!(await savePreference(p, {
-              dialogues: [
-                ...p.dialogues.filter((d) => d.trigger !== 'ambient'),
-                { trigger: 'ambient', lines },
-              ],
-            }))
-          }
-          profile={p}
-          start={active.length === 1 ? 0.18 : 0.06 + (0.88 * i) / (active.length - 1)}
-          open={() => open(p)}
-          changeMode={(movementMode) => void savePreference(p, { movementMode })}
-          hide={() => {
-            const midnight = new Date();
-            midnight.setHours(24, 0, 0, 0);
-            void savePreference(p, { hiddenUntil: midnight.toISOString() });
-          }}
-        />
-      )),
+    stage: desktop
+      ? dialog
+      : mounted &&
+        repo &&
+        active.map((p, i) => (
+          <EntityStage
+            repo={repo}
+            key={p.id}
+            world={world}
+            saveLines={async (lines) =>
+              !!(await savePreference(p, {
+                dialogues: [...p.dialogues.filter((d) => d.trigger !== 'ambient'), { trigger: 'ambient', lines }],
+              }))
+            }
+            profile={p}
+            start={active.length === 1 ? 0.18 : 0.06 + (0.88 * i) / (active.length - 1)}
+            open={() => open(p)}
+            resize={(scale) => void savePreference(p, { scale })}
+            sleep={(sleeping) => void savePreference(p, { sleeping })}
+            changeMode={(movementMode) => void savePreference(p, { movementMode })}
+            hide={() => {
+              const midnight = new Date();
+              midnight.setHours(24, 0, 0, 0);
+              void savePreference(p, { hiddenUntil: midnight.toISOString() });
+            }}
+          />
+        )),
   };
 }
