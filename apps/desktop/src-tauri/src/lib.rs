@@ -1,6 +1,7 @@
 mod pet;
 use pet::*;
 mod commands;
+mod updates;
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use tauri::menu::{Menu, MenuItem};
@@ -40,6 +41,7 @@ pub fn run() {
         .manage(TrayState {
             minimize_on_close: AtomicBool::new(true),
         })
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_opener::init())
         .plugin(
@@ -117,6 +119,8 @@ pub fn run() {
             }
         })
         .invoke_handler(tauri::generate_handler![
+            updates::check_update,
+            updates::install_update,
             minimize_to_tray,
             set_minimize_on_close,
             toggle_desktop_pet,

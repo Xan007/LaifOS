@@ -1,6 +1,12 @@
 fn main() {
+    println!("cargo:rerun-if-changed=.release-origin");
+    if let Ok(base) = std::fs::read_to_string(".release-origin") {
+        println!("cargo:rustc-env=LAIFOS_RELEASES_URL={}", base.trim());
+    }
     tauri_build::try_build(tauri_build::Attributes::new().app_manifest(
         tauri_build::AppManifest::new().commands(&[
+            "check_update",
+            "install_update",
             "minimize_to_tray",
             "set_minimize_on_close",
             "toggle_desktop_pet",

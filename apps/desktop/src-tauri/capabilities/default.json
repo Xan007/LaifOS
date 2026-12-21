@@ -6,6 +6,8 @@
   "permissions": [
     "core:event:allow-listen",
     "core:event:allow-unlisten",
+    "allow-check-update",
+    "allow-install-update",
     "allow-minimize-to-tray",
     "allow-set-minimize-on-close",
     "allow-toggle-desktop-pet",
