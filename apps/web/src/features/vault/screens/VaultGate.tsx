@@ -1,3 +1,4 @@
+import { UpdateNotice } from '../../updates/UpdateNotice';
 import { nativeActions } from '../../../lib/pending-actions';
 import { shouldWelcome } from './accessRouting';
 import { usePlatform } from '@laifos/platform';
@@ -133,6 +134,7 @@ export function VaultGate({ children, prepare }: { children: ReactNode; prepare:
             theme={accessTheme}
             onToggleTheme={toggleAccessTheme}
           >
+            {screenKey === 'welcome' && <UpdateNotice />}
             <AnimatePresence mode="popLayout" initial={false}>
               <motion.div
                 key={screenKey}

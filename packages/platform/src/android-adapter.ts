@@ -149,6 +149,18 @@ export function createAndroidAdapter(overrides?: Partial<AndroidBridgeDeps>): Pl
 
   return {
     runtime: 'android',
+    updates: {
+      async check() {
+        const { registerPlugin } = await import('@capacitor/core');
+        const plugin = registerPlugin<{ check(): Promise<{ version?: string }> }>('LaifosUpdates');
+        return (await plugin.check()).version ?? null;
+      },
+      async install(version) {
+        const { registerPlugin } = await import('@capacitor/core');
+        const plugin = registerPlugin<{ install(options: {version: string}): Promise<{ permission?: boolean } | undefined> }>('LaifosUpdates');
+        return (await plugin.install({ version }))?.permission ? 'permission' : 'installer';
+      },
+    },
     capabilities: buildCapabilities('android'),
     notifications: androidReminders(deps),
     oauth: androidOAuth(deps),

@@ -8,6 +8,7 @@ const { version } = JSON.parse(readFileSync('apps/desktop/src-tauri/tauri.conf.j
 if (!/^\d+\.\d+\.\d+$/.test(version)) throw new Error('Invalid release version.');
 const base = 'https://github.com/' + repo[1] + '/releases';
 writeFileSync('apps/desktop/src-tauri/.release-origin', base + '\n');
+writeFileSync('apps/mobile/android/.release-origin', base + '\n');
 const android = readFileSync('apps/mobile/android/app/build.gradle', 'utf8')
   .match(/versionName\s+"(\d+\.\d+\.\d+)"/)?.[1];
 if (!android) throw new Error('Invalid Android version.');

@@ -84,6 +84,10 @@ export interface PlatformWindowControl {
 }
 
 export interface PlatformAdapter {
+  readonly updates?: {
+    check(): Promise<string | null>;
+    install(version: string): Promise<'permission' | 'installer' | void>;
+  };
   readonly runtime: PlatformRuntime;
   readonly capabilities: PlatformCapabilities;
   readonly notifications: PlatformNotificationsService;

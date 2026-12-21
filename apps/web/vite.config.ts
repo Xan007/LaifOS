@@ -10,7 +10,7 @@ export default defineConfig({
     VitePWA({
       disable: Boolean(process.env.TAURI_ENV_PLATFORM),
       injectRegister: false,
-      registerType: 'autoUpdate',
+      registerType: 'prompt',
       includeAssets: ['icon.svg', 'apple-touch-icon.png', 'pwa-192.png', 'pwa-512.png', 'pwa-maskable-512.png'],
       manifest: {
         name: 'LaifOS',
@@ -49,7 +49,7 @@ export default defineConfig({
       },
       workbox: {
         importScripts: ['/push-sw.js'],
-        skipWaiting: true,
+        skipWaiting: false,
         clientsClaim: true,
         cleanupOutdatedCaches: true,
         globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2,wasm}'],

@@ -44,6 +44,10 @@ export function createDesktopAdapter(): PlatformAdapter {
   }
   return {
     runtime: 'desktop',
+    updates: {
+      check: () => invokeTauri<string | null>('check_update'),
+      install: version => invokeTauri<void>('install_update', { version }),
+    },
     capabilities: buildCapabilities('desktop'),
     notifications: {
       async scheduleLocalReminder(schedule: LocalReminderSchedule) {

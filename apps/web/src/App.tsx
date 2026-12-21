@@ -1,3 +1,4 @@
+import { UpdateProvider } from './features/updates/UpdateNotice';
 import { OpeningFrame } from './features/shell/AppFrame';
 import { lazy, Suspense } from 'react';
 import { PlatformProvider } from '@laifos/platform';
@@ -47,9 +48,11 @@ export function App() {
     <PlatformProvider>
       <NavigationHistoryProvider>
         <VaultProvider>
-          <VaultGate prepare={() => void loadShell().catch(() => undefined)}>
-            <Suspense fallback={loading}><VaultAppShell /></Suspense>
-          </VaultGate>
+          <UpdateProvider>
+            <VaultGate prepare={() => void loadShell().catch(() => undefined)}>
+              <Suspense fallback={loading}><VaultAppShell /></Suspense>
+            </VaultGate>
+          </UpdateProvider>
         </VaultProvider>
       </NavigationHistoryProvider>
     </PlatformProvider>

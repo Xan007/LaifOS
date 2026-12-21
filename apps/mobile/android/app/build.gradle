@@ -7,7 +7,11 @@ android {
     kotlinOptions {
         jvmTarget = '21'
     }
+    buildFeatures { buildConfig true }
+    def originFile = rootProject.file('.release-origin')
+    def origin = originFile.exists() ? originFile.text.trim() : ''
     defaultConfig {
+        buildConfigField 'String', 'RELEASES', groovy.json.JsonOutput.toJson(origin)
         applicationId "app.laifos.vault"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion

@@ -1,3 +1,4 @@
+import { UpdateNotice } from '../updates/UpdateNotice';
 import { serializeJournalForAi } from '@laifos/core';
 import { useTodayEntry } from './hooks/useTodayEntry';
 import { AppFrame } from './AppFrame';
@@ -190,6 +191,8 @@ export function VaultAppShell() {
         </>}>
             <VaultHeader {...{setSimpleView,simpleView,setView,view,navigate,quick,setQuick,chatState,
               openSettings,setSelectedJournalId,setThemeOpen,themeOpen}} />
+            {view === 'today' && !simpleView && !quick && !entities.studio && !themeOpen &&
+              journalState.saveState !== 'saving' && !habitsState.writeFailed && <UpdateNotice />}
             <VaultNotices
               journalState={journalState}
               openJournal={() => {

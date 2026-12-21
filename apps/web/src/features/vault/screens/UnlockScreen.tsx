@@ -1,3 +1,4 @@
+import { UpdateNotice } from '../../updates/UpdateNotice';
 import { NativeAccess } from './NativeDownloadModal';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
@@ -196,6 +197,7 @@ export function UnlockScreen({
           </button>
         </div>
       </motion.div>
+      {submitStatus === 'idle' && !password && <UpdateNotice />}
       <NativeAccess/>
     </div>
   );

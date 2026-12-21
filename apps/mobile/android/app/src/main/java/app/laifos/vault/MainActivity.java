@@ -23,6 +23,7 @@ public class MainActivity extends BridgeActivity {
     public void onCreate(Bundle savedInstanceState) {
         registerPlugin(LaifosWidgetPlugin.class);
         registerPlugin(SystemBarsPlugin.class);
+        registerPlugin(UpdatesPlugin.class);
         super.onCreate(savedInstanceState);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
         if (bridge == null) return;

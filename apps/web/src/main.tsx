@@ -31,8 +31,3 @@ if (callback) {
     </MotionConfig>
   </StrictMode>,
 );
-
-// Packaged WebViews must always load the assets shipped with the installed app.
-if (import.meta.env.PROD && detectRuntime() === 'web' && 'serviceWorker' in navigator) {
-  void navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(() => undefined);
-}

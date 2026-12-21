@@ -1,3 +1,4 @@
+import { UpdateNotice } from '../updates/UpdateNotice';
 import { usePetPreference } from '../entities/useDesktopPet';
 import { NativeAccess } from '../vault/screens/NativeDownloadModal';
 import { useContext, useEffect, useState } from 'react';
@@ -87,6 +88,7 @@ export function VaultSettingsView({ studioLink }: { studioLink?: React.ReactNode
         </SegmentedControl>
       </header>
 
+      {tab === 'base' && <UpdateNotice settings />}
       {tab === 'base' && studioLink}
       {tab === 'base' && platform.capabilities.homeWidget && <HomeWidgetSection />}
       {tab === 'base' && <NativeAccess/>}

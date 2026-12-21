@@ -1,0 +1,149 @@
+import { useCallback, useContext, useEffect, useRef, useState, createContext, type ReactNode } from 'react';
+import { ArrowDownToLine } from 'lucide-react';
+import { usePlatform } from '@laifos/platform';
+import { Button } from '../../components/ui/Controls';
+import { releases } from '../../config/releases';
+import { useVault } from '../vault/VaultContext';
+import { newerVersion, snoozed } from './versions';
+import { watchWebUpdates, webUpdates } from './webUpdates';
+
+const installed = releases.version ?? '';
+const interval = 6 * 60 * 60 * 1000;
+const Updates = createContext<ReturnType<typeof useUpdates> | null>(null);
+
+function useUpdates() {
+  const platform = usePlatform();
+  const web = platform.runtime === 'web';
+  const service = web ? (import.meta.env.PROD && 'serviceWorker' in navigator ? webUpdates : null)
+    : platform.updates;
+  const [version, setVersion] = useState('');
+  const [hidden, setHidden] = useState(false);
+  const [message, setMessage] = useState('');
+  const [checking, setChecking] = useState(false);
+  const [installing, setInstalling] = useState(false);
+  const last = useRef(0);
+  const busy = useRef(false);
+
+  const announce = useCallback((next: string) => {
+    setVersion(next);
+    setHidden(snoozed(next));
+    setMessage('');
+  }, []);
+
+  const check = useCallback(async (manual = false) => {
+    if (!service || busy.current) return;
+    if (!manual && (document.hidden || !navigator.onLine || Date.now() - last.current < interval)) return;
+    busy.current = true;
+    last.current = Date.now();
+    if (manual) {
+      setChecking(true);
+      setMessage('');
+    }
+    try {
+      const next = await service.check();
+      if (next && !web && !newerVersion(next, installed)) throw Error('invalid_update');
+      if (next) announce(next);
+      else {
+        setVersion('');
+        if (manual) setMessage('Ya tienes la última versión.');
+      }
+    } catch {
+      if (manual) setMessage('No se pudo comprobar. Revisa tu conexión.');
+      last.current = Date.now() - interval + 60000;
+    } finally {
+      busy.current = false;
+      setChecking(false);
+    }
+  }, [service, web, announce]);
+
+  useEffect(() => {
+    if (!service) return;
+    const stop = web ? watchWebUpdates(() => announce('web')) : undefined;
+    const refresh = () => { void check(); };
+    const first = window.setTimeout(refresh, 2500);
+    const timer = window.setInterval(refresh, interval);
+    window.addEventListener('online', refresh);
+    document.addEventListener('visibilitychange', refresh);
+    return () => {
+      stop?.();
+      clearTimeout(first);
+      clearInterval(timer);
+      window.removeEventListener('online', refresh);
+      document.removeEventListener('visibilitychange', refresh);
+    };
+  }, [service, web, announce, check]);
+
+  function later() {
+    setHidden(true);
+    try { localStorage.setItem('laifos-update-later-' + version, String(Date.now() + 86400000)); }
+    catch { /* The current session still remembers the choice. */ }
+  }
+
+  async function install() {
+    if (!version || !service || busy.current) return;
+    busy.current = true;
+    setInstalling(true);
+    setMessage('');
+    try {
+      const result = await service.install(version);
+      if (result === 'permission') setMessage('Permite instalar desde LaifOS y vuelve a pulsar Actualizar.');
+      if (result === 'installer') setMessage('Confirma la actualización en Android.');
+    } catch {
+      setMessage('No se pudo actualizar. Vuelve a intentarlo.');
+    } finally {
+      setInstalling(false);
+      busy.current = false;
+    }
+  }
+  return { supported: !!service, version, hidden, checking, installing, message, install, check, later };
+}
+
+export function UpdateProvider({ children }: { children: ReactNode }) {
+  const state = useUpdates();
+  return (
+    <Updates.Provider value={state}>
+      <div className="contents" inert={state.installing}>{children}</div>
+      {state.installing && (
+        <div role="status" className="fixed inset-0 z-[200] grid place-content-center bg-[var(--bg-canvas)] text-sm text-[var(--ink)]">
+          Preparando la actualización…
+        </div>
+      )}
+    </Updates.Provider>
+  );
+}
+
+export function UpdateNotice({ settings = false }: { settings?: boolean }) {
+  const update = useContext(Updates);
+  const vault = useVault();
+  const { runtime } = usePlatform();
+  if (!update?.supported || (!settings && (!update.version || update.hidden))) return null;
+  const blocked = vault.opening || vault.sync.access.busy || vault.sync.syncStatus === 'syncing';
+  if (blocked && !settings) return null;
+  const available = Boolean(update.version);
+  const title = available
+    ? update.version === 'web' ? 'Hay una nueva versión de LaifOS' : 'LaifOS ' + update.version + ' disponible'
+    : 'LaifOS' + (installed ? ' ' + installed : '');
+  const detail = blocked ? 'Espera a que termine la sincronización.' : update.message || (available
+    ? runtime === 'web' ? 'Se recargará esta pestaña.' : runtime === 'desktop'
+      ? 'La app se reiniciará al terminar.' : 'Android te pedirá confirmación.'
+    : 'Buscamos actualizaciones al abrir la app.');
+  return (
+    <aside aria-label="Actualizaciones" className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b border-[var(--line)] py-3 text-[var(--ink)]">
+      <div role="status" className="flex items-center gap-3 text-left">
+        <ArrowDownToLine aria-hidden="true" className="size-5 shrink-0 text-[var(--accent)]" />
+        <div>
+          <p className="text-sm font-semibold">{title}</p>
+          <p className="mt-0.5 text-xs leading-5 text-[var(--ink-soft)]">{detail}</p>
+        </div>
+      </div>
+      <div className="ml-auto flex items-center gap-1">
+        {!settings && <Button variant="quiet" className="min-h-11" onClick={update.later}>Más tarde</Button>}
+        <Button className="min-h-11" variant={available ? 'primary' : 'quiet'}
+          disabled={blocked || update.checking || update.installing}
+          onClick={() => void (available ? update.install() : update.check(true))}>
+          {available ? 'Actualizar' : update.checking ? 'Buscando…' : 'Buscar actualizaciones'}
+        </Button>
+      </div>
+    </aside>
+  );
+}
