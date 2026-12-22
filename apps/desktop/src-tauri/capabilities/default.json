@@ -11,6 +11,7 @@
     "allow-minimize-to-tray",
     "allow-set-minimize-on-close",
     "allow-toggle-desktop-pet",
+    "allow-pet-dom",
     "allow-sync-desktop-pet-visual",
     "allow-send-desktop-pet-reaction",
     "allow-clear-desktop-pet-session",

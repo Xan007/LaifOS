@@ -186,7 +186,7 @@ pub fn sync_desktop_pet_visual(app: AppHandle, payload: Visual) -> Result<(), St
         return Err("Imagen no válida".into());
     }
     if let Some(pet) = app.get_webview_window(PET) {
-        let opts = payload.options;
+        let opts = payload.options.clone();
         app.emit_to(PET, "laifos://pet-visual", payload)
             .map_err(|_| "No se pudo mostrar la entidad")?;
         pet_overlay::start(pet, opts)?;

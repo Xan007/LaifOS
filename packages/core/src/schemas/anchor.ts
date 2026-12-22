@@ -1,3 +1,5 @@
+import { shoppingPreferencesSchema } from "./shopping.ts";
+import { PetBehaviorConfig } from '@laifos/entities';
 import { z } from "zod";
 import { idSchema, isoTimestampSchema } from "./common.ts";
 
@@ -87,6 +89,7 @@ export const apiKeysSettingsSchema = z.object({
 });
 
 export const userSettingsSchema = z.object({
+  shopping: shoppingPreferencesSchema.optional(),
   id: z.literal("settings"),
   theme: themeModeSchema,
   palette: paletteSettingsSchema,
@@ -94,6 +97,7 @@ export const userSettingsSchema = z.object({
   assistant:z.object({agentPolicy:z.enum(['auto_safe','full_auto','confirm_writes']).default('auto_safe'),jsonProtocol:z.boolean().optional()}).optional(),
   assistantName: z.string().min(1).max(60),
   assistantTone: z.string().min(1).max(80),
+  petBehavior: PetBehaviorConfig.optional(),
   companion: companionSettingsSchema,
   aiProviders: aiProvidersSettingsSchema.default({}),
   aiFallbackChain: z.array(aiFallbackEntrySchema).default([]),

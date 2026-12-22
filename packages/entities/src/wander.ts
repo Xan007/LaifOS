@@ -11,6 +11,7 @@ export class Wander {
   private next = 0;
   private turn = 0;
 
+  jumps = true;
   direction = 1;
   private nextHop = 0;
   private ascent?: Ascent;
@@ -59,7 +60,11 @@ export class Wander {
         : level === 'balanced'
           ? 60 + 40 * this.delay
           : 30 + 25 * this.delay;
-    if (!this.ascent && (this.requested || (this.elapsed >= wait && idleFor >= 6000)) && this.body.grounded) {
+    if (
+      !this.ascent &&
+      (this.requested || (this.jumps && this.elapsed >= wait && idleFor >= 6000)) &&
+      this.body.grounded
+    ) {
       this.requested = false;
       this.elapsed = 0;
       this.delay = Math.random();
@@ -81,7 +86,7 @@ export class Wander {
     }
     if (!this.body.grounded) return this.routine === 'happy' ? 'happy' : 'idle';
     const state = this.autonomous(width, floor, size, dt, now, level);
-    if (state === 'walk' && now >= this.nextHop && this.body.hop(b, size, this.direction)) {
+    if (this.jumps && state === 'walk' && now >= this.nextHop && this.body.hop(b, size, this.direction)) {
       this.nextHop = now + { quiet: 26000, balanced: 10500, lively: 6200 }[level];
       this.direction = Math.sign(this.body.vx) || this.direction;
       this.routine = 'happy';
@@ -121,7 +126,7 @@ export class Wander {
       this.direction = this.body.x < 0.12 ? 1 : this.body.x > 0.88 ? -1 : Math.random() < 0.5 ? -1 : 1;
       this.next =
         now + (this.routine === 'walk' ? 1400 + Math.random() * 3900 : (2200 + Math.random() * 3000) * pace);
-      if (this.routine === 'happy') this.body.vy = -320;
+      if (this.jumps && this.routine === 'happy') this.body.vy = -320;
     }
     if (
       this.routine === 'curious' &&

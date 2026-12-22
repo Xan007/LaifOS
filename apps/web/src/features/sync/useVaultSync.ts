@@ -1,3 +1,4 @@
+import { createShoppingInbox } from '../compras/inbox';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   providerKind,
@@ -250,6 +251,7 @@ export function useVaultSync({ storage, manager, unlocked, onboarding, onRestore
   }, [syncNow, provider, storage]);
 
   return {
+    shoppingInbox: createShoppingInbox(manager, storage, protectedFetch),
     provider, access, folder,
     syncState: unlocked ? syncState : null,
     signal: manager.signal,

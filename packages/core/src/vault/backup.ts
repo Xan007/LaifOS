@@ -28,6 +28,9 @@ import {
   journalEntrySchema,
   journalTemplateSchema,
   phraseSchema,
+  shoppingListSchema,
+  shoppingGroupSchema,
+  priceBookSchema,
   planSchema,
   todoItemSchema,
   userSettingsSchema,
@@ -60,6 +63,9 @@ export async function exportVaultBackup(
     emotions,
     habits,
     habitLogs,
+    shopping_list,
+    shopping_group,
+    price_book,
     plans,
     todos,
     phrases,
@@ -73,6 +79,9 @@ export async function exportVaultBackup(
     repo.list("emotion_item", emotionCatalogItemSchema, listOpts),
     repo.list("habit", habitSchema, listOpts),
     repo.list("habit_log", habitLogSchema, listOpts),
+    repo.list("shopping_list", shoppingListSchema, listOpts),
+    repo.list("shopping_group", shoppingGroupSchema, listOpts),
+    repo.list("price_book", priceBookSchema, listOpts),
     repo.list("plan", planSchema, listOpts),
     repo.list("todo_item", todoItemSchema, listOpts),
     repo.list("phrase", phraseSchema, listOpts),
@@ -88,11 +97,13 @@ export async function exportVaultBackup(
   for (const id of blobIds(entities)) {
     const bytes = await repo.getBlob(id);
     try {
-      encodedSize += Math.ceil(bytes.length * 4 / 3);
-      if (encodedSize > MAX_BACKUP_BYTES) throw new CryptoError("BACKUP_TOO_LARGE", "Blobs exceed backup limit.");
+      encodedSize += Math.ceil((bytes.length * 4) / 3);
+      if (encodedSize > MAX_BACKUP_BYTES)
+        throw new CryptoError("BACKUP_TOO_LARGE", "Blobs exceed backup limit.");
       blobs.push({ id, data: toBase64Url(bytes) });
+    } finally {
+      wipeBytes(bytes);
     }
-    finally { wipeBytes(bytes); }
   }
 
   const payload: VaultBackupPayload = vaultBackupPayloadSchema.parse({
@@ -101,12 +112,16 @@ export async function exportVaultBackup(
     exportedAt: now().toISOString(),
     secrets,
     collections: {
-      entities, blobs,
+      entities,
+      blobs,
       journalEntries,
       journalTemplates,
       emotions,
       habits,
       habitLogs,
+      shopping_list,
+      shopping_group,
+      price_book,
       plans,
       todos,
       phrases,
@@ -149,13 +164,7 @@ export async function importVaultBackup(
     key_ops: ["encrypt"],
   };
   const sealedBoxPublicKey = await exportPublicKeySpki(
-    await crypto.subtle.importKey(
-      "jwk",
-      publicJwk,
-      { name: "RSA-OAEP", hash: "SHA-256" },
-      true,
-      ["encrypt"],
-    ),
+    await crypto.subtle.importKey("jwk", publicJwk, { name: "RSA-OAEP", hash: "SHA-256" }, true, ["encrypt"]),
   );
   void privateKey;
 
@@ -189,9 +198,12 @@ export async function importVaultBackup(
       const bytes = fromBase64Url(data);
       try {
         const envelope = await encryptPayload(subkeys.dataKey, bytes, "laifos-v1|blob|" + id);
-        if (envelope.ct.length + 128 > 5 * 1024 * 1024) throw new CryptoError("INVALID_BACKUP", "Blob too large");
+        if (envelope.ct.length + 128 > 5 * 1024 * 1024)
+          throw new CryptoError("INVALID_BACKUP", "Blob too large");
         staged.push({ id, envelope });
-      } finally { wipeBytes(bytes); }
+      } finally {
+        wipeBytes(bytes);
+      }
     }
     if (required.size) throw new CryptoError("INVALID_BACKUP", "Missing blobs");
 
@@ -228,6 +240,15 @@ export async function importVaultBackup(
     for (const item of collections.habitLogs) {
       await repo.put("habit_log", habitLogSchema, item, { updatedAt: item.updatedAt });
     }
+    const shoppingVersion = ({deletedAt, updatedAt}: {deletedAt?: string | null; updatedAt?: string}) => ({
+      deletedAt: deletedAt ?? null, updatedAt: updatedAt ?? timestamp,
+    });
+    for (const item of collections.shopping_list ?? [])
+      await repo.put("shopping_list", shoppingListSchema, item, shoppingVersion(item));
+    for (const item of collections.shopping_group ?? [])
+      await repo.put("shopping_group", shoppingGroupSchema, item, shoppingVersion(item));
+    for (const item of collections.price_book ?? [])
+      await repo.put("price_book", priceBookSchema, item, shoppingVersion(item));
     for (const item of collections.plans) {
       await repo.put("plan", planSchema, item, {
         deletedAt: item.deletedAt ?? null,

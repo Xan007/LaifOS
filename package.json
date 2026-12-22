@@ -9,6 +9,11 @@
   ],
   "scripts": {
     "configure:releases": "node scripts/configure-releases.mjs",
+    "version:bump": "node scripts/bump-version.mjs",
+    "release:check": "powershell -ExecutionPolicy Bypass -File scripts/release.ps1 -CheckOnly",
+    "release:package": "powershell -ExecutionPolicy Bypass -File scripts/package-release.ps1",
+    "release:publish": "powershell -ExecutionPolicy Bypass -File scripts/publish-release.ps1",
+    "release": "powershell -ExecutionPolicy Bypass -File scripts/release.ps1",
     "dev": "npm run dev --workspace=@laifos/web",
     "dev:web": "npm run dev --workspace=@laifos/web",
     "dev:desktop": "npm run dev --workspace=@laifos/desktop",

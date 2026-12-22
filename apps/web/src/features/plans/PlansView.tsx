@@ -1,6 +1,8 @@
+import { Shopping } from '../compras/Shopping';
+import type { Vault } from '../compras/types';
 import { planLabel, planTiming } from './planDates';
 import { useEffect, useState } from 'react';
-import { useBackHandler } from '../../lib/navigation-history';
+import { NavigationHistoryProvider, useBackHandler } from '../../lib/navigation-history';
 import { createPortal } from 'react-dom';
 import { springs, defaults, beats, hover } from '../../lib/motion';
 import { Chip, IconButton, Button } from '../../components/ui/Controls';
@@ -21,6 +23,7 @@ import { FocusModeView } from './FocusModeView';
 import { PostItCard } from './PostItCard';
 
 export function PlansView({
+  vault,
   list: plans,
   save,
   remove,
@@ -28,6 +31,7 @@ export function PlansView({
   subView,
   onSubViewChange,
 }: {
+  vault?: Vault;
   list: Plan[];
   save: (plan: Plan) => void | Promise<boolean>;
   remove: (id: string) => void;
@@ -35,6 +39,8 @@ export function PlansView({
   subView?: 'plans' | 'pending';
   onSubViewChange?: (next: 'plans' | 'pending') => void;
 }) {
+  const [shopping, shop] = useState(false);
+  useBackHandler(shopping, () => shop(false), 'plans-shopping');
   const state = usePlans(plans, save);
   const [creating, create] = useState<Plan>();
   const {
@@ -86,7 +92,7 @@ export function PlansView({
               className="pl-ambient-wave"
               style={paper(plan)}
               initial={{ scale: 0.32, opacity: 0 }}
-              animate={{ scale: 1.45, opacity: [0, .45, 0] }}
+              animate={{ scale: 1.45, opacity: [0, 0.45, 0] }}
               transition={beats.completion}
               onAnimationComplete={() => clearCompletion(completion)}
             />,
@@ -104,21 +110,29 @@ export function PlansView({
             >
               <header className="workspace-header">
                 <div className="workspace-tabs">
-                  {['Planes', 'Pendientes'].map((name, i) => (
+                  {['Planes', 'Pendientes', 'Compras'].map((name, i) => (
                     <Chip
                       key={name}
+                      whileHover={{ opacity: 1 }}
                       disabled={!!editing}
-                      aria-pressed={loose === !!i}
-                      onClick={() => show(!!i)}
+                      aria-pressed={(shopping ? 2 : Number(loose)) === i}
+                      onClick={() => {
+                        shop(i === 2);
+                        if (i !== 2) show(!!i);
+                      }}
                     >
                       {name}
-                      {loose === !!i && (
-                        <motion.span className="workspace-underline" layoutId="pl-underline" transition={springs.snappy} />
+                      {(shopping ? 2 : Number(loose)) === i && (
+                        <motion.span
+                          className="workspace-underline"
+                          layoutId="pl-underline"
+                          transition={springs.snappy}
+                        />
                       )}
                     </Chip>
                   ))}
                 </div>
-                {!loose ? (
+                {shopping ? null : !loose ? (
                   <IconButton
                     whileHover={hover.action}
                     className="pl-new workspace-action"
@@ -126,53 +140,70 @@ export function PlansView({
                     aria-label="Nuevo plan"
                     onClick={() => create(blank())}
                   >
-                    <Plus size={15} /> Nuevo plan
+                    <Plus size={15} /> <span className="new-plan-label">Nuevo plan</span>
                   </IconButton>
-                ) : pending.view === 'done' && pending.visible.length > 0 && (
-                  <Button className="text-[var(--ink-soft)]" onClick={() => pending.ask(true)}>
-                    Limpiar hechos
-                  </Button>
+                ) : (
+                  pending.view === 'done' &&
+                  pending.visible.length > 0 && (
+                    <Button className="text-[var(--ink-soft)]" onClick={() => pending.ask(true)}>
+                      Limpiar hechos
+                    </Button>
+                  )
                 )}
               </header>
-              <div className="workspace-split pl-desk">
-                {loose ? <Pending state={pending} /> : (
-                  <>
-                    <div className={editing ? 'hidden min-w-0 lg:block' : 'min-w-0'}>
-                      <nav aria-label="Mis planes">
-                        {list.map((p) => (
-                          <Chip
-                            disabled={!!editing}
-                            key={p.id}
-                            whileHover={hover.paper}
-                            className="pl-paper pl-mini"
-                            style={paper(p)}
-                            aria-pressed={draft.id === p.id}
-                            onClick={() => select(p.id)}
-                          >
-                            <strong>{p.title}</strong>
-                            {planTiming(p) && (
-                              <small>
-                                {planTiming(p)?.repeat && <Repeat2 size={12} />}
-                                {planLabel(p, state.today)}
-                              </small>
-                            )}
-                            <span className="flex flex-wrap gap-1">
-                              {all(p).map((t) => (
-                                <Mark key={t.id} art={t.art} />
-                              ))}
-                            </span>
-                          </Chip>
-                        ))}
-                      </nav>
-                    </div>
-                    {list.length ? <PostItCard state={state} /> : (
-                      <p className="py-3 text-sm text-[var(--ink-soft)]">
-                        Crea un plan con un nombre. Los pasos pueden esperar.
-                      </p>
-                    )}
-                  </>
-                )}
-              </div>
+              {shopping ? (
+                vault ? (
+                  <Shopping vault={vault} />
+                ) : (
+                  <NavigationHistoryProvider labLayers>
+                    <Shopping />
+                  </NavigationHistoryProvider>
+                )
+              ) : (
+                <div className="workspace-split pl-desk">
+                  {loose ? (
+                    <Pending state={pending} />
+                  ) : (
+                    <>
+                      <div className={editing ? 'hidden min-w-0 lg:block' : 'min-w-0'}>
+                        <nav aria-label="Mis planes">
+                          {list.map((p) => (
+                            <Chip
+                              disabled={!!editing}
+                              key={p.id}
+                              whileHover={hover.paper}
+                              className="pl-paper pl-mini"
+                              style={paper(p)}
+                              aria-pressed={draft.id === p.id}
+                              onClick={() => select(p.id)}
+                            >
+                              <strong>{p.title}</strong>
+                              {planTiming(p) && (
+                                <small>
+                                  {planTiming(p)?.repeat && <Repeat2 size={12} />}
+                                  {planLabel(p, state.today)}
+                                </small>
+                              )}
+                              <span className="flex flex-wrap gap-1">
+                                {all(p).map((t) => (
+                                  <Mark key={t.id} art={t.art} />
+                                ))}
+                              </span>
+                            </Chip>
+                          ))}
+                        </nav>
+                      </div>
+                      {list.length ? (
+                        <PostItCard state={state} />
+                      ) : (
+                        <p className="py-3 text-sm text-[var(--ink-soft)]">
+                          Crea un plan con un nombre. Los pasos pueden esperar.
+                        </p>
+                      )}
+                    </>
+                  )}
+                </div>
+              )}
             </motion.div>
           </>
         )}

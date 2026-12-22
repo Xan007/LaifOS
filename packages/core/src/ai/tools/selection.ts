@@ -5,7 +5,7 @@ import type { AiChatMessage } from '../types.ts';
 
 // Load more tools on demand so small context windows do not need every schema.
 const domains = {
-  plan: ['plan'],
+  shopping:['shopping'],plan: ['plan'],
   todo: ['todo', 'todo_item'],
   journal: ['journal', 'journal_template', 'emotion_item'],
   habit: ['habit'],
@@ -15,7 +15,7 @@ const domains = {
   today: ['today'],
   ui: ['ui'],
 };
-const domain = z.enum(['plan', 'todo', 'journal', 'habit', 'entity', 'base', 'system', 'today', 'ui']);
+const domain = z.enum(['shopping','plan', 'todo', 'journal', 'habit', 'entity', 'base', 'system', 'today', 'ui']);
 export const loadTools = tool(
   'ui',
   'load_tools',
@@ -25,6 +25,7 @@ export const loadTools = tool(
   async ({ domain }) => ({ domain }),
 );
 const matches: Record<keyof typeof domains, RegExp> = {
+ shopping:/compr|mercado|precio|receta|sodio|exito|grupo|presupuesto|carrito|descuento/,
   plan: /\b(plan(es)?|pasos?|enfoc|focus|post-?it|pincel|canvas|cuadrito|steps?)/,
   todo: /\b(pendiente|tarea|to-?do|lista|recordar|prioridad)/,
   journal: /\b(diario|entrada|escrib|reflexi|emoci|siento|plantilla|template|journal|entry|mood)/,

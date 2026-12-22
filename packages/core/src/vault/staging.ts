@@ -10,6 +10,9 @@ import {
   emotionCatalogItemSchema,
   habitSchema,
   habitLogSchema,
+  shoppingListSchema,
+  shoppingGroupSchema,
+  priceBookSchema,
   planSchema,
   todoItemSchema,
   phraseSchema,
@@ -28,6 +31,9 @@ const schemas = {
   emotion_item: emotionCatalogItemSchema,
   habit: habitSchema,
   habit_log: habitLogSchema,
+  shopping_list: shoppingListSchema,
+  shopping_group: shoppingGroupSchema,
+  price_book: priceBookSchema,
   plan: planSchema,
   todo_item: todoItemSchema,
   phrase: phraseSchema,
@@ -58,7 +64,11 @@ export class VaultStaging {
     options: { updatedAt: string; deletedAt?: string | null },
   ) {
     const data = schema.parse(value);
-    const envelope = await encryptPayload(this.key, JSON.stringify(data), buildRecordAad(entityType, data.id));
+    const envelope = await encryptPayload(
+      this.key,
+      JSON.stringify(data),
+      buildRecordAad(entityType, data.id),
+    );
     this.records.push({
       id: data.id,
       entityType,

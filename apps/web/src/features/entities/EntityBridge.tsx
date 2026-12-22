@@ -2,7 +2,8 @@ import { useDesktopActions } from './DesktopTalk';
 import { useBackHandler } from '../../lib/navigation-history';
 import { LoadSurface } from '../../components/ui/LoadSurface';
 import { lazy, useMemo, useEffect, useState, useRef } from 'react';
-import { EntityProfile, PetWorld } from '@laifos/entities';
+import { useLocalSurfaces } from './hooks/useLocalSurfaces';
+import { EntityProfile, PetWorld, behaviors } from '@laifos/entities';
 import { starterBook } from './starterBook';
 import { EntityList } from './EntityList';
 import { useEntityEvents } from './hooks/useEntityEvents';
@@ -31,7 +32,10 @@ export function useEntityBridge(
       ...profiles.map((p) => (p.hiddenUntil ? Date.parse(p.hiddenUntil) : 0)).filter((time) => time > now),
     );
     if (!Number.isFinite(wake)) return;
-    const timer = window.setTimeout(() => refresh(Date.now()), Math.min(86400000, Math.max(0, wake - Date.now())));
+    const timer = window.setTimeout(
+      () => refresh(Date.now()),
+      Math.min(86400000, Math.max(0, wake - Date.now())),
+    );
     return () => clearTimeout(timer);
   }, [now, profiles]);
   async function savePreference(
@@ -107,7 +111,8 @@ export function useEntityBridge(
     };
   }, [profiles, editing, repo]);
   const active = useMemo(
-    () => profiles.filter((p) => p.active && !p.deletedAt && (!p.hiddenUntil || Date.parse(p.hiddenUntil) <= now)),
+    () =>
+      profiles.filter((p) => p.active && !p.deletedAt && (!p.hiddenUntil || Date.parse(p.hiddenUntil) <= now)),
     [profiles, now],
   );
   const activeEntity = active.find((item) => item.id === preferences.companion.activeEntityId) ?? active[0];
@@ -116,12 +121,15 @@ export function useEntityBridge(
     active,
     simple,
     saveState === 'saving',
+    preferences.petBehavior ?? behaviors.calm,
     open,
     savePreference,
   );
   const studioVisible = !!editing && view === 'settings' && !simple;
   const mounted = !!repo && !studioVisible && active.length > 0;
 
+  world.behavior = preferences.petBehavior ?? behaviors.calm;
+  useLocalSurfaces(world, mounted && !desktop && world.behavior.dom);
   useEntityEvents(mounted, view, simple, saveState, repo);
   async function open(initial: EntityProfile) {
     if (!repo || busy) return;
@@ -269,7 +277,10 @@ export function useEntityBridge(
             world={world}
             saveLines={async (lines) =>
               !!(await savePreference(p, {
-                dialogues: [...p.dialogues.filter((d) => d.trigger !== 'ambient'), { trigger: 'ambient', lines }],
+                dialogues: [
+                  ...p.dialogues.filter((d) => d.trigger !== 'ambient'),
+                  { trigger: 'ambient', lines },
+                ],
               }))
             }
             profile={p}

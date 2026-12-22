@@ -2,6 +2,8 @@ mod pet;
 mod pet_overlay;
 #[cfg(windows)]
 mod pet_windows;
+#[cfg(windows)]
+mod uia_surfaces;
 use pet::*;
 mod commands;
 mod updates;
@@ -38,6 +40,8 @@ fn focus_main_window(app: &AppHandle) {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    #[cfg(windows)]
+    if std::env::args_os().nth(1).as_deref()==Some(std::ffi::OsStr::new("--pet-geometry")){uia_surfaces::helper();return;}
     let result = tauri::Builder::default()
         .manage(commands::oauth::Pending::default())
         .manage(commands::reminders::Scheduler::default())
@@ -146,6 +150,7 @@ pub fn run() {
             toggle_desktop_pet,
             pet_ready,
             commands::oauth::cancel_oauth_loopback,
+            pet_overlay::pet_dom,
             pet_hitboxes,
             pet_action,
             sync_desktop_pet_visual,

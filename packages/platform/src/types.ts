@@ -1,3 +1,4 @@
+import type {PetSurface,PetBehaviorConfig} from '@laifos/entities'
 export type PlatformRuntime = 'web' | 'desktop' | 'android';
 
 export type LocalReminderMode = 'inactivity' | 'daily' | 'both';
@@ -57,12 +58,7 @@ export type PetAction =
   | 'open'
   | 'talk'
   | 'calm';
-export interface PetOptions {
-  autoPause: boolean;
-  shelves: boolean;
-  presence: boolean;
-  reminder: boolean;
-}
+export type PetOptions = PetBehaviorConfig
 export interface DesktopPetPayload {
   id: string;
   name: string;
@@ -92,7 +88,7 @@ export interface DesktopPetVisualPayload {
 }
 export interface PetSignals {
   paused: boolean;
-  shelf: { left: number; right: number; top: number } | null;
+  surfaces:PetSurface[];
   away: boolean;
   break: null;
   bring: [number, number];
@@ -143,6 +139,7 @@ export interface PlatformWindowControl {
   minimizeToTray(): Promise<void>;
   setMinimizeOnClose(enabled: boolean): Promise<void>;
   toggleDesktopPetOverlay(visible: boolean): Promise<void>;
+  petDom?(surfaces:PetSurface[]):Promise<void>;
   petAction?(id: string, action: PetAction): Promise<void>;
   petHits?(
     rects: { x: number; y: number; width: number; height: number }[],

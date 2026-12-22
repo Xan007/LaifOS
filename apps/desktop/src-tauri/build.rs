@@ -18,6 +18,7 @@ fn main() {
             "schedule_local_reminder",
             "cancel_local_reminder",
             "send_local_test_notification",
+            "pet_dom",
             "pet_ready",
             "pet_hitboxes",
             "pet_action",

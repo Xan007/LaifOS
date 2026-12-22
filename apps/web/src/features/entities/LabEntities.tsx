@@ -1,3 +1,5 @@
+import { PetSettings } from './PetSettings';
+import { useLocalSurfaces } from './hooks/useLocalSurfaces';
 import { useRef, useState, useReducer } from 'react';
 import { blobIds, PetWorld, type EntityProfile, type Starter } from '@laifos/entities';
 import { Button } from '../../components/ui/Controls';
@@ -39,6 +41,7 @@ export function useLabEntities(settings: boolean, navigate: () => void) {
   const [busy, wait] = useState(false);
   const [failed, fail] = useState(false);
   const profile = selected && profiles.current.get(selected);
+  useLocalSurfaces(world, !!profile && world.behavior.dom);
   async function show(key: Starter, studio = false) {
     if (busy) return;
     wait(true);
@@ -71,6 +74,14 @@ export function useLabEntities(settings: boolean, navigate: () => void) {
         start={0.18}
         open={() => show(selected, true)}
         hide={() => select(undefined)}
+        resize={(scale) => {
+          profiles.current.set(selected, { ...profile, scale });
+          refresh();
+        }}
+        sleep={(sleeping) => {
+          profiles.current.set(selected, { ...profile, sleeping });
+          refresh();
+        }}
         saveLines={async () => false}
         changeMode={(movementMode) => {
           profiles.current.set(selected, { ...profile, movementMode });
@@ -91,6 +102,14 @@ export function useLabEntities(settings: boolean, navigate: () => void) {
         />
       ) : (
         <div className="mb-6">
+          <PetSettings
+            desktop={false}
+            value={world.behavior}
+            save={async (value) => {
+              world.behavior = value;
+              refresh();
+            }}
+          />
           <StarterGallery busy={busy} choose={(key) => show(key)} label="Ver en pantalla" />
           {profile && selected && (
             <Button disabled={busy} onClick={() => show(selected, true)}>

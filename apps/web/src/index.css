@@ -435,7 +435,7 @@ button:where(:not(.pl-grip)) {
 }
 
 @media (max-width: 639px) {
-  body button:not(.pet):not(.dock-item):not(.chat-send) {
+  body button:not(.pet):not(.dock-item):not(.chat-send):not(:where(.pet-menu button)) {
     min-height: 44px;
     min-width: 44px;
   }

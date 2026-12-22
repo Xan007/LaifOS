@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { usePlatform } from '@laifos/platform';
-import type { EntityProfile } from '@laifos/entities';
+import type { PetBehaviorConfig, EntityProfile } from '@laifos/entities';
 import { PetTalk } from './PetTalk';
 import type { DrawingStore } from './project';
 import { useDesktopPet } from './useDesktopPet';
@@ -19,13 +19,14 @@ export function useDesktopActions(
   active: EntityProfile[],
   simple: boolean,
   typing: boolean,
+  options: PetBehaviorConfig,
   open: (p: EntityProfile) => void,
   savePreference: (p: EntityProfile, patch: Partial<EntityProfile>) => Promise<boolean | undefined>,
 ) {
   const { windowControl } = usePlatform();
   const [talk, setTalk] = useState<string>();
   const speaker = active.find((p) => p.id === talk);
-  const desktop = useDesktopPet(repo, active, simple, typing, (id, a) => {
+  const desktop = useDesktopPet(repo, active, simple, typing, options, (id, a) => {
     if (a === 'calm') {
       for (const item of active) void savePreference(item, { sleeping: true });
       return;
@@ -52,7 +53,8 @@ export function useDesktopActions(
         close={() => setTalk(undefined)}
         remote={(command) => {
           const kind = commands[command];
-          if (kind === 'sleep' || speaker.sleeping) void savePreference(speaker, { sleeping: kind === 'sleep' });
+          if (kind === 'sleep' || speaker.sleeping)
+            void savePreference(speaker, { sleeping: kind === 'sleep' });
           void windowControl.sendDesktopPetReaction({ kind, id: speaker.id });
         }}
         saveLines={async (lines) =>

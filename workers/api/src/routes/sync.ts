@@ -28,6 +28,9 @@ const pushItemSchema = z.object({
     "emotion_item",
     "habit",
     "habit_log",
+    "shopping_list",
+    "shopping_group",
+    "price_book",
     "plan",
     "todo_item",
     "phrase",
@@ -218,6 +221,8 @@ syncRoutes.get("/sealed", requireAuth(["full"]), async (c) => {
 syncRoutes.delete("/sealed/:id", requireAuth(["full"]), async (c) => {
   const session = c.get("session");
   const id = c.req.param("id");
-  await c.env.DB.prepare("DELETE FROM sealed_queue WHERE id = ? AND vault_id = ?").bind(id, session.vaultId).run();
+  await c.env.DB.prepare("DELETE FROM sealed_queue WHERE id = ? AND vault_id = ?")
+    .bind(id, session.vaultId)
+    .run();
   return c.json({ ok: true });
 });

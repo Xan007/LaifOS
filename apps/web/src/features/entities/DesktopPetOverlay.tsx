@@ -94,6 +94,7 @@ export function DesktopPetOverlay() {
       node.style.background = 'transparent';
     root.classList.add('desktop-stage');
     if (!visual) return;
+    world.behavior = visual.options;
     const t = visual.theme;
     root.classList.toggle('dark', t.dark);
     root.style.setProperty('--hue-a', String(t.hue));
@@ -110,14 +111,12 @@ export function DesktopPetOverlay() {
         window.dispatchEvent(new Event('pet-resume'));
       }),
       control.petSignal?.('away', (value) => world.presence(value)),
-      control.petSignal?.('shelf', (shelf) => {
-        world.shelf = shelf;
+      control.petSignal?.('surfaces', (shelf) => {
+        world.surfaces = shelf;
       }),
       control.petSignal?.('bring', (point) => world.bring(point)),
       control.petSignal?.('break', () =>
-        [...world.pets.values()]
-          .find((p) => p.engine.available)
-          ?.engine.speak('Llevas rato seguido, estira tantito.'),
+        [...world.pets.values()].find((p) => p.engine.available)?.engine.speak('¿Una pausa corta?'),
       ),
       control.onDesktopPetReaction((event) => world.react(event)),
       control.onDesktopPetVisual(setVisual),

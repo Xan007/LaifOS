@@ -42,11 +42,12 @@ if ($LASTEXITCODE) { throw 'APK verification failed.' }
 $info = & "$bt/aapt.exe" dump badging $apk | Select-Object -First 1
 if (!$info.Contains("name='app.laifos.vault' versionCode='$code' versionName='$version'")) { throw 'Wrong APK version.' }
 $zip = Join-Path $stage.FullName 'LaifOS-Web.zip'
+Add-Type -AssemblyName System.IO.Compression.FileSystem
 $archive = [IO.Compression.ZipFile]::OpenRead($apk)
 try {
     $web = (Resolve-Path 'apps/web/dist').Path
     foreach ($file in Get-ChildItem $web -File -Recurse) {
-        $path = [IO.Path]::GetRelativePath($web, $file.FullName).Replace('\','/')
+        $path = $file.FullName.Substring($web.Length).TrimStart('\', '/').Replace('\', '/')
         $stream = $archive.GetEntry("assets/public/$path").Open()
         try {
             if ((Get-FileHash -InputStream $stream).Hash -ne (Get-FileHash $file.FullName).Hash) {
@@ -67,7 +68,7 @@ $feed = @{
     }
     android = @{version = $version; code = $code; sha256 = (Get-FileHash $apk).Hash.ToLowerInvariant()}
 }
-$feed | ConvertTo-Json -Depth 6 | Set-Content "$stage/latest.json" -Encoding utf8NoBOM
+[IO.File]::WriteAllText((Join-Path $stage.FullName 'latest.json'), ($feed | ConvertTo-Json -Depth 6), [Text.UTF8Encoding]::new($false))
 @($apk, $exe, "$exe.sig", $zip, "$stage/latest.json") | ForEach-Object {
     (Get-FileHash $_).Hash.ToLowerInvariant() + '  ' + (Split-Path $_ -Leaf)
 } | Set-Content "$stage/SHA256SUMS.txt" -Encoding ascii

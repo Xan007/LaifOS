@@ -25,13 +25,13 @@ export {
 
 const NavigationHistoryContext = createContext<NavigationController | null>(null);
 
-export function NavigationHistoryProvider({ children }: { children: ReactNode }) {
+export function NavigationHistoryProvider({ children, labLayers }: { children: ReactNode; labLayers?: boolean }) {
   const platform = usePlatform();
   const nativeBack = platform.capabilities.nativeBackButton;
   const controller = useMemo<NavigationController | null>(() => {
     if (typeof window === 'undefined') return null;
-    return createNavigationController(window, { nativeBackMode: nativeBack });
-  }, [nativeBack]);
+    return createNavigationController(window, { nativeBackMode: nativeBack, labLayers });
+  }, [nativeBack, labLayers]);
 
   useEffect(() => {
     if (!controller) return;

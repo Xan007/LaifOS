@@ -9,6 +9,7 @@ import {
   journalTemplateSchema,
 } from "./journal.ts";
 import { habitLogSchema, habitSchema } from "./habits.ts";
+import { shoppingListSchema, shoppingGroupSchema, priceBookSchema } from "./shopping.ts";
 import { planSchema, todoBucketSchema, todoItemSchema } from "./plans.ts";
 import { boundarySchema, phraseSchema, userSettingsSchema } from "./anchor.ts";
 import { chatMessageSchema, chatThreadSchema } from "./chat.ts";
@@ -20,6 +21,9 @@ export const ENTITY_TYPES = [
   "emotion_item",
   "habit",
   "habit_log",
+  "shopping_list",
+  "shopping_group",
+  "price_book",
   "plan",
   "todo_item",
   "phrase",
@@ -137,6 +141,9 @@ export const vaultBackupPayloadSchema = z.object({
     emotions: z.array(emotionCatalogItemSchema),
     habits: z.array(habitSchema),
     habitLogs: z.array(habitLogSchema),
+    shopping_list: z.array(shoppingListSchema).optional(),
+    shopping_group: z.array(shoppingGroupSchema).optional(),
+    price_book: z.array(priceBookSchema).optional(),
     plans: z.array(planSchema),
     todos: z.array(todoItemSchema),
     phrases: z.array(phraseSchema),

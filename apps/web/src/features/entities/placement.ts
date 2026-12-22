@@ -1,4 +1,4 @@
-import type { Bounds, Platform } from '@laifos/entities';
+import type { Bounds, PetSurface } from '@laifos/entities';
 
 const ids = new WeakMap<Element, number>();
 let serial = 0;
@@ -18,11 +18,13 @@ export function visiblePlatform(
   );
 }
 export function measureStage(b: Bounds, size: number) {
-  const platforms: Platform[] = [];
-  const nodes = document.querySelectorAll('main :is(' + ledges + ')');
+  const platforms: PetSurface[] = [];
+  const nodes = document.querySelectorAll(
+    'main :is(' + ledges + '),[data-pet-surface],.app-frame>header,.tiptap',
+  );
   for (const node of nodes) {
     const r = node.getBoundingClientRect();
-    if (!visiblePlatform(r, b, size) || node.closest('[role=dialog]')) continue;
+    if (!visiblePlatform(r, b, size) || node.closest('[role=dialog],.pet,.pet-menu')) continue;
     if (
       node.closest('[inert],[hidden],[aria-hidden=true]') ||
       !node.checkVisibility({ opacityProperty: true, visibilityProperty: true })
@@ -41,8 +43,50 @@ export function measureStage(b: Bounds, size: number) {
       id = ++serial;
       ids.set(node, id);
     }
-    platforms.push({ id, left, right, top: r.top, bottom: r.bottom });
+    platforms.push({ kind: 'laifos_dom', id, left, right, top: r.top, bottom: r.bottom });
   }
   platforms.sort((a, b) => a.top - b.top);
-  return platforms;
+  return platforms.slice(0, 160);
+}
+
+export function observeSurfaces(send: (items: PetSurface[]) => void) {
+  let timer = 0,
+    last = '';
+  function sample() {
+    timer = 0;
+    const items = document.hidden
+      ? []
+      : measureStage({ width: innerWidth, height: innerHeight, top: 0, dock: 0 }, 0);
+    const key = JSON.stringify(items);
+    if (key !== last) {
+      last = key;
+      send(items);
+    }
+  }
+  function schedule() {
+    if (!timer && !document.hidden) timer = window.setTimeout(sample, 250);
+  }
+  const resize = new ResizeObserver(schedule);
+  resize.observe(document.body);
+  const mutations = new MutationObserver((records) => {
+    if (records.some((r) => !(r.target instanceof Element && r.target.closest('.pet,.pet-menu')))) schedule();
+  });
+  mutations.observe(document.body, {
+    subtree: true,
+    childList: true,
+    attributes: true,
+    attributeFilter: ['class', 'hidden', 'open'],
+  });
+  window.addEventListener('scroll', schedule, true);
+  window.addEventListener('resize', schedule);
+  document.addEventListener('visibilitychange', schedule);
+  schedule();
+  return () => {
+    clearTimeout(timer);
+    resize.disconnect();
+    mutations.disconnect();
+    window.removeEventListener('scroll', schedule, true);
+    window.removeEventListener('resize', schedule);
+    document.removeEventListener('visibilitychange', schedule);
+  };
 }

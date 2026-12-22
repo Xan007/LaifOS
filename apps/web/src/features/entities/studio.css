@@ -31,8 +31,7 @@
   flex-wrap: wrap;
   margin-block: 6px;
 }
-.es button,
-.pet-menu button {
+.es button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -52,8 +51,7 @@
   opacity: 0.36;
   cursor: default;
 }
-.es button:hover:not(:disabled, [class*='bg-[']),
-.pet-menu button:hover {
+.es button:hover:not(:disabled, [class*='bg-[']) {
   background-color: var(--bg-elevated);
 }
 .es button[aria-pressed='true'] {

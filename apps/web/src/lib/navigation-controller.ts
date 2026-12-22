@@ -91,6 +91,7 @@ function scheduleMicrotask(cb: () => void): void {
 
 export interface NavigationControllerOptions {
   readonly nativeBackMode?: boolean;
+  readonly labLayers?: boolean;
 }
 
 export interface NavigationController {
@@ -115,7 +116,7 @@ export function createNavigationController(
   options?: NavigationControllerOptions,
 ): NavigationController {
   const nativeBackMode = Boolean(options?.nativeBackMode);
-  const bypassed = !nativeBackMode && shouldBypassNavigationHistory(win.location);
+  const bypassed = !options?.labLayers && !nativeBackMode && shouldBypassNavigationHistory(win.location);
   let gen = 1;
   let seq = 0;
   let stamped = false;
@@ -132,7 +133,7 @@ export function createNavigationController(
   const layers = new Map<number, InternalLayer>();
 
   function activeBypass(): boolean {
-    return bypassed || win.location.pathname.startsWith('/dev/ui');
+    return bypassed || (!options?.labLayers && win.location.pathname.startsWith('/dev/ui'));
   }
 
   function ensureRootStamped(): void {

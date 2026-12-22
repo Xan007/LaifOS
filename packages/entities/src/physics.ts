@@ -1,8 +1,9 @@
-export type WindowShelf = {left:number;right:number;top:number};
-export function shelfPlatforms(shelf:WindowShelf|null,size:number):Platform[]{
- return shelf && shelf.top>=size ? [{...shelf,id:-1,bottom:shelf.top}]:[]
+export type WindowShelf = { left: number; right: number; top: number };
+export function shelfPlatforms(shelf: WindowShelf | null, size: number): Platform[] {
+  return shelf && shelf.top >= size ? [{ ...shelf, id: -1, bottom: shelf.top }] : [];
 }
-export type Platform = { id: number; left: number; right: number; top: number; bottom: number };
+import type { PetSurface } from './behavior.ts';
+export type Platform = Omit<PetSurface, 'kind'> & Partial<Pick<PetSurface, 'kind'>>;
 export type Bounds = {
   width: number;
   height: number;
@@ -22,7 +23,7 @@ export class Body {
   support?: Platform;
   // Positive contacts compress vertically, negative ones horizontally.
   contact = 0;
-  private ignoreShelf=false;
+  private ignoreShelf = false;
   private dropped = false;
   private lastWidth = 0;
   makeRoom(dx: number, width: number) {
@@ -44,18 +45,21 @@ export class Body {
     const previous = this.support;
     if (!previous) return;
     const current = b.platforms?.find((p) => p.id === previous.id);
-    if(previous.id===-1 && current && (current.top!==previous.top||current.left!==previous.left||current.right!==previous.right)){
-      this.support=undefined;
-      this.ignoreShelf=true;
+    if (
+      (previous.id === -1 || previous.kind === 'window' || previous.kind === 'app_block') &&
+      current &&
+      (current.top !== previous.top || current.left !== previous.left || current.right !== previous.right)
+    ) {
+      this.support = undefined;
+      this.ignoreShelf = previous.id === -1;
       return;
     }
-    if(!current&&previous.id===-1)this.ignoreShelf=true;
+    if (!current && previous.id === -1) this.ignoreShelf = true;
     this.support = current;
     if (!current) return;
     const w = Math.max(1, b.width - size);
     const fraction = clamp(
-      (this.x * (previousWidth || w) + size / 2 - previous.left) /
-        Math.max(1, previous.right - previous.left),
+      (this.x * (previousWidth || w) + size / 2 - previous.left) / Math.max(1, previous.right - previous.left),
     );
     this.x = clamp((current.left + fraction * (current.right - current.left) - size / 2) / w);
     this.y = clamp((current.top - b.top - size) / Math.max(1, b.height - b.top - b.dock - size));
@@ -94,8 +98,8 @@ export class Body {
       ceiling = b.top + size,
       floor = b.height - b.dock,
       height = Math.max(1, floor - ceiling);
-    if(this.y===1||this.dropped)this.ignoreShelf=false;
-    const platforms = this.ignoreShelf ? [] : b.platforms ?? [];
+    if (this.y === 1 || this.dropped) this.ignoreShelf = false;
+    const platforms = this.ignoreShelf ? [] : (b.platforms ?? []);
     const center = () => this.x * width + size / 2;
     if (retreat) {
       this.support = undefined;
@@ -111,8 +115,8 @@ export class Body {
           (p) =>
             spans(p, center()) &&
             feet >= p.top - 8 &&
-            feet <= p.bottom + size / 2 &&
-            feet - p.top <= (p.bottom - p.top > size ? size * 0.24 : size),
+            feet <= (p.bottom ?? p.top) + size / 2 &&
+            feet - p.top <= ((p.bottom ?? p.top) - p.top > size ? size * 0.24 : size),
         )
         .sort((a, b) => Math.abs(feet - a.top) - Math.abs(feet - b.top))[0];
       if (nearby) {

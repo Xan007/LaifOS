@@ -216,10 +216,9 @@ export function DevUI() {
             ) : (
               <ViewTransition
                 key="settings-view"
-                className={lab.editing ? 'w-full' : 'mx-auto w-full max-w-2xl'}
+                className={lab.editing ? 'w-full' : 'mx-auto w-full max-w-5xl'}
               >
-                {lab.panel}
-                {!lab.editing && <SettingsView />}
+                {lab.editing ? lab.panel : <SettingsView entities={lab.panel} />}
               </ViewTransition>
             )}
           </AnimatePresence>

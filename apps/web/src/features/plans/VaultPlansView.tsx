@@ -1,5 +1,6 @@
 import { LoadSurface } from '../../components/ui/LoadSurface';
 import type { Plan as CorePlan, PlanFill } from '@laifos/core';
+import { useVault } from '../vault/VaultContext';
 import { useVaultPlans } from '../vault/hooks/useVaultPlans';
 import { PlansView } from '../shell/viewModules';
 import type { Art, Plan } from './types';
@@ -84,11 +85,17 @@ export function VaultPlansView({
   subView?: 'plans' | 'pending';
   onSubViewChange?: (next: 'plans' | 'pending') => void;
 } = {}) {
+  const session = useVault();
   const vault = useVaultPlans();
   return (
     <LoadSurface kind="plans" loading={vault.loading} failed={vault.loadFailed}>
-      {vault.error && <p role="alert" className="py-2 text-sm">{vault.error}</p>}
+      {vault.error && (
+        <p role="alert" className="py-2 text-sm">
+          {vault.error}
+        </p>
+      )}
       <PlansView
+        vault={session}
         subView={subView}
         onSubViewChange={onSubViewChange}
         list={vault.plans.map(fromVault)}

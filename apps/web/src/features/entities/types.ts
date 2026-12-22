@@ -27,7 +27,7 @@ export const labels: Record<EntityState, string> = {
   peek: 'Asomarse',
   annoyed: 'Travieso / Enojado',
 };
-export const starterLines = ['¿Me lanzas un poquito?', 'Creo que este rincón ya es mío.'];
+export const starterLines = ['¿Me lanzas un poquito?', 'Este rincón me gusta.'];
 export function fresh(): EntityProfile {
   const now = new Date().toISOString();
   return {
@@ -45,10 +45,10 @@ export function fresh(): EntityProfile {
       { trigger: 'app:unlocked', lines: ['Hola, ¿qué tal?'] },
       { trigger: 'touch', lines: ['Qué gustito…'] },
       { trigger: 'ambient', lines: starterLines },
-      { trigger: 'poke', lines: ['¡Ey!'] },
+      { trigger: 'poke', lines: ['¿Qué pasa?'] },
       { trigger: 'annoyed', lines: ['¡Que tengo cosquillas!'] },
-      { trigger: 'plan:step_done', lines: ['Un paso más.'] },
-      { trigger: 'habit:positive', lines: ['Anotado.'] },
+      { trigger: 'plan:step_done', lines: ['Ese ya quedó.'] },
+      { trigger: 'habit:positive', lines: ['Ya lo anoté.'] },
     ],
   };
 }

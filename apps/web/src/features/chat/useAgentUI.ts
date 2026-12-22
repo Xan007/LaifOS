@@ -1,3 +1,4 @@
+import {agentMarket} from '../compras/market'
 import { useRef, useState } from 'react';
 import { AgentActionError, drawing, paintVectors, type LaifosAgentContext } from '@laifos/core';
 import { searchKlipyGifs, searchUnsplashPhotos } from '../../lib/mediaApi';
@@ -37,6 +38,7 @@ export function useAgentUI(
     const { sync, settings } = vault;
     const repo = vault.getRepo();
     switch (name) {
+      case 'market':return agentMarket(vault,a.q)
       case 'canWrite':
         if (a.type === 'journal_entry' && saving)
           throw new AgentActionError('Hay una entrada del diario guardándose; espera un momento.');

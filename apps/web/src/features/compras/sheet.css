@@ -1,0 +1,102 @@
+.pl-sheet:has(.market-form) {
+  color: var(--ink);
+  &::backdrop {
+    background: oklch(0.1 0.012 var(--hue-a) / 0.52);
+  }
+  & .pl-panel {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    padding-bottom: 0;
+  }
+  & header {
+    flex: none;
+    padding-bottom: 8px;
+  }
+  & header h2 {
+    font-size: 18px;
+    letter-spacing: -0.025em;
+  }
+  & header button {
+    background: var(--bg-inset);
+    min-width: 36px;
+    min-height: 36px;
+    border-radius: 50%;
+  }
+}
+@media (min-width: 640px) {
+  .pl-sheet:has(.market-form) {
+    width: min(92vw, 504px);
+  }
+}
+.market.market-form {
+  width: 100%;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+  padding: 6px 4px max(22px, env(safe-area-inset-bottom));
+  scroll-padding: 8px 0;
+  &:has(> .fields) {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    padding-inline: 0;
+  }
+  & > .fields {
+    overflow-y: auto;
+    scrollbar-width: none;
+    overscroll-behavior: contain;
+    min-height: 0;
+    padding: 5px 4px 8px;
+    mask-image: linear-gradient(black calc(100% - 8px), transparent);
+  }
+  & > .fields > * + *,
+  &:not(:has(> .fields)) > * + * {
+    margin-top: 17px;
+  }
+  & > .fields > div:empty {
+    margin: 0;
+  }
+  & > .fields > h3:has(+ div) {
+    margin-bottom: 0;
+  }
+  & > .fields > h3 + div {
+    margin-top: 0;
+  }
+  & h3 {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 13px;
+    font-weight: 600;
+  }
+  & .product-title {
+    font-size: 19px;
+    letter-spacing: -0.02em;
+  }
+  & section label {
+    color: var(--ink-soft);
+    margin-top: 12px;
+  }
+  & section > small {
+    margin-top: 12px;
+  }
+  & .remove {
+    color: var(--danger);
+    background: var(--danger-soft);
+  }
+  & > .primary:last-child {
+    flex: none;
+    display: flex;
+    min-height: 48px;
+    width: calc(100% - 8px);
+    font-size: 15px;
+    margin: 12px 4px 0;
+  }
+
+  & > .primary:last-child:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 3px;
+  }
+}

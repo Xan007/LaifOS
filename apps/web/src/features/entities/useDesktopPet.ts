@@ -1,5 +1,7 @@
+import type { PetBehaviorConfig } from '@laifos/entities';
+import { observeSurfaces } from './placement';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { usePlatform, type PetOptions, type PetAction, type DesktopPetPayload } from '@laifos/platform';
+import { usePlatform, type PetAction, type DesktopPetPayload } from '@laifos/platform';
 import type { EntityProfile } from '@laifos/entities';
 import type { DrawingStore } from './project';
 import { subscribe } from '../../lib/events';
@@ -63,35 +65,6 @@ async function sprite(repo: DrawingStore, clip: NonNullable<EntityProfile['clips
   }
 }
 
-const defaults = { autoPause: true, shelves: true, presence: false, reminder: false };
-function options() {
-  try {
-    return (Object.keys(defaults) as (keyof PetOptions)[])
-      .map((k) =>
-        Number(localStorage.getItem('pet-' + k) === null ? defaults[k] : localStorage.getItem('pet-' + k) === '1'),
-      )
-      .join('');
-  } catch {
-    return '1100';
-  }
-}
-export function usePetOptions() {
-  const bits = useSyncExternalStore(listen, options, () => '1100');
-  const value: PetOptions = {
-    autoPause: bits[0] === '1',
-    shelves: bits[1] === '1',
-    presence: bits[2] === '1',
-    reminder: bits[3] === '1',
-  };
-  return [
-    value,
-    (k: keyof PetOptions, next: boolean) => {
-      localStorage.setItem('pet-' + k, next ? '1' : '0');
-      window.dispatchEvent(new Event(changed));
-    },
-    bits,
-  ] as const;
-}
 export async function visual(
   p: EntityProfile,
   load: (c: NonNullable<EntityProfile['clips']['idle']>) => Promise<string>,
@@ -141,15 +114,30 @@ export function useDesktopPet(
   profiles: EntityProfile[],
   clear: boolean,
   typing: boolean,
+  opts: PetBehaviorConfig,
   action: (id: string, a: PetAction) => void,
 ) {
   const { runtime, windowControl: control } = usePlatform();
   const [visible] = usePetPreference();
-  const [opts, , bits] = usePetOptions();
+
   const [ready, setReady] = useState(0);
   const [palette, setPalette] = useState('');
   const desktop = desktopOwnsStage(runtime, visible, !!repo);
   const show = desktop && profiles.length > 0;
+  const [paused, pause] = useState(false);
+  useEffect(() => {
+    if (!show) {
+      pause(false);
+      return;
+    }
+    return control.petSignal?.('paused', pause);
+  }, [control, show]);
+  useEffect(() => {
+    if (!ready || paused || !show || !opts.dom || !repo) return;
+    return observeSurfaces((surfaces) => {
+      if (!repo.signal.aborted) void control.petDom?.(surfaces).catch(() => undefined);
+    });
+  }, [show, ready, paused, repo, opts.dom, control]);
   const latest = useRef({ action, typing });
   latest.current = { action, typing };
   const cache = useRef(new Map<string, Promise<string>>());
@@ -201,7 +189,7 @@ export function useDesktopPet(
         if (!live || repo.signal.aborted) return;
         entities.push(
           await visual(p, (c) => {
-            if(!live)throw Error();
+            if (!live) throw Error();
             repo.signal.throwIfAborted();
             const key = c.spriteBlobId;
             used.add(key);
@@ -230,7 +218,7 @@ export function useDesktopPet(
     return () => {
       live = false;
     };
-  }, [show, ready, repo, control, profiles, bits, palette, clear]);
+  }, [show, ready, repo, control, profiles, opts, palette, clear]);
   useEffect(() => {
     if (!show || !repo) return;
     return subscribe((event) => {

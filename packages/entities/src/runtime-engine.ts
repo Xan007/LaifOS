@@ -1,3 +1,5 @@
+import {TouchHistory, reactsTo} from './command.ts'
+import { Speech } from './speech.ts';
 import { Elasticity } from './elasticity.ts';
 import { Wander } from './wander.ts';
 import { Body, clamp, type Bounds } from './physics.ts';
@@ -7,7 +9,13 @@ import type { EntityProfile, EntityTrigger, EntityState } from './schemas.ts';
 import type { AppEvent } from './event-bus.ts';
 
 export const sizes = { sm: 48, md: 72, lg: 96 };
+import type { PetBehaviorConfig } from './behavior.ts';
 export class RuntimeEngine {
+  behavior?: PetBehaviorConfig;
+  private speech = new Speech();
+  set claimSpeech(fn: () => boolean) {
+    this.speech.claim = fn;
+  }
   private elastic = new Elasticity();
   private body = new Body();
   private wander = new Wander(this.body);
@@ -22,10 +30,6 @@ export class RuntimeEngine {
   private lastAction = 0;
   private reaction: EntityState = 'idle';
   private until = 0;
-  private nextLine = 0;
-  private line = '';
-  private lineEnd = 0;
-  private count = 0;
   private typing = false;
   private comfortUntil = 0;
   private focus = false;
@@ -34,9 +38,7 @@ export class RuntimeEngine {
   sleeping = false;
   private impact = -1000;
   private affection = -1000;
-  private pokes = 0;
-  private lastPoke = -1000;
-
+  private touches=new TouchHistory()
   mode: EntityProfile['movementMode'];
   pointer(x: number, y: number) {
     this.activity();
@@ -45,9 +47,8 @@ export class RuntimeEngine {
   poke() {
     if (this.quiet) return;
     this.activity();
-    this.pokes = this.time - this.lastPoke < 500 ? this.pokes + 1 : 1;
-    this.lastPoke = this.impact = this.time;
-    if (this.pokes >= 4) this.react('annoyed', 'annoyed');
+    this.impact = this.time;
+    if (this.touches.repeated(this.time)) this.react('annoyed', 'annoyed');
     else this.react('wave', 'poke');
   }
   jump() {
@@ -63,17 +64,19 @@ export class RuntimeEngine {
     private allowEvent = () => true,
   ) {
     this.mode = profile.movementMode;
-    this.sleeping=!!profile.sleeping;
+    this.sleeping = !!profile.sleeping;
     this.body.x = clamp(start);
   }
   configure(profile: EntityProfile) {
     this.profile = profile;
     this.mode = profile.movementMode;
-    this.sleeping=!!profile.sleeping;
+    this.sleeping = !!profile.sleeping;
   }
-  desktop=false;
-  away=false;
-  private get inactive(){return this.desktop?this.away:this.idleFor>=180000}
+  desktop = false;
+  away = false;
+  private get inactive() {
+    return this.desktop ? this.away : this.idleFor >= 180000;
+  }
   private get quiet() {
     return this.typing || this.focus || this.clear || this.sleeping;
   }
@@ -84,35 +87,27 @@ export class RuntimeEngine {
     if (this.quiet) return;
     this.reaction = state;
     this.until = this.time + 2600;
-    if (trigger) this.say(trigger);
-  }
-  private say(trigger: EntityTrigger) {
-    const direct = ['touch', 'poke', 'annoyed'].includes(trigger);
-    if (!direct && this.time < this.nextLine) return;
-    if (direct) this.lineEnd = 0;
-    const lines =
-      this.profile.dialogues.find((rule) => rule.trigger === trigger)?.lines ??
-      (trigger === 'poke' ? ['¡Hola!'] : trigger === 'annoyed' ? ['¡Qué cosquillas!'] : []);
-    if (lines?.length && (direct || this.allowEvent())) {
-      this.line = lines[this.count++ % lines.length];
-      this.lineEnd = this.time + 3000;
-      this.nextLine = this.time + 9000;
-    }
+    const silent = this.behavior?.speechFrequency === 'silent';
+    if (trigger) this.speech.say(trigger, this.profile, this.time, silent, this.allowEvent);
   }
   handle(event: AppEvent) {
     this.activity();
+    if (this.behavior?.reactions === false && reactsTo(event)) return;
     switch (event.type) {
- case 'entity:command':{
- const {id,action,text}=event.payload
- if(this.profile.id!==id)return
- this.sleeping=action==='sleep'
- if(this.quiet)break
- if(action==='speak'){this.line=text;this.lineEnd=this.time+3500}
- if(action==='jump')this.jump()
- if(action==='celebrate')this.react('celebrate')
- if(action==='left'||action==='right'){this.body.vx=action==='left'?-160:160;this.react('walk')}
- break
- }
+      case 'entity:command': {
+        const { id, action, text } = event.payload;
+        if (this.profile.id !== id) return;
+        this.sleeping = action === 'sleep';
+        if (this.quiet) break;
+        if (action === 'speak') this.speech.show(text, 3500, this.time);
+        if (action === 'jump') this.jump();
+        if (action === 'celebrate') this.react('celebrate');
+        if (action === 'left' || action === 'right') {
+          this.body.vx = action === 'left' ? -160 : 160;
+          this.react('walk');
+        }
+        break;
+      }
       case 'journal:typing':
         this.typing = event.payload.active;
         break;
@@ -138,6 +133,8 @@ export class RuntimeEngine {
         if (event.payload.valence === 'draining') {
           this.body.vx = 0;
           this.react('comfort');
+          if (this.allowEvent())
+            this.speak(this.profile.name === 'Mote' ? 'Aquí me quedo' : 'Me siento contigo');
         } else if (event.payload.valence === 'grounding') {
           this.react('happy');
         }
@@ -163,7 +160,7 @@ export class RuntimeEngine {
         break;
     }
     if (this.quiet) {
-      this.until = this.lineEnd = 0;
+      this.until = this.speech.lineEnd = 0;
       this.held = false;
       this.body.vx = this.body.vy = 0;
     }
@@ -179,7 +176,7 @@ export class RuntimeEngine {
     this.sleeping = false;
     this.activity();
     this.held = true;
-    this.lineEnd = this.until = 0;
+    this.speech.lineEnd = this.until = 0;
     this.wander.stop();
     this.elastic.pull(vx, vy);
     this.body.drag(x, y);
@@ -214,9 +211,9 @@ export class RuntimeEngine {
   }
   speak(text: string) {
     if (!this.available) return;
-    this.line = text.slice(0, 120);
-    this.lineEnd = this.time + Math.max(4200, this.line.length * 80);
-    this.nextLine = this.lineEnd + 9000;
+    if (this.behavior?.speechFrequency === 'silent') return;
+    this.speech.show(text, 4200, this.time);
+    this.speech.nextLine = this.speech.lineEnd + 9000;
   }
   play(state: 'wave' | 'annoyed' | 'happy' | 'sit', direction = 0, impulse = 0) {
     if (!this.available) return;
@@ -228,9 +225,9 @@ export class RuntimeEngine {
     }
     this.react(state);
   }
-  greet(state:'wave'|'happy',direction:number){
-    this.play(state,direction);
-    this.until=this.time+1100;
+  greet(state: 'wave' | 'happy', direction: number) {
+    this.play(state, direction);
+    this.until = this.time + 1100;
   }
   tick(ms: number, b: Bounds, reduced = false) {
     this.time += Math.max(0, ms);
@@ -238,6 +235,7 @@ export class RuntimeEngine {
     const size = sizes[this.profile.scale];
     const width = Math.max(0, b.width - size),
       height = Math.max(0, b.height - size - b.top - b.dock);
+    this.wander.jumps = this.behavior?.jumps ?? true;
     this.body.contact = 0;
     let state: EntityState = 'idle';
     if (!this.held) this.body.follow(b, size);
@@ -250,8 +248,15 @@ export class RuntimeEngine {
     } else if (this.held) state = 'dragged';
     else if (this.inactive) state = 'sleep';
     else if (this.until > this.time) state = this.reaction;
-    else if (!reduced && this.mode === 'wander')
-      state = this.wander.step(this.time, dt, b, size, this.profile.autonomyLevel, this.idleFor);
+    else if (!reduced && this.mode === 'wander' && this.behavior?.preset !== 'minimal')
+      state = this.wander.step(
+        this.time,
+        dt,
+        b,
+        size,
+        this.behavior?.activity ?? this.profile.autonomyLevel,
+        this.idleFor,
+      );
     else if (this.mode === 'perch' && (this.body.x === 0 || this.body.x === 1)) state = 'peek';
     if (
       !this.held &&
@@ -266,24 +271,25 @@ export class RuntimeEngine {
     const age = this.time - this.impact;
     const hearts = this.time - this.affection;
     const flip = this.wander.direction === 1 ? 1 : -1;
-    const reactionAge = this.until > this.time && state === this.reaction && !this.profile.clips[state]
-      ? 2600 - (this.until - this.time) : Infinity;
+    const reactionAge =
+      this.until > this.time && state === this.reaction && !this.profile.clips[state]
+        ? 2600 - (this.until - this.time)
+        : Infinity;
     const shape = this.elastic.step(dt, this.body, this.held, this.profile.elasticity, reduced || this.quiet);
-    const transform = shape + motion(state, this.time, age, flip, reduced, this.body, this.wander.climbing, reactionAge);
+    const transform =
+      shape + motion(state, this.time, age, flip, reduced, this.body, this.wander.climbing, reactionAge);
     return {
       transform,
       climbing: this.wander.climbing,
       supported: !!this.body.support,
-
       hearts: !reduced && !this.quiet && hearts < 850 ? hearts / 850 : -1,
       x: this.body.x * width,
       y: b.top + this.body.y * height,
       state,
       clip,
       facing: this.wander.direction === 1 ? 'right' : 'left',
-      hidden:
-        (this.clear && this.profile.respectDespejar) || !this.profile.active || !!this.profile.deletedAt,
-      line: !this.quiet && this.time < this.lineEnd ? this.line : '',
+      hidden: (this.clear && this.profile.respectDespejar) || !this.profile.active || !!this.profile.deletedAt,
+      line: this.quiet ? '' : this.speech.current(this.time),
     };
   }
 }

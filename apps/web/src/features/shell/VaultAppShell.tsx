@@ -280,7 +280,7 @@ export function VaultAppShell() {
                   ) : (
                     <ViewTransition
                       key="settings-view" kind="settings"
-                      className="mx-auto flex w-full max-w-2xl flex-1 flex-col"
+                      className="mx-auto flex w-full max-w-5xl flex-1 flex-col"
                     >
                       <VaultSettingsView studioLink={entities.link} />
                     </ViewTransition>

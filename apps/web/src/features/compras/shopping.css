@@ -1,0 +1,289 @@
+@import './budget.css';
+@import './sheet.css';
+@import './forms.css';
+@import './list.css';
+@media (max-width: 540px) {
+  .pl .new-plan-label {
+    display: none;
+  }
+  .pl .workspace-header .workspace-tabs {
+    gap: clamp(5px, 2.5vw, 12px);
+  }
+  .pl .workspace-header .workspace-tabs button {
+    padding: 0;
+    min-width: 0;
+    font-size: clamp(14px, 4.2vw, 17px);
+  }
+  .pl .workspace-header .workspace-action {
+    padding: 0;
+  }
+}
+.market:is(section, div) {
+  --wash: color-mix(in oklch, var(--accent) 13%, var(--bg-canvas));
+  --market-fill: color-mix(in oklch, var(--ink) 6%, var(--bg-canvas));
+  --stroke: color-mix(in oklch, var(--ink) 16%, transparent);
+  color: var(--ink);
+  max-width: 720px;
+  margin-inline: auto;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+  &.market-page {
+    padding-bottom: calc(128px + env(safe-area-inset-bottom));
+  }
+  & small,
+  .meta {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+    font-size: 12px;
+    line-height: 1.5;
+    color: var(--ink-soft);
+    font-weight: 500;
+  }
+  & h3 {
+    font-size: 14px;
+    font-weight: 650;
+    margin-bottom: 9px;
+  }
+  & [role='alert'],
+  .avoid {
+    color: var(--danger);
+  }
+  & :is(button, summary) {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    cursor: pointer;
+    min-height: 42px;
+    min-width: 0;
+    padding: 0 15px;
+    border-radius: 99px;
+    background: var(--market-fill);
+    color: var(--ink);
+    font-weight: 600;
+    font-size: 13px;
+    line-height: 1.35;
+    transition: opacity 160ms ease-out;
+  }
+  & svg {
+    flex-shrink: 0;
+  }
+  & button.primary {
+    color: var(--accent-ink);
+    background: var(--accent);
+  }
+  & button:disabled {
+    background: var(--bg-inset);
+    color: var(--ink-soft);
+    opacity: 1;
+    cursor: not-allowed;
+  }
+  & :is(button, summary, input, textarea):focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+  & summary {
+    display: flex;
+    justify-content: flex-start;
+    background: none;
+    padding: 0;
+    min-height: 48px;
+    border-radius: 10px;
+  }
+  & summary::-webkit-details-marker {
+    display: none;
+  }
+  & summary svg:last-child {
+    margin-left: auto;
+  }
+  & details[open] summary svg:last-child {
+    transform: rotate(180deg);
+  }
+  & :where(.line, .bar) {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  & :where(.line) {
+    padding-block: 14px;
+    border-bottom: 1px solid var(--line);
+  }
+  & .grow {
+    min-width: 0;
+    flex: 1;
+    font-weight: 600;
+  }
+  & .bar {
+    flex-wrap: wrap;
+  }
+  & .bar input {
+    flex: 1;
+    min-width: 80px;
+  }
+  & .scan {
+    width: 42px;
+    aspect-ratio: 1;
+    padding: 0;
+    border-radius: 14px;
+  }
+  & .modes {
+    display: flex;
+    padding: 4px;
+    background: var(--market-fill);
+    border-radius: 16px;
+    gap: 2px;
+  }
+  & .modes button {
+    background: none;
+    flex: 1 0 auto;
+    position: relative;
+    isolation: isolate;
+    color: var(--ink-soft);
+    border-radius: 12px;
+    min-height: 36px;
+    padding: 0 10px;
+  }
+  & .modes button[aria-pressed='true'] {
+    color: var(--ink);
+  }
+  & > .modes button {
+    min-height: 36px;
+  }
+  & .indicator {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: var(--bg-canvas);
+    border-radius: inherit;
+    border: 1px solid var(--line);
+  }
+  & > .modes {
+    margin: 18px 0 16px;
+  }
+  & .notice {
+    color: var(--accent);
+    position: fixed;
+    bottom: 104px;
+    left: 50%;
+    translate: -50% 0;
+    background: var(--bg-canvas);
+    padding: 12px 18px;
+    border-radius: 24px;
+    border: 1px solid var(--stroke);
+    z-index: 5;
+    width: max-content;
+    max-width: 90%;
+    pointer-events: none;
+  }
+  & details:not(.inbox) {
+    margin-top: 12px;
+  }
+  & .inbox {
+    border-bottom: 1px solid var(--line);
+    color: var(--ink);
+  }
+  & .inbox summary {
+    color: var(--accent);
+    gap: 9px;
+  }
+  & .inbox[open] {
+    padding-bottom: 14px;
+  }
+  & .inbox button {
+    margin: 12px 6px 0 0;
+  }
+  & .inbox p {
+    margin-top: 6px;
+  }
+  & a {
+    text-decoration: underline;
+  }
+}
+.market.market-preferences {
+  & h3 {
+    margin: 24px 0 10px;
+  }
+  & .pref-currency,
+  & .pref-budget {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    width: 100%;
+    font-size: 14px;
+    min-height: 56px;
+    background: none;
+    font-weight: 500;
+    padding: 0;
+    margin: 0;
+    border-radius: 6px;
+  }
+  & .pref-currency span {
+    margin-left: auto;
+    color: var(--accent);
+  }
+  & .pref-budget input {
+    width: 40%;
+    margin: 0;
+    text-align: right;
+  }
+  & details {
+    border-top: 1px solid var(--line);
+    margin-top: 14px;
+  }
+  & summary {
+    font-size: 14px;
+    font-weight: 600;
+    justify-content: space-between;
+  }
+  & summary:after {
+    content: '+';
+    color: var(--ink-soft);
+    font-size: 18px;
+  }
+  & details[open] summary:after {
+    content: '−';
+  }
+  & details > small,
+  & details > p {
+    margin-bottom: 10px;
+    color: var(--ink-soft);
+  }
+  & details button,
+  & > div > button {
+    margin: 3px;
+  }
+  & [role='status'] {
+    font-size: 12px;
+    color: var(--ink-soft);
+  }
+}
+.market:not(.market-page, .market-form, .checkout-fixed) {
+  & > button {
+    margin: 4px;
+  }
+  & h3 {
+    margin-top: 18px;
+  }
+  & button[aria-pressed='true'] {
+    background: var(--wash);
+    color: var(--accent);
+  }
+}
+@media (hover: hover) and (pointer: fine) {
+  .market :is(button:enabled, summary):hover {
+    opacity: 0.82;
+  }
+  .market :is(button, summary):hover:focus-visible {
+    outline: 2px solid var(--accent);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .market :is(button, summary, input, textarea) {
+    transition: none;
+  }
+}

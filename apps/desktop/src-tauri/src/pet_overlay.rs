@@ -11,20 +11,39 @@ pub struct Session(pub Mutex<Option<Worker>>);
 pub struct Worker {
     stop: mpsc::Sender<()>,
     pub hits: Arc<Mutex<Hits>>,
-    options: Arc<Mutex<Options>>,
+    dom: Arc<Mutex<Vec<Surface>>>,
+    options: Arc<Mutex<Arc<Options>>>,
 }
 impl Drop for Worker {
     fn drop(&mut self) {
         let _ = self.stop.send(());
     }
 }
-#[derive(Clone, Copy, Serialize, Deserialize)]
+#[derive(Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Options {
+    pub dom: bool,
+    pub blocks: bool,
+    preset: String,
+    activity: String,
+    jumps: bool,
+    social: bool,
+    drag: bool,
+    speech_frequency: String,
+    reactions: bool,
     auto_pause: bool,
-    shelves: bool,
+    pub shelves: bool,
     presence: bool,
     reminder: bool,
+}
+#[derive(Deserialize, Clone, Debug, PartialEq, Serialize)]
+pub struct Surface {
+    pub id: i64,
+    pub left: f64,
+    pub right: f64,
+    pub top: f64,
+    pub bottom: f64,
+    pub kind: String,
 }
 #[derive(Deserialize)]
 pub struct HitRect {
@@ -58,12 +77,12 @@ pub struct Area {
 }
 #[derive(Clone, Copy, Serialize, PartialEq, Debug)]
 pub struct Shelf {
-    left: f64,
-    right: f64,
-    top: f64,
+    pub left: f64,
+    pub right: f64,
+    pub top: f64,
 }
 impl Area {
-    fn logical(self, x: i32, y: i32) -> (f64, f64) {
+    pub fn logical(self, x: i32, y: i32) -> (f64, f64) {
         (
             (x - self.x) as f64 / self.scale,
             (y - self.y) as f64 / self.scale,
@@ -73,7 +92,7 @@ impl Area {
         let (left, top) = self.logical(l, t);
         let left = left.max(0.);
         let right = self.logical(r, t).0.min(self.w as f64 / self.scale);
-        (right - left >= 48. && top >= 48. && top < self.h as f64 / self.scale).then_some(Shelf {
+        (right - left >= 20. && top >= 48. && top < self.h as f64 / self.scale).then_some(Shelf {
             left,
             right,
             top,
@@ -114,24 +133,39 @@ pub fn start(pet: WebviewWindow, opts: Options) -> Result<(), String> {
     let state = pet.state::<Session>();
     let mut guard = state.0.lock().map_err(|_| "Sesión ocupada")?;
     if let Some(worker) = guard.as_ref() {
-        *worker.options.lock().map_err(|_| "Sesión ocupada")? = opts;
+        *worker.options.lock().map_err(|_| "Sesión ocupada")? = Arc::new(opts);
         return Ok(());
     }
     let (stop, rx) = mpsc::channel();
     let hits = Arc::new(Mutex::new(Hits::default()));
-    let options = Arc::new(Mutex::new(opts));
+    let options = Arc::new(Mutex::new(Arc::new(opts)));
     let area = Area::read(&pet).ok_or("No hay monitor")?;
     area.apply(&pet)
         .and_then(|_| pet.set_ignore_cursor_events(true))
         .map_err(|_| "No se pudo ajustar la ventana")?;
+    let dom = Arc::new(Mutex::new(Vec::new()));
     *guard = Some(Worker {
+        dom: dom.clone(),
         stop,
         hits: hits.clone(),
         options: options.clone(),
     });
     drop(guard);
-    std::thread::spawn(move || run(pet, area, rx, hits, options));
+    std::thread::spawn(move || run(pet, area, rx, hits, dom, options));
     Ok(())
+}
+#[cfg(windows)]
+fn next_visibility(auto_pause: bool, busy: bool, current: Option<bool>, streak: &mut u8) -> bool {
+    if !auto_pause || !busy {
+        *streak = 0;
+        return true;
+    }
+    *streak = streak.saturating_add(1);
+    if *streak >= 2 {
+        false
+    } else {
+        current.unwrap_or(true)
+    }
 }
 #[cfg(windows)]
 fn run(
@@ -139,25 +173,28 @@ fn run(
     mut area: Area,
     rx: mpsc::Receiver<()>,
     hits: Arc<Mutex<Hits>>,
-    options: Arc<Mutex<Options>>,
+    dom: Arc<Mutex<Vec<Surface>>>,
+    options: Arc<Mutex<Arc<Options>>>,
 ) {
     let Ok(hwnd) = pet.hwnd() else { return };
     let mut ignored = true;
     let mut visible = None;
-    let mut shelf = None;
+    let mut busy_streak = 0u8;
+    let mut shelf = Vec::new();
+    let mut scanner = crate::uia_surfaces::Scanner::default();
     let mut away = false;
     let mut since = Instant::now();
     let mut check = since;
     let mut input = since;
     let mut ledge = since;
     while matches!(rx.try_recv(), Err(mpsc::TryRecvError::Empty)) {
-        let Ok(opts) = options.lock().map(|o| *o) else {
+        let Ok(opts) = options.lock().map(|o| o.clone()) else {
             break;
         };
         let now = Instant::now();
         if now >= check {
             check = now + Duration::from_millis(1500);
-            let show = !opts.auto_pause || !native::busy();
+            let show = next_visibility(opts.auto_pause, native::busy(), visible, &mut busy_streak);
             if show {
                 if let Some(next) = Area::read(&pet) {
                     if next != area && next.apply(&pet).is_ok() {
@@ -174,6 +211,7 @@ fn run(
                         break;
                     }
                 } else {
+                    scanner = crate::uia_surfaces::Scanner::default();
                     let _ = pet.hide();
                     if !ignored && pet.set_ignore_cursor_events(true).is_ok() {
                         ignored = true;
@@ -183,6 +221,7 @@ fn run(
                     }
                 }
                 let _ = pet.emit_to("desktop-pet", "pet:paused", !show);
+                let _ = pet.emit_to("main", "pet:paused", !show);
                 visible = Some(show);
             }
         }
@@ -196,13 +235,9 @@ fn run(
             }
             if now >= ledge {
                 ledge = now + Duration::from_millis(150);
-                let next = if opts.shelves {
-                    native::shelf(hwnd.0 as usize, area)
-                } else {
-                    None
-                };
+                let next = native::surfaces(&pet, hwnd.0 as usize, area, &opts, &dom, &mut scanner);
                 if next != shelf {
-                    let _ = pet.emit_to("desktop-pet", "pet:shelf", next);
+                    let _ = pet.emit_to("desktop-pet", "pet:surfaces", &next);
                     shelf = next;
                 }
             }
@@ -243,47 +278,23 @@ fn run(
     _: Area,
     _: mpsc::Receiver<()>,
     _: Arc<Mutex<Hits>>,
-    _: Arc<Mutex<Options>>,
+    _: Arc<Mutex<Vec<Surface>>>,
+    _: Arc<Mutex<Arc<Options>>>,
 ) {
     let _ = pet.show();
 }
-#[test]
-fn capture_and_dpi() {
-    let mut hits = Hits {
-        rects: [0., 100.]
-            .map(|x| HitRect {
-                x,
-                y: 10.,
-                width: 40.,
-                height: 40.,
-            })
-            .into(),
-        pointer_capture_lock: false,
-    };
-    assert!(hits.accepts((20., 20.)) && hits.accepts((110., 20.)));
-    assert!(!hits.accepts((50., 20.)));
-    hits.pointer_capture_lock = true;
-    assert!(hits.accepts((-900., 800.)));
-    hits.pointer_capture_lock = false;
-    assert!(!hits.accepts((-900., 800.)));
-    for scale in [1., 1.25, 1.5] {
-        let a = Area {
-            x: -1500,
-            y: 40,
-            w: 1500,
-            h: 900,
-            scale,
-        };
-        let d = (100. * scale) as i32;
-        assert_eq!(a.logical(-1500 + d, 40 + d), (100., 100.));
-        assert_eq!(
-            a.shelf(-1600, -1500 + d, 40 + d),
-            Some(Shelf {
-                left: 0.,
-                right: 100.,
-                top: 100.
-            })
-        );
-        assert!(a.shelf(-1600, -500, 41).is_none() && a.shelf(20, 500, 300).is_none());
+#[cfg(test)]
+#[path = "pet_overlay_tests.rs"]
+mod tests;
+
+#[tauri::command]
+pub fn pet_dom(session: tauri::State<'_, Session>, mut surfaces: Vec<Surface>) {
+    surfaces.truncate(160);
+    if let Ok(worker) = session.0.lock() {
+        if let Some(w) = worker.as_ref() {
+            if let Ok(mut data) = w.dom.lock() {
+                *data = surfaces;
+            }
+        }
     }
 }

@@ -2,7 +2,8 @@ import { sampleVelocity } from './gestureVelocity';
 import { PetTalk } from './PetTalk';
 import { useEffect, useRef, useState } from 'react';
 import { RuntimeEngine, type PetWorld, sizes, type EntityProfile } from '@laifos/entities';
-import { Button } from '../../components/ui/Controls';
+import { PetMenu } from './PetMenu';
+import { useLayoutEffect } from 'react';
 import type { DrawingStore } from './project';
 import { dragTo, useStage } from './hooks/useStage';
 import './stage.css';
@@ -55,11 +56,28 @@ export function EntityStage({
   useStage(repo, profile, engine, ref, !!menu || talk, world);
   function toggle() {
     const r = ref.current!.getBoundingClientRect();
-    show({
-      left: Math.max(8, Math.min(innerWidth - 212, r.left)),
-      top: Math.max(8, Math.min(innerHeight - (desktopAction ? 510 : 430), r.top - (desktopAction ? 510 : 430))),
-    });
+    show({ left: r.left, top: r.top });
   }
+  useLayoutEffect(() => {
+    if (!menu || !popup.current) return;
+    const node = popup.current;
+    function place() {
+      const r = ref.current!.getBoundingClientRect();
+      const w = node.offsetWidth,
+        h = node.offsetHeight;
+      node.style.left = Math.max(6, Math.min(innerWidth - w - 6, r.left + (r.width - w) / 2)) + 'px';
+      node.style.top =
+        Math.max(6, Math.min(innerHeight - h - 6, r.top >= h + 12 ? r.top - h - 6 : r.bottom + 6)) + 'px';
+    }
+    place();
+    const observer = new ResizeObserver(place);
+    observer.observe(node);
+    window.addEventListener('resize', place);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener('resize', place);
+    };
+  }, [menu]);
   useEffect(() => {
     function outside(e: PointerEvent) {
       if (!popup.current?.contains(e.target as Node)) show(undefined);
@@ -162,7 +180,7 @@ export function EntityStage({
           sampleVelocity(p, e.clientX, e.clientY, now);
           p.moved = true;
           clearTimeout(p.timer);
-          dragTo(engine, size, e.clientX - p.dx, e.clientY - p.dy, p.vx, p.vy);
+          if (world.behavior.drag) dragTo(engine, size, e.clientX - p.dx, e.clientY - p.dy, p.vx, p.vy);
         }}
         onPointerUp={(e) => {
           if (!e.isPrimary) return;
@@ -193,103 +211,22 @@ export function EntityStage({
         <span className="pet-line" />
       </button>
       {talk && saveLines && (
-        <PetTalk profile={profile} world={world} engine={engine} close={() => chat(false)} saveLines={saveLines} />
+        <PetTalk
+          profile={profile}
+          world={world}
+          engine={engine}
+          close={() => chat(false)}
+          saveLines={saveLines}
+        />
       )}
       {menu && (
         <div ref={popup} className="pet-menu" style={menu}>
-          {(repo.put || desktopAction) && (
-            <Button
-              onClick={() => {
-                show(undefined);
-                if (desktopAction) desktopAction('talk');
-                else chat(true);
-              }}
-            >
-              Hablar y jugar
-            </Button>
-          )}
-          <Button
-            onClick={() => {
-              engine.pet();
-              show(undefined);
-            }}
-          >
-            Acariciar
-          </Button>
-          <Button
-            onClick={() => {
-              engine.sleeping = !engine.sleeping;
-              sleep?.(engine.sleeping);
-              show(undefined);
-            }}
-          >
-            {engine.sleeping ? 'Despertar' : 'Dormir'}
-          </Button>
-          <Button
-            onClick={() => {
-              engine.jump();
-              show(undefined);
-            }}
-          >
-            Saltar
-          </Button>
-          {(['wander', 'perch', 'stationary'] as const).map((mode, i) => (
-            <Button
-              key={mode}
-              aria-pressed={engine.mode === mode}
-              onClick={() => {
-                changeMode(mode);
-                show(undefined);
-              }}
-            >
-              {['Caminar libre', 'Posarse', 'Quieto'][i]}
-            </Button>
-          ))}
-          {resize && (
-            <div className="flex justify-around">
-              {(['sm', 'md', 'lg'] as const).map((size, i) => (
-                <Button
-                  key={size}
-                  aria-pressed={size === profile.scale}
-                  onClick={() => {
-                    resize(size);
-                    show(undefined);
-                  }}
-                >
-                  {['Chico', 'Medio', 'Grande'][i]}
-                </Button>
-              ))}
-            </div>
-          )}
-          {desktopAction && (
-            <>
-              <Button
-                onClick={() => {
-                  show(undefined);
-                  desktopAction('quick');
-                }}
-              >
-                Entrada rápida
-              </Button>
-              <Button
-                onClick={() => {
-                  show(undefined);
-                  desktopAction('open');
-                }}
-              >
-                Abrir LaifOS
-              </Button>
-            </>
-          )}
-          <Button
-            onClick={() => {
-              show(undefined);
-              open();
-            }}
-          >
-            Editar en Estudio
-          </Button>
-          <Button onClick={hide}>Ocultar hoy</Button>
+          <PetMenu
+            {...{ profile, engine, hide, open, resize, changeMode, sleep }}
+            desktop={desktopAction}
+            close={() => show(undefined)}
+            talk={() => (desktopAction ? desktopAction('talk') : chat(true))}
+          />
         </div>
       )}
     </>

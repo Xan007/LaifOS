@@ -1,0 +1,233 @@
+.settings-page {
+  color: var(--ink);
+  padding-bottom: 110px;
+  & > header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    min-height: 48px;
+    margin-bottom: 24px;
+  }
+  & .settings-body {
+    display: grid;
+    grid-template-columns: 224px minmax(0, 1fr);
+    gap: clamp(24px, 4vw, 64px);
+    align-items: start;
+  }
+  & nav {
+    display: grid;
+    gap: 3px;
+    position: sticky;
+    top: 92px;
+  }
+  & nav button,
+  & .settings-picker {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 46px;
+    padding: 0 12px;
+    border-radius: 14px;
+    cursor: pointer;
+    color: var(--ink-soft);
+    text-align: left;
+    font-size: 14px;
+    font-weight: 500;
+  }
+  & nav button svg {
+    flex: none;
+  }
+  & nav button:hover {
+    background: var(--bg-inset);
+  }
+  & nav button[aria-current],
+  & .settings-picker {
+    background: color-mix(in oklch, var(--accent) 11%, transparent);
+    color: var(--accent);
+    font-weight: 650;
+  }
+  & .settings-picker {
+    display: none;
+  }
+  & .settings-content {
+    min-width: 0;
+    max-width: 680px;
+  }
+  & .settings-content > * + * {
+    margin-top: 28px;
+  }
+  & .settings-content h2 {
+    font-size: 17px;
+    letter-spacing: -0.02em;
+    font-weight: 650;
+  }
+  & .settings-content p {
+    line-height: 1.55;
+  }
+}
+.settings-menu {
+  width: min(325px, calc(100vw - 32px));
+  border: 1px solid var(--line);
+  padding: 6px;
+  background: var(--bg-elevated);
+  border-radius: 18px;
+  box-shadow: 0 10px 24px oklch(0.1 0.02 220/0.1);
+  & [role='menuitem'] {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 0 12px;
+    border-radius: 12px;
+    min-height: 46px;
+    cursor: pointer;
+    font-size: 14px;
+  }
+  & [data-highlighted] {
+    background: var(--bg-inset);
+  }
+  & svg:nth-of-type(2) {
+    margin-left: auto;
+    color: var(--accent);
+  }
+}
+@media (max-width: 850px) {
+  .settings-page .settings-body {
+    display: block;
+  }
+  .settings-page > header {
+    margin-bottom: 10px;
+  }
+  .settings-page nav {
+    display: none;
+  }
+  .settings-page .settings-picker {
+    display: flex;
+    width: 100%;
+    margin-bottom: 26px;
+  }
+  .settings-picker svg:last-child {
+    margin-left: auto;
+  }
+}
+
+.pet-options {
+  font-size: 14px;
+  & h2 {
+    margin-bottom: 16px;
+  }
+  & .pet-segments {
+    min-height: 48px;
+    padding: 4px;
+    border-radius: 15px;
+    background: color-mix(in oklch, var(--ink) 6%, transparent);
+  }
+  & .pet-segments button {
+    font-size: 13px;
+    color: var(--ink-soft);
+    min-height: 40px;
+  }
+  & .pet-segments button[aria-pressed='true'] {
+    color: var(--ink);
+  }
+  & .pet-segments i {
+    background: var(--bg-elevated);
+    border-radius: 12px;
+  }
+  & p {
+    color: var(--ink-soft);
+    font-size: 13px;
+    margin: 10px 0 18px;
+  }
+  & .pet-custom {
+    margin-top: 24px;
+  }
+  & details {
+    border-top: 1px solid var(--line);
+  }
+  & details[open] {
+    padding-bottom: 14px;
+  }
+  & details > span {
+    display: block;
+    color: var(--ink-soft);
+    margin: 4px 0 10px;
+  }
+  & summary {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 58px;
+    font-weight: 600;
+    cursor: pointer;
+    border-radius: 6px;
+  }
+  & summary::-webkit-details-marker {
+    display: none;
+  }
+  & summary svg:first-child {
+    color: var(--ink-soft);
+  }
+  & summary small {
+    margin-left: auto;
+    color: var(--ink-soft);
+    font-size: 12px;
+    font-weight: 450;
+  }
+  & summary svg:nth-child(2) {
+    margin-left: auto;
+  }
+  & details[open] summary svg:last-child {
+    transform: rotate(180deg);
+  }
+  & details .pet-segments {
+    margin-bottom: 10px;
+  }
+}
+button.preference-switch,
+.market.market-preferences button.preference-switch {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  text-align: left;
+  gap: 16px;
+  font-size: 14px;
+  font-weight: 450;
+  min-height: 50px;
+  width: 100%;
+  padding: 4px 0;
+  margin: 0;
+  background: transparent;
+  color: var(--ink);
+  cursor: pointer;
+  border-radius: 8px;
+  & > span {
+    display: flex;
+    align-items: center;
+    width: 44px;
+    flex: none;
+    height: 26px;
+    border-radius: 16px;
+    background: color-mix(in oklch, var(--ink) 23%, transparent);
+    padding: 3px;
+  }
+  & > span:after {
+    content: '';
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: var(--bg-elevated);
+  }
+  &[aria-checked='true'] > span {
+    background: var(--accent);
+  }
+  &[aria-checked='true'] > span:after {
+    transform: translateX(18px);
+    background: var(--accent-ink);
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    & > span:after {
+      transition: transform 170ms ease-out;
+    }
+  }
+}

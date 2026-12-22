@@ -1,7 +1,21 @@
 import type { RuntimeEngine } from './runtime-engine.ts';
 type Actor = { engine: RuntimeEngine; center: number; feet: number; size: number; paused: boolean };
 type Encounter = { left: Actor; right: Actor; start: number; fight: boolean; phase: number };
+import { behaviors, type PetBehaviorConfig } from './behavior.ts';
 export class PetWorld {
+  surfaces: import('./behavior.ts').PetSurface[] = [];
+  behavior: PetBehaviorConfig = behaviors.calm;
+  private speaker?: RuntimeEngine;
+  private reserved = 0;
+  claim(engine: RuntimeEngine, now: number) {
+    if (now < this.reserved && engine !== this.speaker) return false;
+    this.speaker = engine;
+    this.reserved = now + 4300;
+    return true;
+  }
+  private get interval() {
+    return { silent: 600000, low: 600000, normal: 90000, often: 15000 }[this.behavior.speechFrequency];
+  }
   private actors = new Map<RuntimeEngine, Actor>();
   private encounter?: Encounter;
   private nextMeeting = 0;
@@ -10,7 +24,7 @@ export class PetWorld {
   private eventAfter = 0;
   allowEvent(now: number) {
     if (now < this.eventAfter) return false;
-    this.eventAfter = now + 600000;
+    this.eventAfter = now + this.interval;
     return true;
   }
   private last = '';
@@ -39,7 +53,7 @@ export class PetWorld {
   }
   invite(engine: RuntimeEngine, fight = false) {
     const a = this.actors.get(engine);
-    if (!a || !engine.available || this.encounter) return false;
+    if (!this.behavior.social || !a || !engine.available || this.encounter) return false;
     const b = Array.from(this.actors.values())
       .filter(
         (p) =>
@@ -136,6 +150,7 @@ export class PetWorld {
       this.lastSpacing = now;
       this.spread(width, floor, reduced);
     }
+    if (!this.behavior.social && this.encounter) this.end();
     if (this.encounter) {
       if (now - this.encounter.start < 250) return;
       this.scene();
@@ -160,12 +175,12 @@ export class PetWorld {
           const lines = speaker.ambientLines.filter((line) => line !== this.last);
           this.last = lines[Math.floor(this.random() * lines.length)] ?? speaker.ambientLines[0];
           speaker.speak(this.last);
-          this.nextSpeech = now + 1200000;
-          this.eventAfter = now + 600000;
+          this.nextSpeech = now + this.interval * 2;
+          this.eventAfter = now + this.interval;
         }
       }
     }
-    if (reduced || now < this.nextMeeting || group.length < 2) return;
+    if (!this.behavior.social || reduced || now < this.nextMeeting || group.length < 2) return;
     this.nextMeeting = now + 800;
     for (const a of group) {
       if (!a.engine.resting || a.engine.mode !== 'wander') continue;
@@ -178,11 +193,11 @@ export class PetWorld {
           Math.abs(a.center - p.center) < (a.size + p.size) * 0.68,
       );
       if (b) {
-        this.nextMeeting=now+12000;
-        if(this.random()<0.4){
-          a.engine.greet('wave',a.center<b.center?1:-1);
-          b.engine.greet('happy',a.center<b.center?-1:1);
-          this.nextMeeting=now+45000+this.random()*45000;
+        this.nextMeeting = now + 12000;
+        if (this.random() < (this.behavior.preset === 'maximum' ? 0.9 : 0.4)) {
+          a.engine.greet('wave', a.center < b.center ? 1 : -1);
+          b.engine.greet('happy', a.center < b.center ? -1 : 1);
+          this.nextMeeting = now + (this.behavior.preset === 'maximum' ? 15000 : 45000 + this.random() * 45000);
         }
         break;
       }

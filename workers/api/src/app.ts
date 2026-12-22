@@ -1,3 +1,4 @@
+import {shopping} from './shopping-inbox.ts'
 import { googleOAuth } from "./routes/google-oauth.ts";
 import { readBounded } from "./security/body.ts";
 import { validServerKey } from "./security/server-crypto.ts";
@@ -103,6 +104,7 @@ export function createApp() {
   app.route("/api/v1/push", pushRoutes);
   app.route("/api/v1/relay", relayRoutes);
 
+  app.route("/api",shopping);
   app.notFound((c) => c.json({ error: "NOT_FOUND", message: "Route not found." }, 404));
 
   return app;

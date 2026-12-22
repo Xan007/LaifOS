@@ -1,5 +1,11 @@
-const SETTINGS_PLACEHOLDER = 'Ajustes — API keys de Claude y Klipy, seguridad, tono, tema y backups.';
-
-export function SettingsView() {
-  return <p className="text-sm text-[var(--ink-soft)]">{SETTINGS_PLACEHOLDER}</p>;
+import { useState, type ReactNode } from 'react';
+import { Preferences } from '../compras/Preferences';
+import { SettingsLayout, type SettingsTab } from './SettingsLayout';
+export function SettingsView({ entities }: { entities: ReactNode }) {
+  const [tab, select] = useState<SettingsTab>('entities');
+  return (
+    <SettingsLayout lab tab={tab} select={select}>
+      {tab === 'entities' ? entities : <Preferences />}
+    </SettingsLayout>
+  );
 }

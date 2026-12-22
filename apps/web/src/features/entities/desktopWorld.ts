@@ -1,8 +1,7 @@
-import { PetWorld, type RuntimeEngine, type WindowShelf } from '@laifos/entities';
+import { PetWorld, type RuntimeEngine } from '@laifos/entities';
 import type { DesktopPetReactionEvent } from '@laifos/platform';
 import { emit } from '../../lib/events';
 export class DesktopWorld extends PetWorld {
-  shelf: WindowShelf | null = null;
   away = false;
   paused = false;
   pets = new Map<string, { engine: RuntimeEngine; size: number }>();
@@ -23,6 +22,7 @@ export class DesktopWorld extends PetWorld {
       if (!value) {
         engine.activity();
         engine.play('wave');
+        engine.speak('Qué bueno verte');
       }
     }
   }

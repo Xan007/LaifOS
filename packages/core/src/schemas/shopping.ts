@@ -1,0 +1,125 @@
+import { z } from 'zod';
+import { idSchema as id, isoTimestampSchema as date } from './common.ts';
+export const stores = z.enum(['exito', 'ara', 'd1', 'fruver', 'otro']);
+export const aisles = z.enum([
+  'proteinas',
+  'frutas_verduras',
+  'despensa',
+  'lacteos',
+  'bebidas',
+  'aseo',
+  'panaderia',
+  'otros',
+]);
+export const units = z.enum(['und', 'g', 'kg', 'ml', 'l', 'paq']);
+export const cop = z.number().int().min(0).max(999999999);
+const name = z.string().trim().min(1).max(160),
+  ean = z
+    .string()
+    .regex(/^(?:\d{8}|\d{12,14})$/)
+    .optional();
+const record = { id, updatedAt: date.optional(), deletedAt: date.nullish() };
+const measure = z.number().finite().nonnegative().optional();
+export const nutritionSchema = z.object({
+  sodiumMgPer100g: measure,
+  sodiumMgPerServing: measure,
+  sugarsGPer100g: measure,
+  saturatedFatGPer100g: measure,
+  ingredients: z.string().max(5000).optional(),
+  nutriScore: z.string().optional(),
+  novaGroup: z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4)]).optional(),
+  healthVerdict: z.enum(['good', 'watch', 'avoid', 'unknown']),
+  healthNote: name.optional(),
+  source: z.enum(['openfoodfacts', 'ai_photo', 'manual']),
+  updatedAt: date,
+});
+const nutrition = nutritionSchema.optional(),
+  source = z.enum(['store', 'web', 'none']);
+export const priceBookSchema = z.object({
+  ...record,
+  name,
+  brand: name.optional(),
+  ean,
+  store: stores.default('exito'),
+  aisle: aisles.default('otros'),
+  unit: units.default('und'),
+  packageSize: z.number().finite().positive().optional(),
+  onlinePriceCop: cop.optional(),
+  onlinePriceUpdatedAt: date.optional(),
+  exitoUrl: z.string().url().optional(),
+  imageUrl: z.string().url().optional(),
+  confirmedStorePriceCop: cop.optional(),
+  confirmedStorePriceAt: date.optional(),
+  nutrition,
+  priceHistory: z
+    .array(z.object({ priceCop: cop, source: z.enum(['store', 'web']), date }))
+    .max(12)
+    .default([]),
+});
+export const ingredientSchema = z.object({
+  name,
+  quantity: z.number().positive().max(100000).default(1),
+  unit: units.default('und'),
+  aisle: aisles.default('otros'),
+  estimatedPriceCop: cop.optional(),
+  note: name.optional(),
+  lowSodiumSwap: name.optional(),
+  ean,
+  store: stores.optional(),
+});
+const linked = ingredientSchema.extend({ priceBookId: id.optional() });
+export const shoppingGroupSchema = z.object({
+  ...record,
+  name,
+  description: name.optional(),
+  icon: name.optional(),
+  store: stores.optional(),
+  items: z.array(linked),
+});
+export const shoppingItemSchema = linked.extend({
+  id,
+  store: stores.default('exito'),
+  confirmedPriceCop: cop.optional(),
+  priceSource: source.default('none'),
+  inCart: z.boolean().default(false),
+  nutrition,
+  sourceGroupId: id.optional(),
+  recipeTag: name.optional(),
+});
+export const shoppingListSchema = z.object({
+  ...record,
+  budgetCop: cop.optional(),
+  items: z.array(shoppingItemSchema),
+  processed: z.array(id).optional(),
+  history: z.array(z.object({ date, totalCop: z.number(), items: z.array(shoppingItemSchema) })).optional(),
+});
+export const shoppingPreferencesSchema = z.object({
+  preferredStore: stores.default('exito'),
+  paymentMethods: z.array(name).default([]),
+  telegramChannels: z
+    .array(z.string().regex(/^\w{5,32}$/))
+    .max(5)
+    .default([]),
+  careAboutSodium: z.boolean().default(true),
+  strictSodium: z.boolean().optional(),
+  currency: z.enum(['COP', 'USD', 'EUR', 'MXN', 'ARS', 'CLP', 'PEN', 'GBP']).optional(),
+  simpleList: z.boolean().optional(),
+  defaultBudgetCop: cop.optional(),
+});
+export const incomingSchema = z
+  .object({
+    action: z.enum(['add_items', 'replace_list', 'save_group', 'update_prices']),
+    budgetCop: cop.optional(),
+    note: name.optional(),
+    groupName: name.optional(),
+    items: z.array(ingredientSchema.strict()).min(1).max(100),
+  })
+  .strict()
+  .refine((x) => x.action !== 'save_group' || !!x.groupName)
+  .refine((x) => x.action !== 'update_prices' || x.items.every((i) => i.estimatedPriceCop != null));
+export type PriceBookEntry = z.infer<typeof priceBookSchema>;
+export type ShoppingListState = z.infer<typeof shoppingListSchema>;
+export type ShoppingItem = z.infer<typeof shoppingItemSchema>;
+export type ShoppingGroup = z.infer<typeof shoppingGroupSchema>;
+export type ShoppingPreferences = z.infer<typeof shoppingPreferencesSchema>;
+export type Incoming = z.infer<typeof incomingSchema>;

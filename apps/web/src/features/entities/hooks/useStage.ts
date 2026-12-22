@@ -1,6 +1,5 @@
-import {DesktopWorld} from '../desktopWorld'
-import {shelfPlatforms} from '@laifos/entities'
-import { measureStage } from '../placement';
+import { DesktopWorld } from '../desktopWorld';
+
 import { useRef, useLayoutEffect, type RefObject } from 'react';
 import { type PetWorld, type Bounds, RuntimeEngine, sizes, type EntityProfile } from '@laifos/entities';
 import type { EncryptedRepo } from '@laifos/core';
@@ -31,11 +30,12 @@ export function useStage(
   }, [menu]);
   useLayoutEffect(() => {
     engine.configure(profile);
-    const desktop=world instanceof DesktopWorld?world:null;
-    if(desktop){
-      engine.desktop=true
-      engine.away=desktop.away
-      desktop.pets.set(profile.id,{engine,size:sizes[profile.scale]})
+    engine.claimSpeech = () => world.claim(engine, performance.now());
+    const desktop = world instanceof DesktopWorld ? world : null;
+    if (desktop) {
+      engine.desktop = true;
+      engine.away = desktop.away;
+      desktop.pets.set(profile.id, { engine, size: sizes[profile.scale] });
     }
     const button = ref.current!,
       canvas = button.querySelector('canvas')!,
@@ -43,7 +43,8 @@ export function useStage(
     const hearts = button.querySelector('svg')!;
     const images = new Map<string, Sprite>();
     const reduced = matchMedia('(prefers-reduced-motion: reduce)');
-    let bubbleHeight = 0;
+    let bubbleHeight = 0,
+      bubbleWidth = 0;
     let done = false,
       raf = 0,
       time = performance.now(),
@@ -97,10 +98,13 @@ export function useStage(
     const refresh = () => {
       layout = 0;
     };
-    let suspendedAt=0
+    let suspendedAt = 0;
     const resume = () => {
-      if(desktop?.paused&&!suspendedAt)suspendedAt=performance.now()
-      if(!desktop?.paused&&suspendedAt){start+=performance.now()-suspendedAt;suspendedAt=0}
+      if (desktop?.paused && !suspendedAt) suspendedAt = performance.now();
+      if (!desktop?.paused && suspendedAt) {
+        start += performance.now() - suspendedAt;
+        suspendedAt = 0;
+      }
       cancelAnimationFrame(raf);
       if (done || document.hidden || desktop?.paused) return;
       raf = requestAnimationFrame(step);
@@ -108,7 +112,7 @@ export function useStage(
       activity();
       refresh();
     };
-    window.addEventListener('pet-resume',resume);
+    window.addEventListener('pet-resume', resume);
     window.addEventListener('focus', resume);
     document.addEventListener('visibilitychange', resume);
     window.addEventListener('wheel', activity, { passive: true });
@@ -126,9 +130,10 @@ export function useStage(
       if (now >= layout) {
         layout = now + 180;
         b = bounds();
-        b.platforms = desktop?shelfPlatforms(desktop.shelf,size):measureStage(b, size);
+        b.platforms = world.surfaces.filter((s) => s.top >= b.top + size && s.top < b.height - b.dock);
         dialog = !!document.querySelector('[role=dialog],dialog[open],.pet-menu');
       }
+      engine.behavior = world.behavior;
       const pose = engine.tick(paused.current ? 0 : Math.min(50, now - time), b, reduced.matches);
       time = now;
       const sprite =
@@ -148,7 +153,7 @@ export function useStage(
         size,
         paused.current,
         now,
-        !dialog && !editing && (!!desktop||document.hasFocus()) && !document.hidden,
+        !dialog && !editing && (!!desktop || document.hasFocus()) && !document.hidden,
         reduced.matches,
         b.width,
         b.height - b.dock,
@@ -169,8 +174,8 @@ export function useStage(
         start = now;
         last = clip.state;
         previous = -1;
-        canvas.width = clip.frameWidth;
-        canvas.height = clip.frameHeight;
+        if (canvas.width !== clip.frameWidth) canvas.width = clip.frameWidth;
+        if (canvas.height !== clip.frameHeight) canvas.height = clip.frameHeight;
         button.dataset.state = last;
       }
       const elapsed = reduced.matches ? 0 : Math.floor(((now - start) * clip.fps) / 1000);
@@ -186,18 +191,20 @@ export function useStage(
       const text = paused.current ? '' : pose.line;
       if (line.textContent !== text) {
         line.textContent = text;
+        bubbleWidth = text ? line.offsetWidth : 0;
         bubbleHeight = text ? line.offsetHeight + 6 : 0;
       }
       if (!text) hearts.style.top = '-28%';
       if (text) {
-        const offset = Math.max(5 - left, Math.min(size / 2 - 95, b.width - left - 195));
+        const offset = Math.max(5 - left, Math.min((size - bubbleWidth) / 2, b.width - left - bubbleWidth - 5));
         line.style.left = offset + 'px';
-        line.style.bottom = y - bubbleHeight < b.top ? 'auto' : 'calc(100% + 6px)';
-        line.style.top = y - bubbleHeight < b.top ? 'calc(100% + 6px)' : 'auto';
+        line.style.bottom = 'auto';
+        const target = y - bubbleHeight < b.top + 4 ? y + size + 6 : y - bubbleHeight;
+        line.style.top = Math.max(4, Math.min(b.height - bubbleHeight, target)) - y + 'px';
         hearts.style.top = -(bubbleHeight + size * 0.28) + 'px';
       }
     }
-    if (!desktop?.paused&&!document.hidden) raf = requestAnimationFrame(step);
+    if (!desktop?.paused && !document.hidden) raf = requestAnimationFrame(step);
     function stop() {
       done = true;
       world.remove(engine);
@@ -210,7 +217,7 @@ export function useStage(
       line.textContent = '';
       window.removeEventListener('pointermove', track);
       desktop?.pets.delete(profile.id);
-      window.removeEventListener('pet-resume',resume);
+      window.removeEventListener('pet-resume', resume);
       window.removeEventListener('focus', resume);
       document.removeEventListener('visibilitychange', resume);
       window.removeEventListener('wheel', activity);
@@ -227,5 +234,10 @@ export function useStage(
 }
 export function dragTo(engine: RuntimeEngine, size: number, x: number, y: number, vx: number, vy: number) {
   const b = bounds();
-  engine.drag(x / Math.max(1, b.width - size), (y - b.top) / Math.max(1, b.height - b.top - b.dock - size), vx, vy);
+  engine.drag(
+    x / Math.max(1, b.width - size),
+    (y - b.top) / Math.max(1, b.height - b.top - b.dock - size),
+    vx,
+    vy,
+  );
 }
