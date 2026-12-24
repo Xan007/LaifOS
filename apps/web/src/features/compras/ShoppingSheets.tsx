@@ -1,4 +1,5 @@
 import { lazy, Suspense } from 'react';
+import { Skeleton } from '../../components/ui/Skeleton';
 import { AnimatePresence, motion } from 'motion/react';
 import {
   computeShoppingSummary,
@@ -201,7 +202,7 @@ export function ShoppingSheets({
             )}
             {panel === 'Cámara' && <Scanner {...controls} show={show} />}
             {panel === 'Comparar productos' && (
-              <Suspense fallback={null}>
+              <Suspense fallback={<Skeleton kind="plans" />}>
                 <CompareSheet
                   {...controls}
                   initialA={compareInitial}

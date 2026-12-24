@@ -26,7 +26,7 @@ export function LoadSurface({ kind, loading, failed, children }: Props) {
     <div className="relative flex min-h-0 w-full min-w-0 flex-1 flex-col" aria-busy={pending}>
       <AnimatePresence initial={false}>
         {pending && (
-          <motion.div key="placeholder" className="pointer-events-none absolute inset-0 min-h-48 overflow-clip"
+          <motion.div key="placeholder" className="pointer-events-none absolute inset-x-0 top-0 min-h-48 overflow-clip"
             exit={{ opacity: 0 }} transition={timing.leave}>
             <Skeleton kind={kind} />
           </motion.div>
@@ -36,7 +36,7 @@ export function LoadSurface({ kind, loading, failed, children }: Props) {
         <p role="alert" className="py-4 text-sm">No se pudo leer esta sección. Vuelve a abrir la bóveda para intentarlo de nuevo.</p>
       ) : !loading && (
         <Suspense fallback={null}>
-          <motion.div className="flex min-h-0 min-w-0 flex-1 flex-col"
+          <motion.div key="content" className="flex min-h-0 min-w-0 flex-1 flex-col"
             initial={{ opacity: 0, y: reduced ? 0 : loadingMotion.rise }}
             animate={{ opacity: 1, y: 0 }} transition={timing.section}>
             <Ready reveal={reveal} />

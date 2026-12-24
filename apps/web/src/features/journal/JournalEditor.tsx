@@ -1,8 +1,8 @@
-import { lazy, Suspense, useState } from 'react';
+import { lazy, useState } from 'react';
+import { LoadSurface } from '../../components/ui/LoadSurface';
 import { useBackHandler } from '../../lib/navigation-history';
 import type { AiChatRequest, AiChatResponse, Thought } from '@laifos/core';
-import { motion, MotionConfig } from 'motion/react';
-import { defaults } from '../../lib/motion';
+import { MotionConfig } from 'motion/react';
 import type { EntryCanvasProps, JournalEntry, JournalSession } from './types';
 import { type JournalChatContext } from './journal';
 import { JournalWorkspaceHeader } from './JournalWorkspaceHeader';
@@ -176,54 +176,40 @@ export function JournalWorkspace({
         />
 
         {subView === 'thoughts' ? (
-          <motion.div
-            key="journal-thoughts"
-            initial={{ opacity: 0, y: 6 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={defaults}
-          >
-            <Suspense fallback={null}>
-              <ThoughtsView
-                thoughts={activeThoughts.thoughts}
-                emotions={emotions}
-                recentEntries={entries}
-                onCreateEmotion={handleCreateEmotion}
-                onCreate={activeThoughts.createThought}
-                onUpdate={activeThoughts.updateThought}
-                onDelete={activeThoughts.deleteThought}
-                onMarkHelpful={activeThoughts.markHelpful}
-                onAppendPostscript={activeThoughts.appendPostscript}
-                createRequestKey={createThoughtKey}
-                onDetailOpenChange={setThoughtDetailOpen}
-                runChat={runChat}
-                hasConfiguredModel={hasConfiguredModel}
-                demo={demo}
-                onOpenSettings={onOpenSettings}
-              />
-            </Suspense>
-          </motion.div>
+          <LoadSurface key="journal-thoughts" kind="journal">
+            <ThoughtsView
+              thoughts={activeThoughts.thoughts}
+              emotions={emotions}
+              recentEntries={entries}
+              onCreateEmotion={handleCreateEmotion}
+              onCreate={activeThoughts.createThought}
+              onUpdate={activeThoughts.updateThought}
+              onDelete={activeThoughts.deleteThought}
+              onMarkHelpful={activeThoughts.markHelpful}
+              onAppendPostscript={activeThoughts.appendPostscript}
+              createRequestKey={createThoughtKey}
+              onDetailOpenChange={setThoughtDetailOpen}
+              runChat={runChat}
+              hasConfiguredModel={hasConfiguredModel}
+              demo={demo}
+              onOpenSettings={onOpenSettings}
+            />
+          </LoadSurface>
         ) : subView === 'map' ? (
-          <motion.div
-            key="journal-map"
-            initial={{ opacity: 0, y: 6 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={defaults}
-          >
-            <Suspense fallback={null}>
-              <EmotionMapView
-                updateEntry={updateEntry}
-                createEmotion={handleCreateEmotion}
-                entries={entries}
-                emotions={emotions}
-                onOpenEntry={handleOpenFromMap}
-                onAddHelpedBy={handleAddHelpedBy}
-                assistantName={assistantName}
-                assistantTone={assistantTone}
-                runChat={runChat}
-                hasConfiguredModel={hasConfiguredModel}
-              />
-            </Suspense>
-          </motion.div>
+          <LoadSurface key="journal-map" kind="journal">
+            <EmotionMapView
+              updateEntry={updateEntry}
+              createEmotion={handleCreateEmotion}
+              entries={entries}
+              emotions={emotions}
+              onOpenEntry={handleOpenFromMap}
+              onAddHelpedBy={handleAddHelpedBy}
+              assistantName={assistantName}
+              assistantTone={assistantTone}
+              runChat={runChat}
+              hasConfiguredModel={hasConfiguredModel}
+            />
+          </LoadSurface>
         ) : (
           <JournalEntriesPane
             state={state}

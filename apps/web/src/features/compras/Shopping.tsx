@@ -1,4 +1,5 @@
 import { lazy, Suspense, useState } from 'react';
+import { Skeleton } from '../../components/ui/Skeleton';
 import { AnimatePresence, motion } from 'motion/react';
 import {
   createGroupFromItems,
@@ -265,7 +266,7 @@ export function Shopping({ vault }: { vault?: Vault }) {
           exitStore={() => toggle(false)}
         />
         {cookingGroup && (
-          <Suspense fallback={null}>
+          <Suspense fallback={<Skeleton kind="plans" />}>
             <CookModeView
               group={cookingGroup}
               vault={vault}
