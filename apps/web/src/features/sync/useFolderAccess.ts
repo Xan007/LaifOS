@@ -126,16 +126,18 @@ export function useFolderAccess(link: Link, unlocked: boolean, onboarding: boole
     }
   }
 
+  const cancelPending = useCallback(() => {
+    clearPendingOAuthFlow();
+    cancel();
+  }, [cancel]);
+
   return {
     progress,
     authExpired,
     stopRestore: () => {
       if (progress?.stage !== 'saving') controller.current?.abort();
     },
-    cancelPending: () => {
-      clearPendingOAuthFlow();
-      cancel();
-    },
+    cancelPending,
     busy,
     error,
     restoring: grant?.provider,

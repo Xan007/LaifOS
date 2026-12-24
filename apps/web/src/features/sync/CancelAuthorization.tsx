@@ -10,12 +10,14 @@ export function CancelAuthorization() {
   const pending = native && busy;
   const active = useRef(pending);
   active.current = pending;
+  const cancelRef = useRef(cancelPending);
+  cancelRef.current = cancelPending;
   useBackHandler(pending, cancelPending, 'native-oauth');
   useEffect(
     () => () => {
-      if (active.current) cancelPending();
+      if (active.current) cancelRef.current();
     },
-    [cancelPending],
+    [],
   );
   return pending ? (
     <Button className="ml-2 min-h-10" onClick={cancelPending}>
