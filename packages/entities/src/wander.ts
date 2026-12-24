@@ -1,6 +1,8 @@
 import { Body, clamp, type Bounds } from './physics.ts';
 import type { EntityProfile, EntityState } from './schemas.ts';
+import { solveJump } from './trajectory.ts';
 import { Ascent } from './ascent.ts';
+import { chooseDestination, FLOOR_ID, type NavigationPlan } from './navigation.ts';
 
 export class Wander {
   private cursor?: { x: number; y: number; at: number };
@@ -14,7 +16,11 @@ export class Wander {
   jumps = true;
   direction = 1;
   private nextHop = 0;
+  private resumeRouteAt = 0;
+  private recentPlatforms: number[] = [];
   private ascent?: Ascent;
+  private plan?: NavigationPlan;
+  private stepIndex = 0;
   private elapsed = 0;
   private delay = Math.random();
   private requested = false;
@@ -22,11 +28,20 @@ export class Wander {
   get climbing() {
     return !!this.ascent;
   }
+  get debugPlan() {
+    if (!this.plan || this.stepIndex >= this.plan.steps.length) return undefined;
+    return {
+      targetId: this.plan.targetId,
+      step: this.plan.steps[this.stepIndex],
+    };
+  }
   pointer(x: number, y: number, at: number) {
     this.cursor = { x, y, at };
   }
   stop() {
     this.ascent = undefined;
+    this.plan = undefined;
+    this.stepIndex = 0;
     this.requested = false;
     this.elapsed = 0;
   }
@@ -39,6 +54,7 @@ export class Wander {
   land(time: number) {
     this.routine = 'sit';
     this.next = time + 2100;
+    this.resumeRouteAt = time + 1200;
   }
   climb() {
     this.requested = true;
@@ -68,6 +84,7 @@ export class Wander {
       this.requested = false;
       this.elapsed = 0;
       this.delay = Math.random();
+      this.plan = undefined;
       this.ascent = Ascent.plan(this.body, b, size);
       if (this.ascent) {
         this.direction = this.ascent.direction;
@@ -85,13 +102,77 @@ export class Wander {
       return 'happy';
     }
     if (!this.body.grounded) return this.routine === 'happy' ? 'happy' : 'idle';
-    const state = this.autonomous(width, floor, size, dt, now, level);
-    if (this.jumps && state === 'walk' && now >= this.nextHop && this.body.hop(b, size, this.direction)) {
-      this.nextHop = now + { quiet: 26000, balanced: 10500, lively: 6200 }[level];
-      this.direction = Math.sign(this.body.vx) || this.direction;
-      this.routine = 'happy';
-      this.next = now + 2000;
-      return 'happy';
+    if (this.body.support && this.recentPlatforms.at(-1) !== this.body.support.id) {
+      this.recentPlatforms.push(this.body.support.id);
+      if (this.recentPlatforms.length > 4) this.recentPlatforms.shift();
+    }
+    if (!this.jumps) this.plan = undefined;
+    if (this.plan && now < this.resumeRouteAt) return 'sit';
+    const state = this.plan ? 'walk' : this.autonomous(width, floor, size, dt, now, level);
+    if (!this.plan && state === 'walk' && this.body.stepUp(b, size, this.direction)) {
+      this.routine = 'walk';
+      return 'walk';
+    }
+    if (this.jumps && state === 'walk') {
+      const center = this.body.x * width + size / 2;
+      if (this.plan && this.stepIndex < this.plan.steps.length) {
+        const step = this.plan.steps[this.stepIndex];
+        const target = step.to === FLOOR_ID
+          ? { id: FLOOR_ID, left: 0, right: b.width, top: b.height - b.dock }
+          : b.platforms?.find((p) => p.id === step.to && p.axis !== 'y');
+        const support = this.body.support;
+        const diff = step.launchX - center;
+        if (!target || (support?.id ?? FLOOR_ID) !== step.from ||
+            (support && (step.launchX < support.left || step.launchX > support.right))) {
+          this.plan = undefined;
+          this.nextHop = now + 500;
+          return 'idle';
+        }
+        if (Math.abs(diff) <= 2) {
+          const jump = solveJump(center, floor, target, step.landingX, b, size, b.platforms ?? []);
+          if (!jump) {
+            this.plan = undefined;
+            this.nextHop = now + 500;
+            return 'idle';
+          }
+          this.body.vx = jump.vx;
+          this.body.vy = jump.vy;
+          this.body.support = undefined;
+          this.resumeRouteAt = now + jump.duration * 1000 + 1200;
+          this.stepIndex++;
+          if (this.stepIndex >= this.plan.steps.length) {
+            this.plan = undefined;
+            this.stepIndex = 0;
+          }
+          this.nextHop = now + { quiet: 24000, balanced: 9000, lively: 4800 }[level];
+          this.direction = Math.sign(this.body.vx) || this.direction;
+          this.routine = 'happy';
+          this.next = now + 1800;
+          return 'happy';
+        }
+        this.direction = diff >= 0 ? 1 : -1;
+        this.body.x = clamp(this.body.x + (this.direction * Math.min(Math.abs(diff), dt * 62)) / width);
+        return 'walk';
+      }
+      if (now >= this.nextHop) {
+        this.nextHop = now + 1000;
+        const currentId = this.body.support?.id ?? FLOOR_ID;
+        const plan = chooseDestination(currentId, center, b, size, this.recentPlatforms);
+        if (plan && plan.steps.length > 0) {
+          this.plan = plan;
+          this.stepIndex = 0;
+          const first = plan.steps[0];
+          this.direction = first.launchX >= center ? 1 : -1;
+          return 'walk';
+        }
+        if (this.body.hop(b, size, this.direction, this.recentPlatforms)) {
+          this.nextHop = now + { quiet: 26000, balanced: 10500, lively: 6200 }[level];
+          this.direction = Math.sign(this.body.vx) || this.direction;
+          this.routine = 'happy';
+          this.next = now + 2000;
+          return 'happy';
+        }
+      }
     }
     return state;
   }

@@ -1,89 +1,154 @@
 import { useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import {
-  computeShoppingSummary,
-  finalizeShoppingTrip,
+  createGroupFromItems,
   findPrice,
   priceBookSchema,
   type ShoppingItem,
   type ShoppingGroup,
   type PriceBookEntry,
 } from '@laifos/core';
-import { Button, Input } from './Controls';
-import { BottomSheet } from '../../components/ui/BottomSheet';
 import { useBackHandler } from '../../lib/navigation-history';
-import { timing, springs } from '../../lib/motion';
+import { timing } from '../../lib/motion';
 import { useShopping } from './hooks/useShopping';
 import { useExchange } from './hooks/useExchange';
 import { CurrencyContext } from './currency';
-import { CurrencyPanel } from './CurrencyPanel';
-
 import { type Vault } from './types';
 import { Budget } from './Budget';
+import { Switcher } from './Controls';
+import { Groups } from './Groups';
 import { ShoppingList } from './ShoppingList';
-import { ProductQuickSheet } from './Product';
-import { Catalog } from './Catalog';
-import { Recipe } from './Recipe';
-import { Groups, GroupEditor } from './Groups';
-import { Offers, Inbox } from './Panels';
-import { Scanner } from './Scanner';
+import { ShoppingSheets } from './ShoppingSheets';
 import { Universal } from './Universal';
+import { CookModeView } from './cook/CookModeView';
 import { displayDay, groupPromos } from './presentation';
 import { today } from './market';
 import './shopping.css';
+
 export function Shopping({ vault }: { vault?: Vault }) {
-  const { data, save, prefs, changeCurrency, error, parcels, offers, offline, process } = useShopping(vault);
-  const [store, toggle] = useState(false),
-    [text, set] = useState(''),
-    [panel, open] = useState(''),
-    [name, rename] = useState('');
-  const [row, focus] = useState<ShoppingItem>(),
-    [group, choose] = useState<ShoppingGroup>(),
-    [product, inspect] = useState<PriceBookEntry>();
+  const {
+    data,
+    save,
+    prefs,
+    changeCurrency,
+    error,
+    parcels,
+    offers,
+    offline,
+    offersReason,
+    retryOffers,
+    process,
+  } = useShopping(vault);
+  const [store, toggle] = useState(false);
+  const [viewTab, setViewTab] = useState<'list' | 'groups'>('list');
+  const [text, set] = useState('');
+  const [panel, open] = useState('');
+  const [name, rename] = useState('');
+  const [row, focus] = useState<ShoppingItem>();
+  const [group, choose] = useState<ShoppingGroup>();
+  const [viewingGroup, setViewingGroup] = useState<{ group: ShoppingGroup; tab: 'ingredients' | 'steps' }>();
+  const [cookingGroup, setCookingGroup] = useState<ShoppingGroup>();
+  const [product, inspect] = useState<PriceBookEntry>();
+  const [compareInitial, setCompareInitial] = useState<PriceBookEntry>();
   const [notice, notify] = useState('');
+  const [selecting, setSelecting] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+
   useBackHandler(store, () => toggle(false));
+  useBackHandler(selecting, () => {
+    setSelecting(false);
+    setSelectedIds([]);
+  });
 
   const fx = useExchange(prefs.currency, panel === 'Moneda');
   const { money } = fx;
   if (!data) return <p>{error || 'Abriendo compras…'}</p>;
   const controls = { data, save, prefs, vault };
-  const { list, book, groups } = data,
-    { items } = list;
-  const s = computeShoppingSummary(items, list.budgetCop);
+  const { list, book, groups } = data;
+  const { items } = list;
   const promos = groupPromos(offers, today());
+
   function close() {
     open('');
     focus(undefined);
     choose(undefined);
+    setViewingGroup(undefined);
     inspect(undefined);
+    setCompareInitial(undefined);
     rename('');
   }
   function show(p: PriceBookEntry) {
     inspect(p);
     open('Ficha de producto');
   }
+  function compareProduct(p: PriceBookEntry) {
+    inspect(undefined);
+    focus(undefined);
+    setCompareInitial(p);
+    open('Comparar productos');
+  }
   function edit(x: ShoppingItem) {
     focus(x);
-    inspect(findPrice(x, book) ?? priceBookSchema.parse({ ...x, id: crypto.randomUUID() }));
+    const cached = findPrice(x, book);
+    inspect(
+      cached ??
+        priceBookSchema.parse({
+          ...x,
+          id: crypto.randomUUID(),
+          confirmedStorePriceCop: x.confirmedPriceCop ?? (x.priceSource === 'store' ? x.estimatedPriceCop : undefined),
+          onlinePriceCop: x.priceSource !== 'store' ? x.estimatedPriceCop : undefined,
+        }),
+    );
     open('Editar producto');
   }
   function editGroup(g: ShoppingGroup) {
+    setViewingGroup(undefined);
     choose(g);
-    open(g.name ? 'Editar grupo' : 'Crear grupo');
+    open(g.name ? 'Editar grupo o receta' : 'Crear grupo o receta');
   }
-  const parcel = parcels[0];
-  const savingGroup = panel === 'Guardar como grupo';
+  function inspectGroup(g: ShoppingGroup, tab: 'ingredients' | 'steps' = 'ingredients') {
+    choose(undefined);
+    setViewingGroup({ group: g, tab });
+    open(g.name);
+  }
+  function openPanel(next: string) {
+    if (next === 'Guardar lista como grupo') {
+      editGroup(createGroupFromItems(items, { name: '', kind: 'group', existingGroups: groups }));
+      return;
+    }
+    open(next);
+  }
+
   return (
     <CurrencyContext.Provider value={fx}>
       <section className="market market-page">
         <Budget
           {...controls}
-          {...{ store, toggle, open }}
+          store={store}
+          toggle={(v) => {
+            toggle(v);
+            if (v) {
+              setSelecting(false);
+              setSelectedIds([]);
+            }
+          }}
+          open={openPanel}
           count={parcels.reduce((n, p) => n + p.payload.items.length, 0)}
           offers={promos.filter((p) => p.active).length}
         />
+        {!store && (
+          <div className="compras-tabs">
+            <Switcher
+              label="Vista de compras"
+              options={['list', 'groups'] as const}
+              current={viewTab}
+              select={setViewTab}
+              format={(x) => (x === 'list' ? 'Lista' : 'Recetas y grupos')}
+            />
+          </div>
+        )}
         <AnimatePresence initial={false}>
-          {!store && (
+          {!store && viewTab === 'list' && (
             <motion.div
               key="universal"
               initial={{ opacity: 0, y: -5 }}
@@ -91,7 +156,7 @@ export function Shopping({ vault }: { vault?: Vault }) {
               exit={{ opacity: 0, y: -5 }}
               transition={timing.quick}
             >
-              <Universal {...controls} {...{ text, set, open }} />
+              <Universal {...controls} {...{ text, set, open: openPanel }} />
             </motion.div>
           )}
         </AnimatePresence>
@@ -112,8 +177,43 @@ export function Shopping({ vault }: { vault?: Vault }) {
             {notice}
           </motion.p>
         )}
-        <ShoppingList {...controls} {...{ store, edit, open }} />
-        {!store && !!list.history?.length && (
+        {!store && viewTab === 'groups' ? (
+          <Groups
+            {...controls}
+            edit={editGroup}
+            inspect={inspectGroup}
+            loaded={(title) => {
+              notify('Añadido a tu lista: ' + title);
+              setViewTab('list');
+            }}
+          />
+        ) : (
+        <ShoppingList
+          {...controls}
+          store={store}
+          selecting={selecting}
+          selectedIds={selectedIds}
+          toggleSelect={(id) =>
+            setSelectedIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]))
+          }
+          cancelSelect={() => {
+            setSelecting(false);
+            setSelectedIds([]);
+          }}
+          groupSelected={() => {
+            const picked = items.filter((x) => selectedIds.includes(x.id));
+            setSelecting(false);
+            setSelectedIds([]);
+            if (picked.length) {
+              editGroup(createGroupFromItems(picked, { name: '', kind: 'group', existingGroups: groups }));
+            }
+          }}
+          edit={edit}
+          open={openPanel}
+          openRecipeSteps={(g) => inspectGroup(g, 'steps')}
+        />
+        )}
+        {!store && viewTab === 'list' && !!list.history?.length && (
           <details>
             <summary>Compras anteriores</summary>
             {list.history.map((t) => (
@@ -127,126 +227,53 @@ export function Shopping({ vault }: { vault?: Vault }) {
             ))}
           </details>
         )}
-        <AnimatePresence>
-          {panel && (
-            <BottomSheet title={panel} close={close}>
-              <motion.div
-                key={panel}
-                className="market market-form"
-                initial={{ opacity: 0, y: 8 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={springs.sheet}
-              >
-                {error && <p role="alert">{error}</p>}
-                {panel === 'Moneda' && (
-                  <CurrencyPanel
-                    preferred={prefs.currency}
-                    save={async (currency) => {
-                      await changeCurrency(currency);
-                      close();
-                    }}
-                  />
-                )}
-                {panel === 'Grupos' && (
-                  <Groups
-                    {...controls}
-                    edit={editGroup}
-                    loaded={(title) => {
-                      notify('Grupo añadido: ' + title);
-                      close();
-                    }}
-                  />
-                )}
-                {group && (
-                  <GroupEditor
-                    {...controls}
-                    group={group}
-                    close={() => {
-                      choose(undefined);
-                      open('Grupos');
-                    }}
-                  />
-                )}
-                {(panel === 'Libro de precios' || panel === 'Buscar en Éxito') && (
-                  <Catalog
-                    {...controls}
-                    add={panel === 'Buscar en Éxito'}
-                    initial={panel === 'Buscar en Éxito' ? text.trim() : undefined}
-                    show={show}
-                    close={() => {
-                      set('');
-                      close();
-                    }}
-                  />
-                )}
-                {panel === 'Ofertas' && <Offers offers={promos} items={items} offline={offline} />}
-                {panel === 'Buzón de Gemini' && parcel && (
-                  <Inbox
-                    parcel={parcel}
-                    process={async (p, apply) => {
-                      const ok = await process(p, apply);
-                      if (ok && parcels.length === 1) close();
-                    }}
-                  />
-                )}
-                {panel === 'Receta / IA' && (
-                  <Recipe
-                    {...controls}
-                    initial={text}
-                    close={() => {
-                      set('');
-                      close();
-                    }}
-                  />
-                )}
-                {product && <ProductQuickSheet {...controls} product={product} row={row} close={close} />}
-                {panel === 'Cámara' && <Scanner {...controls} show={show} />}
-                {(panel === 'Finalizar compra' || savingGroup) && (
-                  <>
-                    <div className="fields">
-                      <p>
-                        {s.checkedCount === 1 ? '1 producto' : s.checkedCount + ' productos'} por{' '}
-                        <strong>{money(s.inCartTotalCop)}</strong>.
-                        {!savingGroup &&
-                          items.length > s.checkedCount &&
-                          ' Pendientes: ' + (items.length - s.checkedCount) + '.'}
-                      </p>
-                      <label>
-                        {savingGroup ? 'Productos en carrito' : 'Guardar como grupo reutilizable (opcional)'}
-                        <Input
-                          placeholder="Nombre del grupo"
-                          maxLength={160}
-                          value={name}
-                          onChange={(e) => rename(e.target.value)}
-                        />
-                      </label>
-                      {groups.some((g) => g.name.toLowerCase() === name.trim().toLowerCase()) && (
-                        <small>Se actualizará el grupo existente.</small>
-                      )}
-                    </div>
-                    <Button
-                      variant="primary"
-                      disabled={savingGroup && !name.trim()}
-                      onClick={async () => {
-                        const r = finalizeShoppingTrip(list, book, name.trim(), groups);
-                        const next = r.group ? [r.group, ...groups.filter((g) => g.id !== r.group?.id)] : groups;
-                        if (
-                          await save(savingGroup ? { groups: next } : { list: r.list, book: r.book, groups: next })
-                        ) {
-                          close();
-                          if (!savingGroup) toggle(false);
-                          else notify('Grupo guardado');
-                        }
-                      }}
-                    >
-                      {savingGroup ? 'Guardar grupo' : 'Confirmar compra'}
-                    </Button>
-                  </>
-                )}
-              </motion.div>
-            </BottomSheet>
-          )}
-        </AnimatePresence>
+        <ShoppingSheets
+          controls={controls}
+          panel={panel}
+          error={error}
+          text={text}
+          setText={set}
+          name={name}
+          rename={rename}
+          row={row}
+          group={group}
+          viewingGroup={viewingGroup}
+          product={product}
+          parcels={parcels}
+          promos={promos}
+          offline={offline}
+          offersReason={offersReason}
+          retryOffers={retryOffers}
+          changeCurrency={changeCurrency}
+          process={process}
+          close={close}
+          show={show}
+          compareProduct={compareProduct}
+          compareInitial={compareInitial}
+          editGroup={editGroup}
+          inspectGroup={inspectGroup}
+          startCook={(g) => {
+            close();
+            setCookingGroup(g);
+          }}
+          open={openPanel}
+          chooseGroup={choose}
+          notify={notify}
+          exitStore={() => toggle(false)}
+        />
+        {cookingGroup && (
+          <CookModeView
+            group={cookingGroup}
+            vault={vault}
+            onSaveNote={async (note) => {
+              const prev = cookingGroup.notes ? `${cookingGroup.notes}\n` : '';
+              const updated: ShoppingGroup = { ...cookingGroup, notes: `${prev}${note}`.trim() };
+              await save({ groups: groups.map((g) => (g.id === updated.id ? updated : g)) });
+              notify('Nota guardada en la receta');
+            }}
+            onExit={() => setCookingGroup(undefined)}
+          />
+        )}
       </section>
     </CurrencyContext.Provider>
   );

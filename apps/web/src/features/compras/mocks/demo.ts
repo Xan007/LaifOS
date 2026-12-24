@@ -12,6 +12,8 @@ const book = ['Pechuga de pollo', 'Aguacate hass', 'Arroz integral', 'Queso camp
     const p = priceBookSchema.parse({
       id: String(i),
       name,
+      plu: i === 1 ? '210488' : undefined,
+      listPriceCop: i === 1 ? 4500 : undefined,
       unit: 'g',
       packageSize: [500, 300, 1000, 250, 400][i],
       aisle: ['proteinas', 'frutas_verduras', 'despensa', 'lacteos', 'panaderia'][i],
@@ -29,10 +31,14 @@ const book = ['Pechuga de pollo', 'Aguacate hass', 'Arroz integral', 'Queso camp
 const items = book.map((p) =>
   shoppingItemSchema.parse({
     ...p,
-    unit:'paq', priceBookId: p.id,
+    unit: 'paq',
+    priceBookId: p.id,
     estimatedPriceCop: p.confirmedStorePriceCop ?? p.onlinePriceCop,
+    confirmedPriceCop: p.confirmedStorePriceCop,
     priceSource: p.confirmedStorePriceCop ? 'store' : 'web',
     inCart: p.id === '0',
+    groupId: p.id === '0' || p.id === '3' ? 'alfredo' : undefined,
+    groupName: p.id === '0' || p.id === '3' ? 'Pasta Alfredo' : undefined,
     lowSodiumSwap: p.id === '3' ? 'Queso fresco sin sal' : undefined,
   }),
 );
@@ -46,8 +52,22 @@ export const demo: {
     book,
     list: { id: activeId, items, budgetCop: 85000 },
     groups: [
-      { id: 'breakfast', name: 'Desayunos', items: items.slice(3) },
-      { id: 'week', name: 'Mercado semanal', items: items.slice(0, 3) },
+      {
+        id: 'alfredo',
+        name: 'Pasta Alfredo',
+        kind: 'recipe',
+        servings: 2,
+        prepMinutes: 25,
+        notes: 'Usa queso fresco o parmesano medido si cuidas el sodio.',
+        steps: [
+          { id: 's1', text: 'Hierve agua y cocina la pasta al dente.', durationMinutes: 10 },
+          { id: 's2', text: 'Dora la pechuga en cubos con ajo y pimienta.', durationMinutes: 8 },
+          { id: 's3', text: 'Mezcla la crema con el queso y un chorrito de agua de cocción.', durationMinutes: 4, tip: 'Fuego bajo para que no se corte.' },
+        ],
+        items: [items[0], items[3]],
+      },
+      { id: 'breakfast', name: 'Desayunos', kind: 'group', items: items.slice(3) },
+      { id: 'week', name: 'Mercado semanal', kind: 'group', items: items.slice(0, 3) },
     ],
   },
   parcels: [

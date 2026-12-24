@@ -1,14 +1,16 @@
-import { memo, useState, useEffect, useLayoutEffect, useMemo } from 'react';
+import { memo, useState, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { EntityProfile } from '@laifos/entities';
 import {
   usePlatform,
   type DesktopPetPayload,
   type DesktopPetVisualPayload,
   type PetAction,
+  type SurfaceDiagnostics,
 } from '@laifos/platform';
 import { EntityStage } from './EntityStage';
 import { DesktopWorld } from './desktopWorld';
 import { useDesktopHits } from './hooks/useDesktopHits';
+import { drawDebugPlatforms } from './debug/SurfaceDebug';
 import { emit } from '../../lib/events';
 
 const DesktopActor = memo(
@@ -87,6 +89,9 @@ export function DesktopPetOverlay() {
   const [world] = useState(() => new DesktopWorld());
   const [paused, pause] = useState(false);
   const [visual, setVisual] = useState<DesktopPetVisualPayload | null>(null);
+  const debugCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const debugEnabledRef = useRef(false);
+  const diagnosticsRef = useRef<SurfaceDiagnostics | null>(null);
   useDesktopHits(control, !!visual && !paused);
   useLayoutEffect(() => {
     const root = document.documentElement;
@@ -95,6 +100,14 @@ export function DesktopPetOverlay() {
     root.classList.add('desktop-stage');
     if (!visual) return;
     world.behavior = visual.options;
+    debugEnabledRef.current = !!visual.options.debugPlatforms;
+    drawDebugPlatforms(
+      debugCanvasRef.current,
+      world.surfaces,
+      debugEnabledRef.current,
+      diagnosticsRef.current,
+      world.pets.values(),
+    );
     const t = visual.theme;
     root.classList.toggle('dark', t.dark);
     root.style.setProperty('--hue-a', String(t.hue));
@@ -102,8 +115,19 @@ export function DesktopPetOverlay() {
     root.style.setProperty('--grad-intensity', String(t.intensity));
     emit('ui:despejar', { active: visual.clear });
     emit('journal:typing', { active: visual.typing });
-  }, [visual]);
+  }, [visual, world]);
   useEffect(() => {
+    const onResize = () => {
+      if (debugEnabledRef.current)
+        drawDebugPlatforms(
+          debugCanvasRef.current,
+          world.surfaces,
+          true,
+          diagnosticsRef.current,
+          world.pets.values(),
+        );
+    };
+    window.addEventListener('resize', onResize);
     const stops = [
       control.petSignal?.('paused', (value) => {
         world.paused = value;
@@ -113,6 +137,13 @@ export function DesktopPetOverlay() {
       control.petSignal?.('away', (value) => world.presence(value)),
       control.petSignal?.('surfaces', (shelf) => {
         world.surfaces = shelf;
+        if (debugEnabledRef.current)
+          drawDebugPlatforms(debugCanvasRef.current, shelf, true, diagnosticsRef.current, world.pets.values());
+      }),
+      control.petSignal?.('diagnostics', (diag) => {
+        diagnosticsRef.current = diag;
+        if (debugEnabledRef.current)
+          drawDebugPlatforms(debugCanvasRef.current, world.surfaces, true, diag, world.pets.values());
       }),
       control.petSignal?.('bring', (point) => world.bring(point)),
       control.petSignal?.('break', () =>
@@ -121,16 +152,24 @@ export function DesktopPetOverlay() {
       control.onDesktopPetReaction((event) => world.react(event)),
       control.onDesktopPetVisual(setVisual),
     ];
-    return () => stops.forEach((stop) => stop?.());
+    return () => {
+      window.removeEventListener('resize', onResize);
+      stops.forEach((stop) => stop?.());
+    };
   }, [control, world]);
   return (
-    visual?.entities.map((pet, i, all) => (
-      <DesktopActor
-        key={pet.id}
-        pet={pet}
-        world={world}
-        start={all.length === 1 ? 0.18 : 0.06 + (0.88 * i) / (all.length - 1)}
-      />
-    )) ?? null
+    <>
+      {visual?.options.debugPlatforms && (
+        <canvas ref={debugCanvasRef} className="pet-debug-platforms" aria-hidden="true" />
+      )}
+      {visual?.entities.map((pet, i, all) => (
+        <DesktopActor
+          key={pet.id}
+          pet={pet}
+          world={world}
+          start={all.length === 1 ? 0.18 : 0.06 + (0.88 * i) / (all.length - 1)}
+        />
+      )) ?? null}
+    </>
   );
 }

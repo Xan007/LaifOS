@@ -1,4 +1,5 @@
 import { AiOpinionModal } from './AiOpinionModal';
+import { EntryDateModal } from './EntryDateModal';
 import { EmotionExplorerPopover } from './emotions/EmotionExplorerPopover';
 import { MediaPickerModal } from '../../components/ui/MediaPickerModal';
 import { TemplateModal } from './TemplateModal';
@@ -8,6 +9,9 @@ export function EntryDialogs({ state }: { state: ReturnType<typeof useEntryCanva
   const {
     emotionsModalOpen,
     setEmotionsModalOpen,
+    dateModalOpen,
+    setDateModalOpen,
+    handleSaveEntryDate,
     mediaModal,
     setMediaModal,
     templateModalOpen,
@@ -57,6 +61,16 @@ export function EntryDialogs({ state }: { state: ReturnType<typeof useEntryCanva
           onCreateTriggerTag={onCreateTriggerTag}
           onSave={handleSaveEntryEmotions}
           onClose={() => setEmotionsModalOpen(false)}
+        />
+      )}
+      {/* Change entry date modal */}
+      {selectedEntry && (
+        <EntryDateModal
+          open={dateModalOpen}
+          date={selectedEntry.date}
+          createdAt={selectedEntry.createdAt}
+          onSave={handleSaveEntryDate}
+          onClose={() => setDateModalOpen(false)}
         />
       )}
       {/* Explicit AI context confirmation modal */}

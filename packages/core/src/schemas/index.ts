@@ -1,5 +1,6 @@
 export * from "./common.ts";
 export * from "./journal.ts";
+export * from "./thoughts.ts";
 export * from "./habits.ts";
 export * from "./plans.ts";
 export * from "./shopping.ts";

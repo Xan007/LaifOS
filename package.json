@@ -22,7 +22,7 @@
     "build:desktop": "npm run build --workspace=@laifos/desktop",
     "build:mobile": "npm run build --workspace=@laifos/web && npm run sync --workspace=@laifos/mobile",
     "open:android": "npm run open:android --workspace=@laifos/mobile",
-    "typecheck": "npm run typecheck --workspace=@laifos/crypto && npm run typecheck --workspace=@laifos/core && npm run typecheck --workspace=@laifos/platform && npm run typecheck --workspace=@laifos/api && npm run typecheck --workspace=@laifos/web && npm run typecheck --workspace=@laifos/entities && npm run typecheck --workspace=@laifos/mobile",
-    "test": "npm run test --workspace=@laifos/crypto && npm run test --workspace=@laifos/core && npm run test --workspace=@laifos/platform && npm run test --workspace=@laifos/api && npm run test --workspace=@laifos/entities && npm run test --workspace=@laifos/web"
+    "typecheck": "npm run typecheck --workspace=@laifos/crypto && npm run typecheck --workspace=@laifos/core && npm run typecheck --workspace=@laifos/platform && npm run typecheck --workspace=@laifos/api && npm run typecheck --workspace=@laifos/mcp && npm run typecheck --workspace=@laifos/web && npm run typecheck --workspace=@laifos/entities && npm run typecheck --workspace=@laifos/mobile",
+    "test": "npm run test --workspace=@laifos/crypto && npm run test --workspace=@laifos/core && npm run test --workspace=@laifos/platform && npm run test --workspace=@laifos/api && npm run test --workspace=@laifos/mcp && npm run test --workspace=@laifos/entities && npm run test --workspace=@laifos/web"
   }
 }

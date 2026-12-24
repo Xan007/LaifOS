@@ -41,14 +41,14 @@ export function FolderOptions({ restore = false }: { restore?: boolean }) {
   );
 }
 
-function restoreLabel(progress: RestoreProgress) {
+function restoreLabel(progress: RestoreProgress, providerName: string) {
   switch (progress.stage) {
-    case 'listing': return 'Buscando la copia cifrada…';
-    case 'password': return 'Comprobando la contraseña…';
-    case 'changes': return 'Cambios verificados: ' + progress.done + ' de ' + progress.total;
-    case 'assets': return 'Archivos verificados: ' + progress.done + ' de ' + progress.total;
-    case 'checking': return 'Comprobando la copia…';
-    case 'saving': return 'Guardando en este dispositivo…';
+    case 'listing': return `Conectando con ${providerName}…`;
+    case 'password': return 'Comprobando tu contraseña…';
+    case 'changes': return `Descargando bóveda (${progress.done}/${progress.total} archivos)…`;
+    case 'assets': return `Descargando adjuntos (${progress.done}/${progress.total})…`;
+    case 'checking': return 'Verificando tu bóveda…';
+    case 'saving': return 'Abriendo tu diario…';
   }
 }
 
@@ -56,6 +56,8 @@ export function FolderRestore() {
   const { access } = useVault().sync;
   const [password, setPassword] = useState('');
   if (!access.restoring) return null;
+  const provider = access.restoring;
+  const providerName = names[provider];
   return (
     <form className="w-full space-y-5" onSubmit={event => {
       event.preventDefault();
@@ -63,7 +65,7 @@ export function FolderRestore() {
     }}>
       <div className="space-y-1">
         <h1 className="text-[24px] font-semibold tracking-[-0.03em] text-[var(--ink)]">
-          Traer desde {names[access.restoring]}
+          Traer desde {providerName}
         </h1>
         <p className="text-sm text-[var(--ink-soft)]">
           Tu contraseña abre la copia cifrada aquí, en este dispositivo
@@ -73,12 +75,20 @@ export function FolderRestore() {
         placeholder="Tu contraseña" value={password} onChange={setPassword} disabled={access.busy} />
       {access.error && <p role="alert" className="text-xs font-medium text-[var(--danger)]">{access.error}</p>}
       <div className="flex flex-col gap-2">
-        <Button variant="primary" type="submit" disabled={access.busy || !password} aria-busy={access.busy}
-          className="h-12 w-full rounded-[14px] text-[15px]">
-          {access.busy ? 'Abriendo…' : 'Abrir mi bóveda'}
-        </Button>
+        {access.authExpired ? (
+          <Button variant="primary" type="button" disabled={access.busy}
+            onClick={() => void access.connect(provider)}
+            className="h-12 w-full rounded-[14px] text-[15px]">
+            Reconectar {providerName}
+          </Button>
+        ) : (
+          <Button variant="primary" type="submit" disabled={access.busy || !password} aria-busy={access.busy}
+            className="h-12 w-full rounded-[14px] text-[15px]">
+            {access.busy ? 'Abriendo…' : access.error ? 'Reintentar' : 'Abrir mi bóveda'}
+          </Button>
+        )}
         {access.progress && <p role="status" className="text-center text-sm text-[var(--ink-soft)]">
-          {restoreLabel(access.progress)}
+          {restoreLabel(access.progress, providerName)}
         </p>}
         <Button variant="quiet" type="button" disabled={access.busy && (!access.progress || access.progress.stage === 'saving')}
           onClick={access.busy ? access.stopRestore : access.cancel} className="min-h-11">
@@ -97,12 +107,15 @@ export function FolderStatus({ now }: { now: number }) {
   const elapsed = folder.lastSyncedAt ? Math.max(0, Math.floor((now - Date.parse(folder.lastSyncedAt)) / 60000)) : 0;
   const busy = sync.syncStatus === 'syncing' || access.busy;
   const error = access.error || sync.syncError;
+  const waitSeconds = sync.rateLimitUntil ? Math.max(0, Math.ceil((sync.rateLimitUntil - now) / 1000)) : 0;
   return (
     <section className="space-y-4">
       <div className="space-y-1">
         <h2 className="text-lg font-semibold">{folder.lastSyncedAt ? 'Sincronizado' : 'Conectado'} con {name}</h2>
         <p role="status" className="text-sm text-[var(--ink-soft)]">
-          {folder.lastSyncedAt ? (elapsed ? `Hace ${elapsed} min` : 'Hace un momento') : 'Primera copia pendiente'}
+          {waitSeconds > 0
+            ? `Guardado en este equipo, esperando nube (${waitSeconds}s)`
+            : folder.lastSyncedAt ? (elapsed ? `Hace ${elapsed} min` : 'Hace un momento') : 'Primera copia pendiente'}
           {sync.pendingCount > 0 && (sync.pendingCount === 1 ? ' — 1 cambio pendiente' : ` — ${sync.pendingCount} cambios pendientes`)}
         </p>
       </div>

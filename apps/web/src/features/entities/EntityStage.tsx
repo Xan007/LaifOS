@@ -1,7 +1,9 @@
 import { sampleVelocity } from './gestureVelocity';
 import { PetTalk } from './PetTalk';
 import { useEffect, useRef, useState } from 'react';
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { RuntimeEngine, type PetWorld, sizes, type EntityProfile } from '@laifos/entities';
+import { SPRING_TACTILE } from '../../lib/motion';
 import { PetMenu } from './PetMenu';
 import { useLayoutEffect } from 'react';
 import type { DrawingStore } from './project';
@@ -34,7 +36,8 @@ export function EntityStage({
 }) {
   const [engine] = useState(() => new RuntimeEngine(profile, start, () => world.allowEvent(performance.now())));
   const [talk, chat] = useState(false);
-  const [menu, show] = useState<{ left: number; top: number }>();
+  const reduced = useReducedMotion();
+  const [menu, show] = useState<{ left: number; top: number; above?: boolean }>();
   const ref = useRef<HTMLButtonElement>(null),
     popup = useRef<HTMLDivElement>(null);
   const press = useRef<{
@@ -66,8 +69,10 @@ export function EntityStage({
       const w = node.offsetWidth,
         h = node.offsetHeight;
       node.style.left = Math.max(6, Math.min(innerWidth - w - 6, r.left + (r.width - w) / 2)) + 'px';
+      const above = r.top >= h + 12;
       node.style.top =
-        Math.max(6, Math.min(innerHeight - h - 6, r.top >= h + 12 ? r.top - h - 6 : r.bottom + 6)) + 'px';
+        Math.max(6, Math.min(innerHeight - h - 6, above ? r.top - h - 6 : r.bottom + 6)) + 'px';
+      node.style.transformOrigin = above ? 'bottom center' : 'top center';
     }
     place();
     const observer = new ResizeObserver(place);
@@ -219,16 +224,27 @@ export function EntityStage({
           saveLines={saveLines}
         />
       )}
-      {menu && (
-        <div ref={popup} className="pet-menu" style={menu}>
-          <PetMenu
-            {...{ profile, engine, hide, open, resize, changeMode, sleep }}
-            desktop={desktopAction}
-            close={() => show(undefined)}
-            talk={() => (desktopAction ? desktopAction('talk') : chat(true))}
-          />
-        </div>
-      )}
+      <AnimatePresence>
+        {menu && (
+          <motion.div
+            key="pet-menu"
+            ref={popup}
+            className="pet-menu"
+            style={menu}
+            initial={reduced ? { opacity: 0 } : { opacity: 0, scale: 0.92 }}
+            animate={{ opacity: 1, scale: 1 }}
+            exit={reduced ? { opacity: 0 } : { opacity: 0, scale: 0.92 }}
+            transition={SPRING_TACTILE}
+          >
+            <PetMenu
+              {...{ profile, engine, hide, open, resize, changeMode, sleep }}
+              desktop={desktopAction}
+              close={() => show(undefined)}
+              talk={() => (desktopAction ? desktopAction('talk') : chat(true))}
+            />
+          </motion.div>
+        )}
+      </AnimatePresence>
     </>
   );
 }

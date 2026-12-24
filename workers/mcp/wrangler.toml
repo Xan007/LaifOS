@@ -1,0 +1,30 @@
+name = "laifos-mcp"
+main = "src/index.ts"
+compatibility_date = "2025-05-01"
+compatibility_flags = ["nodejs_compat"]
+
+# Shared Cloudflare D1 database with laifos-api (run migrations from workers/api)
+[[d1_databases]]
+binding = "DB"
+database_name = "laifos-db"
+database_id = "cc6f39a0-8936-4fd1-92ed-298f52523613"
+
+# Shared Cloudflare R2 bucket with laifos-api
+[[r2_buckets]]
+binding = "BLOBS"
+bucket_name = "laifos-blobs"
+
+[vars]
+# Frontend origin where /oauth/mcp-consent is served
+PWA_ORIGIN = "https://laifos.pages.dev"
+# Allowed browser origins for consent + owner admin endpoints
+ALLOWED_ORIGINS = "https://laifos.pages.dev,http://tauri.localhost,tauri://localhost,https://localhost"
+# Optional override; when omitted, the Worker derives its public origin from the incoming HTTPS request.
+# MCP_PUBLIC_URL = "https://laifos-mcp.<subdomain>.workers.dev"
+
+# Required secrets (never commit real values):
+#   npx wrangler secret put MCP_OWNER_VAULT_ID     # Your exact vault_id from LaifOS
+#   npx wrangler secret put MCP_KEK_SECRET         # openssl rand -base64 32 (different from SERVER_ENC_KEY)
+#   npx wrangler secret put SERVER_ENC_KEY         # Same SERVER_ENC_KEY as laifos-api (for TOTP decryption)
+# Optional secrets:
+#   npx wrangler secret put MCP_EXTRA_REDIRECT_ORIGINS  # Comma-separated extra redirect origins for local testing

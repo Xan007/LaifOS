@@ -1,4 +1,5 @@
 use std::{
+    collections::{HashMap, HashSet, VecDeque},
     io::{BufRead, BufReader, Write},
     os::windows::process::CommandExt,
     process::{Command, Stdio},
@@ -6,19 +7,30 @@ use std::{
     thread,
     time::{Duration, Instant},
 };
-use windows::Win32::{Foundation::HWND, System::Com::*, UI::Accessibility::*};
+use windows::Win32::{
+    Foundation::HWND,
+    System::Com::*,
+    UI::Accessibility::*,
+    UI::HiDpi::{SetProcessDpiAwarenessContext, DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2},
+};
 type Rect = [i32; 4];
 type Key = (usize, Rect);
-const LIMIT: Duration = Duration::from_millis(15);
+const LIMIT: Duration = Duration::from_millis(350);
+const IPC_GRACE: Duration = Duration::from_millis(150);
+const MAX_NODES: usize = 360;
+const MAX_DEPTH: usize = 8;
+const MAX_BLOCKS: usize = 32;
 fn allowed(nodes: usize, depth: usize, elapsed: Duration) -> bool {
-    nodes < 90 && depth <= 5 && elapsed < LIMIT
+    nodes < MAX_NODES && depth <= MAX_DEPTH && elapsed < LIMIT
 }
 fn insert(items: &mut Vec<Rect>, rect: Rect) {
     let [l, t, r, b] = rect;
-    if items.len() < 12
-        && r.saturating_sub(l) >= 110
-        && b.saturating_sub(t) >= 36
-        && !items.iter().any(|p| p[1].abs_diff(t) <= 14)
+    if items.len() < MAX_BLOCKS
+        && r.saturating_sub(l) >= 80
+        && b.saturating_sub(t) >= 28
+        && !items
+            .iter()
+            .any(|p| p[1].abs_diff(t) <= 10 && p[0].abs_diff(l) <= 24)
     {
         items.push(rect)
     }
@@ -26,21 +38,39 @@ fn insert(items: &mut Vec<Rect>, rect: Rect) {
 unsafe fn scan(api: &IUIAutomation, handle: usize) -> Vec<Rect> {
     let start = Instant::now();
     let mut out = Vec::new();
-    let Ok(root) = api.ElementFromHandle(HWND(handle as _)) else {
+    let Ok(cache_req) = api.CreateCacheRequest() else {
         return out;
     };
-    let Ok(walker) = api.RawViewWalker() else {
+    let _ = cache_req.AddProperty(UIA_BoundingRectanglePropertyId);
+    let _ = cache_req.AddProperty(UIA_ControlTypePropertyId);
+    let _ = cache_req.AddProperty(UIA_IsOffscreenPropertyId);
+
+    let Ok(root) = api.ElementFromHandleBuildCache(HWND(handle as _), &cache_req) else {
         return out;
     };
-    let mut stack = vec![(root, 0)];
-    let mut nodes = 0;
-    while let Some((node, depth)) = stack.pop() {
-        if !allowed(nodes, depth, start.elapsed()) || out.len() == 12 {
+    let root_rect = root.CachedBoundingRectangle().ok();
+    let Ok(walker) = api.ControlViewWalker() else {
+        return out;
+    };
+    // BFS traversal ensures top-level visible panes/toolbars/inputs are found before deep subtrees.
+    let mut queue = VecDeque::new();
+    queue.push_back((root, 0usize));
+    let mut nodes = 0usize;
+    while let Some((node, depth)) = queue.pop_front() {
+        if !allowed(nodes, depth, start.elapsed()) || out.len() == MAX_BLOCKS {
             break;
         }
         nodes += 1;
         if depth > 0 {
-            if let Ok(kind) = node.CurrentControlType() {
+            if node.CachedIsOffscreen().is_ok_and(|off| off.as_bool()) {
+                if nodes + queue.len() < MAX_NODES {
+                    if let Ok(next) = walker.GetNextSiblingElementBuildCache(&node, &cache_req) {
+                        queue.push_back((next, depth));
+                    }
+                }
+                continue;
+            }
+            if let Ok(kind) = node.CachedControlType() {
                 if [
                     UIA_PaneControlTypeId,
                     UIA_GroupControlTypeId,
@@ -49,28 +79,37 @@ unsafe fn scan(api: &IUIAutomation, handle: usize) -> Vec<Rect> {
                     UIA_EditControlTypeId,
                     UIA_ListControlTypeId,
                     UIA_DocumentControlTypeId,
+                    UIA_DataGridControlTypeId,
+                    UIA_TreeControlTypeId,
+                    UIA_MenuBarControlTypeId,
+                    UIA_HeaderControlTypeId,
                 ]
                 .contains(&kind)
                 {
-                    if let Ok(r) = node.CurrentBoundingRectangle() {
-                        insert(&mut out, [r.left, r.top, r.right, r.bottom]);
+                    if let Ok(r) = node.CachedBoundingRectangle() {
+                        let covers_root = root_rect.is_some_and(|rr| {
+                            r.right.saturating_sub(r.left)
+                                >= rr.right.saturating_sub(rr.left).saturating_sub(8)
+                                && r.bottom.saturating_sub(r.top)
+                                    >= rr.bottom.saturating_sub(rr.top).saturating_sub(8)
+                        });
+                        if !covers_root {
+                            insert(&mut out, [r.left, r.top, r.right, r.bottom]);
+                        }
                     }
                 }
             }
-            if nodes + stack.len() < 90 {
-                if let Ok(next) = walker.GetNextSiblingElement(&node) {
-                    stack.push((next, depth))
+            if nodes + queue.len() < MAX_NODES {
+                if let Ok(next) = walker.GetNextSiblingElementBuildCache(&node, &cache_req) {
+                    queue.push_back((next, depth));
                 }
             }
         }
-        if depth < 5 && nodes + stack.len() < 90 {
-            if let Ok(first) = walker.GetFirstChildElement(&node) {
-                stack.push((first, depth + 1))
+        if depth < MAX_DEPTH && nodes + queue.len() < MAX_NODES {
+            if let Ok(first) = walker.GetFirstChildElementBuildCache(&node, &cache_req) {
+                queue.push_back((first, depth + 1));
             }
         }
-    }
-    if start.elapsed() >= LIMIT {
-        out.clear()
     }
     out
 }
@@ -78,6 +117,7 @@ unsafe fn scan(api: &IUIAutomation, handle: usize) -> Vec<Rect> {
 // arm the parent watchdog only after COM initialization has completed.
 pub fn helper() {
     unsafe {
+        let _ = SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
         if CoInitializeEx(None, COINIT_MULTITHREADED).is_err() {
             return;
         }
@@ -89,9 +129,9 @@ pub fn helper() {
                 let Ok(handle) = input.parse::<usize>() else {
                     break;
                 };
-                let result = if windows_sys::Win32::UI::WindowsAndMessaging::GetForegroundWindow()
-                    as usize
-                    == handle
+                let result = if windows_sys::Win32::UI::WindowsAndMessaging::IsWindow(
+                    handle as windows_sys::Win32::Foundation::HWND,
+                ) != 0
                 {
                     scan(&api, handle)
                 } else {
@@ -126,18 +166,16 @@ fn worker(requests: mpsc::Receiver<Key>, results: mpsc::Sender<(Key, Vec<Rect>)>
                     }
                 }
             });
-            if rx.recv_timeout(Duration::from_secs(3)).is_ok() {
+            if rx.recv_timeout(Duration::from_secs(4)).is_ok() {
                 loop {
                     let start = Instant::now();
                     if writeln!(input, "{}", key.0).is_err() {
                         break;
                     }
-                    let Ok(data) = rx.recv_timeout(LIMIT.saturating_sub(start.elapsed())) else {
+                    let timeout = (LIMIT + IPC_GRACE).saturating_sub(start.elapsed());
+                    let Ok(data) = rx.recv_timeout(timeout) else {
                         break;
                     };
-                    if start.elapsed() >= LIMIT {
-                        break;
-                    }
                     let _ = results.send((key, serde_json::from_str(&data).unwrap_or_default()));
                     let Ok(next) = requests.recv_timeout(Duration::from_secs(15)) else {
                         break;
@@ -150,69 +188,106 @@ fn worker(requests: mpsc::Receiver<Key>, results: mpsc::Sender<(Key, Vec<Rect>)>
         let _ = child.wait();
     }
 }
-type Channel = (mpsc::Sender<Key>, mpsc::Receiver<(Key, Vec<Rect>)>);
+type Channel = (mpsc::SyncSender<Key>, mpsc::Receiver<(Key, Vec<Rect>)>);
+struct CachedWindow {
+    rect: Rect,
+    next_scan: Option<Instant>,
+}
 #[derive(Default)]
 pub struct Scanner {
-    key: Option<Key>,
-    deadline: Option<Instant>,
-    last_input: u32,
-    cache: Vec<Rect>,
+    windows: HashMap<usize, CachedWindow>,
+    blocks_view: HashMap<usize, Vec<Rect>>,
+    cursor: usize,
     channel: Option<Channel>,
 }
 impl Scanner {
-    pub fn update(
+    pub fn update_all(
         &mut self,
-        target: Option<(usize, windows_sys::Win32::Foundation::RECT)>,
-    ) -> &[Rect] {
-        let key = target.map(|(h, r)| (h, [r.left, r.top, r.right, r.bottom]));
-        let Some(k) = key else {
+        targets: &[(usize, windows_sys::Win32::Foundation::RECT)],
+    ) -> &HashMap<usize, Vec<Rect>> {
+        if targets.is_empty() {
             *self = Self::default();
-            return &[];
-        };
-        let idle = crate::pet_windows::idle().unwrap_or_default();
-        if self.key != key || idle < self.last_input.saturating_add(100) {
-            if self.key != key {
-                self.cache.clear()
-            }
-            self.key = key;
-            self.deadline = Some(Instant::now() + Duration::from_millis(500));
+            return &self.blocks_view;
         }
-        self.last_input = idle;
-        if self.deadline.is_some_and(|d| Instant::now() >= d) {
-            self.deadline = None;
-            self.cache.clear();
-            let (tx, _) = self.channel.get_or_insert_with(|| {
-                let (tx, requests) = mpsc::channel();
-                let (results, rx) = mpsc::channel();
-                thread::spawn(move || worker(requests, results));
-                (tx, rx)
-            });
-            let _ = tx.send(k);
-        }
-        if let Some((_, rx)) = &self.channel {
-            while let Ok((id, data)) = rx.try_recv() {
-                if id == k {
-                    self.cache = data
+        let now = Instant::now();
+        let live: HashSet<usize> = targets.iter().map(|(h, _)| *h).collect();
+        self.windows.retain(|h, _| live.contains(h));
+        self.blocks_view.retain(|h, _| live.contains(h));
+
+        for (h, r) in targets {
+            let rect = [r.left, r.top, r.right, r.bottom];
+            match self.windows.get_mut(h) {
+                Some(entry) if entry.rect == rect => {}
+                Some(entry) => {
+                    entry.rect = rect;
+                    entry.next_scan = Some(now + Duration::from_millis(180));
+                    self.blocks_view.remove(h);
+                }
+                None => {
+                    self.windows.insert(
+                        *h,
+                        CachedWindow {
+                            rect,
+                            next_scan: Some(now),
+                        },
+                    );
                 }
             }
         }
-        &self.cache
+
+        // Scan at most one due visible window per tick (round-robin) so caches stay fresh without bursts.
+        let count = targets.len();
+        for step in 0..count {
+            let idx = (self.cursor + step) % count;
+            let (h, r) = targets[idx];
+            let rect = [r.left, r.top, r.right, r.bottom];
+            if let Some(entry) = self.windows.get_mut(&h) {
+                if entry.next_scan.is_some_and(|t| now >= t) {
+                    let (tx, _) = self.channel.get_or_insert_with(|| {
+                        let (tx, requests) = mpsc::sync_channel(1);
+                        let (results, rx) = mpsc::channel();
+                        thread::spawn(move || worker(requests, results));
+                        (tx, rx)
+                    });
+                    match tx.try_send((h, rect)) {
+                        Ok(()) => {
+                            entry.next_scan = Some(now + Duration::from_secs(4));
+                            self.cursor = (idx + 1) % count;
+                        }
+                        Err(mpsc::TrySendError::Full(_)) => {}
+                        Err(mpsc::TrySendError::Disconnected(_)) => self.channel = None,
+                    }
+                    break;
+                }
+            }
+        }
+
+        if let Some((_, rx)) = &self.channel {
+            while let Ok(((h, rect), data)) = rx.try_recv() {
+                if let Some(entry) = self.windows.get_mut(&h) {
+                    if entry.rect == rect {
+                        self.blocks_view.insert(h, data);
+                    }
+                }
+            }
+        }
+        &self.blocks_view
     }
 }
 #[test]
 fn limits() {
     let mut items = vec![];
-    insert(&mut items, [0, 0, 109, 100]);
-    insert(&mut items, [0, 0, 110, 35]);
+    insert(&mut items, [0, 0, 79, 100]);
+    insert(&mut items, [0, 0, 80, 27]);
     assert!(items.is_empty());
-    insert(&mut items, [0, 0, 110, 36]);
-    insert(&mut items, [0, 14, 110, 60]);
+    insert(&mut items, [0, 0, 80, 28]);
+    insert(&mut items, [0, 10, 110, 60]);
     assert_eq!(items.len(), 1);
-    for t in 1..30 {
+    for t in 1..40 {
         insert(&mut items, [0, t * 20, 200, t * 20 + 40])
     }
-    assert_eq!(items.len(), 12);
-    assert!(allowed(89, 5, Duration::ZERO));
-    assert!(!allowed(90, 5, Duration::ZERO));
-    assert!(!allowed(1, 6, Duration::ZERO) && !allowed(1, 1, LIMIT));
+    assert_eq!(items.len(), MAX_BLOCKS);
+    assert!(allowed(MAX_NODES - 1, MAX_DEPTH, Duration::ZERO));
+    assert!(!allowed(MAX_NODES, MAX_DEPTH, Duration::ZERO));
+    assert!(!allowed(1, MAX_DEPTH + 1, Duration::ZERO) && !allowed(1, 1, LIMIT));
 }

@@ -1,10 +1,11 @@
-import { useMemo } from 'react';
-import type { JournalEntry } from '@laifos/core';
+import { useMemo, useState } from 'react';
+import { detectDuplicateJournalGroups, type JournalEntry } from '@laifos/core';
 import { Button } from '../../components/ui/Controls';
 import { useVault } from '../vault/VaultContext';
 import { useVaultAi } from '../vault/useVaultAi';
 import type { useVaultJournal } from '../vault/hooks/useVaultJournal';
-import { JournalWorkspace } from './JournalEditor';
+import { DuplicateReviewModal } from './DuplicateReviewModal';
+import { JournalWorkspace, type ThoughtsWorkspaceState } from './JournalEditor';
 import { useVaultJournalWorkspace } from './hooks/useVaultJournalWorkspace';
 import { VaultJournalAiModal } from './VaultJournalAiModal';
 
@@ -12,6 +13,7 @@ type JournalState = ReturnType<typeof useVaultJournal>;
 
 export function VaultJournalView({
   journal,
+  thoughtsState,
   selectedEntryId,
   onSelectEntryId,
   subView,
@@ -20,16 +22,22 @@ export function VaultJournalView({
   onOpenSettings,
 }: {
   journal: JournalState;
+  thoughtsState?: ThoughtsWorkspaceState;
   selectedEntryId: string | null;
   onSelectEntryId: (id: string | null) => void;
-  subView?: 'entries' | 'map';
-  onSubViewChange?: (next: 'entries' | 'map') => void;
+  subView?: 'entries' | 'thoughts' | 'map';
+  onSubViewChange?: (next: 'entries' | 'thoughts' | 'map') => void;
   onContinueInChat: (entry: JournalEntry, initialDraft?: string) => void;
   onOpenSettings: () => void;
 }) {
   const { settings, saveSettings } = useVault();
   const { hasConfiguredModel, runChat } = useVaultAi();
   const state = useVaultJournalWorkspace(journal, selectedEntryId, onSelectEntryId);
+  const [duplicateReviewOpen, setDuplicateReviewOpen] = useState(false);
+  const duplicateGroups = useMemo(
+    () => detectDuplicateJournalGroups(journal.entries),
+    [journal.entries],
+  );
   const current = journal.entries.find((entry) => entry.id === state.selectedEntry?.id);
   const existingEmotions = useMemo(
     () => journal.emotions.map((item) => item.label),
@@ -46,8 +54,23 @@ export function VaultJournalView({
   };
 
   return (
-    <JournalWorkspace
+    <>
+      {duplicateGroups.length > 0 && (
+        <div className="mb-2 flex items-center justify-end">
+          <Button
+            type="button"
+            variant="quiet"
+            onClick={() => setDuplicateReviewOpen(true)}
+            className="text-xs text-[var(--ink-soft)]"
+          >
+            Revisar posibles duplicados ({duplicateGroups.length})
+          </Button>
+        </div>
+      )}
+      <JournalWorkspace
       state={state}
+      thoughtsState={thoughtsState}
+      onOpenSettings={onOpenSettings}
       subView={subView}
       onSubViewChange={onSubViewChange}
       dark={settings.theme === 'dark'}
@@ -114,5 +137,15 @@ export function VaultJournalView({
         )
       }
     />
+      <DuplicateReviewModal
+        open={duplicateReviewOpen}
+        groups={duplicateGroups}
+        onClose={() => setDuplicateReviewOpen(false)}
+        onConfirmDelete={(ids) => {
+          for (const id of ids) journal.deleteEntry(id);
+          state.showNotice(ids.length === 1 ? 'Duplicado eliminado' : `${ids.length} duplicados eliminados`);
+        }}
+      />
+    </>
   );
 }

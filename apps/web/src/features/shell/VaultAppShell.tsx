@@ -1,5 +1,7 @@
 import { UpdateNotice } from '../updates/UpdateNotice';
-import { serializeJournalForAi } from '@laifos/core';
+import { matchWritingsForMoment, serializeJournalForAi } from '@laifos/core';
+import { useVaultThoughts } from '../vault/hooks/useVaultThoughts';
+import { ThoughtReadModal } from '../journal/thoughts/ThoughtReadModal';
 import { useTodayEntry } from './hooks/useTodayEntry';
 import { AppFrame } from './AppFrame';
 import { VaultPlansView } from '../plans/VaultPlansView';
@@ -49,16 +51,18 @@ export function VaultAppShell() {
   const [moving, setMoving] = useState(false);
   const [themeOpen, setThemeOpen] = useState(false);
   const [selectedJournalId, setSelectedJournalId] = useState<string | null>(null);
-  const [journalSubView, setJournalSubView] = useState<'entries' | 'map'>('entries');
+  const [journalSubView, setJournalSubView] = useState<'entries' | 'thoughts' | 'map'>('entries');
   const [plansSubView, setPlansSubView] = useState<'plans' | 'pending'>('plans');
   const [selectedHabitId, setSelectedHabitId] = useState<string | undefined>(undefined);
 
   const routeKey = (next: ViewId) =>
     next === 'journal' && journalSubView === 'map'
       ? 'journal:map'
-      : next === 'plans' && plansSubView === 'pending'
-        ? 'plans:pending'
-        : next;
+      : next === 'journal' && journalSubView === 'thoughts'
+        ? 'journal:thoughts'
+        : next === 'plans' && plansSubView === 'pending'
+          ? 'plans:pending'
+          : next;
 
   const setView = (next: ViewId, restore = false) => {
     navigationHistory?.pushView(routeKey(next));
@@ -77,6 +81,9 @@ export function VaultAppShell() {
         setSimpleView(false);
         if (raw === 'journal:map') {
           setJournalSubView('map');
+          setRawView('journal', true);
+        } else if (raw === 'journal:thoughts') {
+          setJournalSubView('thoughts');
           setRawView('journal', true);
         } else if (raw === 'journal') {
           setJournalSubView('entries');
@@ -105,6 +112,18 @@ export function VaultAppShell() {
   const todayBase = useVaultToday(vault.phrases, vault.boundaries);
   const habitsState = useVaultHabits();
   const journalState = useVaultJournal();
+  const thoughtsState = useVaultThoughts(vault.status === 'unlocked' ? vault.getRepo() : null);
+  const [readingThoughtId, setReadingThoughtId] = useState<string | null>(null);
+  const thoughtRev = vault.agentRevision.thought ?? 0;
+  useEffect(() => {
+    if (thoughtRev > 0) void thoughtsState.reload();
+  }, [thoughtRev]); // eslint-disable-line react-hooks/exhaustive-deps
+  const readingThought = readingThoughtId
+    ? thoughtsState.thoughts.find((item) => item.id === readingThoughtId) ?? null
+    : null;
+  const rescueThought = simpleView
+    ? matchWritingsForMoment({ lowEnergy: true, limit: 1 }, thoughtsState.thoughts)[0]?.thought ?? null
+    : null;
   const entities = useEntityBridge(view, simpleView, openSettings, journalState.saveState);
   const [quick, setQuick] = useState(false);
   const agent = useAgentUI(
@@ -213,6 +232,8 @@ export function VaultAppShell() {
                         phrase={todayBase.phrase}
                         selfLimit={todayBase.selfLimit}
                         othersLimit={todayBase.othersLimit}
+                        rescueThought={rescueThought}
+                        onOpenThought={(thought) => setReadingThoughtId(thought.id)}
                       />
                     </ViewTransition>
                   ) : view === 'habits' ? (
@@ -230,12 +251,15 @@ export function VaultAppShell() {
                     <ViewTransition key="journal-view" kind="journal" source={todayEntry} className="flex flex-1 flex-col">
                       <VaultJournalView
                         journal={journalState}
+                        thoughtsState={thoughtsState}
                         selectedEntryId={selectedJournalId}
                         onSelectEntryId={setSelectedJournalId}
                         subView={journalSubView}
                         onSubViewChange={(next) => {
                           setJournalSubView(next);
-                          navigationHistory?.pushView(next === 'map' ? 'journal:map' : 'journal');
+                          navigationHistory?.pushView(
+                            next === 'map' ? 'journal:map' : next === 'thoughts' ? 'journal:thoughts' : 'journal',
+                          );
                         }}
                         onOpenSettings={openSettings}
                         onContinueInChat={(entry, initialDraft) => {
@@ -271,6 +295,10 @@ export function VaultAppShell() {
                         chat={chatState}
                         onOpenSettings={openSettings}
                         onOpenJournalEntry={(entryId) => {
+                          if (entryId.startsWith('tho-') || thoughtsState.thoughts.some((t) => t.id === entryId)) {
+                            setReadingThoughtId(entryId);
+                            return;
+                          }
                           setSelectedJournalId(entryId);
                           setSimpleView(false);
                           setView('journal');
@@ -287,6 +315,12 @@ export function VaultAppShell() {
                   ))}
               </AnimatePresence>
               {entities.editor}
+              <ThoughtReadModal
+                thought={readingThought}
+                onClose={() => setReadingThoughtId(null)}
+                onMarkHelpful={thoughtsState.markHelpful}
+                onAppendPostscript={thoughtsState.appendPostscript}
+              />
             </main>
         </AppFrame>
       </VaultMediaProvider>

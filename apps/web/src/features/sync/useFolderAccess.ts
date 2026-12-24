@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { usePlatform } from '@laifos/platform';
-import type { FolderKind, RestoreOptions, RestoreProgress } from '@laifos/core';
-import { androidRedirect, authorize, takeCallback } from './oauth';
+import { isRateLimitError, type FolderKind, type RestoreOptions, type RestoreProgress } from '@laifos/core';
+import { androidRedirect, authorize, clearPendingOAuthFlow, completeNativeCallback, names, takeCallback } from './oauth';
 import type { Grant } from './SyncOrchestrator';
 
 type Link = (grant: Grant, password?: string, options?: RestoreOptions) => Promise<void>;
@@ -27,14 +27,17 @@ export function useFolderAccess(link: Link, unlocked: boolean, onboarding: boole
     };
   }, [platform.runtime, cancel, onboarding, unlocked]);
   const [error, setError] = useState('');
+  const [authExpired, setAuthExpired] = useState(false);
   const [grant, setGrant] = useState<Grant>();
   const callback = useRef<ReturnType<typeof takeCallback>>(undefined);
+  const launchChecked = useRef(false);
   const active = useRef(true);
 
   const start = useCallback(
     async (open: () => Promise<Grant>) => {
       const id = ++attempt.current;
       setError('');
+      setAuthExpired(false);
       setBusy(true);
       try {
         const result = await open();
@@ -62,12 +65,22 @@ export function useFolderAccess(link: Link, unlocked: boolean, onboarding: boole
       const finish = callback.current;
       callback.current = undefined;
       void start(finish);
+    } else if ((onboarding || unlocked) && platform.runtime === 'android' && !launchChecked.current) {
+      launchChecked.current = true;
+      void platform.oauth.consumeLaunchOAuthCallback?.().then(async (launchCallback) => {
+        if (!launchCallback || !active.current) return;
+        await start(async () => {
+          const completed = await completeNativeCallback(launchCallback);
+          if (!completed) throw new Error('No se pudo retomar la autorización.');
+          return completed.grant;
+        });
+      });
     }
     if (!onboarding) setGrant(undefined);
     return () => {
       active.current = false;
     };
-  }, [onboarding, unlocked, start]);
+  }, [onboarding, unlocked, platform, start]);
 
   async function restore(password: string) {
     if (!grant || controller.current) return;
@@ -76,16 +89,36 @@ export function useFolderAccess(link: Link, unlocked: boolean, onboarding: boole
     setProgress({ stage: 'listing' });
     setBusy(true);
     setError('');
+    setAuthExpired(false);
+    const providerName = names[grant.provider];
     try {
       await link(grant, password, { signal: task.signal, onProgress: setProgress });
       setGrant(undefined);
-    } catch (error) {
-      if (task.signal.aborted) setError('Descarga cancelada. Puedes volver a intentarlo.');
-      else if (error instanceof DOMException && error.name === 'TimeoutError')
-        setError('La nube tardó demasiado en responder. Revisa tu conexión e inténtalo de nuevo.');
-      else if (error instanceof Error && 'code' in error && error.code === 'INVALID_PASSWORD')
+    } catch (err) {
+      const message = err instanceof Error ? err.message : '';
+      if (task.signal.aborted) {
+        setError('Descarga cancelada. Puedes volver a intentarlo.');
+      } else if (err instanceof Error && 'code' in err && err.code === 'INVALID_PASSWORD') {
         setError('La contraseña maestra no coincide con esta bóveda.');
-      else setError('No se pudo abrir la bóveda. Comprueba la cuenta, la contraseña y la conexión.');
+      } else if (isRateLimitError(err)) {
+        setError(`${providerName} pidió esperar un momento. Pulsa Reintentar para continuar.`);
+      } else if (
+        (err instanceof Error && 'status' in err && err.status === 401) ||
+        message.includes('Vuelve a conectar') ||
+        message.includes('caducó')
+      ) {
+        setAuthExpired(true);
+        setError(`La sesión de ${providerName} caducó. Vuelve a conectar tu cuenta.`);
+      } else if (message.includes('No encontramos una bóveda')) {
+        setError(`No encontramos una bóveda en este ${providerName}.`);
+      } else if (
+        (err instanceof DOMException && err.name === 'TimeoutError') ||
+        err instanceof TypeError
+      ) {
+        setError('La conexión con la nube se interrumpió. Revisa tu red e inténtalo de nuevo.');
+      } else {
+        setError('No se pudo abrir la bóveda. Comprueba la cuenta, la contraseña y la conexión.');
+      }
     } finally {
       controller.current = null;
       setProgress(undefined);
@@ -95,10 +128,14 @@ export function useFolderAccess(link: Link, unlocked: boolean, onboarding: boole
 
   return {
     progress,
+    authExpired,
     stopRestore: () => {
       if (progress?.stage !== 'saving') controller.current?.abort();
     },
-    cancelPending: cancel,
+    cancelPending: () => {
+      clearPendingOAuthFlow();
+      cancel();
+    },
     busy,
     error,
     restoring: grant?.provider,
@@ -108,6 +145,7 @@ export function useFolderAccess(link: Link, unlocked: boolean, onboarding: boole
         platform.runtime !== 'web'
           ? authorize(provider, {
               redirectUri: desktop ? 'http://127.0.0.1:48291/oauth/callback' : androidRedirect(provider),
+              context: onboarding ? 'restore_vault' : 'connect',
               start: async (url) => {
                 if (attempt.current !== id) throw Error();
                 const response = await platform.oauth.startLoopbackOAuth(url);
@@ -119,9 +157,11 @@ export function useFolderAccess(link: Link, unlocked: boolean, onboarding: boole
       );
     },
     cancel: () => {
+      clearPendingOAuthFlow();
       cancel();
       setGrant(undefined);
       setError('');
+      setAuthExpired(false);
     },
     restore,
   };

@@ -1,6 +1,7 @@
-import { createShoppingInbox } from '../compras/inbox';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { createShoppingInbox, registerStandaloneInbox } from '../compras/inbox';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  isRateLimitError,
   providerKind,
   type RestoreOptions,
   type FolderKind,
@@ -15,6 +16,7 @@ import {
 } from '@laifos/core';
 
 import { SyncOrchestrator, type Grant } from './SyncOrchestrator';
+import { SyncScheduler } from './syncScheduler';
 import { useFolderAccess } from './useFolderAccess';
 
 export type SyncStatusKind = 'local' | 'idle' | 'syncing' | 'error';
@@ -34,8 +36,11 @@ export function useVaultSync({ storage, manager, unlocked, onboarding, onRestore
   const [syncState, setSyncState] = useState<SyncState | null>(null);
   const [syncStatus, setSyncStatus] = useState<SyncStatusKind>('local');
   const [syncError, setSyncError] = useState<string | null>(null);
+  const [rateLimitUntil, setRateLimitUntil] = useState<number | null>(null);
   const [pendingCount, setPendingCount] = useState(0);
   const [sessions, setSessions] = useState<SessionListItem[]>([]);
+  const pendingCountRef = useRef(0);
+  pendingCountRef.current = pendingCount;
 
   const refreshMeta = useCallback(async () => {
     const st = await storage.getSyncState();
@@ -86,6 +91,11 @@ export function useVaultSync({ storage, manager, unlocked, onboarding, onRestore
       return true;
     } catch (err) {
       if (!manager.isUnlocked()) return;
+      if (isRateLimitError(err)) {
+        setSyncStatus('idle');
+        setSyncError(null);
+        throw err;
+      }
       if (err instanceof Error && err.message === expiredMessage) {
         setSyncState(null);
         setSessions([]);
@@ -224,42 +234,72 @@ export function useVaultSync({ storage, manager, unlocked, onboarding, onRestore
   }, [unlocked, syncNow]);
 
   const provider = unlocked ? providerKind(folder, syncState) : 'local';
+  const schedulerRef = useRef<SyncScheduler | null>(null);
+
   useEffect(() => {
-    if (provider === 'local') return;
-    let timer: number | undefined;
+    if (provider === 'local') {
+      schedulerRef.current?.dispose();
+      schedulerRef.current = null;
+      setRateLimitUntil(null);
+      return;
+    }
     let active = true;
+    const scheduler = new SyncScheduler({
+      runSync: async () => {
+        await syncNow();
+      },
+      onRateLimitChange: (until) => {
+        if (active) setRateLimitUntil(until);
+      },
+    });
+    schedulerRef.current = scheduler;
     const unsubscribe = storage.onOutboxChange(() => {
       void storage.countSyncOutbox().then(count => {
         if (active) setPendingCount(count);
       }).catch(() => { if (active) setSyncError('No se pudieron contar los cambios pendientes.'); });
-      window.clearTimeout(timer);
-      timer = window.setTimeout(() => void syncNow(), 3000);
+      scheduler.notifyLocalChange();
     });
     const onVisible = () => {
-      if (document.visibilityState === 'visible') void syncNow();
+      if (document.visibilityState === 'visible') {
+        void scheduler.triggerNow();
+      } else if (document.visibilityState === 'hidden' && pendingCountRef.current > 0) {
+        void scheduler.triggerNow({ force: true });
+      }
     };
-    const onOnline = () => void syncNow();
+    const onOnline = () => void scheduler.triggerNow();
     document.addEventListener('visibilitychange', onVisible);
     window.addEventListener('online', onOnline);
     return () => {
       active = false;
       unsubscribe();
-      window.clearTimeout(timer);
+      scheduler.dispose();
+      if (schedulerRef.current === scheduler) schedulerRef.current = null;
       document.removeEventListener('visibilitychange', onVisible);
       window.removeEventListener('online', onOnline);
     };
   }, [syncNow, provider, storage]);
 
+  const syncNowManual = useCallback(async () => {
+    if (schedulerRef.current) {
+      await schedulerRef.current.triggerNow({ force: true });
+      return true;
+    }
+    return syncNow();
+  }, [syncNow]);
+
   return {
     shoppingInbox: createShoppingInbox(manager, storage, protectedFetch),
+    registerStandaloneInbox: (workerUrl: string) =>
+      registerStandaloneInbox(workerUrl, manager.getBackupContext().meta.sealedBoxPublicKey),
     provider, access, folder,
     syncState: unlocked ? syncState : null,
     signal: manager.signal,
     syncStatus,
     syncError,
+    rateLimitUntil,
     pendingCount,
     sessions: unlocked ? sessions : [],
-    syncNow,
+    syncNow: syncNowManual,
     refreshMeta,
     registerCloudVault,
     connectExistingCloudVault,

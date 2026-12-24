@@ -6,7 +6,16 @@ import { vaultMetaSchema, aeadEnvelopeSchema, type VaultMeta } from "../schemas/
 import type { IndexedDbVaultAdapter } from "../storage/indexeddb-adapter.ts";
 import type { VaultManager } from "../vault/vault-session.ts";
 import { validateRecord } from "../vault/staging.ts";
-import type { CloudFolderAdapter, FolderCredentials, FolderKind, FolderState, RemoteFileMeta } from "./cloud-folder.ts";
+import {
+  computeRateLimitBackoffMs,
+  isRateLimitError,
+  isTransientCloudError,
+  type CloudFolderAdapter,
+  type FolderCredentials,
+  type FolderKind,
+  type FolderState,
+  type RemoteFileMeta,
+} from "./cloud-folder.ts";
 import { changeSchema, localChanges, mergeChanges, type Change } from "./folder-merge.ts";
 
 const metaPath = "vault-meta.json";
@@ -55,13 +64,58 @@ function checkpoint(state: FolderState, changes: Change[], ids: Set<string>): Fo
     heads: changes.map(({record, ancestors}) => ({ id: record.id, iv: record.envelope.iv, ancestors })) };
 }
 
+function abortableSleep(ms: number, signal?: AbortSignal): Promise<void> {
+  if (!ms || ms <= 0) return Promise.resolve();
+  signal?.throwIfAborted();
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => {
+      signal?.removeEventListener("abort", onAbort);
+      resolve();
+    }, ms);
+    const onAbort = () => {
+      clearTimeout(timer);
+      reject(signal?.reason ?? new DOMException("Aborted", "AbortError"));
+    };
+    signal?.addEventListener("abort", onAbort, { once: true });
+  });
+}
+
+async function readWithRetry<T>(
+  item: T,
+  load: (item: T) => Promise<Uint8Array>,
+  signal?: AbortSignal,
+  onRateLimit?: () => void,
+): Promise<Uint8Array> {
+  const maxRetries = 5;
+  for (let attempt = 0; ; attempt++) {
+    signal?.throwIfAborted();
+    try {
+      return await load(item);
+    } catch (err) {
+      if (signal?.aborted || !isTransientCloudError(err) || attempt >= maxRetries) throw err;
+      if (isRateLimitError(err)) onRateLimit?.();
+      const delayMs = isRateLimitError(err)
+        ? Math.min(computeRateLimitBackoffMs(attempt, err.retryAfterSeconds), 15_000)
+        : Math.min(1_000 * 2 ** attempt, 12_000);
+      await abortableSleep(delayMs, signal);
+    }
+  }
+}
+
 // Bound memory and parallel requests while preserving provider order for validation.
+// Adapts concurrency down if the provider rate-limits during a long restore (160+ files).
 async function* downloads<T>(items: T[], load: (item: T) => Promise<Uint8Array>, options?: RestoreOptions) {
-  const width = options ? 4 : 1;
-  for (let i = 0; i < items.length; i += width) {
+  let width = options ? 4 : 1;
+  const throttle = () => {
+    width = 1;
+  };
+  for (let i = 0; i < items.length; ) {
     options?.signal?.throwIfAborted();
     const chunk = items.slice(i, i + width);
-    const data = await Promise.all(chunk.map(load));
+    const data = await Promise.all(
+      chunk.map((item) => readWithRetry(item, load, options?.signal, throttle)),
+    );
+    i += chunk.length;
     for (const [index, item] of chunk.entries()) {
       options?.signal?.throwIfAborted();
       yield { item, raw: data[index]! };
@@ -100,7 +154,7 @@ async function pull(adapter: CloudFolderAdapter, key: CryptoKey, meta: VaultMeta
       if (data.publicKey !== meta.sealedBoxPublicKey) throw new Error("La clave pública no coincide.");
       for (const change of data.changes) {
         await validateRecord(key, change.record);
-        changes.push(change);
+        changes.push(change.deviceId ? change : { ...change, deviceId: match[1] });
       }
       for (const oldId of data.compactedFileIds) compactedBySnapshot.add(oldId);
       ids.add(file.id);
@@ -127,7 +181,7 @@ async function pull(adapter: CloudFolderAdapter, key: CryptoKey, meta: VaultMeta
       if (data.publicKey !== meta.sealedBoxPublicKey) throw new Error("La clave pública no coincide.");
       for (const change of data.changes) {
         await validateRecord(key, change.record);
-        changes.push(change);
+        changes.push(change.deviceId ? change : { ...change, deviceId: match[1] });
       }
       ids.add(file.id);
       done++;

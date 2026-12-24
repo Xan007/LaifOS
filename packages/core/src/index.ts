@@ -3,7 +3,11 @@
  */
 
 export * from "./shopping/index.ts";
+export * from "./shopping/compare.ts";
 export * from "./shopping/calendar.ts";
+export * from "./shopping/off.ts";
+export * from "./shopping/off-normalize.ts";
+export * from "./shopping/cook.ts";
 export * from "./schemas/index.ts";
 export * from "./journal/index.ts";
 export * from "./storage/index.ts";

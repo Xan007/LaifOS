@@ -9,3 +9,6 @@ export * from "./emotion-details.ts";
 
 export * from "./infer-emotions.ts";
 export * from "./compare-episodes.ts";
+export * from "./thought-rescuer.ts";
+export * from "./habit-root-coach.ts";
+export * from "./habit-start-bridge.ts";

@@ -3,8 +3,28 @@ import { encryptedRecordSchema, journalEntrySchema, type EncryptedRecord } from 
 import { validateRecord, VaultStaging } from "../vault/staging.ts";
 import type { FolderState } from "./cloud-folder.ts";
 
-export const changeSchema = z.object({ record: encryptedRecordSchema, ancestors: z.array(z.string()) });
+export const changeSchema = z.object({
+  record: encryptedRecordSchema,
+  ancestors: z.array(z.string()),
+  deviceId: z.string().optional(),
+});
 export type Change = z.infer<typeof changeSchema>;
+
+function normalizeText(value: string): string {
+  return value.replace(/\s+/g, " ").trim();
+}
+
+function journalFingerprint(entry: z.infer<typeof journalEntrySchema>): string {
+  return JSON.stringify({
+    title: entry.title.trim(),
+    plainText: normalizeText(entry.content.plainText),
+    emotions: [...entry.emotions].sort(),
+    cover: entry.cover?.ref ?? null,
+    sticker: entry.sticker?.ref ?? null,
+    toReread: Boolean(entry.toReread),
+    templateId: entry.templateId ?? null,
+  });
+}
 
 export function localChanges(records: EncryptedRecord[], state: FolderState): Change[] {
   const heads = new Map(state.heads.map(h => [h.id, h]));
@@ -12,7 +32,7 @@ export function localChanges(records: EncryptedRecord[], state: FolderState): Ch
     const head = heads.get(record.id);
     const ancestors = head ? [...head.ancestors] : [];
     if (head && head.iv !== record.envelope.iv && record.entityType === "journal_entry") ancestors.push(head.iv);
-    return { record, ancestors };
+    return { record, ancestors, deviceId: state.deviceId };
   });
 }
 
@@ -29,7 +49,9 @@ export async function mergeChanges(key: CryptoKey, changes: Change[]) {
     const { record } = change;
     const group = groups.get(record.id) ?? new Map<string, Change>();
     const prior = group.get(record.envelope.iv);
-    if (!prior || change.ancestors.length > prior.ancestors.length) group.set(record.envelope.iv, change);
+    if (!prior || change.ancestors.length > prior.ancestors.length) {
+      group.set(record.envelope.iv, change.deviceId || !prior?.deviceId ? change : { ...change, deviceId: prior.deviceId });
+    }
     groups.set(record.id, group);
   }
   const result: Change[] = [];
@@ -43,11 +65,21 @@ export async function mergeChanges(key: CryptoKey, changes: Change[]) {
     if (!winner || all.some(c => c.record.entityType !== winner.record.entityType))
       throw new Error("Cambios incompatibles.");
     result.push(winner);
-    if (!journal) continue;
-    for (const {record} of tips) {
+    if (!journal || tips.length === 0) continue;
+    let winnerFingerprint: string | null = null;
+    for (const tip of tips) {
+      const { record } = tip;
       const id = "conflict-" + record.envelope.iv;
       if (record.deletedAt || groups.has(id)) continue;
+      // Same device always supersedes itself; never create self-conflict copies.
+      if (winner.deviceId && tip.deviceId && winner.deviceId === tip.deviceId) continue;
       const entry = journalEntrySchema.parse(await validateRecord(key, record));
+      if (winnerFingerprint === null) {
+        const winnerEntry = journalEntrySchema.parse(await validateRecord(key, winner.record));
+        winnerFingerprint = journalFingerprint(winnerEntry);
+      }
+      // Identical normalized content never produces a conflict copy.
+      if (journalFingerprint(entry) === winnerFingerprint) continue;
       await copies.put("journal_entry", journalEntrySchema, {
         ...entry, id, title: (entry.title || "Sin título") + " (copia en conflicto)",
       }, { updatedAt: record.updatedAt });

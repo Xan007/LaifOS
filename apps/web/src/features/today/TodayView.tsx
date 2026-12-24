@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Leaf, PenLine } from 'lucide-react';
+import type { Thought } from '@laifos/core';
 import { MotionButton } from '../../components/ui/Controls';
 import { hover, springs } from '../../lib/motion';
 import { showToday } from '../habits/habitDates';
@@ -24,6 +25,8 @@ interface TodayViewProps {
   selfLimit?: string | null;
   othersLimit?: string | null;
   isVaultMode?: boolean;
+  rescueThought?: Thought | null;
+  onOpenThought?: (thought: Thought) => void;
 }
 
 function formatTodayLabel(date: Date): string {
@@ -37,7 +40,7 @@ function formatTodayLabel(date: Date): string {
 
 export function TodayView({
   habits, simpleView, onLogPositive, onLogNegative, onOpenJournal, onOpenHabits,
-  phrase, selfLimit, othersLimit, isVaultMode = false,
+  phrase, selfLimit, othersLimit, isVaultMode = false, rescueThought, onOpenThought,
 }: TodayViewProps) {
   const today = useToday();
   const date = local(today);
@@ -114,7 +117,21 @@ export function TodayView({
 
       <div className="mt-8">
         {simpleView ? (
-          <QuietStep key={today} habits={[...pinnedHabits, ...available]} date={date.toDateString()} record={onLogPositive} />
+          <div className="space-y-6">
+            <QuietStep key={today} habits={[...pinnedHabits, ...available]} date={date.toDateString()} record={onLogPositive} />
+            {rescueThought && onOpenThought && (
+              <p className="text-sm text-[var(--ink-soft)]">
+                Algo tuyo para este momento:{' '}
+                <button
+                  type="button"
+                  onClick={() => onOpenThought(rescueThought)}
+                  className="cursor-pointer font-medium text-[var(--accent)] hover:underline"
+                >
+                  {rescueThought.title || rescueThought.readWhen || 'Leer escrito'}
+                </button>
+              </p>
+            )}
+          </div>
         ) : (
           <PinnedHabits
             pinnedHabits={pinnedHabits}

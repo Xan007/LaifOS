@@ -1,6 +1,7 @@
 import { anchorTools } from './domains/anchor-tools.ts';
 import { habitTools } from './domains/habits-tools.ts';
 import { journalTools } from './domains/journal-tools.ts';
+import { thoughtTools } from './domains/thought-tools.ts';
 import {shoppingTools} from './domains/shopping-tools.ts'
 import { planTools } from './domains/plans-tools.ts';
 import { entityTools } from './domains/entities-tools.ts';
@@ -11,6 +12,7 @@ export const LaifOSActionRegistry = [
   ...anchorTools,
   ...habitTools,
   ...journalTools,
+  ...thoughtTools,
   ...planTools,...shoppingTools,
   ...entityTools,
   ...systemTools,

@@ -1,9 +1,21 @@
 mod pet;
 mod pet_overlay;
 #[cfg(windows)]
+mod capture;
+#[cfg(windows)]
+mod detection;
+#[cfg(windows)]
 mod pet_windows;
 #[cfg(windows)]
+mod surface_occlusion;
+#[cfg(windows)]
+mod surface_scene;
+#[cfg(windows)]
 mod uia_surfaces;
+#[cfg(windows)]
+mod visual_edges;
+#[cfg(windows)]
+mod window_events;
 use pet::*;
 mod commands;
 mod updates;
@@ -151,6 +163,7 @@ pub fn run() {
             pet_ready,
             commands::oauth::cancel_oauth_loopback,
             pet_overlay::pet_dom,
+            pet_overlay::pet_probes,
             pet_hitboxes,
             pet_action,
             sync_desktop_pet_visual,

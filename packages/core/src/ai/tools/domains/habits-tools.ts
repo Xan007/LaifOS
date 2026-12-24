@@ -23,6 +23,8 @@ export const habitTools = [
       type: habitTypeSchema.optional(),
       positiveLabel: text.optional(),
       negativeLabel: text.optional(),
+      whyWant: habitSchema.shape.whyWant,
+      whyAvoid: habitSchema.shape.whyAvoid,
       paused: flag.optional(),
       pinnedToToday: flag.optional(),
       schedule: habitSchema.shape.schedule.optional(),

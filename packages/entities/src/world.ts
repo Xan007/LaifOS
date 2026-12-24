@@ -3,7 +3,15 @@ type Actor = { engine: RuntimeEngine; center: number; feet: number; size: number
 type Encounter = { left: Actor; right: Actor; start: number; fight: boolean; phase: number };
 import { behaviors, type PetBehaviorConfig } from './behavior.ts';
 export class PetWorld {
-  surfaces: import('./behavior.ts').PetSurface[] = [];
+  private _surfaces: import('./behavior.ts').PetSurface[] = [];
+  surfaceRevision = 0;
+  get surfaces() {
+    return this._surfaces;
+  }
+  set surfaces(next: import('./behavior.ts').PetSurface[]) {
+    this._surfaces = next;
+    this.surfaceRevision++;
+  }
   behavior: PetBehaviorConfig = behaviors.calm;
   private speaker?: RuntimeEngine;
   private reserved = 0;

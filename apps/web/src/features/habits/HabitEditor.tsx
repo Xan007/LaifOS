@@ -1,4 +1,6 @@
+import { normalizeHabitAnchors } from '@laifos/core';
 import { SchedulePicker } from '../schedule/SchedulePicker';
+import { HabitAnchorsFields } from './HabitAnchorsFields';
 import { habitDates, habitTiming } from './habitDates';
 import { useSheetMotion } from '../../components/ui/hooks/useSheetMotion';
 import { SegmentedControl, Chip, Input, Button } from '../../components/ui/Controls';
@@ -61,6 +63,9 @@ export function HabitEditor({ habit, initialKind, full, hint, close, pause, remo
   const [label, setLabel] = useState(habit?.label ?? '');
   const [success, setSuccess] = useState(habit?.successDefinition ?? '');
   const [minimal, setMinimal] = useState(habit?.minimalDefinition ?? '');
+  const [contextNote, setContextNote] = useState(habit?.contextNote ?? '');
+  const [whyWant, setWhyWant] = useState<string[]>(habit?.whyWant?.length ? habit.whyWant : ['']);
+  const [whyAvoid, setWhyAvoid] = useState<string[]>(habit?.whyAvoid?.length ? habit.whyAvoid : ['']);
   const [colors, setColors] = useState([habit?.fullLeafHue ?? 148, habit?.minimalLeafHue ?? 86]);
   const [plus, setPlus] = useState(habit?.positiveLabel ?? '');
   const [minus, setMinus] = useState(habit?.negativeLabel ?? '');
@@ -90,6 +95,9 @@ export function HabitEditor({ habit, initialKind, full, hint, close, pause, remo
               label: label.trim(),
               successDefinition: success.trim(),
               minimalDefinition: minimal.trim(),
+              contextNote: contextNote.trim() || undefined,
+              whyWant: normalizeHabitAnchors(whyWant),
+              whyAvoid: normalizeHabitAnchors(whyAvoid),
               fullLeafHue: colors[0],
               minimalLeafHue: colors[1],
               kind,
@@ -130,6 +138,21 @@ export function HabitEditor({ habit, initialKind, full, hint, close, pause, remo
             <Input className={input + ' mt-1'} maxLength={240} value={minimal}
               onChange={e => setMinimal(e.target.value)} placeholder="Una versión para días pesados" />
           </label>
+          <label className="block text-xs">Contexto de este árbol (opcional)
+            <Input className={input + ' mt-1'} maxLength={400} value={contextNote}
+              onChange={e => setContextNote(e.target.value)} placeholder="Ej. poco espacio, horarios o entorno" />
+          </label>
+          <details className="border-y border-[var(--line)] py-2">
+            <summary className="cursor-pointer py-2 text-xs text-[var(--ink-soft)]">Por qué este hábito</summary>
+            <div className="pt-2">
+              <HabitAnchorsFields
+                whyWant={whyWant}
+                whyAvoid={whyAvoid}
+                onChangeWant={setWhyWant}
+                onChangeAvoid={setWhyAvoid}
+              />
+            </div>
+          </details>
           <fieldset>
             <legend className="text-xs">Colores de las hojas</legend>
             <div className="flex gap-2">

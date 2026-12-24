@@ -85,7 +85,7 @@ export const JournalToolbar = memo(function JournalToolbar({
             transition={timing.quick}
             className="overflow-hidden"
           >
-            <div className="flex flex-wrap items-center gap-1.5 border-b border-[var(--line)] pb-2.5 pt-0.5">
+            <div className="flex flex-nowrap items-center gap-1.5 overflow-x-auto border-b border-[var(--line)] pb-2.5 pt-0.5 [scrollbar-width:none] sm:flex-wrap sm:overflow-visible [&>*]:shrink-0">
               <IconButton
                 type="button"
                 onClick={() => editor.chain().focus().toggleHeading({ level: 1 }).run()}

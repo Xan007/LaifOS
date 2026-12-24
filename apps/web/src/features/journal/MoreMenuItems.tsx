@@ -1,9 +1,10 @@
 import { Button } from '../../components/ui/Controls';
-import { Bookmark, Check, EyeOff, Focus, Trash2 } from 'lucide-react';
+import { Bookmark, Calendar, Check, EyeOff, Focus, Trash2 } from 'lucide-react';
 
 interface MoreMenuItemsProps {
   forReread: boolean;
   focused: boolean;
+  onEditDate: () => void;
   onToggleReread: () => void;
   onToggleFocus: () => void;
   onInsertPrivate: () => void;
@@ -13,6 +14,7 @@ interface MoreMenuItemsProps {
 export function MoreMenuItems({
   forReread,
   focused,
+  onEditDate,
   onToggleReread,
   onToggleFocus,
   onInsertPrivate,
@@ -20,6 +22,15 @@ export function MoreMenuItems({
 }: MoreMenuItemsProps) {
   return (
     <div className="space-y-0.5">
+      <Button
+        type="button"
+        onClick={onEditDate}
+        className="flex w-full cursor-pointer items-center gap-2.5 rounded-lg px-3 py-3 sm:py-2 text-left text-xs text-[var(--ink)] transition-colors hover:bg-[var(--bg-inset)]"
+      >
+        <Calendar className="h-3.5 w-3.5 text-[var(--ink-soft)]" />
+        <span>Cambiar fecha</span>
+      </Button>
+
       <Button
         type="button"
         onClick={onToggleReread}

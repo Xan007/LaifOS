@@ -100,7 +100,7 @@ export function EmotionsModal(props: EmotionsModalProps) {
               maxLength={40}
               placeholder="+ Otra emoción..."
               aria-label="Añadir otra emoción"
-              className="min-w-0 flex-1 rounded-[var(--radius-inner)] border border-[var(--line)] bg-[var(--bg-canvas)] px-3 py-2 text-xs text-[var(--ink)] placeholder:text-[var(--ink-faint)]"
+              className="min-w-0 flex-1 rounded-[var(--radius-inner)] border border-[var(--line)] bg-[var(--bg-canvas)] px-3 py-2 text-base text-[var(--ink)] placeholder:text-[var(--ink-faint)] sm:text-xs"
             />
             {newEmotionName.trim() && (
               <Button

@@ -234,6 +234,10 @@
   overflow: hidden;
   background: transparent !important;
 }
+.desktop-stage .pet {
+  backface-visibility: hidden;
+  transform-style: flat;
+}
 .desktop-stage .pet::before {
   content: '';
   position: absolute;
@@ -242,6 +246,14 @@
 .desktop-stage .pet canvas {
   backface-visibility: hidden;
   transform-style: flat;
+}
+.pet-debug-platforms {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  pointer-events: none;
+  z-index: 10;
 }
 .pet-menu {
   scrollbar-width: none;

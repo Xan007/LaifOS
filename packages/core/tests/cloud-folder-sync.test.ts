@@ -2,7 +2,7 @@ import { EntityProfile } from "@laifos/entities";
 import "fake-indexeddb/auto";
 import { expect, it } from "vitest";
 import {
-  CloudFolderSyncEngine, IndexedDbVaultAdapter, VaultManager, journalEntrySchema,
+  CloudFolderSyncEngine, CloudRateLimitError, IndexedDbVaultAdapter, VaultManager, journalEntrySchema,
   habitLogSchema, setRootStatus, type HabitRoot, habitSchema, planSchema, userSettingsSchema, DEFAULT_USER_SETTINGS, type CloudFolderAdapter,
 } from "../src/index.ts";
 
@@ -388,4 +388,42 @@ it("cancels before committing a restore and allows retry on the same device", as
   expect(b.manager.isUnlocked()).toBe(false);
   await b.engine.connectCloudFolderVault(folder, password);
   expect(b.manager.isUnlocked()).toBe(true);
+});
+
+it("retries transient 429 and network errors during multi-file restore without aborting", async () => {
+  const { a, b, folder } = await setup();
+  await a.engine.registerCloudFolderVault(folder, "dropbox");
+  for (let i = 1; i <= 6; i++) {
+    await a.manager.getRepo().put("journal_entry", journalEntrySchema, entry("retry-update-" + i));
+    await a.engine.syncNow(folder);
+  }
+  const origRead = folder.readFile.bind(folder);
+  const failedOnce = new Set<string>();
+  let retriesTriggered = 0;
+  folder.readFile = async (path) => {
+    if (path.startsWith("devices/") && !failedOnce.has(path)) {
+      failedOnce.add(path);
+      retriesTriggered++;
+      if (retriesTriggered === 1) {
+        throw new CloudRateLimitError("rate limited", { status: 429, retryAfterSeconds: 0.01 });
+      }
+      if (retriesTriggered === 2) {
+        throw new TypeError("network reset");
+      }
+    }
+    return origRead(path);
+  };
+  await b.engine.connectCloudFolderVault(folder, password, "dropbox", undefined, {});
+  expect(retriesTriggered).toBeGreaterThanOrEqual(2);
+  const last = await b.manager.getRepo().get("journal_entry", journalEntrySchema, "entry");
+  expect(last?.content.plainText).toBe("retry-update-6");
+});
+
+it("throws a clear Spanish error when connecting to an empty cloud folder", async () => {
+  const b = device();
+  const emptyFolder = new InMemoryCloudFolderAdapter();
+  await expect(b.engine.connectCloudFolderVault(emptyFolder, password, "dropbox")).rejects.toThrow(
+    "No encontramos una bóveda en esta cuenta.",
+  );
+  expect(await b.manager.hasVault()).toBe(false);
 });

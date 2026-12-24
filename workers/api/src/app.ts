@@ -26,6 +26,18 @@ function isAllowedOrigin(origin: string, allowedCsv?: string): boolean {
   return configured.includes(origin);
 }
 
+function isPublicMarketRead(path: string, method: string): boolean {
+  if (method !== "GET" && method !== "OPTIONS") return false;
+  return (
+    path === "/api/market/promos" ||
+    path === "/api/market/exito/search" ||
+    path === "/api/market/nutrition" ||
+    path === "/api/market/off/search" ||
+    path === "/api/market/off/products" ||
+    /^\/api\/market\/off\/product\/\d{8,14}$/.test(path)
+  );
+}
+
 export function createApp() {
   const app = new Hono<{ Bindings: Env; Variables: AppVariables }>();
 
@@ -56,15 +68,19 @@ export function createApp() {
   app.use(
     "*",
     cors({
-      origin: (origin, c) => (isAllowedOrigin(origin, c.env.ALLOWED_ORIGINS) ? origin : ""),
+      origin: (origin, c) => {
+        if (isPublicMarketRead(c.req.path, c.req.method)) return origin || "*";
+        return isAllowedOrigin(origin, c.env.ALLOWED_ORIGINS) ? origin : "";
+      },
       allowMethods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
-      allowHeaders: ["Content-Type", "Authorization"],
+      allowHeaders: ["Content-Type", "Authorization", "X-LaifOS-Admin-Key"],
       maxAge: 86400,
     }),
   );
 
   app.use("*", async (c, next) => {
-    if (!c.req.path.startsWith("/api/v1/oauth/google/") && (
+    const publicRead = isPublicMarketRead(c.req.path, c.req.method);
+    if (!publicRead && !c.req.path.startsWith("/api/v1/oauth/google/") && (
       !validServerKey(c.env.SERVER_ENC_KEY) ||
       !c.env.ALLOWED_ORIGINS?.trim() ||
       !["true", "false"].includes(c.env.SINGLE_USER_MODE ?? "")
@@ -72,7 +88,7 @@ export function createApp() {
       return c.json({ error: "INVALID_CONFIGURATION" }, 503);
     }
     const origin = c.req.header("Origin");
-    if (origin && !isAllowedOrigin(origin, c.env.ALLOWED_ORIGINS)) return c.json({ error: "ORIGIN_DENIED" }, 403);
+    if (!publicRead && origin && !isAllowedOrigin(origin, c.env.ALLOWED_ORIGINS)) return c.json({ error: "ORIGIN_DENIED" }, 403);
     if (c.req.raw.body) {
       const path = c.req.path;
       const limit = path.startsWith("/api/v1/blobs/")

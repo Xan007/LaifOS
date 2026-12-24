@@ -1,167 +1,203 @@
 import { useState, useRef, useEffect } from 'react';
 import { createPortal } from 'react-dom';
-import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
-import { ArrowLeftRight, ChevronDown, Bookmark } from 'lucide-react';
-import { aisles, computeShoppingSummary, updateBook, type ShoppingItem } from '@laifos/core';
-import { timing } from '../../lib/motion';
+import { motion } from 'motion/react';
+import { ChevronDown, Bookmark, ChefHat } from 'lucide-react';
+import {
+  aisles,
+  computeShoppingSummary,
+  upsertPriceBookFromItem,
+  type ShoppingGroup,
+  type ShoppingItem,
+} from '@laifos/core';
 import { useBackHandler } from '../../lib/navigation-history';
 import { Button } from './Controls';
-import { InlinePrice } from './InlinePrice';
+import { ShoppingRow } from './ShoppingRow';
 import { useCurrency } from './currency';
 import { labels, type Controls } from './types';
-import { measure } from './presentation';
 
-const slide = { type: 'spring', stiffness: 420, damping: 34 } as const;
 export function ShoppingList({
-  data: { list, book },
+  data: { list, book, groups },
   save,
   prefs,
   store,
+  selecting,
+  selectedIds,
+  toggleSelect,
+  cancelSelect,
+  groupSelected,
   edit,
   open,
+  openRecipeSteps,
 }: Controls & {
   store: boolean;
+  selecting: boolean;
+  selectedIds: string[];
+  toggleSelect: (id: string) => void;
+  cancelSelect: () => void;
+  groupSelected: () => void;
   edit: (x: ShoppingItem) => void;
   open: (name: string) => void;
+  openRecipeSteps: (g: ShoppingGroup) => void;
 }) {
-  const fx = useCurrency();
-  const { money } = fx;
-  const [expanded, expand] = useState(true),
-    [priceId, focus] = useState('');
+  const { money } = useCurrency();
+  const [expanded, expand] = useState(true);
+  const [priceId, focus] = useState('');
+  const [collapsedGroups, setCollapsedGroups] = useState<string[]>([]);
   const { items, budgetCop } = list;
   const previous = useRef(new Set(items.map((x) => x.id)));
   useEffect(() => {
     previous.current = new Set(items.map((x) => x.id));
   }, [items]);
-  const reduced = useReducedMotion();
   const s = computeShoppingSummary(items, budgetCop);
   useBackHandler(!!priceId, () => focus(''));
-  const pending = items.filter((x) => !x.inCart),
-    cart = items.filter((x) => x.inCart);
-  const grouped = store || (!prefs.simpleList && items.length > 5);
+  const pending = items.filter((x) => !x.inCart);
+  const cart = items.filter((x) => x.inCart);
+  const groupedByAisle = store || (!prefs.simpleList && items.length > 5);
+
   function change(row: ShoppingItem, patch: Partial<ShoppingItem>, next = book) {
     return save({
       list: { ...list, items: items.map((i) => (i.id === row.id ? { ...i, ...patch } : i)) },
       book: next,
     });
   }
+
   async function confirmPrice(row: ShoppingItem, price: number) {
-    const { entry, book: next } = updateBook(book, row, price, 'store');
-    if (await change(row, { priceBookId: entry.id, confirmedPriceCop: price, priceSource: 'store' }, next)) focus('');
+    const { entry, book: next } = upsertPriceBookFromItem(book, row, { source: 'store', priceCop: price });
+    if (
+      await change(
+        row,
+        {
+          priceBookId: entry?.id ?? row.priceBookId,
+          confirmedPriceCop: price,
+          estimatedPriceCop: price,
+          priceSource: 'store',
+        },
+        next,
+      )
+    ) {
+      focus('');
+    }
   }
+
   let index = 0;
   function renderRow(x: ShoppingItem) {
-    const verdict = prefs.careAboutSodium && x.nutrition?.healthVerdict;
-    const alert = verdict === 'avoid' ? 'Alto en sodio' : verdict === 'watch' && prefs.strictSodium ? 'Revisar' : '';
     const fresh = !previous.current.has(x.id);
     const delay = fresh ? Math.min(index++, 12) * 0.025 : 0;
-    const checked = x.inCart;
-    const amount = x.confirmedPriceCop ?? x.estimatedPriceCop;
     return (
-      <motion.div
-        className="line grocery"
+      <ShoppingRow
         key={x.id}
-        layout="position"
-        initial={fresh ? { opacity: 0, y: 6 } : false}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ ...timing.quick, delay, layout: slide }}
-      >
-        <Button
-          className="mark"
-          aria-label={x.name}
-          aria-pressed={checked}
-          onClick={() => {
-            if (!checked) expand(true);
-            void change(x, { inCart: !checked });
-          }}
-        >
-          <motion.span
-            initial={false}
-            animate={{ scale: checked && !reduced ? [0.92, 1.06, 1] : 1 }}
-            transition={{ duration: 0.26 }}
-          >
-            <svg viewBox="0 0 20 20" width="18" height="18" fill="none">
-              <motion.path
-                d="M4 10l4 4 8-9"
-                stroke="currentColor"
-                strokeWidth="2.4"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                initial={false}
-                animate={{ pathLength: checked ? 1 : 0, opacity: checked ? 1 : 0 }}
-                transition={reduced ? { duration: 0 } : timing.reveal}
-              />
-            </svg>
-          </motion.span>
-        </Button>
-        <motion.div className="description" animate={{ opacity: checked ? 0.62 : 1 }} transition={timing.quick}>
-          <Button className="item" onClick={() => edit(x)}>
-            <span className="product-name">
-              <AnimatePresence initial={false}>
-                <motion.span
-                  key={x.name}
-                  initial={{ x: -5, opacity: 0 }}
-                  animate={{ x: 0, opacity: 1 }}
-                  exit={{ x: 5, opacity: 0 }}
-                  transition={timing.quick}
-                >
-                  {x.name}
-                </motion.span>
-              </AnimatePresence>
-              <motion.i initial={false} animate={{ scaleX: checked ? 1 : 0 }} transition={timing.quick} />
-            </span>
-            <span className="meta">
-              {measure(x, book)}
-              <AnimatePresence>
-                {alert && (
-                  <motion.span className="sodium avoid" exit={{ opacity: 0 }}>
-                    {alert}
-                  </motion.span>
-                )}
-              </AnimatePresence>
-            </span>
-          </Button>
-          {x.note && <small>{x.note}</small>}
-        </motion.div>
-        {priceId === x.id ? (
-          <InlinePrice amount={amount} close={() => focus('')} save={(value) => void confirmPrice(x, value)} />
-        ) : (
-          <Button
-            className="price"
-            title="Editar precio de tienda"
-            onClick={() => {
-              focus(x.id);
-            }}
-          >
-            {x.priceSource === 'web' && amount != null && <small>~</small>}
-            {money(amount)}
-          </Button>
-        )}
-        {prefs.careAboutSodium && x.lowSodiumSwap && (
-          <Button
-            className="swap"
-            onClick={() =>
-              change(x, {
-                name: x.lowSodiumSwap,
-                lowSodiumSwap: undefined,
-                priceBookId: undefined,
-                ean: undefined,
-                confirmedPriceCop: undefined,
-                estimatedPriceCop: undefined,
-                priceSource: 'none',
-                nutrition: undefined,
-                inCart: false,
-              })
-            }
-          >
-            <ArrowLeftRight size={14} />
-            Cambiar por {x.lowSodiumSwap}
-          </Button>
-        )}
-      </motion.div>
+        x={x}
+        book={book}
+        prefs={prefs}
+        fresh={fresh}
+        delay={delay}
+        selecting={selecting}
+        selected={selectedIds.includes(x.id)}
+        priceOpen={priceId === x.id}
+        onToggleMark={() => {
+          if (selecting) {
+            toggleSelect(x.id);
+            return;
+          }
+          if (!x.inCart) expand(true);
+          void change(x, { inCart: !x.inCart });
+        }}
+        onEdit={() => edit(x)}
+        onTogglePrice={() => focus(priceId === x.id ? '' : x.id)}
+        onConfirmPrice={(value) => void confirmPrice(x, value)}
+        onSwap={() =>
+          void change(x, {
+            name: x.lowSodiumSwap,
+            lowSodiumSwap: undefined,
+            priceBookId: undefined,
+            ean: undefined,
+            plu: undefined,
+            confirmedPriceCop: undefined,
+            estimatedPriceCop: undefined,
+            listPriceCop: undefined,
+            priceSource: 'none',
+            nutrition: undefined,
+            inCart: false,
+          })
+        }
+      />
     );
   }
-  const rows = grouped
+
+  function renderPlanRows() {
+    const groupBuckets = new Map<string, { label: string; group?: ShoppingGroup; items: ShoppingItem[] }>();
+    const ungrouped: ShoppingItem[] = [];
+    for (const x of pending) {
+      const gid = x.groupId ?? x.sourceGroupId;
+      const gname = x.groupName ?? x.recipeTag;
+      if (gname) {
+        const key = gid ?? gname.toLowerCase();
+        const bucket = groupBuckets.get(key) ?? {
+          label: gname,
+          group: groups.find((g) => (gid && g.id === gid) || g.name.toLowerCase() === gname.toLowerCase()),
+          items: [],
+        };
+        bucket.items.push(x);
+        groupBuckets.set(key, bucket);
+      } else {
+        ungrouped.push(x);
+      }
+    }
+
+    const out: React.ReactNode[] = [];
+    for (const [key, bucket] of groupBuckets.entries()) {
+      if (bucket.items.length < 2 && !bucket.group?.steps?.length) {
+        ungrouped.push(...bucket.items);
+        continue;
+      }
+      const collapsed = collapsedGroups.includes(key);
+      out.push(
+        <div key={'grp-' + key} className="list-group-header">
+          <Button
+            className="list-group-toggle"
+            aria-expanded={!collapsed}
+            onClick={() =>
+              setCollapsedGroups((prev) => (prev.includes(key) ? prev.filter((k) => k !== key) : [...prev, key]))
+            }
+          >
+            <ChevronDown size={14} />
+            <span>{bucket.label}</span>
+            <small>{bucket.items.length === 1 ? '1 producto' : `${bucket.items.length} productos`}</small>
+          </Button>
+          {bucket.group && !!bucket.group.steps?.length && (
+            <Button className="list-group-steps" onClick={() => openRecipeSteps(bucket.group!)}>
+              <ChefHat size={13} />
+              Paso a paso
+            </Button>
+          )}
+        </div>,
+      );
+      if (!collapsed) out.push(...bucket.items.map(renderRow));
+    }
+
+    if (ungrouped.length) {
+      if (groupedByAisle) {
+        out.push(
+          ...aisles.options.flatMap((a) => {
+            const subset = ungrouped.filter((x) => x.aisle === a);
+            return subset.length
+              ? [
+                  <motion.h3 layout="position" key={'aisle-' + a} className="aisle">
+                    {labels[a]}
+                  </motion.h3>,
+                  ...subset.map(renderRow),
+                ]
+              : [];
+          }),
+        );
+      } else {
+        out.push(...ungrouped.map(renderRow));
+      }
+    }
+    return out;
+  }
+
+  const rows = store
     ? aisles.options.flatMap((a) => {
         const subset = pending.filter((x) => x.aisle === a);
         return subset.length
@@ -173,9 +209,28 @@ export function ShoppingList({
             ]
           : [];
       })
-    : pending.map(renderRow);
+    : renderPlanRows();
+
   return (
     <div className={store ? 'in-store' : ''}>
+      {selecting && (
+        <div className="select-bar">
+          <span>
+            {selectedIds.length === 0
+              ? 'Toca los productos para agrupar'
+              : selectedIds.length === 1
+                ? '1 producto elegido'
+                : `${selectedIds.length} productos elegidos`}
+          </span>
+          <div className="bar">
+            <Button onClick={cancelSelect}>Cancelar</Button>
+            <Button variant="primary" disabled={!selectedIds.length} onClick={groupSelected}>
+              Agrupar ({selectedIds.length})
+            </Button>
+          </div>
+        </div>
+      )}
+
       {!items.length && (
         <p className="empty-list">
           {store ? 'Tu lista está vacía.' : 'Escribe un producto y pulsa Enter para empezar.'}
@@ -196,7 +251,15 @@ export function ShoppingList({
           : []),
         ...(expanded ? cart.map(renderRow) : []),
       ]}
-      {!!cart.length && (
+      {!store && !selecting && !!items.length && !cart.length && (
+        <div className="checkout">
+          <Button onClick={() => open('Guardar lista como grupo')}>
+            <Bookmark size={15} />
+            Guardar lista como grupo o receta
+          </Button>
+        </div>
+      )}
+      {!!cart.length && !selecting && (
         <div className="checkout">
           <Button onClick={() => open('Guardar como grupo')}>
             <Bookmark size={15} />

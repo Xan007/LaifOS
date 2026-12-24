@@ -9,6 +9,7 @@ import {
 } from '@laifos/core';
 import { Button } from '../../components/ui/Controls';
 import { AiModelsSection } from './AiModelsSection';
+import { GeminiMcpSection } from './GeminiMcpSection';
 import { SecretField } from './SecretField';
 
 export function IntegrationsSection({
@@ -129,6 +130,7 @@ export function IntegrationsSection({
   };
 
   return (
+    <div className="space-y-8">
     <form onSubmit={handleSave} className="space-y-8">
       <AiModelsSection
         providers={aiProviders}
@@ -224,5 +226,7 @@ export function IntegrationsSection({
         </Button>
       </div>
     </form>
+    <GeminiMcpSection />
+    </div>
   );
 }

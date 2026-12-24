@@ -20,11 +20,15 @@ export const INITIAL_HABITS: Habit[] = [
     paused: false,
     successDefinition: 'Un vaso con cada comida',
     minimalDefinition: 'Un vaso al despertar',
+    contextNote: 'Trabajo frente al PC casi todo el día',
+    whyWant: ['Sentirme con la mente más despejada y menos dolor de cabeza', 'Cuidar mi energía durante la tarde'],
+    whyAvoid: ['Llegar a la noche agotado y darme cuenta de que casi no tomé agua'],
     log: Object.fromEntries(Array.from({ length: 36 }, (_, i) =>
       [dayKey(-i - 1), [i % 4 === 0 ? 'minimal' : 'pos']])),
     roots: [
       { id: 'r1', kind: 'friction', text: 'Se me olvida mientras trabajo', status: 'crossed', createdAt: new Date().toISOString() },
       { id: 'r2', kind: 'experiment', text: 'Dejar un vaso junto al teclado', status: 'active', parentId: 'r1', createdAt: new Date().toISOString() },
+      { id: 'r3', kind: 'experiment', text: 'Llenar el termo apenas me levanto', status: 'working', parentId: 'r1', createdAt: new Date().toISOString() },
     ],
   },
   {

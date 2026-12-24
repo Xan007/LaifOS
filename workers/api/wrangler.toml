@@ -8,10 +8,10 @@ compatibility_flags = ["nodejs_compat"]
 [[d1_databases]]
 binding = "DB"
 database_name = "laifos-db"
-database_id = "00000000-0000-0000-0000-000000000000"
+database_id = "cc6f39a0-8936-4fd1-92ed-298f52523613"
 migrations_dir = "migrations"
 
-# Create bucket with:
+# Create bucket with (requires R2 enabled in Cloudflare Dashboard):
 #   npx wrangler r2 bucket create laifos-blobs
 [[r2_buckets]]
 binding = "BLOBS"
@@ -19,7 +19,7 @@ bucket_name = "laifos-blobs"
 
 [vars]
 # Comma-separated list of allowed frontend origins (configure local development explicitly).
-ALLOWED_ORIGINS = "https://laifos.pages.dev"
+ALLOWED_ORIGINS = "https://laifos.pages.dev,http://tauri.localhost,tauri://localhost,https://localhost"
 # Set to "true" to allow only the first vault registration on a personal instance.
 SINGLE_USER_MODE = "false"
 

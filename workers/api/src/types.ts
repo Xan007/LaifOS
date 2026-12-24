@@ -7,6 +7,7 @@ export interface Env {
   DB: D1Database;
   BLOBS: R2Bucket;
   SERVER_ENC_KEY: string;
+  ADMIN_ACCESS_KEY?: string;
   ALLOWED_ORIGINS?: string;
   SINGLE_USER_MODE?: string;
 }

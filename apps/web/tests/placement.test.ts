@@ -1,5 +1,5 @@
 import { it, expect } from 'vitest';
-import { visiblePlatform } from '../src/features/entities/placement';
+import { distributeSurfaces, visiblePlatform } from '../src/features/entities/placement';
 import { parseCommand, suggestions } from '../src/features/entities/talk';
 const mobile = { width: 390, height: 844, top: 48, dock: 72 };
 const ledge = { left: 10, right: 150, width: 140, height: 44, top: 300 };
@@ -17,4 +17,13 @@ it('only matches explicit local actions', () => {
 });
 it('deduplicates new phrases and respects the profile size limit', () => {
   expect(suggestions('1. hola!\n- Otra\nOtra\n' + 'a'.repeat(121), ['Hola'])).toEqual(['Otra']);
+});
+
+it('retains the bottom of the screen when many controls occupy the top', () => {
+  const items = Array.from({length: 200}, (_, id) => ({
+    id, kind: 'laifos_dom' as const, left: 0, right: 80, top: id === 199 ? 760 : 110,
+  }));
+  const selected = distributeSurfaces(items, mobile);
+  expect(selected).toHaveLength(160);
+  expect(selected.at(-1)?.id).toBe(199);
 });

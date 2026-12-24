@@ -10,13 +10,16 @@ interface EmotionFieldExplorerProps {
   selected: (label: string) => boolean;
   initialLabel?: string;
   full: boolean;
+  onActiveChange?: (guide: EmotionGuideEntry) => void;
+  hideAction?: boolean;
+  selectedActionLabel?: string;
 }
 
 function position(x: number, y: number) {
   return 'translate3d(' + x * 100 + '%, ' + y * 100 + '%, 0)';
 }
 
-export function EmotionFieldExplorer({ onSelect, selected, initialLabel, full }: EmotionFieldExplorerProps) {
+export function EmotionFieldExplorer({ onSelect, selected, initialLabel, full, onActiveChange, hideAction = false, selectedActionLabel = 'Ajustar' }: EmotionFieldExplorerProps) {
   const preview = useRef<HTMLDivElement>(null);
   const light = useRef<HTMLDivElement>(null);
   const thumb = useRef<HTMLDivElement>(null);
@@ -51,6 +54,7 @@ export function EmotionFieldExplorer({ onSelect, selected, initialLabel, full }:
     if (!snap && distance(guide.current) - distance(next) < 0.036) return;
     guide.current = next;
     setActiveGuide(next);
+    onActiveChange?.(next);
   }
 
   function update(event: React.PointerEvent, snap = false) {
@@ -124,11 +128,13 @@ export function EmotionFieldExplorer({ onSelect, selected, initialLabel, full }:
           </p>
           <p className="text-[13px] leading-[18px] text-[var(--ink-soft)]">{activeGuide.description}</p>
         </div>
-        <Button type="button" variant="primary" className="justify-self-center text-[13px]" disabled={full && !chosen}
-          onClick={() => onSelect(activeGuide.label)}>
-          {chosen ? <Check className="mr-1 inline size-4" /> : <Plus className="mr-1 inline size-4" />}
-          {chosen ? 'Ajustar' : 'Añadir'}
-        </Button>
+        {!hideAction && (
+          <Button type="button" variant="primary" className="justify-self-center text-[13px]" disabled={full && !chosen}
+            onClick={() => onSelect(activeGuide.label)}>
+            {chosen ? <Check className="mr-1 inline size-4" /> : <Plus className="mr-1 inline size-4" />}
+            {chosen ? selectedActionLabel : 'Añadir'}
+          </Button>
+        )}
       </div>
     </div>
   );

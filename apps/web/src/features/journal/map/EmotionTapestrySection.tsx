@@ -42,7 +42,7 @@ export function EmotionTapestrySection({ days, onOpenEntry }: EmotionTapestrySec
                 if (ids.size === 1) onOpenEntry(day.emotions[0].entryId);
               }}
               onPointerEnter={(e) => { if (e.pointerType === "mouse") setActiveDate(day.date); }}
-              className={`flex min-h-9 cursor-pointer items-center gap-1 rounded-full px-2 py-1.5 transition-transform hover:scale-105 ${
+              className={`flex min-h-11 min-w-11 cursor-pointer items-center justify-center gap-1 rounded-full px-2 py-1.5 transition-transform hover:scale-105 sm:min-h-9 sm:min-w-0 ${
                 isSelected ? 'bg-[var(--bg-inset)] ring-1 ring-[var(--accent)]/60' : 'hover:bg-[var(--bg-elevated)]'
               }`}
             >

@@ -73,7 +73,23 @@ body {
   background-color: var(--bg-canvas);
   color: var(--ink);
   -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-text-size-adjust: 100%;
+  overscroll-behavior: none;
+}
 
+button,
+[role="button"] {
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+@media (pointer: coarse) {
+  input,
+  textarea,
+  select {
+    font-size: 16px;
+  }
 }
 
 /* Soft rounded keyboard-only focus ring */
@@ -350,7 +366,7 @@ a:focus-visible {
     @apply mx-auto w-full max-w-5xl text-sm text-[var(--ink)];
   }
   .workspace-header {
-    @apply flex min-h-11 flex-wrap items-center justify-between gap-2;
+    @apply flex min-h-11 flex-nowrap items-center justify-between gap-2;
     margin-bottom: var(--workspace-gap);
   }
   .workspace-split {
@@ -528,5 +544,8 @@ button:where(:not(.pl-grip)) {
 }
 @media (max-width: 23rem) {
   .workspace-tabs { gap: 0.625rem; }
-  .workspace-header .workspace-action { padding-inline: 0.625rem; }
+  .workspace-header .workspace-action {
+    padding-inline: 0.625rem;
+    font-size: 0.78rem;
+  }
 }

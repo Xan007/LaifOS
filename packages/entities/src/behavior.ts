@@ -4,6 +4,8 @@ export const PetBehaviorConfig = z.object({
   dom: z.boolean(),
   shelves: z.boolean(),
   blocks: z.boolean(),
+  visualEdges: z.boolean().default(false),
+  debugPlatforms: z.boolean().default(false),
   activity: z.enum(['quiet', 'balanced', 'lively']),
   jumps: z.boolean(),
   social: z.boolean(),
@@ -20,13 +22,15 @@ const calm: PetBehaviorConfig = {
   dom: true,
   shelves: true,
   blocks: false,
+  visualEdges: false,
+  debugPlatforms: false,
   activity: 'balanced',
   jumps: true,
   social: true,
   drag: true,
   speechFrequency: 'low',
   reactions: true,
-  presence: true,
+  presence: false,
   reminder: false,
   autoPause: true,
 };
@@ -34,6 +38,7 @@ const live: PetBehaviorConfig = {
   ...calm,
   preset: 'live',
   blocks: true,
+  visualEdges: true,
   reminder: true,
   speechFrequency: 'normal',
 };
@@ -62,5 +67,9 @@ export type PetSurface = {
   right: number;
   top: number;
   bottom?: number;
-  kind: 'taskbar' | 'laifos_dom' | 'window' | 'app_block';
+  kind: 'taskbar' | 'laifos_dom' | 'window' | 'app_block' | 'visual_edge';
+  owner?: number;
+  axis?: 'x' | 'y';
+  role?: 'floor' | 'wall';
+  confidence?: number;
 };

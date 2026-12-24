@@ -3,6 +3,7 @@ import { useState } from 'react';
 import {
   AiRouterError,
   runAgentTurn,
+  THOUGHT_RESCUE_INSTRUCTION,
   TurnUndo,
   userSettingsSchema,
   type AiChatRequest,
@@ -113,10 +114,11 @@ export function useAgentTurn(ui: LaifosAgentContext['ui']) {
           : ' Si falta una acción, usa load_tools para habilitar su sección.';
     let usedFallback = false;
     let lastReply: AiChatResponse | undefined;
+    const thoughtsGuide = ` ${THOUGHT_RESCUE_INSTRUCTION} Usa find_helpful_thought, list_thoughts, get_thought o update_thought (via load_tools sección "journal") para leer, categorizar o recomendar escritos del usuario.`;
     const result = await runAgentTurn(
       {
         ...request,
-        systemPrompt: (request.systemPrompt ?? '') + guide,
+        systemPrompt: (request.systemPrompt ?? '') + guide + thoughtsGuide,
         jsonProtocol: savedSettings.assistant?.jsonProtocol,
       },
       {

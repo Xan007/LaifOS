@@ -28,16 +28,47 @@ La referencia principal es el sodio por 100 g. Hasta 120 mg se marca bajo, desde
 
 El radar usa la hora de Bogotá y muestra fechas recurrentes por confirmar. Las menciones recientes de Telegram pueden estar vencidas. El filtro de medios de pago se aplica en el dispositivo. Los nombres de los canales se comparten con el Worker para consultar la vista pública. El calendario funciona sin red.
 
-## Conectar una tarea
+## Flujo recomendado con Gemini (Chat, Gem y Tareas / Spark vía MCP)
 
-La lista, los grupos, el libro y el calendario funcionan sin claves de proveedores. La interpretación libre y las fotos con IA requieren Gemini habilitado en **Integraciones** con una clave propia. Para evitar cargos usa únicamente una configuración gratuita sin facturación o usa la entrada manual. La suscripción de la app Gemini y el acceso a su API son independientes.
+Con el servidor **MCP personal de LaifOS** conectado a tu bóveda, Gemini puede consultar tu caché de precios, guardar recetas completas con paso a paso y actualizar tu lista sin copiar ni pegar JSONs.
 
-1. Conecta tu bóveda a Cloudflare en **Ajustes → Sincronización**. El buzón requiere una sesión completa. El modo local y las carpetas de Drive o Dropbox por sí solos no dan acceso al buzón.
-2. En **Compras y Radar**, pulsa **Generar token** y **Copiar instrucciones para Gemini**. El texto incluye tu endpoint y un secreto revocable. Se muestra una vez. Al generar otro, el anterior deja de funcionar.
-3. Pega las instrucciones en una tarea privada de Gemini. Define la frecuencia y prueba un envío. Borra el contenido del portapapeles después. Si tu entorno permite guardar secretos, usa una variable secreta en vez de escribir el token en el chat.
-4. Abre **Planes → Compras** y revisa el **Buzón de Gemini**. Comprueba la acción, el tope, los productos y las cantidades. Puedes aplicar la propuesta o descartarla. Reemplazar la lista quita también los pendientes actuales.
+### Instrucciones listas para copiar en tu Gem o Tarea (Spark)
 
-La disponibilidad de tareas programadas y de solicitudes HTTP depende de la cuenta y del entorno de ejecución. Si la tarea no puede enviar un POST, pide los ingredientes en líneas de texto y pégalos en **Receta / IA**. El buzón solo confirma una entrega cuando el servidor devuelve 201.
+También puedes copiarlas con tus preferencias actuales desde **Ajustes → Compras → Copiar instrucciones para Gemini**.
+
+```text
+Eres mi asistente personal de mercado y cocina conectado a mi bóveda de LaifOS vía MCP.
+
+1. Consulta primero laifos_price_book (action="search") para usar mis precios confirmados en tienda (confirmedStorePriceCop) antes de buscar precios en web.
+2. Si buscas precios nuevos en exito.com u otra tienda, guarda o refresca el caché en lote con laifos_price_book (action="upsert") incluyendo onlinePriceCop, listPriceCop, plu, packageSize, unit y aisle. Nunca sobreescribas precios confirmados en tienda.
+3. Cuando te pida una receta o combo, guárdala completa en laifos_shopping_groups (action="upsert", kind="recipe", servings, prepMinutes, items y steps claros para cocinar paso a paso).
+4. Para mandar solo lo que falta a mi lista activa usa laifos_shopping_groups (action="apply_to_list", excludeNames para sal/pimienta/aceite que ya tengo) o laifos_shopping_mutate con priceSource="web", plu, listPriceCop y groupName separados (sin repetir precios ni PLUs dentro de note).
+5. Si te dicto precios reales después de mercar, confirma con laifos_shopping_mutate (confirmPrices) para pasarlos a Tienda y actualizar el caché.
+6. Si te mando 2 o más productos o fotos de sus etiquetas/tablas, usa laifos_shopping_compare para revisar precio por 100g/ml, sodio/proteína y mi historial de precios antes de recomendarme cuál llevarme (y dímelo tranquilo, sin complicarme si la diferencia es mínima).
+```
+
+### Ejemplos listos para usar
+
+- **En Gemini Chat:**
+  > *"Quiero hacer pasta alfredo para 2, revisa precios del Éxito, actualiza mi caché, guárdame la receta con paso a paso y manda a mi lista solo lo que me falta (ya tengo sal, pimienta y aceite)."*
+- **En Tareas de Gemini / Spark (semanal):**
+  > *"Cada viernes a las 17h revisa mi lista y mi libro de precios en LaifOS, busca ofertas y precios actuales en Éxito para 3 cenas bajas en sodio para 2 personas, guarda las recetas con paso a paso y deja los faltantes listos en mi lista."*
+
+## Conectar una tarea sin MCP (Buzón cifrado HTTP)
+
+URL desplegada del Worker: `https://laifos-api.workzen.workers.dev`
+
+La lista, los grupos, el libro y el calendario funcionan sin claves de proveedores. El buzón cifrado funciona tanto si sincronizas con **Cloudflare** como con **Dropbox, Google Drive o solo local**.
+
+1. Abre **Ajustes → Compras → Tareas de Gemini**.
+2. Confirma la **URL del Worker** (ya viene prellenada con `https://laifos-api.workzen.workers.dev`).
+3. Pulsa **Activar buzón y generar token**. Esto registra tu llave pública `RSA-OAEP` en el Worker (migración `0006_standalone_shopping_inbox.sql`) y muestra el token `laifos_ingest_...` una sola vez. Al generar otro, el anterior deja de funcionar.
+4. Pulsa **Copiar instrucciones para tu Gem / Gemini**. El paquete copiado ya incluye la URL del Worker, tu token de solo escritura, tus medios de pago, tu presupuesto base y el esquema JSON exacto.
+5. Para **Gems** (`gemini.google.com → Explorar Gems → Nueva Gem`): pega las instrucciones en *Instrucciones*. Como un Gem normal no hace POST directo, te devolverá el JSON o la lista lista para pegar en **Receta / IA**.
+6. Para **Tareas en Gemini** (con *Acceso a la red para el ordenador remoto* activado): pega las instrucciones en la tarea, define la frecuencia y prueba un envío. Cuando devuelva `201`, la propuesta aparece cifrada en **Planes → Compras → Buzón de Gemini**.
+7. Abre **Planes → Compras** y revisa el **Buzón de Gemini**. Comprueba la acción, el tope, los productos y las cantidades. Puedes aplicar la propuesta o descartarla. Reemplazar la lista quita también los pendientes actuales.
+
+Si una tarea no tiene acceso a red, pide los ingredientes en líneas de texto y pégalos en **Receta / IA**. El buzón solo confirma una entrega cuando el servidor devuelve `201`.
 
 ### Instrucción de ejemplo
 

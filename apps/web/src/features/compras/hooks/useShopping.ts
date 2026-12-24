@@ -11,7 +11,7 @@ import {
 } from '@laifos/core';
 import type { Data, Parcel, Promo, Vault } from '../types';
 import { demo } from '../mocks/demo';
-import { radar } from '../market';
+import { DEFAULT_WORKER_URL, radar } from '../market';
 export function useShopping(vault?: Vault) {
   const [localPrefs, setLocalPrefs] = useState(() => demo.prefs);
   const prefs = vault ? shoppingPreferencesSchema.parse(vault.settings.shopping ?? {}) : localPrefs;
@@ -27,7 +27,9 @@ export function useShopping(vault?: Vault) {
     [parcels, inbox] = useState<Parcel[]>([]),
     [offers, promote] = useState<Promo[]>([]),
     [error, fail] = useState(''),
-    [offline, stale] = useState(false);
+    [offline, stale] = useState(false),
+    [offersReason, setOffersReason] = useState(''),
+    [offersRetryKey, setOffersRetryKey] = useState(0);
   const busy = useRef(false);
   const [refresh, reload] = useState(0);
   useEffect(() => {
@@ -40,6 +42,12 @@ export function useShopping(vault?: Vault) {
   }, [!!vault]);
   const revision = vault?.agentRevision;
   const connected = !!vault?.sync.syncState;
+  const standaloneReady = !!prefs.inboxReadToken;
+  const inboxReady = connected || standaloneReady;
+  const inboxOpts =
+    !connected && prefs.inboxReadToken
+      ? { workerUrl: prefs.workerUrl || DEFAULT_WORKER_URL, readToken: prefs.inboxReadToken }
+      : undefined;
   useEffect(() => {
     let alive = true;
     if (!vault) {
@@ -58,10 +66,10 @@ export function useShopping(vault?: Vault) {
           set({ list: list ?? { id: activeId, items: [], budgetCop: prefs.defaultBudgetCop }, groups, book });
       })
       .catch(() => alive && fail('No se pudieron abrir las compras.'));
-    if (!connected) inbox([]);
-    if (connected)
+    if (!inboxReady) inbox([]);
+    if (inboxReady)
       vault.sync
-        .shoppingInbox('shopping', 'GET')
+        .shoppingInbox('shopping', 'GET', inboxOpts)
         .then((r) => {
           if (alive) inbox(r.items);
         })
@@ -69,19 +77,20 @@ export function useShopping(vault?: Vault) {
     return () => {
       alive = false;
     };
-  }, [connected, refresh, revision?.shopping_list, revision?.shopping_group, revision?.price_book]);
+  }, [inboxReady, prefs.inboxReadToken, prefs.workerUrl, refresh, revision?.shopping_list, revision?.shopping_group, revision?.price_book]);
   useEffect(() => {
     let alive = true;
     radar(vault).then((result) => {
       if (alive) {
         promote(vault ? result.items : [...demo.promos, ...result.items]);
         stale(!!result.degraded);
+        setOffersReason(result.reason ?? '');
       }
     });
     return () => {
       alive = false;
     };
-  }, [connected, refresh]);
+  }, [connected, prefs.workerUrl, prefs.telegramChannels.join(','), refresh, offersRetryKey]);
   async function save(patch: Partial<Data>) {
     if (!data) return false;
     if (busy.current) {
@@ -142,7 +151,7 @@ export function useShopping(vault?: Vault) {
       if (!(await save(patch))) return;
     }
     try {
-      await vault?.sync.shoppingInbox(`shopping/${id}`, 'DELETE');
+      await vault?.sync.shoppingInbox(`shopping/${id}`, 'DELETE', inboxOpts);
       const rest = parcels.filter((x) => x.id !== id);
       if (!vault) demo.parcels = rest;
       inbox(rest);
@@ -151,5 +160,17 @@ export function useShopping(vault?: Vault) {
       fail('No se pudo retirar el sobre del buzón.');
     }
   }
-  return { data, error, save, prefs, changeCurrency, parcels, offers, offline, process };
+  return {
+    data,
+    error,
+    save,
+    prefs,
+    changeCurrency,
+    parcels,
+    offers,
+    offline,
+    offersReason,
+    retryOffers: () => setOffersRetryKey((n) => n + 1),
+    process,
+  };
 }

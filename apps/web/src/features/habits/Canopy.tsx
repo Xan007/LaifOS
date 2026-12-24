@@ -1,4 +1,4 @@
-import { beats, timing } from '../../lib/motion';
+import { beats, SPRING_GENTLE, timing } from '../../lib/motion';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { Leaf } from 'lucide-react';
 import type { HabitRoot } from '@laifos/core';
@@ -172,9 +172,9 @@ export function Canopy({
                     strokeWidth={isSelected ? width + 1.2 : width}
                     strokeLinecap="round"
                     strokeDasharray={isCrossed ? '4 4' : undefined}
-                    initial={reduce ? false : { opacity: 0 }}
-                    animate={{ opacity: isSelected ? 1 : isCrossed ? 0.42 : 0.85 }}
-                    transition={timing.quick}
+                    initial={reduce ? false : { pathLength: 0, opacity: 0 }}
+                    animate={{ pathLength: 1, opacity: isSelected ? 1 : isCrossed ? 0.42 : 0.85 }}
+                    transition={reduce ? { duration: 0 } : SPRING_GENTLE}
                   />
                   <circle
                     cx={tipX}

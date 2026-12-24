@@ -1,0 +1,301 @@
+.cook-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg, var(--surface-0, #161614));
+  color: var(--ink, var(--text, #f3f1ec));
+  overflow-y: auto;
+}
+
+.cook-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--line, rgba(255, 255, 255, 0.08));
+}
+
+.cook-back,
+.cook-ingredients-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.cook-progress-wrap {
+  flex: 1;
+  max-width: 260px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  align-items: center;
+}
+
+.cook-progress-label {
+  font-size: 0.82rem;
+  color: var(--ink-soft, var(--text-muted, #aaa));
+}
+
+.cook-progress-track {
+  width: 100%;
+  height: 3px;
+  border-radius: 99px;
+  background: var(--line, rgba(255, 255, 255, 0.12));
+  overflow: hidden;
+}
+
+.cook-progress-fill {
+  width: 100%;
+  height: 100%;
+  transform-origin: left center;
+  background: var(--accent, #8ca87a);
+}
+
+.cook-top-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.cook-timer-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 10px;
+  border-radius: 99px;
+  border: 1px solid var(--line, rgba(255, 255, 255, 0.12));
+  background: var(--surface-2, rgba(255, 255, 255, 0.06));
+  color: inherit;
+  font-size: 0.82rem;
+  cursor: pointer;
+}
+
+.cook-main {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  width: 100%;
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 28px 20px 40px;
+}
+
+.cook-step-eyebrow {
+  font-size: 0.82rem;
+  color: var(--ink-soft, var(--text-muted, #aaa));
+  margin-bottom: 6px;
+}
+
+.cook-step-title {
+  font-size: clamp(1.5rem, 4vw, 2rem);
+  font-weight: 600;
+  line-height: 1.25;
+  margin: 0 0 18px;
+}
+
+.cook-step-ingredients {
+  padding: 12px 0;
+  margin-bottom: 18px;
+  border-top: 1px solid var(--line, rgba(255, 255, 255, 0.1));
+  border-bottom: 1px solid var(--line, rgba(255, 255, 255, 0.1));
+}
+
+.cook-step-ingredients small,
+.cook-visual-cue small {
+  display: block;
+  font-size: 0.78rem;
+  color: var(--ink-soft, var(--text-muted, #aaa));
+  margin-bottom: 6px;
+}
+
+.cook-step-ingredients ul {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.96rem;
+}
+
+.cook-step-text {
+  font-size: 1.2rem;
+  line-height: 1.65;
+  margin: 0 0 20px;
+}
+
+.cook-visual-cue {
+  padding-top: 14px;
+  border-top: 1px solid var(--line, rgba(255, 255, 255, 0.1));
+  margin-bottom: 20px;
+}
+
+.cook-visual-cue p {
+  margin: 0;
+  font-size: 0.98rem;
+  line-height: 1.5;
+  color: var(--ink-soft, var(--text-muted, #bbb));
+}
+
+.cook-step-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 28px;
+}
+
+.cook-timer-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.cook-ask-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: none;
+  border: 0;
+  padding: 6px 0;
+  color: var(--ink-soft, var(--text-muted, #aaa));
+  font-size: 0.9rem;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.cook-step-nav {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.cook-btn-nav,
+.cook-btn-lg {
+  min-height: 56px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-size: 1rem;
+}
+
+.cook-mise-list {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 24px;
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid var(--line, rgba(255, 255, 255, 0.1));
+}
+
+.cook-mise-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 4px;
+  background: none;
+  border: 0;
+  border-bottom: 1px solid var(--line, rgba(255, 255, 255, 0.08));
+  color: inherit;
+  font-size: 1rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+.cook-mise-row span.is-checked {
+  text-decoration: line-through;
+  opacity: 0.55;
+}
+
+.cook-mise-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.cook-btn-skip {
+  opacity: 0.75;
+}
+
+.cook-done {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 14px;
+}
+
+.cook-done-icon {
+  color: var(--accent, #8ca87a);
+}
+
+.cook-done-sub {
+  margin: 0;
+  color: var(--ink-soft, var(--text-muted, #aaa));
+}
+
+.cook-done-note {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  text-align: left;
+  margin: 12px 0;
+  font-size: 0.9rem;
+}
+
+.cook-sheet-ingredients {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.cook-ask-sheet {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.cook-ask-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.cook-ask-chips button {
+  border: 1px solid var(--line, rgba(255, 255, 255, 0.14));
+  background: transparent;
+  color: inherit;
+  border-radius: 99px;
+  padding: 6px 12px;
+  font-size: 0.84rem;
+  cursor: pointer;
+}
+
+.cook-ask-chips button.is-active {
+  background: var(--surface-2, rgba(255, 255, 255, 0.1));
+}
+
+.cook-ask-preview pre {
+  white-space: pre-wrap;
+  font-size: 0.78rem;
+  opacity: 0.8;
+  margin: 8px 0 0;
+}
+
+.cook-ask-answer {
+  padding-top: 12px;
+  border-top: 1px solid var(--line, rgba(255, 255, 255, 0.1));
+  line-height: 1.55;
+  white-space: pre-wrap;
+}

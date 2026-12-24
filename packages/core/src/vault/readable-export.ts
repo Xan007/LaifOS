@@ -58,6 +58,8 @@ export async function exportReadableVault(
       type: habit.type,
       schedule: habit.schedule,
       paused: habit.paused,
+      ...(habit.whyWant?.length ? { whyWant: habit.whyWant } : {}),
+      ...(habit.whyAvoid?.length ? { whyAvoid: habit.whyAvoid } : {}),
       roots: habit.roots ?? [],
     })),
     habitLogs,

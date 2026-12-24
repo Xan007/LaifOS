@@ -7,11 +7,14 @@ import {
   type JournalEntry,
   type JournalTemplate,
 } from '@laifos/core';
+import {
+  LOCAL_AUTOSAVE_DEBOUNCE_MS,
+  LOCAL_AUTOSAVE_MAX_WAIT_MS,
+  useDebouncedEntitySave,
+} from '../../../hooks/useDebouncedEntitySave';
 import { todayEntry } from '../../journal/todayEntry';
 import { useVault } from '../VaultContext';
 import { buildDefaultEmotions, buildDefaultTemplates } from '../vaultSeeds';
-
-const AUTOSAVE_DEBOUNCE_MS = 500;
 
 export function htmlToPlainText(html: string): string {
   if (typeof document === 'undefined') {
@@ -24,11 +27,43 @@ export function htmlToPlainText(html: string): string {
 
 export function extractEntryHtml(entry: JournalEntry): string {
   const rawHtml = entry.content.doc.html;
-  return typeof rawHtml === 'string' ? rawHtml : '<p>' + entry.content.plainText.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;') + '</p>';
+  return typeof rawHtml === 'string'
+    ? rawHtml
+    : '<p>' + entry.content.plainText.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;') + '</p>';
+}
+
+export function hasJournalEntryContent(entry: JournalEntry): boolean {
+  return Boolean(
+    entry.title.trim() ||
+    entry.content.plainText.trim() ||
+    entry.emotions.length > 0 ||
+    entry.cover?.ref ||
+    entry.sticker?.ref ||
+    (entry.emotionCheckIns?.length ?? 0) > 0,
+  );
+}
+
+function journalEntryFingerprint(entry: JournalEntry): string {
+  return JSON.stringify({
+    title: entry.title,
+    plainText: entry.content.plainText,
+    html: typeof entry.content.doc.html === 'string' ? entry.content.doc.html : '',
+    emotions: entry.emotions,
+    emotionCheckIns: entry.emotionCheckIns ?? [],
+    templateId: entry.templateId ?? '',
+    toReread: entry.toReread,
+    createdAt: entry.createdAt,
+    cover: entry.cover?.ref ?? '',
+    sticker: entry.sticker?.ref ?? '',
+    aiSummary: entry.aiSummary ?? '',
+    aiReflection: entry.aiReflection ?? null,
+    daySummary: entry.daySummary ?? '',
+    aiOpinion: entry.aiOpinion ?? null,
+  });
 }
 
 export function useVaultJournal() {
-  const { agentRevision,status, getRepo, offlineNotes, dismissOfflineNotes } = useVault();
+  const { agentRevision, status, getRepo, offlineNotes, dismissOfflineNotes, registerBeforeLock } = useVault();
   const [entries, setEntries] = useState<JournalEntry[]>([]);
   const [templates, setTemplates] = useState<JournalTemplate[]>([]);
   const [emotions, setEmotions] = useState<EmotionCatalogItem[]>([]);
@@ -36,33 +71,45 @@ export function useVaultJournal() {
   const [loading, setLoading] = useState(true);
   const [saveState, setSaveState] = useState<'idle' | 'saving' | 'saved'>('idle');
   const [offlineBanner, setOfflineBanner] = useState<string | null>(null);
-  const timersRef = useRef<Map<string, number>>(new Map());
+  const persistedIdsRef = useRef<Set<string>>(new Set());
+
+  const saver = useDebouncedEntitySave<JournalEntry>({
+    debounceMs: LOCAL_AUTOSAVE_DEBOUNCE_MS,
+    maxWaitMs: LOCAL_AUTOSAVE_MAX_WAIT_MS,
+    save: async (_id, entry) => {
+      const repo = getRepo();
+      if (repo.signal.aborted) return;
+      await repo.put('journal_entry', journalEntrySchema, entry, { updatedAt: entry.updatedAt });
+      persistedIdsRef.current.add(entry.id);
+    },
+    onStateChange: (next) => {
+      if (status === 'unlocked') setSaveState(next);
+    },
+    onError: () => {
+      setOfflineBanner('No se pudo guardar la entrada. Vuelve a intentarlo.');
+      setSaveState('idle');
+    },
+  });
+
+  useEffect(() => {
+    if (status !== 'unlocked') return;
+    return registerBeforeLock(() => saver.flush());
+  }, [registerBeforeLock, saver, status]);
 
   useEffect(() => {
     if (status !== 'unlocked') return;
     const { signal } = getRepo();
-    const timers = timersRef.current;
-    const cancel = () => {
-      for (const timer of timers.values()) window.clearTimeout(timer);
-      timers.clear();
-    };
+    const cancel = () => saver.cancelAll();
     signal.addEventListener('abort', cancel);
     return () => {
       signal.removeEventListener('abort', cancel);
       if (signal.aborted) cancel();
     };
-  }, [status, getRepo]);
-
-  useEffect(() => {
-    const timers = timersRef.current;
-    return () => {
-      for (const timer of timers.values()) window.clearTimeout(timer);
-      timers.clear();
-    };
-  }, []);
+  }, [status, getRepo, saver]);
 
   useEffect(() => {
     if (status !== 'unlocked') {
+      persistedIdsRef.current.clear();
       setEntries([]);
       setTemplates([]);
       setEmotions([]);
@@ -73,7 +120,6 @@ export function useVaultJournal() {
 
     let active = true;
     const repo = getRepo();
-    // Keep the editor mounted during background refreshes.
 
     Promise.all([
       repo.list('journal_entry', journalEntrySchema),
@@ -104,10 +150,18 @@ export function useVaultJournal() {
       }
 
       if (!active) return;
-      setEntries(current => {
-        const saving = timersRef.current;
-        const pending = current.filter(entry => saving.has(entry.id));
-        return [...pending, ...loadedEntries.filter(entry => !saving.has(entry.id))]
+      for (const loaded of loadedEntries) {
+        persistedIdsRef.current.add(loaded.id);
+        if (!saver.isDirty(loaded.id)) {
+          saver.markSaved(loaded.id, journalEntryFingerprint(loaded));
+        }
+      }
+      setEntries((current) => {
+        const keepLocal = current.filter(
+          (entry) => saver.isDirty(entry.id) || !persistedIdsRef.current.has(entry.id),
+        );
+        const keepIds = new Set(keepLocal.map((entry) => entry.id));
+        return [...keepLocal, ...loadedEntries.filter((entry) => !keepIds.has(entry.id))]
           .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt) || a.id.localeCompare(b.id));
       });
       setTemplates(nextTemplates);
@@ -123,41 +177,26 @@ export function useVaultJournal() {
     return () => {
       active = false;
     };
-  }, [getRepo,status,agentRevision.journal_entry,agentRevision.journal_template,agentRevision.emotion_item]);
+  }, [getRepo, status, agentRevision.journal_entry, agentRevision.journal_template, agentRevision.emotion_item, saver]);
 
-  // The vault persists quick notes before acknowledging the sealed queue.
   useEffect(() => {
     if (status !== 'unlocked' || loading || !offlineNotes.length) return;
-    setOfflineBanner(offlineNotes.length === 1
-      ? 'Se guardó 1 nota rápida en tu Diario.'
-      : `Se guardaron ${offlineNotes.length} notas rápidas en tu Diario.`);
+    setOfflineBanner(
+      offlineNotes.length === 1
+        ? 'Se guardó 1 nota rápida en tu Diario.'
+        : `Se guardaron ${offlineNotes.length} notas rápidas en tu Diario.`,
+    );
     dismissOfflineNotes();
   }, [dismissOfflineNotes, loading, offlineNotes, status]);
 
-  const persistEntry = useCallback(
+  const scheduleEntry = useCallback(
     (entry: JournalEntry) => {
-      const repo = getRepo();
-      setSaveState('saving');
-      const existingTimer = timersRef.current.get(entry.id);
-      if (existingTimer) window.clearTimeout(existingTimer);
-
-      const timer = window.setTimeout(() => {
-        timersRef.current.delete(entry.id);
-        if (repo.signal.aborted) return;
-        void repo
-          .put('journal_entry', journalEntrySchema, entry, { updatedAt: entry.updatedAt })
-          .then(() => {
-            if (!repo.signal.aborted && !timersRef.current.size) setSaveState('saved');
-          })
-          .catch(() => {
-            if (repo.signal.aborted) return;
-            setOfflineBanner('No se pudo guardar la entrada. Vuelve a intentarlo.');
-            setSaveState('idle');
-          });
-      }, AUTOSAVE_DEBOUNCE_MS);
-      timersRef.current.set(entry.id, timer);
+      if (!persistedIdsRef.current.has(entry.id) && !hasJournalEntryContent(entry)) {
+        return;
+      }
+      saver.schedule(entry.id, entry, journalEntryFingerprint(entry));
     },
-    [getRepo],
+    [saver],
   );
 
   const createEntry = useCallback(
@@ -174,10 +213,10 @@ export function useVaultJournal() {
         updatedAt: nowIso,
       };
       setEntries((prev) => [entry, ...prev]);
-      persistEntry(entry);
+      scheduleEntry(entry);
       return entry;
     },
-    [persistEntry],
+    [scheduleEntry],
   );
 
   const openOrCreateTodayEntry = useCallback((): JournalEntry => {
@@ -188,29 +227,36 @@ export function useVaultJournal() {
   }, [createEntry, entries]);
 
   const updateEntry = useCallback(
-    (id: string, patch: Partial<Omit<JournalEntry, 'id' | 'createdAt'>>) => {
+    (id: string, patch: Partial<Omit<JournalEntry, 'id'>>) => {
       const nowIso = new Date().toISOString();
-      setEntries((prev) =>
-        prev.map((item) => {
+      setEntries((prev) => {
+        const nextList = prev.map((item) => {
           if (item.id !== id) return item;
           const next: JournalEntry = { ...item, ...patch, updatedAt: nowIso };
-          persistEntry(next);
+          scheduleEntry(next);
           return next;
-        }),
-      );
+        });
+        if (patch.createdAt !== undefined) {
+          nextList.sort(
+            (a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt) || a.id.localeCompare(b.id),
+          );
+        }
+        return nextList;
+      });
     },
-    [persistEntry],
+    [scheduleEntry],
   );
 
   const deleteEntry = useCallback(
     (id: string) => {
-      const timer = timersRef.current.get(id);
-      if (timer) window.clearTimeout(timer);
-      timersRef.current.delete(id);
+      saver.cancel(id);
+      const wasPersisted = persistedIdsRef.current.delete(id);
       setEntries((prev) => prev.filter((item) => item.id !== id));
-      void getRepo().softDelete('journal_entry', journalEntrySchema, id);
+      if (wasPersisted) {
+        void getRepo().softDelete('journal_entry', journalEntrySchema, id);
+      }
     },
-    [getRepo],
+    [getRepo, saver],
   );
 
   const addEmotion = useCallback(
@@ -254,6 +300,7 @@ export function useVaultJournal() {
     openOrCreateTodayEntry,
     updateEntry,
     deleteEntry,
+    flushSaves: saver.flush,
     addEmotion,
     addTemplate,
   };

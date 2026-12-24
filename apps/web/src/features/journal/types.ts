@@ -1,4 +1,4 @@
-import type { AiChatRequest, AiChatResponse, EmotionCheckIn, MediaSource } from '@laifos/core';
+import type { AiChatRequest, AiChatResponse, EmotionCheckIn, MediaSource, Thought } from '@laifos/core';
 
 export interface JournalEmotion {
   id: string;
@@ -113,6 +113,8 @@ export interface EntryCanvasProps {
   showNotice: (message: string) => void;
   renderOpinion?: (close: () => void) => React.ReactNode;
   onContinueInChat?: (context: JournalChatContext) => void;
+  thoughts?: readonly Thought[];
+  onOpenThought?: (thought: Thought) => void;
 }
 
 export interface JournalSession {

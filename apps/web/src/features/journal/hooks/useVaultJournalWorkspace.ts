@@ -76,6 +76,7 @@ export function useVaultJournalWorkspace(
   function updateEntry(id: string, patch: Partial<JournalEntry>) {
     const changes: Partial<VaultEntry> = {};
     if (patch.title !== undefined) changes.title = patch.title;
+    if (patch.createdAt !== undefined) changes.createdAt = patch.createdAt;
     if (patch.forReread !== undefined) changes.toReread = patch.forReread;
     if (patch.templateId) changes.templateId = patch.templateId;
     if ('aiSummary' in patch) changes.aiSummary = patch.aiSummary;

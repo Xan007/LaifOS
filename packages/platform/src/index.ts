@@ -4,6 +4,7 @@ export { createWebAdapter } from './web-adapter.ts';
 export type {
   PetSignals,PetAction,PetOptions,DesktopPetPayload,DesktopPetReactionEvent,
   DesktopPetVisualPayload,
+  SurfaceDiagnostics,
   HomeWidgetPayload,
   LocalReminderMode,
   LocalReminderSchedule,

@@ -31,6 +31,7 @@ export function useEntryCanvas({
   const [showFormat, setShowFormat] = useState(false);
   const [showMore, setShowMore] = useState(false);
   const [emotionsModalOpen, setEmotionsModalOpen] = useState(false);
+  const [dateModalOpen, setDateModalOpen] = useState(false);
   const [mediaModal, setMediaModal] = useState<MediaRequest>({
     open: false,
     mode: 'cover',
@@ -64,6 +65,13 @@ export function useEntryCanvas({
       contentHtml: html,
       contentDoc: editor.getJSON(),
     });
+  };
+
+  const handleSaveEntryDate = (date: string, createdAt: string) => {
+    if (!selectedEntry) return;
+    updateEntry(selectedEntry.id, { date, createdAt });
+    setDateModalOpen(false);
+    showNotice('Fecha actualizada');
   };
 
   const handleSaveEntryEmotions = (nextEmotionIds: string[], nextCheckIns?: EmotionCheckIn[]) => {
@@ -144,6 +152,9 @@ export function useEntryCanvas({
     setShowMore,
     emotionsModalOpen,
     setEmotionsModalOpen,
+    dateModalOpen,
+    setDateModalOpen,
+    handleSaveEntryDate,
     mediaModal,
     setMediaModal,
     templateModalOpen,

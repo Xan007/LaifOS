@@ -29,7 +29,60 @@ const base64 = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes))
   .replaceAll('+', '-').replaceAll('/', '_').replaceAll('=', '');
 
 type Grant = { provider: FolderKind; credentials: FolderCredentials };
-type Flow = { provider: FolderKind; state: string; verifier: string; time: number };
+export type OAuthFlowContext = 'connect' | 'restore_vault';
+type Flow = {
+  provider: FolderKind;
+  state: string;
+  verifier: string;
+  time: number;
+  redirectUri?: string;
+  context?: OAuthFlowContext;
+};
+
+function savePendingFlow(flow: Flow): void {
+  try {
+    localStorage.setItem(storageKey, JSON.stringify(flow));
+  } catch {
+    // Ignore storage failures.
+  }
+  try {
+    sessionStorage.setItem(storageKey, JSON.stringify(flow));
+  } catch {
+    // Ignore storage failures.
+  }
+}
+
+function readPendingFlow(): Flow | null {
+  try {
+    const raw = localStorage.getItem(storageKey) ?? sessionStorage.getItem(storageKey);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<Flow>;
+    if (
+      (parsed.provider !== 'dropbox' && parsed.provider !== 'gdrive') ||
+      typeof parsed.state !== 'string' ||
+      typeof parsed.verifier !== 'string' ||
+      typeof parsed.time !== 'number'
+    ) {
+      return null;
+    }
+    return parsed as Flow;
+  } catch {
+    return null;
+  }
+}
+
+export function clearPendingOAuthFlow(): void {
+  try {
+    localStorage.removeItem(storageKey);
+  } catch {
+    // Ignore storage failures.
+  }
+  try {
+    sessionStorage.removeItem(storageKey);
+  } catch {
+    // Ignore storage failures.
+  }
+}
 
 function credentials(raw: unknown, previous?: string): FolderCredentials {
   if (!raw || typeof raw !== 'object' || !('access_token' in raw) ||
@@ -99,23 +152,44 @@ async function googleBrowser(clientId: string): Promise<Grant> {
 }
 
 function finish(flow: Flow, query: URLSearchParams): Promise<Grant> {
-  sessionStorage.removeItem(storageKey);
+  clearPendingOAuthFlow();
   const code = query.get('code');
   if (!code || query.get('state') !== flow.state || Date.now() - flow.time > 600000)
     return Promise.reject(new Error(failure));
-  return tokens(flow.provider, { code, code_verifier: flow.verifier })
+  return tokens(flow.provider, { code, code_verifier: flow.verifier }, flow.redirectUri ?? redirect)
     .then(credentials => ({ provider: flow.provider, credentials }));
 }
 
-// Consume only responses bound to an authorization started in this tab.
+export async function completeNativeCallback(callback: {
+  code: string;
+  state: string;
+  redirectUri: string;
+}): Promise<{ grant: Grant; context: OAuthFlowContext } | null> {
+  const flow = readPendingFlow();
+  if (!flow || flow.state !== callback.state) return null;
+  clearPendingOAuthFlow();
+  if (!callback.code || Date.now() - flow.time > 600000) {
+    throw new Error(failure);
+  }
+  const activeRedirect = flow.redirectUri ?? callback.redirectUri;
+  const creds = await tokens(
+    flow.provider,
+    { code: callback.code, code_verifier: flow.verifier },
+    activeRedirect,
+  );
+  return {
+    grant: { provider: flow.provider, credentials: creds },
+    context: flow.context ?? 'connect',
+  };
+}
+
+// Consume only responses bound to an authorization started in this tab/app.
 export function takeCallback() {
   const query = new URLSearchParams(location.search);
-  const raw = sessionStorage.getItem(storageKey);
   if (!query.has('state') || !(query.has('code') || query.has('error'))) return;
+  const flow = readPendingFlow();
   history.replaceState(history.state, '', '/');
-  if (!raw) return;
-  const flow: Flow = JSON.parse(raw);
-  if (flow.state !== query.get('state')) return;
+  if (!flow || flow.state !== query.get('state')) return;
   if (window.opener) {
     window.opener.postMessage({ oauth: query.toString() }, location.origin);
     window.close();
@@ -126,6 +200,7 @@ export function takeCallback() {
 
 export interface NativeOAuthTransport {
   readonly redirectUri: string;
+  readonly context?: OAuthFlowContext;
   start(authUrl: string): Promise<{ code: string; state: string; redirectUri: string }>;
 }
 
@@ -143,7 +218,14 @@ export async function authorize(
     && new URL(nativeTransport.redirectUri).pathname === '/';
   const state = (androidRoot ? 'android-' : '') + crypto.randomUUID();
   const activeRedirect = nativeTransport?.redirectUri ?? redirect;
-  const flow = { provider, verifier, state, time: Date.now() };
+  const flow: Flow = {
+    provider,
+    verifier,
+    state,
+    time: Date.now(),
+    redirectUri: activeRedirect,
+    context: nativeTransport?.context ?? 'connect',
+  };
   const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier));
   const url = new URL(provider === 'dropbox' ? 'https://www.dropbox.com/oauth2/authorize'
     : 'https://accounts.google.com/o/oauth2/v2/auth');
@@ -152,12 +234,19 @@ export async function authorize(
     ...(provider === 'dropbox' ? { token_access_type: 'offline' } : { scope, access_type: 'offline', prompt: 'consent' }),
   }).toString();
   if (nativeTransport) {
-    const result = await nativeTransport.start(url.href);
-    if (result.redirectUri !== activeRedirect || !result.code || result.state !== state) throw new Error(failure);
-    const creds = await tokens(provider, { code: result.code, code_verifier: verifier }, nativeTransport.redirectUri);
-    return { provider, credentials: creds };
+    savePendingFlow(flow);
+    try {
+      const result = await nativeTransport.start(url.href);
+      clearPendingOAuthFlow();
+      if (result.redirectUri !== activeRedirect || !result.code || result.state !== state) throw new Error(failure);
+      const creds = await tokens(provider, { code: result.code, code_verifier: verifier }, nativeTransport.redirectUri);
+      return { provider, credentials: creds };
+    } catch (err) {
+      clearPendingOAuthFlow();
+      throw err;
+    }
   }
-  sessionStorage.setItem(storageKey, JSON.stringify(flow));
+  savePendingFlow(flow);
   const popup = window.open('about:blank', '_blank', 'popup,width=520,height=720');
   if (!popup) {
     location.assign(url.href);
@@ -167,7 +256,7 @@ export async function authorize(
     const cleanup = () => {
       window.removeEventListener('message', receive);
       window.clearInterval(timer);
-      sessionStorage.removeItem(storageKey);
+      clearPendingOAuthFlow();
     };
     function receive(event: MessageEvent<unknown>) {
       const data = event.data;

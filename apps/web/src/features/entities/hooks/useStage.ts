@@ -53,7 +53,8 @@ export function useStage(
       previous = -1,
       layout = 0;
     let b = bounds(),
-      typing = false;
+      typing = false,
+      lastSurfaceRev = -1;
     let dialog = false;
     const size = sizes[profile.scale];
     const idle = profile.clips.idle!;
@@ -127,11 +128,19 @@ export function useStage(
     function step(now: number) {
       if (done || document.hidden || desktop?.paused) return;
       raf = requestAnimationFrame(step);
-      if (now >= layout) {
+      const refreshLayout = now >= layout;
+      if (refreshLayout) {
         layout = now + 180;
         b = bounds();
-        b.platforms = world.surfaces.filter((s) => s.top >= b.top + size && s.top < b.height - b.dock);
         dialog = !!document.querySelector('[role=dialog],dialog[open],.pet-menu');
+      }
+      if (refreshLayout || world.surfaceRevision !== lastSurfaceRev) {
+        lastSurfaceRev = world.surfaceRevision;
+        b.platforms = world.surfaces.filter((s) =>
+          s.axis === 'y'
+            ? (s.bottom ?? s.top) > b.top + size && s.top < b.height - b.dock
+            : s.top >= b.top + size && s.top < b.height - b.dock,
+        );
       }
       engine.behavior = world.behavior;
       const pose = engine.tick(paused.current ? 0 : Math.min(50, now - time), b, reduced.matches);
@@ -166,7 +175,9 @@ export function useStage(
       if (button.dataset.pose !== poseName) button.dataset.pose = poseName;
       if (button.hidden !== pose.hidden) button.hidden = pose.hidden;
       button.style.pointerEvents = typing ? 'none' : 'auto';
-      button.style.transform = 'translate3d(' + left + 'px,' + y + 'px,0)';
+      const rx = Math.round(left * 2) / 2;
+      const ry = Math.round(y * 2) / 2;
+      button.style.transform = 'translate3d(' + rx + 'px,' + ry + 'px,0)';
       canvas.style.transform = pose.transform;
       hearts.style.opacity = pose.hearts < 0 ? '0' : String(1 - pose.hearts);
       hearts.style.transform = 'translateY(' + -pose.hearts * 36 + 'px)';

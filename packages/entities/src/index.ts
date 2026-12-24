@@ -6,3 +6,5 @@ export * from './world.ts';
 export { shelfPlatforms, type WindowShelf } from './physics.ts';
 
 export * from './behavior.ts';
+export * from './trajectory.ts';
+export * from './navigation.ts';

@@ -27,10 +27,16 @@
     flex-shrink: 0;
   }
   & .mark[aria-pressed='true'] > span,
-  & .ingredient[aria-pressed='true'] .check {
+  & .ingredient[aria-pressed='true'] .check,
+  & .recipe-step-btn[aria-pressed='true'] .check,
+  & .quick-pick-chip[aria-pressed='true'] .check {
     background: var(--accent);
     color: var(--accent-ink);
     border-color: transparent;
+  }
+  & .check.check-sm {
+    width: 17px;
+    height: 17px;
   }
   & .item {
     width: 100%;
@@ -56,15 +62,43 @@
     transform-origin: left;
   }
   & .price {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    justify-content: center;
     font-weight: 550;
     font-size: 15px;
-    justify-content: flex-end;
-    min-width: 68px;
-    gap: 2px;
+    min-width: 74px;
+    gap: 1px;
     white-space: nowrap;
+    line-height: 1.2;
   }
-  & .price small {
-    font-size: 15px;
+  & .price.is-web {
+    color: var(--ink-soft);
+  }
+  & .price.is-store {
+    color: var(--ink);
+  }
+  & .price-list {
+    font-size: 11px;
+    color: var(--ink-soft);
+    opacity: 0.72;
+    font-weight: 450;
+  }
+  & .price-main {
+    font-variant-numeric: tabular-nums;
+  }
+  & .price-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.01em;
+    color: var(--ink-soft);
+  }
+  & .price.is-store .price-tag {
+    color: var(--accent);
   }
   & .grocery:has(.mark[aria-pressed='true']) .price {
     color: var(--ink-soft);
@@ -86,29 +120,105 @@
     font-weight: 550;
     line-height: 1.4;
   }
-  & .inline-price small {
-    grid-column: 1/-1;
-    justify-content: flex-end;
+  & .price-popover {
+    grid-column: 1 / -1;
+    margin-top: 8px;
+    padding: 12px;
+    border-radius: 14px;
+    background: var(--bg-inset);
+    border: 1px solid var(--line);
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
   }
-  & .inline-price {
-    grid-template-columns: auto minmax(56px, 84px) auto;
-    display: grid;
+  & .price-popover-head {
+    display: flex;
     align-items: center;
-    gap: 3px;
+    justify-content: space-between;
+    gap: 8px;
   }
-  & .inline-price input {
-    max-width: 92px;
-    text-align: right;
+  & .price-popover-ref {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--ink-soft);
+  }
+  & .price-popover-close {
+    min-height: 30px;
+    width: 30px;
+    padding: 0;
+    border-radius: 99px;
+    background: var(--bg-canvas);
+  }
+  & .price-confirm-tap {
+    width: 100%;
+    min-height: 42px;
+  }
+  & .price-popover-form {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 6px;
+    align-items: center;
+  }
+  & .price-popover-form input {
     margin: 0;
-    font-size: 15px;
-    padding: 6px;
     min-height: 40px;
+    padding: 6px 10px;
+    font-size: 15px;
+    background: var(--bg-canvas);
   }
-  & .inline-price button {
+  & .price-currency-toggle {
+    min-height: 40px;
+    padding: 0 10px;
+    border-radius: 11px;
+    font-size: 12px;
+    background: var(--bg-canvas);
+  }
+  & .price-save-btn {
+    min-height: 40px;
+    padding: 0 12px;
+    font-size: 12px;
+    white-space: nowrap;
+  }
+  & .list-group-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin: 18px 0 4px;
+    padding-bottom: 4px;
+    border-bottom: 1px solid var(--line);
+  }
+  & .list-group-toggle {
+    background: none;
+    padding: 0;
+    min-height: 34px;
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 650;
+    color: var(--ink);
+  }
+  & .list-group-toggle[aria-expanded='false'] svg {
+    transform: rotate(-90deg);
+  }
+  & .list-group-steps {
+    min-height: 32px;
+    padding: 0 10px;
+    font-size: 12px;
     background: var(--wash);
     color: var(--accent);
-    min-width: 38px;
-    padding: 0;
+  }
+  & .select-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 10px 12px;
+    margin-bottom: 10px;
+    border-radius: 14px;
+    background: var(--bg-inset);
+    font-size: 13px;
+    font-weight: 550;
   }
   & .aisle {
     font-size: 12px;
@@ -123,9 +233,13 @@
     width: 28px;
     height: 28px;
   }
-  & .in-store .price {
+  & .in-store .price.is-store {
     color: var(--accent);
     font-size: 16px;
+  }
+  & .in-store .price.is-web {
+    color: var(--ink-soft);
+    font-size: 15px;
   }
   & .cart-heading,
   .checkout,

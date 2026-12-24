@@ -14,6 +14,7 @@ import { formatRootDate } from './rootHelpers';
 interface Props {
   root: HabitRoot;
   selected?: boolean;
+  replying?: boolean;
   isLatestInThread?: boolean;
   onSelect?: (id: string) => void;
   onReply: (root: HabitRoot) => void;
@@ -30,6 +31,7 @@ const iconAction =
 export function RootItem({
   root,
   selected = false,
+  replying = false,
   isLatestInThread = false,
   onSelect,
   onReply,
@@ -216,15 +218,17 @@ export function RootItem({
               <RotateCcw size={14} />
             </IconButton>
           )}
-          <Button
-            className={`${textAction} text-[var(--ink-soft)] hover:bg-[var(--bg-elevated)] hover:text-[var(--ink)]`}
-            onClick={() => onReply(root)}
-            title={isExperiment ? 'Probar otra idea desde aquí' : 'Probar una idea para este freno'}
-            aria-label={isExperiment ? 'Probar otra idea' : 'Probar una idea'}
-          >
-            <CornerDownRight size={14} />
-            {isLatestInThread && <span>{isExperiment ? 'Otra idea' : 'Probar idea'}</span>}
-          </Button>
+          {!replying && (
+            <Button
+              className={`${textAction} text-[var(--ink-soft)] hover:bg-[var(--bg-elevated)] hover:text-[var(--ink)]`}
+              onClick={() => onReply(root)}
+              title={isExperiment ? 'Probar otra idea desde aquí' : 'Probar una idea para este freno'}
+              aria-label={isExperiment ? 'Probar otra idea' : 'Probar una idea'}
+            >
+              <CornerDownRight size={14} />
+              {isLatestInThread && <span>{isExperiment ? 'Otra idea' : 'Probar idea'}</span>}
+            </Button>
+          )}
           <IconButton
             aria-label="Editar raíz"
             title="Editar"

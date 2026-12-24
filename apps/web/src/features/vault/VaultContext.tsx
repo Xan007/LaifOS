@@ -45,6 +45,7 @@ export interface VaultContextValue {
   dismissSealedSummary: () => void;
   agentRevision:Record<string,number>; refreshData:(type:string)=>Promise<void>;
   getRepo: () => EncryptedRepo;
+  getMcpOwnerInfo: () => Promise<{ vaultId: string; authVerifierHash: string; authVerifierB64: string } | null>;
   createVault: (password: string) => Promise<void>;
   unlockVault: (password: string) => Promise<void>;
   passkeySupported: boolean;
@@ -62,6 +63,7 @@ export interface VaultContextValue {
   enterSealedMode: () => void;
   requestUnlock: () => void;
   lockVault: () => void;
+  registerBeforeLock: (listener: () => Promise<void> | void) => () => void;
   changePassword: (currentPassword: string, newPassword: string) => Promise<void>;
   sealOfflineItem: (payload: OfflineSealedPayload) => Promise<void>;
   sealOfflineQuickNote: (text: string) => Promise<void>;
@@ -138,8 +140,23 @@ export function VaultProvider({ children }: { children: ReactNode }) {
     setBoundaries(data.boundaries);
   }, []);
 
+  const beforeLockListenersRef = useRef<Set<() => Promise<void> | void>>(new Set());
+  const registerBeforeLock = useCallback((listener: () => Promise<void> | void) => {
+    beforeLockListenersRef.current.add(listener);
+    return () => {
+      beforeLockListenersRef.current.delete(listener);
+    };
+  }, []);
+
   const navigationHistory = useNavigationHistory();
   const lockVault = useCallback(() => {
+    for (const listener of beforeLockListenersRef.current) {
+      try {
+        void listener();
+      } catch {
+        // Lock must never be blocked by a listener error.
+      }
+    }
     managerRef.current?.lockVault();
     setSettings(DEFAULT_USER_SETTINGS);
     setPhrases([]);
@@ -271,6 +288,17 @@ export function VaultProvider({ children }: { children: ReactNode }) {
   });
 
   const getRepo = useCallback(() => managerRef.current!.getRepo(), [revision]);
+  const getMcpOwnerInfo = useCallback(async () => {
+    const mgr = managerRef.current;
+    if (!mgr || !mgr.isUnlocked()) return null;
+    const meta = await mgr.getMeta();
+    if (!meta) return null;
+    return {
+      vaultId: meta.vaultId,
+      authVerifierHash: meta.authVerifierHash,
+      authVerifierB64: mgr.getAuthVerifierBase64(),
+    };
+  }, [revision]);
 
   const value: VaultContextValue = {
       status,
@@ -283,7 +311,7 @@ export function VaultProvider({ children }: { children: ReactNode }) {
       sync,
       dismissOfflineNotes: () => setOfflineNotes([]),
       dismissSealedSummary: () => setSealedSummary(null),
-      agentRevision,refreshData, getRepo,
+      agentRevision,refreshData, getRepo, getMcpOwnerInfo,
       createVault,
       unlockVault,
       ...passkey,
@@ -291,6 +319,7 @@ export function VaultProvider({ children }: { children: ReactNode }) {
       enterSealedMode,
       requestUnlock,
       lockVault,
+      registerBeforeLock,
       changePassword,
       sealOfflineItem,
       sealOfflineQuickNote,

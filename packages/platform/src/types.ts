@@ -86,9 +86,30 @@ export interface DesktopPetVisualPayload {
   clear: boolean;
   typing: boolean;
 }
+export interface PetProbePayload {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  supportY?: number;
+  isGrounded: boolean;
+}
+export interface SurfaceDiagnostics {
+  backend: string;
+  captureMs: number;
+  detectMs: number;
+  roiMs?: number;
+  roiCount?: number;
+  dirtyTiles: number;
+  rawCandidates: number;
+  stableCount: number;
+  wallCount: number;
+  pauseReason?: string;
+}
 export interface PetSignals {
   paused: boolean;
-  surfaces:PetSurface[];
+  surfaces: PetSurface[];
+  diagnostics: SurfaceDiagnostics;
   away: boolean;
   break: null;
   bring: [number, number];
@@ -132,6 +153,7 @@ export interface PlatformNotificationsService {
 
 export interface PlatformOAuthService {
   cancelLoopbackOAuth?(): Promise<void>;
+  consumeLaunchOAuthCallback?(): Promise<OAuthCallbackResult | null>;
   startLoopbackOAuth(authUrl: string, port?: number): Promise<OAuthCallbackResult>;
 }
 
@@ -140,6 +162,7 @@ export interface PlatformWindowControl {
   setMinimizeOnClose(enabled: boolean): Promise<void>;
   toggleDesktopPetOverlay(visible: boolean): Promise<void>;
   petDom?(surfaces:PetSurface[]):Promise<void>;
+  petProbes?(probes: PetProbePayload[]): Promise<void>;
   petAction?(id: string, action: PetAction): Promise<void>;
   petHits?(
     rects: { x: number; y: number; width: number; height: number }[],

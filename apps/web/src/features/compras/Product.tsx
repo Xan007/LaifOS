@@ -11,6 +11,7 @@ import {
 } from '@laifos/core';
 import { Button, Input, Measure } from './Controls';
 import { useCurrency } from './currency';
+import { allowedUnitsForItem } from './presentation';
 import { labels, verdicts, type Controls } from './types';
 export const storeName = { exito: 'Éxito', ara: 'Ara', fruver: 'Fruver', d1: 'D1', otro: 'Otro' };
 export const hundred = (p: PriceBookEntry, money: (n: number) => string) => {
@@ -25,13 +26,18 @@ export function ProductQuickSheet({
   data: { list, book },
   product: p,
   save,
+  compare,
   close,
-}: Controls & { row?: ShoppingItem; product: PriceBookEntry; close: () => void }) {
+}: Controls & { row?: ShoppingItem; product: PriceBookEntry; compare?: (p: PriceBookEntry) => void; close: () => void }) {
   const fx = useCurrency();
   const [editing] = useState(fx);
   const { money } = editing;
-  const originalPrice = row?.confirmedPriceCop ?? p.confirmedStorePriceCop;
-  const originalWeb = p.onlinePriceCop ?? (row?.priceSource === 'web' ? row.estimatedPriceCop : undefined);
+  const originalPrice =
+    row?.confirmedPriceCop ??
+    (row?.priceSource === 'store' ? row.estimatedPriceCop : undefined) ??
+    p.confirmedStorePriceCop;
+  const originalWeb =
+    p.onlinePriceCop ?? (row?.priceSource !== 'store' ? row?.estimatedPriceCop : undefined);
   const [scanning, scan] = useState(false),
     [source, review] = useState(p);
   const [name, rename] = useState(row?.name ?? p.name),
@@ -40,7 +46,8 @@ export function ProductQuickSheet({
   const [web, setWeb] = useState(editing.input(originalWeb));
   const [sodium, set] = useState(String(p.nutrition?.sodiumMgPer100g ?? '')),
     [price, change] = useState(editing.input(originalPrice)),
-    [size, pack] = useState(String(p.packageSize ?? '')),
+    [size, pack] = useState(String(p.packageSize ?? row?.packageSize ?? '')),
+    [plu, setPlu] = useState(p.plu ?? row?.plu ?? ''),
     [unit, choose] = useState(p.unit);
   const n = source.nutrition ?? row?.nutrition;
   if (scanning)
@@ -87,7 +94,11 @@ export function ProductQuickSheet({
           )}
           <div className="meta">
             <span>{storeName[p.store]}</span>
+            {(plu || source.plu) && <span>PLU {plu || source.plu}</span>}
             {source.ean && <span>EAN {source.ean}</span>}
+            {((row?.listPriceCop ?? p.listPriceCop) ?? 0) > (originalPrice ?? originalWeb ?? 0) && (
+              <span>Lista {money(row?.listPriceCop ?? p.listPriceCop)}</span>
+            )}
             <span>{hundred(p, money)}</span>
           </div>
         </div>
@@ -112,7 +123,25 @@ export function ProductQuickSheet({
             />
           </label>
         </div>
-        <Measure label="Tamaño del paquete (opcional)" value={size} change={pack} unit={unit} choose={choose} />
+        <Measure
+          label="Tamaño del paquete (opcional)"
+          placeholder="Ej. 500"
+          value={size}
+          change={pack}
+          unit={unit}
+          choose={choose}
+          options={allowedUnitsForItem({ name, aisle, unit })}
+        />
+        <label>
+          PLU (opcional)
+          <Input
+            placeholder="Ej. 123456"
+            inputMode="numeric"
+            maxLength={32}
+            value={plu}
+            onChange={(e) => setPlu(e.target.value)}
+          />
+        </label>
         <div>
           <h3>Pasillo</h3>
           <div className="aisles">
@@ -145,9 +174,16 @@ export function ProductQuickSheet({
             Sodio en mg por 100 g
             <Input inputMode="decimal" placeholder="Sin datos" value={sodium} onChange={(e) => set(e.target.value)} />
           </label>
-          <Button className="review" onClick={() => scan(true)}>
-            Escanear / Revisar sodio
-          </Button>
+          <div className="bar">
+            <Button className="review" onClick={() => scan(true)}>
+              Escanear / Revisar sodio
+            </Button>
+            {compare && (
+              <Button className="review" onClick={() => compare(source)}>
+                Comparar con otro
+              </Button>
+            )}
+          </div>
           <dl>
             {(
               [
@@ -202,6 +238,8 @@ export function ProductQuickSheet({
             name: name.trim(),
             aisle,
             unit,
+            plu: plu.trim() || undefined,
+            listPriceCop: row?.listPriceCop ?? source.listPriceCop,
             packageSize: size ? Number(size.replace(',', '.')) : undefined,
             nutrition:
               mg === n?.sodiumMgPer100g
@@ -228,6 +266,8 @@ export function ProductQuickSheet({
                         name: entry.name,
                         aisle,
                         ean: entry.ean,
+                        plu: entry.plu,
+                        packageSize: entry.packageSize,
                         quantity: x.id === row?.id ? quantity : x.quantity,
                         unit: entry.packageSize ? 'paq' : entry.unit,
                         nutrition: entry.nutrition,

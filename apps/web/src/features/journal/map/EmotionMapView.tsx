@@ -94,7 +94,7 @@ export function EmotionMapView({
                 role="radio"
                 aria-checked={active}
                 onClick={() => { setRange(item.id); setSelected([]); setTogether(false); }}
-                className={`min-h-8 cursor-pointer rounded-full px-3 text-xs font-medium transition-colors ${
+                className={`min-h-11 cursor-pointer rounded-full px-3 text-xs font-medium transition-colors sm:min-h-8 ${
                   active
                     ? 'bg-[var(--bg-canvas)] text-[var(--ink)]'
                     : 'text-[var(--ink-soft)] hover:text-[var(--ink)]'

@@ -2,56 +2,154 @@ import { useState } from 'react';
 import {
   mergeGroupsIntoShoppingList,
   calculateGroupTotalCop,
-  purchaseUnit,
-  findPrice,
-  same,
-  ingredientSchema,
+  createGroupFromItems,
+  upsertPriceBookFromItem,
   type ShoppingGroup,
 } from '@laifos/core';
-import { Plus, Pencil, Minus, X } from 'lucide-react';
-import { Button, Input, Switcher } from './Controls';
-import { units } from '@laifos/core';
+import { Plus, Pencil, Minus, ChefHat, BookmarkPlus, ChevronRight } from 'lucide-react';
+import { TactileCheck } from '../../components/ui/TactileCheck';
+import { Button, Input } from './Controls';
 import { useCurrency } from './currency';
 import { type Controls } from './types';
-import { fromBook, measure, suggestions, normalized, type Line } from './presentation';
+
+export { GroupEditor } from './GroupEditor';
+
 export function Groups({
   data: { list, groups, book },
   save,
   edit,
+  inspect,
   loaded,
-}: Controls & { edit: (g: ShoppingGroup) => void; loaded: (name: string) => void }) {
-  const fx = useCurrency();
-  const { money } = fx;
+}: Controls & {
+  edit: (g: ShoppingGroup) => void;
+  inspect: (g: ShoppingGroup, tab?: 'ingredients' | 'steps') => void;
+  loaded: (name: string) => void;
+}) {
+  const { money } = useCurrency();
+  const [quickId, setQuickId] = useState('');
+  const [excluded, setExcluded] = useState<string[]>([]);
+
+  function openQuickAdd(g: ShoppingGroup) {
+    if (quickId === g.id) {
+      setQuickId('');
+      setExcluded([]);
+    } else {
+      setQuickId(g.id);
+      setExcluded([]);
+    }
+  }
+
   return (
     <>
-      <Button variant="primary" onClick={() => edit({ name: '', items: [], id: crypto.randomUUID() })}>
-        <Plus size={16} />
-        Crear grupo
-      </Button>
-      {groups.map((g) => (
-        <div className="line group-row" key={g.id}>
-          <div className="grow">
-            {g.name}
-            <small>
-              {g.items.length === 1 ? '1 producto' : g.items.length + ' productos'}{' '}
-              <strong>{money(calculateGroupTotalCop(g, book))}</strong>
-            </small>
-          </div>
-          <Button className="scan" title="Editar grupo" aria-label="Editar" onClick={() => edit(g)}>
-            <Pencil size={16} />
-          </Button>
+      <div className="bar groups-actions">
+        <Button
+          variant="primary"
+          onClick={() => edit({ name: '', items: [], id: crypto.randomUUID(), kind: 'group' })}
+        >
+          <Plus size={16} />
+          Crear grupo o receta
+        </Button>
+        {!!list.items.length && (
           <Button
-            className="load-group"
-            onClick={async () => {
-              if (await save({ list: { ...list, items: mergeGroupsIntoShoppingList(list.items, [g], book) } }))
-                loaded(g.name);
-            }}
+            onClick={() =>
+              edit(createGroupFromItems(list.items, { name: '', kind: 'group', existingGroups: groups }))
+            }
           >
-            <Plus size={16} />
-            Cargar a la lista
+            <BookmarkPlus size={15} />
+            Desde mi lista
           </Button>
-        </div>
-      ))}
+        )}
+      </div>
+
+      {!groups.length && (
+        <p className="empty-list">Guarda tus compras frecuentes o recetas con paso a paso para reutilizarlas en un toque.</p>
+      )}
+
+      {groups.map((g) => {
+        const stepsCount = g.steps?.length ?? 0;
+        const isRecipe = g.kind === 'recipe' || stepsCount > 0;
+        const isQuick = quickId === g.id;
+        return (
+          <div className="group-block" key={g.id}>
+            <div className="line group-row">
+              <Button className="group-open" onClick={() => inspect(g, 'ingredients')}>
+                <span className="grow">
+                  <span className="group-title">
+                    {isRecipe && <ChefHat size={14} />}
+                    {g.name}
+                  </span>
+                  <small>
+                    <span>{g.items.length === 1 ? '1 producto' : g.items.length + ' productos'}</span>
+                    <strong>{money(calculateGroupTotalCop(g, book))}</strong>
+                    {stepsCount > 0 && <span>Receta, {stepsCount} pasos</span>}
+                  </small>
+                </span>
+                <ChevronRight size={16} />
+              </Button>
+              <Button className="scan" title="Editar" aria-label="Editar" onClick={() => edit(g)}>
+                <Pencil size={15} />
+              </Button>
+              <Button className="load-group" aria-expanded={isQuick} onClick={() => openQuickAdd(g)}>
+                <Plus size={15} />
+                A la lista
+              </Button>
+            </div>
+
+            {isQuick && (
+              <div className="quick-pick">
+                <small>Desmarca lo que ya tienes en casa:</small>
+                <div className="quick-pick-chips">
+                  {g.items.map((it, idx) => {
+                    const kept = !excluded.includes(it.name);
+                    return (
+                      <Button
+                        key={it.name + '-' + idx}
+                        className="quick-pick-chip"
+                        aria-pressed={kept}
+                        onClick={() =>
+                          setExcluded((prev) =>
+                            prev.includes(it.name) ? prev.filter((x) => x !== it.name) : [...prev, it.name],
+                          )
+                        }
+                      >
+                        <TactileCheck checked={kept} size={11} className="check check-sm" />
+                        {it.name}
+                      </Button>
+                    );
+                  })}
+                </div>
+                <div className="bar">
+                  <Button onClick={() => setQuickId('')}>Cancelar</Button>
+                  <Button
+                    variant="primary"
+                    disabled={excluded.length >= g.items.length}
+                    onClick={async () => {
+                      let nextBook = book;
+                      for (const it of g.items) {
+                        if (!excluded.includes(it.name)) {
+                          nextBook = upsertPriceBookFromItem(nextBook, {
+                            ...it,
+                            store: it.store ?? g.store ?? 'exito',
+                          }).book;
+                        }
+                      }
+                      const nextItems = mergeGroupsIntoShoppingList(list.items, [g], nextBook, {
+                        excludeNames: excluded,
+                      });
+                      if (await save({ list: { ...list, items: nextItems }, book: nextBook })) {
+                        setQuickId('');
+                        loaded(g.name);
+                      }
+                    }}
+                  >
+                    Sumar {g.items.length - excluded.length} a mi lista
+                  </Button>
+                </div>
+              </div>
+            )}
+          </div>
+        );
+      })}
     </>
   );
 }
@@ -80,98 +178,5 @@ export function Counter({ value, change, name }: { value: number; change: (n: nu
         <Plus size={15} />
       </Button>
     </div>
-  );
-}
-export function GroupEditor({
-  data: { groups, book },
-  group,
-  save,
-  close,
-  prefs,
-}: Controls & { group: ShoppingGroup; close: () => void }) {
-  const [name, rename] = useState(group.name),
-    [q, query] = useState('');
-  const [items, set] = useState(() => group.items.map((x) => ({ ...x, unit: purchaseUnit(x, findPrice(x, book)) })));
-  const matches = q.trim() ? suggestions(q, book) : [];
-  function add(x?: Line) {
-    const hit = matches.find((p) => normalized(p.name) === normalized(q) || p.ean === q.trim());
-    const item =
-      x ?? (hit ? fromBook(hit) : ingredientSchema.parse({ name: q, store: group.store ?? prefs.preferredStore }));
-    const index = items.findIndex((i) => same(i, item));
-    set(
-      index < 0
-        ? [...items, item]
-        : items.map((i, k) => (k === index ? { ...i, quantity: i.quantity + item.quantity } : i)),
-    );
-    query('');
-  }
-  return (
-    <>
-      <div className="fields">
-        <Input placeholder="Nombre del grupo" value={name} maxLength={160} onChange={(e) => rename(e.target.value)} />
-        <div className="bar">
-          <Input
-            placeholder="Agregar producto"
-            maxLength={160}
-            value={q}
-            onChange={(e) => query(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' && q.trim()) add();
-            }}
-          />
-          <Button aria-label="Agregar al grupo" disabled={!q.trim()} onClick={() => add()}>
-            <Plus size={17} />
-          </Button>
-        </div>
-        {matches.map((p) => (
-          <Button key={p.id} className="book-row" onClick={() => add(fromBook(p))}>
-            {p.name}
-            <Plus size={16} />
-          </Button>
-        ))}
-        <div>
-          {items.map((x, i) => {
-            const patch = (changes: Partial<Line>) =>
-              set(items.map((row, k) => (i === k ? { ...row, ...changes } : row)));
-            return (
-              <div key={i} className="group-item">
-                <div className="line">
-                  <div className="grow">
-                    {x.name}
-                    <small>{measure(x, book)}</small>
-                  </div>
-                  <Counter name={x.name} value={x.quantity} change={(quantity) => patch({ quantity })} />
-                  <Button
-                    className="scan"
-                    aria-label={'Quitar ' + x.name}
-                    onClick={() => set(items.filter((_, k) => k !== i))}
-                  >
-                    <X size={15} />
-                  </Button>
-                </div>
-                {!x.priceBookId && (
-                  <Switcher
-                    label="Unidad"
-                    current={x.unit}
-                    options={units.options}
-                    select={(unit) => patch({ unit })}
-                  />
-                )}
-              </div>
-            );
-          })}
-        </div>
-      </div>
-      <Button
-        variant="primary"
-        disabled={!items.length || !name.trim() || items.some((x) => !x.quantity)}
-        onClick={async () => {
-          const g = { ...group, name: name.trim(), items, store: group.store ?? prefs.preferredStore };
-          if (await save({ groups: [g, ...groups.filter((a) => a.id !== g.id)] })) close();
-        }}
-      >
-        Guardar grupo
-      </Button>
-    </>
   );
 }

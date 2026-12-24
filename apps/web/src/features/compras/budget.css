@@ -66,6 +66,11 @@
     font-weight: 550;
     gap: 4px;
   }
+  & .access .groups-shortcut {
+    padding: 0 8px;
+    color: var(--ink-soft);
+    background: none;
+  }
   & .access .more {
     position: relative;
     width: 44px;
@@ -207,6 +212,9 @@
   .market-page .market-top .balance {
     grid-column: 2;
     grid-row: 1;
+  }
+  .market-page .market-top .access .groups-shortcut span {
+    display: none;
   }
   .market-page .market-top .access .store-mode {
     padding: 0 10px;

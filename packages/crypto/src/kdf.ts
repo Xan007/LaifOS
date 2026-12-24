@@ -191,6 +191,28 @@ export async function deriveSubkeys(masterKey: Uint8Array): Promise<DerivedSubke
   }
 }
 
+/**
+ * Derives raw 32-byte `dataKey` and `authVerifier` for one-shot owner-authorized
+ * delegation (e.g. Gemini MCP OAuth consent). Callers MUST wipe both returned
+ * buffers immediately after use.
+ */
+export async function deriveDelegatedDataKeyBytes(
+  masterKey: Uint8Array,
+): Promise<{ readonly dataKeyBytes: Bytes; readonly authVerifier: Bytes }> {
+  if (masterKey.byteLength !== MASTER_KEY_BYTES) {
+    throw new CryptoError("INVALID_KEY", "Master key must be 32 bytes.");
+  }
+  const ownedMaster = toOwnedBytes(masterKey);
+  const hkdfKey = await crypto.subtle.importKey("raw", ownedMaster, "HKDF", false, ["deriveBits"]);
+  try {
+    const dataKeyBytes = await hkdfExpand(hkdfKey, HKDF_INFO.dataKey, 32);
+    const authVerifier = await hkdfExpand(hkdfKey, HKDF_INFO.authVerifier, 32);
+    return { dataKeyBytes, authVerifier };
+  } finally {
+    wipeBytes(ownedMaster);
+  }
+}
+
 /** Helper to compute a SHA-256 digest (e.g. for storing a hash of `authVerifier`). */
 export async function sha256(input: Uint8Array | string): Promise<Bytes> {
   const data = typeof input === "string" ? utf8Encode(input) : toOwnedBytes(input);

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ChevronDown, ExternalLink } from 'lucide-react';
+import { ChevronDown, ExternalLink, RotateCw } from 'lucide-react';
 import { Button } from './Controls';
 import { matches } from './market';
 import { storeName } from './Product';
@@ -11,10 +11,14 @@ export function Offers({
   offers,
   items,
   offline,
+  reason,
+  retry,
 }: {
   offers: ReturnType<typeof groupPromos>;
   items: ShoppingItem[];
   offline: boolean;
+  reason?: string;
+  retry?: () => void;
 }) {
   const [future, toggle] = useState(false);
   return (
@@ -26,7 +30,17 @@ export function Offers({
           <ChevronDown size={15} />
         </Button>
       </div>
-      {offline && <small>Sin conexión. Mostramos el calendario local.</small>}
+      {(offline || reason) && (
+        <div className="bar offers-status">
+          <small>{reason || 'No se pudo consultar el Worker. Mostrando calendario local.'}</small>
+          {retry && (
+            <Button className="review" onClick={retry}>
+              <RotateCw size={14} />
+              Reintentar
+            </Button>
+          )}
+        </div>
+      )}
       {!offers.some((x) => x.active) && <p>Sin ofertas para hoy.</p>}
       {offers
         .filter((p) => p.active || future)

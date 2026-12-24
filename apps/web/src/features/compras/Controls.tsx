@@ -38,16 +38,20 @@ export function Switcher<T extends string | number>({
 type Unit = PriceBookEntry['unit'];
 export function Measure({
   label,
+  placeholder,
   value,
   change,
   unit,
   choose,
+  options = units.options,
 }: {
   label: string;
+  placeholder?: string;
   value: string;
   change: (s: string) => void;
   unit: Unit;
   choose: (u: Unit) => void;
+  options?: readonly Unit[];
 }) {
   const id = useId();
   return (
@@ -56,12 +60,12 @@ export function Measure({
       <div className="measure">
         <Input
           id={id}
-          placeholder={label}
+          placeholder={placeholder ?? 'Ej. 500'}
           inputMode="decimal"
           value={value}
           onChange={(e) => change(e.target.value)}
         />
-        <Switcher label="Unidad" options={units.options} current={unit} select={choose} />
+        <Switcher label="Unidad" options={options} current={unit} select={choose} />
       </div>
     </div>
   );

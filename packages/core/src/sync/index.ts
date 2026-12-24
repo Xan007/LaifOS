@@ -4,6 +4,7 @@ export * from "./relay-fetch.ts";
 export * from "./sync-engine.ts";
 export * from "./session-fetch.ts";
 export * from "./cloud-folder.ts";
+export * from "./folder-merge.ts";
 export * from "./cloud-folder-sync.ts";
 export * from "./dropbox-adapter.ts";
 export * from "./gdrive-adapter.ts";

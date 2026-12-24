@@ -19,6 +19,7 @@ async function openLab() {
       id: h.id, name: h.label, type: h.kind, schedule: h.rhythm, daysOfWeek: h.days,
       positiveLabel: h.positiveLabel, negativeLabel: h.negativeLabel, reminderTime: h.reminder,
       successDefinition: h.successDefinition, minimalDefinition: h.minimalDefinition,
+      contextNote: h.contextNote, whyWant: h.whyWant, whyAvoid: h.whyAvoid,
       fullLeafHue: h.fullLeafHue, minimalLeafHue: h.minimalLeafHue, roots: h.roots,
       pinnedToToday: h.pinnedInHoy, paused: h.paused, order, createdAt: updatedAt, updatedAt,
     });

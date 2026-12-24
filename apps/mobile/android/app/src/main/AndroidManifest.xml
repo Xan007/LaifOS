@@ -33,7 +33,7 @@
                 <data
                     android:scheme="laifos"
                     android:host="oauth"
-                    android:path="/callback" />
+                    android:pathPrefix="/callback" />
             </intent-filter>
 
             <intent-filter>

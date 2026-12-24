@@ -3,7 +3,7 @@ export type HabitKind = 'positive' | 'negative' | 'dual';
 export type HabitRhythm = 'free' | 'weekly';
 
 export interface Habit extends Pick<CoreHabit,
-  'successDefinition' | 'minimalDefinition' | 'fullLeafHue' | 'minimalLeafHue' | 'roots'> {
+  'successDefinition' | 'minimalDefinition' | 'contextNote' | 'whyWant' | 'whyAvoid' | 'fullLeafHue' | 'minimalLeafHue' | 'roots'> {
   id: string;
   label: string;
   kind: HabitKind;

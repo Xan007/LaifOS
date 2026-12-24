@@ -7,6 +7,10 @@ import {
   flattenRootThread,
   updateRoot,
 } from '../src/features/habits/rootHelpers';
+import {
+  buildRootIdeaUserMessage,
+  parseRootIdeas,
+} from '../src/features/habits/rootIdeas';
 
 const sample: HabitRoot[] = [
   { id: 'r1', kind: 'friction', text: 'Me da sueño', status: 'crossed', createdAt: '2026-12-10T10:00:00.000Z' },
@@ -60,6 +64,50 @@ describe('habit roots helpers', () => {
       ['r1', 0],
       ['r2', 1],
       ['r3', 2],
+    ]);
+  });
+});
+
+describe('habit root AI ideas helpers', () => {
+  it('builds a concise prompt context including habit definitions and avoided experiments', () => {
+    const message = buildRootIdeaUserMessage({
+      habit: {
+        label: 'Dormir temprano',
+        successDefinition: 'Dormir antes de las 12',
+        minimalDefinition: 'Dormir antes de las 2',
+      },
+      parent: sample[0],
+      existingRoots: sample,
+      avoidIdeas: ['Poner alarma a las 11'],
+    });
+    expect(message).toContain('Hábito: Dormir temprano');
+    expect(message).toContain('Hoja completa: Dormir antes de las 12');
+    expect(message).toContain('Hoja mínima: Dormir antes de las 2');
+    expect(message).toContain('Lo que lo frenó: Me da sueño');
+    expect(message).toContain('Tomar agua antes');
+    expect(message).toContain('Poner alarma a las 11');
+  });
+
+  it('parses exactly 3 unique ideas from JSON and filters avoided ones', () => {
+    const raw = `
+      <think>pensando</think>
+      \`\`\`json
+      {"ideas":["Tomar agua antes","Dejar el celular lejos","Leer 5 minutos","Apagar pantallas a las 11","Leer 5 minutos"]}
+      \`\`\`
+    `;
+    expect(parseRootIdeas(raw, ['Tomar agua antes'])).toEqual([
+      'Dejar el celular lejos',
+      'Leer 5 minutos',
+      'Apagar pantallas a las 11',
+    ]);
+  });
+
+  it('falls back to bulleted lines when the model does not return JSON', () => {
+    const raw = '1. Reservar 30 min de ocio a las 9\n- Poner luz cálida a las 11\n3) Guardar el celular fuera';
+    expect(parseRootIdeas(raw)).toEqual([
+      'Reservar 30 min de ocio a las 9',
+      'Poner luz cálida a las 11',
+      'Guardar el celular fuera',
     ]);
   });
 });

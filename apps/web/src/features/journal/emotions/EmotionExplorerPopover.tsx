@@ -155,7 +155,7 @@ export function EmotionExplorerPopover(props: EmotionExplorerProps) {
                       maxLength={40}
                       placeholder="Otra palabra..."
                       aria-label="Añadir otra emoción"
-                      className="min-w-0 flex-1 border-0 border-b border-[var(--line)] bg-transparent px-1 py-2 text-xs text-[var(--ink)] placeholder:text-[var(--ink-faint)] focus-visible:border-[var(--accent)] focus-visible:outline-none"
+                      className="min-w-0 flex-1 border-0 border-b border-[var(--line)] bg-transparent px-1 py-2 text-base text-[var(--ink)] placeholder:text-[var(--ink-faint)] focus-visible:border-[var(--accent)] focus-visible:outline-none sm:text-xs"
                     />
                     {newEmotionName.trim() && (
                       <Button

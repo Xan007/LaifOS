@@ -8,7 +8,20 @@ export async function demoAnalysis(request: AiChatRequest): Promise<AiChatRespon
   const batch = request.systemPrompt?.includes('Infiere las emociones');
   const body = message?.role === 'user' ? message.content : '';
   const example = /cansad[oa]|dormí mal|agotad[oa]/i.exec(body) ?? /en paz|tranquil[oa]/i.exec(body);
-  const output = request.systemPrompt?.includes('Compara episodios') ? {
+  const suggestThought = body.includes('De mí para mí');
+  const rescueThought = Boolean(request.systemPrompt?.includes('thoughtId'));
+  const firstCandidateId = /"thoughtId"\s*:\s*"([^"]+)"/.exec(body)?.[1];
+  const output = rescueThought ? {
+    recommendations: firstCandidateId ? [{
+      thoughtId: firstCandidateId,
+      reason: 'Tus propias palabras aquí te ayudan a bajar la presión de este momento.',
+    }] : [],
+  } : suggestThought ? {
+    readWhen: 'Cuando necesito recordar que puedo ir más despacio',
+    linkedEmotions: ['Agobio', 'Cansancio'],
+    linkedTriggers: ['baja energía'],
+    tinyStep: 'Toma un respiro y elige una sola cosa pequeña para hoy.',
+  } : request.systemPrompt?.includes('Compara episodios') ? {
     findings: body.includes('Con el cuerpo pesado') && body.includes('la cabeza bastante más quieta') ? [{
       topic: 'reading', text: 'El cansancio físico y la calma mental aparecen juntos. Describes que el cuerpo seguía pesado aunque la cabeza estaba más quieta.',
       sources: [{ ref: 1, quote: 'Con el cuerpo pesado pero la cabeza bastante más quieta' }],

@@ -92,6 +92,7 @@ export function createDesktopAdapter(): PlatformAdapter {
         await queue('toggle_desktop_pet', { visible });
       },
       petDom:surfaces=>invokeTauri<void>('pet_dom',{surfaces}),
+      petProbes:(probes)=>invokeTauri<void>('pet_probes',{probes}),
       petAction:(id,action)=>invokeTauri<void>('pet_action',{id,action}),
       petHits:(rects,pointerCaptureLock)=>invokeTauri<void>('pet_hitboxes',{hits:{rects,pointerCaptureLock}}),
       petSignal:(name,listener)=>listenTauri('pet:'+name,listener),

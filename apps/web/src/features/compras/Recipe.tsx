@@ -2,6 +2,7 @@ import { useState } from 'react';
 import {
   mergeGroupsIntoShoppingList,
   parseRecipeOrPromptToShoppingItems,
+  upsertPriceBookFromItem,
   type ShoppingGroup,
   incomingSchema,
 } from '@laifos/core';
@@ -100,13 +101,21 @@ export function Recipe({
         disabled={invalid || !selected.length}
         onClick={async () => {
           const g = { id: crypto.randomUUID(), name: 'Receta', items: selected, store: prefs.preferredStore };
+          let nextBook = book;
+          for (const it of selected) {
+            nextBook = upsertPriceBookFromItem(nextBook, {
+              ...it,
+              store: it.store ?? prefs.preferredStore,
+            }).book;
+          }
           if (
             await save({
               list: {
                 ...list,
                 budgetCop: budget ?? list.budgetCop,
-                items: mergeGroupsIntoShoppingList(list.items, [g], book),
+                items: mergeGroupsIntoShoppingList(list.items, [g], nextBook),
               },
+              book: nextBook,
             })
           )
             close();

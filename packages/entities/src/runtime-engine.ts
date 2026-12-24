@@ -38,6 +38,7 @@ export class RuntimeEngine {
   sleeping = false;
   private impact = -1000;
   private affection = -1000;
+  private airborneMs = 0;
   private touches=new TouchHistory()
   mode: EntityProfile['movementMode'];
   pointer(x: number, y: number) {
@@ -203,6 +204,9 @@ export class RuntimeEngine {
   get resting() {
     return this.available && !this.wander.climbing && this.body.grounded && this.until <= this.time;
   }
+  get debugPlan() {
+    return this.wander.debugPlan;
+  }
   get idleFor() {
     return this.time - this.lastAction;
   }
@@ -278,6 +282,8 @@ export class RuntimeEngine {
     const shape = this.elastic.step(dt, this.body, this.held, this.profile.elasticity, reduced || this.quiet);
     const transform =
       shape + motion(state, this.time, age, flip, reduced, this.body, this.wander.climbing, reactionAge);
+    if (this.body.grounded) this.airborneMs = 0;
+    else this.airborneMs += Math.max(0, ms);
     return {
       transform,
       climbing: this.wander.climbing,

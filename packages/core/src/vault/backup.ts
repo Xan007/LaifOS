@@ -27,6 +27,7 @@ import {
   habitSchema,
   journalEntrySchema,
   journalTemplateSchema,
+  thoughtSchema,
   phraseSchema,
   shoppingListSchema,
   shoppingGroupSchema,
@@ -60,6 +61,7 @@ export async function exportVaultBackup(
   const [
     journalEntries,
     journalTemplates,
+    thoughts,
     emotions,
     habits,
     habitLogs,
@@ -76,6 +78,7 @@ export async function exportVaultBackup(
   ] = await Promise.all([
     repo.list("journal_entry", journalEntrySchema, listOpts),
     repo.list("journal_template", journalTemplateSchema, listOpts),
+    repo.list("thought", thoughtSchema, listOpts),
     repo.list("emotion_item", emotionCatalogItemSchema, listOpts),
     repo.list("habit", habitSchema, listOpts),
     repo.list("habit_log", habitLogSchema, listOpts),
@@ -116,6 +119,7 @@ export async function exportVaultBackup(
       blobs,
       journalEntries,
       journalTemplates,
+      thoughts,
       emotions,
       habits,
       habitLogs,
@@ -221,6 +225,12 @@ export async function importVaultBackup(
     }
     for (const item of collections.journalTemplates) {
       await repo.put("journal_template", journalTemplateSchema, item, {
+        deletedAt: item.deletedAt ?? null,
+        updatedAt: item.updatedAt,
+      });
+    }
+    for (const item of collections.thoughts ?? []) {
+      await repo.put("thought", thoughtSchema, item, {
         deletedAt: item.deletedAt ?? null,
         updatedAt: item.updatedAt,
       });

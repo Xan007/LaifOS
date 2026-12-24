@@ -8,6 +8,8 @@ import {
   mergeGroupsIntoShoppingList,
   computeShoppingSummary,
   finalizeShoppingTrip,
+  upsertPriceBookFromItem,
+  createGroupFromItems,
   classifySodium,
   activeId,
   VaultManager,
@@ -131,3 +133,81 @@ it('runs shopping tools with undo and restores an encrypted archive', async () =
   expect((await manager.getRepo().get('shopping_list', shoppingListSchema, activeId))?.items[0].name).toBe('Avena');
   await storage.close();
 }, 30000);
+
+it('supports recipe groups with steps, scaling, excludeNames, and legacy compatibility', () => {
+  const recipe = shoppingGroupSchema.parse({
+    id: 'alfredo',
+    name: 'Pasta Alfredo',
+    kind: 'recipe',
+    servings: 2,
+    prepMinutes: 25,
+    steps: [
+      { id: 'st-1', text: 'Cocina la pasta al dente.', durationMinutes: 10 },
+      { id: 'st-2', text: 'Mezcla con crema y queso.', tip: 'Fuego bajo' },
+    ],
+    items: [
+      { name: 'Pasta fettuccine', quantity: 1, unit: 'paq', estimatedPriceCop: 6392, plu: '123456' },
+      { name: 'Sal', quantity: 1, unit: 'und', estimatedPriceCop: 1500 },
+    ],
+  });
+  expect(recipe.steps).toHaveLength(2);
+  const merged = mergeGroupsIntoShoppingList([], [recipe], [], { scale: 2, excludeNames: ['sal'] });
+  expect(merged).toHaveLength(1);
+  expect(merged[0]).toMatchObject({
+    name: 'Pasta fettuccine',
+    quantity: 2,
+    plu: '123456',
+    groupId: 'alfredo',
+    groupName: 'Pasta Alfredo',
+    priceSource: 'web',
+  });
+  // Legacy group without kind/steps still parses cleanly
+  expect(shoppingGroupSchema.parse({ id: 'old', name: 'Viejo', items: [{ name: 'Leche' }] }).kind).toBeUndefined();
+});
+
+it('auto-caches PriceBook while strictly preserving confirmedStorePriceCop over onlinePriceCop', () => {
+  const first = upsertPriceBookFromItem([], {
+    name: 'Crema de leche',
+    store: 'exito',
+    aisle: 'lacteos',
+    plu: '998877',
+    estimatedPriceCop: 6392,
+    listPriceCop: 7990,
+  });
+  expect(first.entry).toMatchObject({ onlinePriceCop: 6392, listPriceCop: 7990, plu: '998877' });
+  expect(getEffectivePrice(first.entry!).source).toBe('web');
+
+  const confirmed = upsertPriceBookFromItem(first.book, first.entry!, { source: 'store', priceCop: 6100 });
+  expect(confirmed.entry!.confirmedStorePriceCop).toBe(6100);
+  expect(getEffectivePrice(confirmed.entry!)).toMatchObject({ priceCop: 6100, source: 'store' });
+
+  const webRefresh = upsertPriceBookFromItem(confirmed.book, {
+    name: 'Crema de leche',
+    store: 'exito',
+    estimatedPriceCop: 6800,
+  });
+  expect(webRefresh.entry!.onlinePriceCop).toBe(6800);
+  expect(webRefresh.entry!.confirmedStorePriceCop).toBe(6100);
+  expect(getEffectivePrice(webRefresh.entry!)).toMatchObject({ priceCop: 6100, source: 'store' });
+});
+
+it('creates deduplicated groups from current shopping list items', () => {
+  const items = mergeGroupsIntoShoppingList(
+    [],
+    [
+      {
+        id: 'g1',
+        name: 'Lista',
+        items: [
+          { name: 'Tomate', quantity: 2, unit: 'und', aisle: 'frutas_verduras', estimatedPriceCop: 1200 },
+          { name: 'Cebolla', quantity: 1, unit: 'und', aisle: 'frutas_verduras', estimatedPriceCop: 900 },
+        ],
+      },
+    ],
+    [],
+  );
+  const duplicated = [...items, { ...items[0], id: crypto.randomUUID(), quantity: 3 }];
+  const grouped = createGroupFromItems(duplicated, { name: 'Sofrito', kind: 'group' });
+  expect(grouped.items).toHaveLength(2);
+  expect(grouped.items.find((i) => i.name === 'Tomate')?.quantity).toBe(5);
+});

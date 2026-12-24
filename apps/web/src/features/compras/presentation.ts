@@ -1,6 +1,36 @@
 import { purchaseUnit, findPrice, getEffectivePrice, type ShoppingGroup, type PriceBookEntry } from '@laifos/core';
 import type { Promo } from './types';
 export type Line = ShoppingGroup['items'][number];
+type Unit = PriceBookEntry['unit'];
+
+const VOLUME_TOKEN_RE = /\b\d+(?:[.,]\d+)?\s*(?:ml|l|lt|cc|cm3)\b/i;
+const WEIGHT_TOKEN_RE = /\b\d+(?:[.,]\d+)?\s*(?:g|gr|kg|lb|oz)\b/i;
+const PACK_COUNT_RE = /\b(?:x\s*\d+|\d+\s*und|docena)\b/i;
+
+export function allowedUnitsForItem(item: { name: string; aisle?: PriceBookEntry['aisle']; unit?: Unit }): Unit[] {
+  const n = item.name.trim();
+  let base: Unit[];
+  if (VOLUME_TOKEN_RE.test(n) || item.unit === 'ml' || item.unit === 'l' || item.aisle === 'bebidas') {
+    base = ['und', 'paq', 'ml', 'l'];
+  } else if (
+    WEIGHT_TOKEN_RE.test(n) ||
+    item.unit === 'g' ||
+    item.unit === 'kg' ||
+    item.aisle === 'proteinas' ||
+    item.aisle === 'frutas_verduras' ||
+    item.aisle === 'panaderia'
+  ) {
+    base = ['und', 'paq', 'g', 'kg'];
+  } else if (PACK_COUNT_RE.test(n)) {
+    base = ['und', 'paq'];
+  } else {
+    base = ['und', 'paq', 'g', 'kg', 'ml', 'l'];
+  }
+  if (item.unit && !base.includes(item.unit)) {
+    return [...base, item.unit];
+  }
+  return base;
+}
 export function fromBook(p: PriceBookEntry, quantity = 1): Line {
   return {
     name: p.name,

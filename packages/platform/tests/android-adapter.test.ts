@@ -290,3 +290,19 @@ it('rejects oversized PNG data and strips fields at the widget boundary', () => 
   expect(safe.accentHex).toBeUndefined();
   expect(safe.entityPreviewPngBase64).toBeNull();
 });
+
+it('captures cold-start getLaunchUrl OAuth callback once and deduplicates by code', async () => {
+  const mock = createMockDeps();
+  mock.app.getLaunchUrl = vi.fn(async () => ({
+    url: 'laifos://oauth/callback?code=cold-code-123&state=cold-state-123',
+  }));
+  const { oauth } = createAndroidAdapter(mock.deps);
+  const first = await oauth.consumeLaunchOAuthCallback?.();
+  expect(first).toEqual({
+    code: 'cold-code-123',
+    state: 'cold-state-123',
+    redirectUri: ANDROID_OAUTH_REDIRECT_URI,
+  });
+  const second = await oauth.consumeLaunchOAuthCallback?.();
+  expect(second).toBeNull();
+});

@@ -46,7 +46,25 @@ export function measureStage(b: Bounds, size: number) {
     platforms.push({ kind: 'laifos_dom', id, left, right, top: r.top, bottom: r.bottom });
   }
   platforms.sort((a, b) => a.top - b.top);
-  return platforms.slice(0, 160);
+  return distributeSurfaces(platforms, b);
+}
+
+export function distributeSurfaces(platforms: PetSurface[], b: Bounds) {
+  if (platforms.length <= 160) return platforms;
+  const cells = Array.from({ length: 32 }, () => [] as PetSurface[]);
+  for (const p of platforms) {
+    const x = Math.min(7, Math.max(0, Math.floor(((p.left + p.right) * 4) / Math.max(1, b.width))));
+    const y = Math.min(3, Math.max(0, Math.floor((p.top * 4) / Math.max(1, b.height))));
+    cells[y * 8 + x].push(p);
+  }
+  const selected: PetSurface[] = [];
+  for (let i = 0; selected.length < 160; i++) {
+    for (const cell of cells) {
+      if (cell[i]) selected.push(cell[i]);
+      if (selected.length === 160) break;
+    }
+  }
+  return selected.sort((a, b) => a.top - b.top);
 }
 
 export function observeSurfaces(send: (items: PetSurface[]) => void) {

@@ -1,39 +1,39 @@
 import { useState } from 'react';
-import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
+import { motion } from 'motion/react';
 import { Menu } from '@base-ui/react/menu';
 import { useBackHandler } from '../../lib/navigation-history';
-import { Coins, Ellipsis, Tags, BookOpen, Layers, Inbox, Camera, ShoppingBasket, Check, Pencil } from 'lucide-react';
+import {
+  Ellipsis,
+  Tags,
+  BookOpen,
+  Inbox,
+  Camera,
+  ShoppingBasket,
+  Check,
+  Pencil,
+  Scale,
+} from 'lucide-react';
 import { computeShoppingSummary } from '@laifos/core';
-import { springs, easings } from '../../lib/motion';
+import { SPRING_GENTLE } from '../../lib/motion';
+import { RollingNumber } from '../../components/ui/RollingNumber';
 import { Button, Input } from './Controls';
 import { useCurrency } from './currency';
 import { type Controls } from './types';
 
 export function AnimatedCop({ value }: { value: number }) {
   const { money } = useCurrency();
-  const reduced = useReducedMotion();
-  return (
-    <strong className="rolling" aria-label={money(value)}>
-      {[...money(value)].map((digit, i, all) => (
-        <span key={all.length - i} aria-hidden>
-          <AnimatePresence initial={false}>
-            <motion.span
-              key={digit}
-              initial={{ y: '70%', opacity: 0 }}
-              animate={{ y: 0, opacity: 1 }}
-              exit={{ y: '-70%', opacity: 0 }}
-              transition={{ duration: reduced ? 0 : 0.26, ease: easings.out }}
-            >
-              {digit}
-            </motion.span>
-          </AnimatePresence>
-        </span>
-      ))}
-    </strong>
-  );
+  const formatted = money(value);
+  return <RollingNumber value={formatted} ariaLabel={formatted} />;
 }
-function ShoppingMenu({ open, count, offers }: { open: (name: string) => void; count: number; offers: number }) {
-  const { code: currency } = useCurrency();
+function ShoppingMenu({
+  open,
+  count,
+  offers,
+}: {
+  open: (name: string) => void;
+  count: number;
+  offers: number;
+}) {
   const [shown, show] = useState(false);
   useBackHandler(shown, () => show(false));
   return (
@@ -41,7 +41,7 @@ function ShoppingMenu({ open, count, offers }: { open: (name: string) => void; c
       <Menu.Trigger
         className="more"
         aria-label="Más opciones de compras"
-        title={count ? 'Hay productos pendientes en Gemini' : 'Grupos, precios y ofertas'}
+        title={count ? 'Hay productos pendientes en Gemini' : 'Comparar, ofertas y precios'}
       >
         <Ellipsis size={21} />
         {!!count && <i aria-hidden />}
@@ -55,21 +55,17 @@ function ShoppingMenu({ open, count, offers }: { open: (name: string) => void; c
                 Gemini <span>{count}</span>
               </Menu.Item>
             )}
-            <Menu.Item onClick={() => open('Grupos')}>
-              <Layers size={17} />
-              Grupos
-            </Menu.Item>
-            <Menu.Item onClick={() => open('Libro de precios')}>
-              <BookOpen size={17} />
-              Libro de precios
+            <Menu.Item onClick={() => open('Comparar productos')}>
+              <Scale size={17} />
+              Comparar productos
             </Menu.Item>
             <Menu.Item onClick={() => open('Ofertas')}>
               <Tags size={17} />
               Ofertas{!!offers && <span>{offers} hoy</span>}
             </Menu.Item>
-            <Menu.Item onClick={() => open('Moneda')}>
-              <Coins size={17} />
-              Moneda<span>{currency}</span>
+            <Menu.Item onClick={() => open('Libro de precios')}>
+              <BookOpen size={17} />
+              Libro de precios
             </Menu.Item>
           </Menu.Popup>
         </Menu.Positioner>
@@ -151,9 +147,14 @@ export function Budget({
       </div>
       <div className="access">
         {store ? (
-          <Button title="Escanear etiqueta" aria-label="Cámara" onClick={() => open('Cámara')}>
-            <Camera size={19} />
-          </Button>
+          <>
+            <Button title="Comparar productos" aria-label="Comparar productos" onClick={() => open('Comparar productos')}>
+              <Scale size={18} />
+            </Button>
+            <Button title="Escanear etiqueta" aria-label="Cámara" onClick={() => open('Cámara')}>
+              <Camera size={19} />
+            </Button>
+          </>
         ) : (
           <ShoppingMenu open={open} offers={offers} count={count} />
         )}
@@ -165,9 +166,9 @@ export function Budget({
         <motion.div
           className="forecast"
           animate={{ scaleX: fraction(s.estimatedTotalCop) }}
-          transition={springs.snappy}
+          transition={SPRING_GENTLE}
         />
-        <motion.div className="paid" animate={{ scaleX: fraction(s.inCartTotalCop) }} transition={springs.snappy} />
+        <motion.div className="paid" animate={{ scaleX: fraction(s.inCartTotalCop) }} transition={SPRING_GENTLE} />
         <motion.span
           key={items.length}
           initial={{ opacity: 0.14 }}

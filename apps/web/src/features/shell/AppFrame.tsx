@@ -13,7 +13,7 @@ export function AppFrame({ children, moving = false, outside }: {
     <div className="relative min-h-svh overflow-x-clip">
       <div className="aura-layer" aria-hidden="true" data-moving={moving}
         style={{ animationDuration: `${timing.drift.duration}s` }} />
-      <div className="app-frame relative z-10 mx-auto flex min-h-svh w-full max-w-5xl flex-col px-4 pb-28 sm:px-6 md:px-8 md:pb-12">
+      <div className="app-frame relative z-10 mx-auto flex min-h-svh w-full max-w-5xl flex-col px-4 pb-[calc(6rem+env(safe-area-inset-bottom,0px))] sm:px-6 md:px-8 md:pb-12">
         {children}
       </div>
       {outside}

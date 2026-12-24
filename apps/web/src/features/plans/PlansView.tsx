@@ -151,59 +151,76 @@ export function PlansView({
                   )
                 )}
               </header>
-              {shopping ? (
-                vault ? (
-                  <Shopping vault={vault} />
+              <AnimatePresence mode="wait" initial={false}>
+                {shopping ? (
+                  <motion.div
+                    key="tab-shopping"
+                    initial={{ opacity: 0, y: 6 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -4 }}
+                    transition={defaults}
+                  >
+                    {vault ? (
+                      <Shopping vault={vault} />
+                    ) : (
+                      <NavigationHistoryProvider labLayers>
+                        <Shopping />
+                      </NavigationHistoryProvider>
+                    )}
+                  </motion.div>
                 ) : (
-                  <NavigationHistoryProvider labLayers>
-                    <Shopping />
-                  </NavigationHistoryProvider>
-                )
-              ) : (
-                <div className="workspace-split pl-desk">
-                  {loose ? (
-                    <Pending state={pending} />
-                  ) : (
-                    <>
-                      <div className={editing ? 'hidden min-w-0 lg:block' : 'min-w-0'}>
-                        <nav aria-label="Mis planes">
-                          {list.map((p) => (
-                            <Chip
-                              disabled={!!editing}
-                              key={p.id}
-                              whileHover={hover.paper}
-                              className="pl-paper pl-mini"
-                              style={paper(p)}
-                              aria-pressed={draft.id === p.id}
-                              onClick={() => select(p.id)}
-                            >
-                              <strong>{p.title}</strong>
-                              {planTiming(p) && (
-                                <small>
-                                  {planTiming(p)?.repeat && <Repeat2 size={12} />}
-                                  {planLabel(p, state.today)}
-                                </small>
-                              )}
-                              <span className="flex flex-wrap gap-1">
-                                {all(p).map((t) => (
-                                  <Mark key={t.id} art={t.art} />
-                                ))}
-                              </span>
-                            </Chip>
-                          ))}
-                        </nav>
-                      </div>
-                      {list.length ? (
-                        <PostItCard state={state} />
-                      ) : (
-                        <p className="py-3 text-sm text-[var(--ink-soft)]">
-                          Crea un plan con un nombre. Los pasos pueden esperar.
-                        </p>
-                      )}
-                    </>
-                  )}
-                </div>
-              )}
+                  <motion.div
+                    key={loose ? 'tab-pending' : 'tab-plans'}
+                    initial={{ opacity: 0, y: 6 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -4 }}
+                    transition={defaults}
+                    className="workspace-split pl-desk"
+                  >
+                    {loose ? (
+                      <Pending state={pending} />
+                    ) : (
+                      <>
+                        <div className={editing ? 'hidden min-w-0 lg:block' : 'min-w-0'}>
+                          <nav aria-label="Mis planes">
+                            {list.map((p) => (
+                              <Chip
+                                disabled={!!editing}
+                                key={p.id}
+                                whileHover={hover.paper}
+                                className="pl-paper pl-mini"
+                                style={paper(p)}
+                                aria-pressed={draft.id === p.id}
+                                onClick={() => select(p.id)}
+                              >
+                                <strong>{p.title}</strong>
+                                {planTiming(p) && (
+                                  <small>
+                                    {planTiming(p)?.repeat && <Repeat2 size={12} />}
+                                    {planLabel(p, state.today)}
+                                  </small>
+                                )}
+                                <span className="flex flex-wrap gap-1">
+                                  {all(p).map((t) => (
+                                    <Mark key={t.id} art={t.art} />
+                                  ))}
+                                </span>
+                              </Chip>
+                            ))}
+                          </nav>
+                        </div>
+                        {list.length ? (
+                          <PostItCard state={state} />
+                        ) : (
+                          <p className="py-3 text-sm text-[var(--ink-soft)]">
+                            Crea un plan con un nombre. Los pasos pueden esperar.
+                          </p>
+                        )}
+                      </>
+                    )}
+                  </motion.div>
+                )}
+              </AnimatePresence>
             </motion.div>
           </>
         )}

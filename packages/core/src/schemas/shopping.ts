@@ -14,6 +14,7 @@ export const aisles = z.enum([
 export const units = z.enum(['und', 'g', 'kg', 'ml', 'l', 'paq']);
 export const cop = z.number().int().min(0).max(999999999);
 const name = z.string().trim().min(1).max(160),
+  plu = z.string().trim().min(1).max(32).optional(),
   ean = z
     .string()
     .regex(/^(?:\d{8}|\d{12,14})$/)
@@ -40,14 +41,17 @@ export const priceBookSchema = z.object({
   name,
   brand: name.optional(),
   ean,
+  plu,
   store: stores.default('exito'),
   aisle: aisles.default('otros'),
   unit: units.default('und'),
   packageSize: z.number().finite().positive().optional(),
   onlinePriceCop: cop.optional(),
+  listPriceCop: cop.optional(),
   onlinePriceUpdatedAt: date.optional(),
   exitoUrl: z.string().url().optional(),
   imageUrl: z.string().url().optional(),
+  imageThumbUrl: z.string().url().refine((u) => u.startsWith('https://'), 'HTTPS required').optional(),
   confirmedStorePriceCop: cop.optional(),
   confirmedStorePriceAt: date.optional(),
   nutrition,
@@ -62,18 +66,38 @@ export const ingredientSchema = z.object({
   unit: units.default('und'),
   aisle: aisles.default('otros'),
   estimatedPriceCop: cop.optional(),
+  listPriceCop: cop.optional(),
   note: name.optional(),
   lowSodiumSwap: name.optional(),
   ean,
+  plu,
+  brand: name.optional(),
+  packageSize: z.number().finite().positive().optional(),
   store: stores.optional(),
+  imageUrl: z.string().url().optional(),
+  imageThumbUrl: z.string().url().refine((u) => u.startsWith('https://'), 'HTTPS required').optional(),
 });
 const linked = ingredientSchema.extend({ priceBookId: id.optional() });
+export const recipeStepSchema = z.object({
+  id,
+  title: z.string().trim().min(1).max(120).optional(),
+  text: z.string().trim().min(1).max(600),
+  ingredients: z.array(z.string().trim().min(1).max(160)).max(20).optional(),
+  visualCue: z.string().trim().min(1).max(300).optional(),
+  tip: z.string().trim().min(1).max(240).optional(),
+  durationMinutes: z.number().int().min(1).max(1440).optional(),
+});
 export const shoppingGroupSchema = z.object({
   ...record,
   name,
   description: name.optional(),
   icon: name.optional(),
   store: stores.optional(),
+  kind: z.enum(['group', 'recipe']).optional(),
+  servings: z.number().positive().max(100).optional(),
+  prepMinutes: z.number().int().min(1).max(1440).optional(),
+  steps: z.array(recipeStepSchema).max(40).optional(),
+  notes: z.string().trim().min(1).max(2000).optional(),
   items: z.array(linked),
 });
 export const shoppingItemSchema = linked.extend({
@@ -85,6 +109,8 @@ export const shoppingItemSchema = linked.extend({
   nutrition,
   sourceGroupId: id.optional(),
   recipeTag: name.optional(),
+  groupId: id.optional(),
+  groupName: name.optional(),
 });
 export const shoppingListSchema = z.object({
   ...record,
@@ -105,6 +131,8 @@ export const shoppingPreferencesSchema = z.object({
   currency: z.enum(['COP', 'USD', 'EUR', 'MXN', 'ARS', 'CLP', 'PEN', 'GBP']).optional(),
   simpleList: z.boolean().optional(),
   defaultBudgetCop: cop.optional(),
+  workerUrl: z.string().trim().url().optional(),
+  inboxReadToken: z.string().min(1).optional(),
 });
 export const incomingSchema = z
   .object({
@@ -118,6 +146,7 @@ export const incomingSchema = z
   .refine((x) => x.action !== 'save_group' || !!x.groupName)
   .refine((x) => x.action !== 'update_prices' || x.items.every((i) => i.estimatedPriceCop != null));
 export type PriceBookEntry = z.infer<typeof priceBookSchema>;
+export type RecipeStep = z.infer<typeof recipeStepSchema>;
 export type ShoppingListState = z.infer<typeof shoppingListSchema>;
 export type ShoppingItem = z.infer<typeof shoppingItemSchema>;
 export type ShoppingGroup = z.infer<typeof shoppingGroupSchema>;

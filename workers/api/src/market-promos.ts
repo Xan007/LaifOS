@@ -92,9 +92,10 @@ export async function promos(db: D1Database, channels: string[], cards: string[]
       )
       .bind(Date.now() - 48 * hour, 'public', ...channels)
       .all<{ payload: string }>();
-    return { items: [...result.results.map((r) => JSON.parse(r.payload)).filter(filter), ...rows], degraded };
+    const merged = [...result.results.map((r) => JSON.parse(r.payload)).filter(filter), ...rows];
+    return { source: 'worker' as const, degradedTelegram: degraded, degraded, items: merged, promos: merged };
   } catch {
-    return { items: rows, degraded: true };
+    return { source: 'worker' as const, degradedTelegram: true, degraded: true, items: rows, promos: rows };
   }
 }
 export async function cleanup(db: D1Database) {
@@ -102,10 +103,11 @@ export async function cleanup(db: D1Database) {
   await db.batch(
     [
       'DELETE FROM sealed_shopping_inbox WHERE expires<?',
+      'DELETE FROM standalone_sealed_inbox WHERE expires<?',
       'DELETE FROM market_promos_cache WHERE stamp<?',
       'DELETE FROM market_channels WHERE requested<?',
       'DELETE FROM market_product_cache WHERE stamp<?',
-    ].map((sql, i) => db.prepare(sql).bind(now - [0, 48, 168, 720][i] * hour)),
+    ].map((sql, i) => db.prepare(sql).bind(now - [0, 0, 48, 168, 720][i] * hour)),
   );
   const rows = await db
     .prepare('SELECT handle FROM market_channels ORDER BY refreshed LIMIT 8')

@@ -1,3 +1,5 @@
+import { useMemo } from 'react';
+import { matchWritingsForMoment } from '@laifos/core';
 import { timing } from '../../lib/motion';
 import type { EntryCanvasProps } from './types';
 import { Button, IconButton, Chip } from '../../components/ui/Controls';
@@ -29,6 +31,7 @@ export function EntryCanvas(props: EntryCanvasProps) {
     showMore,
     setShowMore,
     setEmotionsModalOpen,
+    setDateModalOpen,
     setMediaModal,
     setTemplateModalOpen,
     setAiModalOpen,
@@ -46,10 +49,18 @@ export function EntryCanvas(props: EntryCanvasProps) {
     setSidebarOpen,
     showNotice,
   } = state;
+  const matchingThought = useMemo(() => {
+    if (!props.thoughts?.length || selectedEmotionLabels.length === 0) return null;
+    return matchWritingsForMoment({ emotions: selectedEmotionLabels, limit: 1 }, props.thoughts)[0]?.thought ?? null;
+  }, [props.thoughts, selectedEmotionLabels]);
   const moreItems = (
     <MoreMenuItems
       forReread={selectedEntry.forReread}
       focused={!sidebarOpen}
+      onEditDate={() => {
+        setShowMore(false);
+        setDateModalOpen(true);
+      }}
       onToggleReread={() => {
         updateEntry(selectedEntry.id, {
           forReread: !selectedEntry.forReread,
@@ -109,6 +120,18 @@ export function EntryCanvas(props: EntryCanvasProps) {
             }}
           />
         </div>
+        {matchingThought && props.onOpenThought && (
+          <p className="text-xs text-[var(--ink-faint)]">
+            Un escrito tuyo para este momento:{' '}
+            <button
+              type="button"
+              onClick={() => props.onOpenThought?.(matchingThought)}
+              className="cursor-pointer text-[var(--accent)] hover:underline"
+            >
+              {matchingThought.title || matchingThought.readWhen || 'Leer escrito'}
+            </button>
+          </p>
+        )}
 
         {/* Subtle action bar (zero horizontal scrollbar) */}
         <div className="flex flex-wrap items-center justify-between gap-2 border-y border-[var(--line)] py-2">

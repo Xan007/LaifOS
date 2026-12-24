@@ -67,7 +67,7 @@ export function JournalHistory(props: JournalHistoryProps) {
             onValueChange={setQuery}
             placeholder={searchMode === 'semantic' ? 'Buscar por idea...' : 'Buscar entradas…'}
             aria-label="Buscar en tus entradas"
-            className="min-w-0 flex-1 bg-transparent py-1 text-sm text-[var(--ink)] placeholder:text-[var(--ink-faint)]"
+            className="min-w-0 flex-1 bg-transparent py-1 text-base text-[var(--ink)] placeholder:text-[var(--ink-faint)] sm:text-sm"
           />
           {query && (
             <IconButton

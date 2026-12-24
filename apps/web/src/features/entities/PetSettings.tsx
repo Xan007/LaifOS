@@ -117,7 +117,10 @@ export function PetSettings({
             {row('shelves', 'Saltar entre ventanas de Windows')}
             {row('blocks', 'Saltar sobre elementos de otras apps')}
             <p>Solo se consultan tipos y dimensiones de los elementos.</p>
-            {row('presence', 'Dormir cuando dejas el PC')}
+            {row('visualEdges', 'Detectar bordes visuales en pantalla')}
+            <p>Procesa píxeles solo en RAM local y los descarta al instante.</p>
+            {row('debugPlatforms', 'Mostrar líneas de plataformas (depuración)')}
+            {row('presence', 'Dormir en el sitio cuando dejas el PC (no oculta)')}
             {row('reminder', 'Recordar un descanso cada hora')}
             {row('autoPause', 'Pausar en juegos y pantalla completa')}
           </details>

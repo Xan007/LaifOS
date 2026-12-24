@@ -7,10 +7,14 @@ import { dayKey, type Habit, type RecordAction } from './habits';
 import { Canopy } from './Canopy';
 import { Roots } from './Roots';
 import { LeafActions } from './LeafActions';
+import { StartBridgeSheet } from './StartBridgeSheet';
+import { createRoot } from './rootHelpers';
 import { color, leafFor } from './leaves';
+import type { HabitRootAiContext } from './rootIdeas';
 
 interface Props {
   habit: Habit;
+  ai?: HabitRootAiContext;
   onEdit: () => void;
   onPin: () => void;
   record: (date: string, action: RecordAction) => void;
@@ -19,10 +23,11 @@ interface Props {
 
 const icon = 'grid size-11 shrink-0 place-items-center rounded-full text-[var(--ink-soft)] hover:bg-[var(--bg-inset)]';
 
-export function HabitRow({ habit, onEdit, onPin, record, update }: Props) {
+export function HabitRow({ habit, ai, onEdit, onPin, record, update }: Props) {
   const [picked, setPicked] = useState<string>();
   const [selectedRootId, setSelectedRootId] = useState<string>();
   const [weekOffset, setWeekOffset] = useState(0);
+  const [bridgeOpen, setBridgeOpen] = useState(false);
   const today = dayKey();
   const timing = habitTiming(habit);
   const success = habit.successDefinition || habit.positiveLabel;
@@ -79,10 +84,35 @@ export function HabitRow({ habit, onEdit, onPin, record, update }: Props) {
           {success && <span>Completa — {success}</span>}
           {habit.minimalDefinition && <span>Mínima — {habit.minimalDefinition}</span>}
         </div>}
+      <div className="mt-2 flex justify-center">
+        <Button
+          type="button"
+          onClick={() => setBridgeOpen(true)}
+          className="inline-flex min-h-10 items-center justify-center rounded-full px-4 text-xs font-medium text-[var(--ink-soft)] transition-colors hover:bg-[var(--bg-inset)] hover:text-[var(--ink)]"
+        >
+          Me cuesta empezar
+        </Button>
+      </div>
+      <StartBridgeSheet
+        open={bridgeOpen}
+        habit={habit}
+        ai={ai}
+        onClose={() => setBridgeOpen(false)}
+        onUpdateAnchors={(anchors) => update(anchors)}
+        onRecordLeaf={(leaf) => record(today, leaf)}
+        onSaveFrictionRoot={(text) => {
+          const nextRoot = createRoot('friction', text);
+          update({ roots: [...(habit.roots ?? []), nextRoot] });
+          record(today, { friction: nextRoot.text });
+        }}
+      />
       <Roots
+        habit={habit}
+        ai={ai}
         roots={habit.roots ?? []}
         selectedRootId={selectedRootId}
         onSelectRoot={setSelectedRootId}
+        onSaveContextNote={(contextNote) => update({ contextNote })}
         save={(roots, friction) => {
           update({ roots });
           if (friction) record(today, { friction });

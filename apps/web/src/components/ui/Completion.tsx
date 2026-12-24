@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
-import { beats, timing } from '../../lib/motion';
+import { beats, SPRING_TACTILE, timing } from '../../lib/motion';
 
 export function DrawCheck({ size = 15, animate = true }: { size?: number; animate?: boolean }) {
   const reduced = useReducedMotion();
@@ -8,8 +8,9 @@ export function DrawCheck({ size = 15, animate = true }: { size?: number; animat
     <svg aria-hidden width={size} height={size} viewBox="0 0 20 20" fill="none">
       <motion.path d="M3 10.5 8 15 17 5" stroke="currentColor" strokeWidth="2.5"
         strokeLinecap="round" strokeLinejoin="round"
-        initial={reduced || !animate ? false : { clipPath: 'inset(0 100% 0 0)' }}
-        animate={{ clipPath: 'inset(0 0% 0 0)' }} transition={timing.reveal}/>
+        initial={reduced || !animate ? false : { pathLength: 0, opacity: 0 }}
+        animate={{ pathLength: 1, opacity: 1 }}
+        transition={reduced ? { duration: 0 } : SPRING_TACTILE}/>
     </svg>
   );
 }

@@ -15,7 +15,27 @@ export const habitRootSchema = z.object({
 });
 
 export type HabitRoot = z.infer<typeof habitRootSchema>;
+export const habitAnchorSchema = z.string().trim().min(1).max(160);
 const hue = z.number().min(0).max(360);
+
+export function normalizeHabitAnchors(
+  input?: string | readonly string[],
+): string[] | undefined {
+  if (input === undefined) return undefined;
+  const items = typeof input === "string" ? [input] : input;
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const raw of items) {
+    const trimmed = raw.trim().slice(0, 160);
+    if (!trimmed) continue;
+    const key = trimmed.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(trimmed);
+    if (out.length === 3) break;
+  }
+  return out.length > 0 ? out : undefined;
+}
 
 export const habitSchema = z.object({
   id: idSchema,
@@ -23,6 +43,9 @@ export const habitSchema = z.object({
   type: habitTypeSchema,
   successDefinition: z.string().max(240).optional(),
   minimalDefinition: z.string().max(240).optional(),
+  contextNote: z.string().max(400).optional(),
+  whyWant: z.array(habitAnchorSchema).max(3).optional(),
+  whyAvoid: z.array(habitAnchorSchema).max(3).optional(),
   fullLeafHue: hue.optional(),
   minimalLeafHue: hue.optional(),
   roots: z.array(habitRootSchema).optional(),

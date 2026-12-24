@@ -8,10 +8,12 @@ import { MAX_PINNED_IN_HOY, type Habit, type HabitDraft, type RecordAction } fro
 import { HabitEditor } from './HabitEditor';
 import { HabitRow } from './HabitRow';
 import { color, leafFor } from './leaves';
+import type { HabitRootAiContext } from './rootIdeas';
 
-interface Props {
+export interface HabitsViewProps {
   habits: Habit[];
   initialHabitId?: string;
+  ai?: HabitRootAiContext;
   onAddHabit: (draft: HabitDraft) => string | undefined;
   onUpdateHabit: (id: string, patch: Partial<Habit>) => void;
   onDeleteHabit: (id: string) => void;
@@ -20,7 +22,7 @@ interface Props {
 
 const limitHint = 'Ya hay tres en Hoy. Quita un pin para hacer espacio.';
 
-export function HabitsView({ habits, initialHabitId, onAddHabit, onUpdateHabit, onDeleteHabit, onRecord }: Props) {
+export function HabitsView({ habits, initialHabitId, ai, onAddHabit, onUpdateHabit, onDeleteHabit, onRecord }: HabitsViewProps) {
   const [selected, select] = useState<string | undefined>(initialHabitId);
   useEffect(() => {
     if (initialHabitId) select(initialHabitId);
@@ -146,7 +148,7 @@ export function HabitsView({ habits, initialHabitId, onAddHabit, onUpdateHabit, 
             </motion.section>
           )}
         </aside>
-        {tree ? <HabitRow key={tree.id} habit={tree} onEdit={() => setEditor(tree)}
+        {tree ? <HabitRow key={tree.id} habit={tree} ai={ai} onEdit={() => setEditor(tree)}
           onPin={() => togglePin(tree)} record={(day, action) => onRecord(tree.id, day, action)}
           update={patch => onUpdateHabit(tree.id, patch)}/> :
           <section className="py-16 text-center">

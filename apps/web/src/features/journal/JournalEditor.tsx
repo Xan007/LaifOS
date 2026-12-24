@@ -3,6 +3,7 @@ import { useBackHandler } from '../../lib/navigation-history';
 import type { AiChatRequest, AiChatResponse } from '@laifos/core';
 import { motion, MotionConfig } from 'motion/react';
 import { Plus } from 'lucide-react';
+import type { Thought } from '@laifos/core';
 import { defaults, beats, springs } from '../../lib/motion';
 import { Button } from '../../components/ui/Controls';
 import type { EntryCanvasProps, JournalEntry, JournalSession } from './types';
@@ -11,10 +12,31 @@ import { JournalHistory } from './JournalHistory';
 import { JournalDayBar } from './JournalDayBar';
 import { EntryCanvas } from './EntryCanvas';
 import { EmotionMapView } from './map/EmotionMapView';
+import { ThoughtsView } from './thoughts/ThoughtsView';
+import { ThoughtReadModal } from './thoughts/ThoughtReadModal';
+import { useDemoThoughts } from './thoughts/mocks/thoughts';
 import { findEmotionCheckIn, upsertEmotionCheckIn } from './emotions/emotionCheckIn';
 import './journal.css';
 import { demoAnalysis } from './mocks/demoAnalysis';
 import { useJournal } from './hooks/useJournal';
+
+export interface ThoughtsWorkspaceState {
+  thoughts: readonly Thought[];
+  createThought: (draft: {
+    id?: string;
+    title: string;
+    body: string;
+    readWhen: string;
+    linkedEmotions: string[];
+    linkedTriggers: string[];
+    topics: string[];
+    tinyStep: string;
+  }) => Promise<Thought> | Thought;
+  updateThought: (id: string, patch: Partial<Omit<Thought, 'id' | 'createdAt'>>) => Promise<void> | void;
+  deleteThought: (id: string) => Promise<void> | void;
+  markHelpful: (id: string) => Promise<void> | void;
+  appendPostscript: (id: string, text: string) => Promise<void> | void;
+}
 
 interface JournalEditorProps {
   session?: React.RefObject<JournalSession | null>;
@@ -23,7 +45,7 @@ interface JournalEditorProps {
 }
 export function JournalEditor({ dark = true, onContinueInChat, session }: JournalEditorProps) {
   const state = useJournal(session);
-  return <JournalWorkspace assistantName="Demo" hasConfiguredModel runChat={demoAnalysis} state={state} dark={dark} onContinueInChat={onContinueInChat} />;
+  return <JournalWorkspace assistantName="Demo" demo hasConfiguredModel runChat={demoAnalysis} state={state} dark={dark} onContinueInChat={onContinueInChat} />;
 }
 
 type WorkspaceState = Omit<ReturnType<typeof useJournal>, 'selectedEntry'> & {
@@ -44,10 +66,13 @@ export function JournalWorkspace({
   assistantTone,
   runChat,
   hasConfiguredModel,
+  demo = false,
+  thoughtsState,
+  onOpenSettings,
 }: {
   state: WorkspaceState;
-  subView?: 'entries' | 'map';
-  onSubViewChange?: (next: 'entries' | 'map') => void;
+  subView?: 'entries' | 'thoughts' | 'map';
+  onSubViewChange?: (next: 'entries' | 'thoughts' | 'map') => void;
   dark: boolean;
   onContinueInChat?: JournalEditorProps['onContinueInChat'];
   renderOpinion?: EntryCanvasProps['renderOpinion'];
@@ -58,18 +83,29 @@ export function JournalWorkspace({
   assistantTone?: string;
   runChat?: (request: AiChatRequest) => Promise<AiChatResponse>;
   hasConfiguredModel?: boolean;
+  demo?: boolean;
+  thoughtsState?: ThoughtsWorkspaceState;
+  onOpenSettings?: () => void;
 }) {
-  const [localSubView, setLocalSubView] = useState<'entries' | 'map'>('entries');
+  const [localSubView, setLocalSubView] = useState<'entries' | 'thoughts' | 'map'>('entries');
   const subView = controlledSubView ?? localSubView;
-  const setSubView = (next: 'entries' | 'map') => {
+  const setSubView = (next: 'entries' | 'thoughts' | 'map') => {
     setLocalSubView(next);
     onSubViewChange?.(next);
   };
   useBackHandler(
-    !onSubViewChange && subView === 'map',
+    !onSubViewChange && subView !== 'entries',
     () => setLocalSubView('entries'),
-    'journal-map',
+    'journal-subview',
   );
+  const demoThoughts = useDemoThoughts();
+  const activeThoughts = thoughtsState ?? demoThoughts;
+  const [thoughtDetailOpen, setThoughtDetailOpen] = useState(false);
+  const [createThoughtKey, setCreateThoughtKey] = useState(0);
+  const [modalThoughtId, setModalThoughtId] = useState<string | null>(null);
+  const modalThought = modalThoughtId
+    ? activeThoughts.thoughts.find((item) => item.id === modalThoughtId) ?? null
+    : null;
   const {
     isDesktop,
     entries,
@@ -146,6 +182,7 @@ export function JournalWorkspace({
             {(
               [
                 { id: 'entries', label: 'Entradas' },
+                { id: 'thoughts', label: 'Escritos' },
                 { id: 'map', label: 'Mapa' },
               ] as const
             ).map((tab) => {
@@ -171,21 +208,52 @@ export function JournalWorkspace({
             })}
           </div>
 
-          <Button
-            type="button"
-            variant="primary"
-            onClick={() => {
-              handleNewEntry();
-              setSubView('entries');
-            }}
-            className="workspace-action"
-          >
-            <Plus size={15} />
-            <span>Nueva</span>
-          </Button>
+          {!(subView === 'thoughts' && thoughtDetailOpen) && (
+            <Button
+              type="button"
+              variant="primary"
+              onClick={() => {
+                if (subView === 'thoughts') {
+                  setCreateThoughtKey((prev) => prev + 1);
+                } else {
+                  handleNewEntry();
+                  setSubView('entries');
+                }
+              }}
+              className="workspace-action shrink-0"
+            >
+              <Plus size={15} />
+              <span>{subView === 'thoughts' ? 'Nuevo escrito' : 'Nueva'}</span>
+            </Button>
+          )}
         </header>
 
-        {subView === 'map' ? (
+        {subView === 'thoughts' ? (
+          <motion.div
+            key="journal-thoughts"
+            initial={{ opacity: 0, y: 6 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={defaults}
+          >
+            <ThoughtsView
+              thoughts={activeThoughts.thoughts}
+              emotions={emotions}
+              recentEntries={entries}
+              onCreateEmotion={handleCreateEmotion}
+              onCreate={activeThoughts.createThought}
+              onUpdate={activeThoughts.updateThought}
+              onDelete={activeThoughts.deleteThought}
+              onMarkHelpful={activeThoughts.markHelpful}
+              onAppendPostscript={activeThoughts.appendPostscript}
+              createRequestKey={createThoughtKey}
+              onDetailOpenChange={setThoughtDetailOpen}
+              runChat={runChat}
+              hasConfiguredModel={hasConfiguredModel}
+              demo={demo}
+              onOpenSettings={onOpenSettings}
+            />
+          </motion.div>
+        ) : subView === 'map' ? (
           <motion.div
             key="journal-map"
             initial={{ opacity: 0, y: 6 }}
@@ -251,9 +319,19 @@ export function JournalWorkspace({
               >
                 {selectedEntry ? (
                   <>
-                    <JournalDayBar entries={entries} current={selectedEntry} select={handleSelectEntry}
-                      sidebar={sidebarOpen} toggleSidebar={() => setSidebarOpen((value) => !value)}
-                      back={() => setMobileScreen('history')} notice={notice} />
+                    <JournalDayBar
+                      entries={entries}
+                      current={selectedEntry}
+                      select={handleSelectEntry}
+                      onSaveDate={(date, createdAt) => {
+                        updateEntry(selectedEntry.id, { date, createdAt });
+                        showNotice('Fecha actualizada');
+                      }}
+                      sidebar={sidebarOpen}
+                      toggleSidebar={() => setSidebarOpen((value) => !value)}
+                      back={() => setMobileScreen('history')}
+                      notice={notice}
+                    />
                     <EntryCanvas
                       renderOpinion={renderOpinion}
                       detailAssistant={runChat && hasConfiguredModel ? { runChat, demo: runChat === demoAnalysis } : undefined}
@@ -272,6 +350,8 @@ export function JournalWorkspace({
                       setSidebarOpen={setSidebarOpen}
                       showNotice={showNotice}
                       onContinueInChat={onContinueInChat}
+                      thoughts={activeThoughts.thoughts}
+                      onOpenThought={(thought) => setModalThoughtId(thought.id)}
                     />
                   </>
                 ) : (
@@ -281,6 +361,12 @@ export function JournalWorkspace({
             )}
           </div>
         )}
+        <ThoughtReadModal
+          thought={modalThought}
+          onClose={() => setModalThoughtId(null)}
+          onMarkHelpful={activeThoughts.markHelpful}
+          onAppendPostscript={activeThoughts.appendPostscript}
+        />
       </div>
     </MotionConfig>
   );

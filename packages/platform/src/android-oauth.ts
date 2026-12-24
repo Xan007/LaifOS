@@ -48,11 +48,53 @@ function validate(raw: string) {
   return { state, redirectUri };
 }
 
+const consumedCodes = new Set<string>();
+const CONSUMED_KEY = 'laifos-oauth-consumed-codes';
+
+function hasConsumedCode(code: string): boolean {
+  if (consumedCodes.has(code)) return true;
+  try {
+    const raw = sessionStorage.getItem(CONSUMED_KEY);
+    if (!raw) return false;
+    const list: unknown = JSON.parse(raw);
+    return Array.isArray(list) && list.includes(code);
+  } catch {
+    return false;
+  }
+}
+
+function markConsumedCode(code: string): void {
+  consumedCodes.add(code);
+  if (consumedCodes.size > 24) {
+    const first = consumedCodes.values().next().value;
+    if (first) consumedCodes.delete(first);
+  }
+  try {
+    sessionStorage.setItem(CONSUMED_KEY, JSON.stringify([...consumedCodes].slice(-24)));
+  } catch {
+    // Ignore storage failures in restricted WebView contexts.
+  }
+}
+
 export function androidOAuth(deps: AndroidBridgeDeps): PlatformOAuthService {
   let cancel: (() => void) | undefined;
   return {
     async cancelLoopbackOAuth() {
       cancel?.();
+    },
+    async consumeLaunchOAuthCallback() {
+      try {
+        const app = await deps.loadApp();
+        const launch = await app.getLaunchUrl();
+        const url = launch?.url;
+        if (!url || !url.startsWith(ANDROID_OAUTH_REDIRECT_URI + '?')) return null;
+        const callback = parseOAuthCallbackUrl(url);
+        if (!callback || hasConsumedCode(callback.code)) return null;
+        markConsumedCode(callback.code);
+        return callback;
+      } catch {
+        return null;
+      }
     },
     async startLoopbackOAuth(authUrl) {
       if (cancel) throw Error('Ya hay una conexión en curso.');
@@ -92,7 +134,9 @@ export function androidOAuth(deps: AndroidBridgeDeps): PlatformOAuthService {
                 try {
                   if (single(new URL(url).searchParams, 'state') !== state) return;
                   const callback = parseOAuthCallbackUrl(url);
-                  if (callback) finish({ ...callback, redirectUri });
+                  if (!callback || hasConsumedCode(callback.code)) return;
+                  markConsumedCode(callback.code);
+                  finish({ ...callback, redirectUri });
                 } catch {
                   finish('La autorización no se completó.');
                 }

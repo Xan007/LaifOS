@@ -103,6 +103,7 @@ export function SyncSettingsSection() {
 
   const minutes = state.lastSyncedAt ? Math.max(0, Math.floor((now - Date.parse(state.lastSyncedAt)) / 60000)) : null;
   const busy = sync.syncStatus === 'syncing';
+  const waitSeconds = sync.rateLimitUntil ? Math.max(0, Math.ceil((sync.rateLimitUntil - now) / 1000)) : 0;
   return (
     <div className="space-y-8">
       <section className="space-y-4 border-b border-[var(--line)] pb-6">
@@ -110,7 +111,9 @@ export function SyncSettingsSection() {
           <h2 className="break-all text-base font-semibold">Cloudflare — Conectado como {state.accountKey}</h2>
           <p className="break-all text-xs text-[var(--ink-soft)]">{state.serverUrl}</p>
           <p className="text-sm text-[var(--ink-soft)]" role="status">
-            Última sincronización: {minutes === null ? 'sin completar' : minutes ? `hace ${minutes} min` : 'hace un momento'}
+            {waitSeconds > 0
+              ? `Guardado en este equipo, esperando nube (${waitSeconds}s)`
+              : `Última sincronización: ${minutes === null ? 'sin completar' : minutes ? `hace ${minutes} min` : 'hace un momento'}`}
             {sync.pendingCount > 0 && (sync.pendingCount === 1 ? ' — 1 cambio pendiente' : ` — ${sync.pendingCount} cambios pendientes`)}
           </p>
         </div>

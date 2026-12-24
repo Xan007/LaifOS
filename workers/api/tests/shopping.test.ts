@@ -97,3 +97,58 @@ it('separates credentials, seals before storage, deletes and revokes', async () 
   await send('inbox/token', 'DELETE', full);
   expect((await send('inbox/shopping', 'POST', token, payload)).status).toBe(401);
 }, 30000);
+
+it('returns 200 OK with valid CORS on /api/market/promos even when Telegram fails', async () => {
+  const { env } = await createTestEnv();
+  const app = createApp();
+  vi.stubGlobal(
+    'fetch',
+    vi.fn().mockRejectedValue(new Error('telegram unreachable')),
+  );
+  const res = await app.fetch(
+    new Request('https://api.test/api/market/promos?channels=canalroto123&cards=mastercard,visa', {
+      method: 'GET',
+      headers: { Origin: 'http://localhost:5173' },
+    }),
+    env,
+  );
+  expect(res.status).toBe(200);
+  expect(res.headers.get('Access-Control-Allow-Origin')).toBe('http://localhost:5173');
+  const body = (await res.json()) as { source: string; degradedTelegram: boolean; items: unknown[] };
+  expect(body.source).toBe('worker');
+  expect(body.degradedTelegram).toBe(true);
+  expect(Array.isArray(body.items)).toBe(true);
+});
+
+it('searches Open Food Facts by product name via /api/market/nutrition?q=', async () => {
+  const { env } = await createTestEnv();
+  const app = createApp();
+  vi.stubGlobal(
+    'fetch',
+    vi.fn().mockResolvedValue(
+      Response.json({
+        products: [
+          {
+            code: '7702001001234',
+            product_name: 'Crema de Leche Alquería',
+            brands: 'Alquería',
+            nutriments: { sodium_100g: 0.04, sugars_100g: 3.1 },
+          },
+        ],
+      }),
+    ),
+  );
+  const res = await app.fetch(
+    new Request('https://api.test/api/market/nutrition?q=crema+de+leche', {
+      headers: { Origin: 'https://laifos.pages.dev' },
+    }),
+    env,
+  );
+  expect(res.status).toBe(200);
+  const body = (await res.json()) as { items: Array<{ name: string; ean?: string; nutrition: { healthVerdict: string } }> };
+  expect(body.items[0]).toMatchObject({
+    name: 'Crema de Leche Alquería',
+    ean: '7702001001234',
+    nutrition: { healthVerdict: 'good' },
+  });
+});

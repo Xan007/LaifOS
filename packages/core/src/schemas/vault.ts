@@ -8,6 +8,7 @@ import {
   journalEntrySchema,
   journalTemplateSchema,
 } from "./journal.ts";
+import { thoughtSchema } from "./thoughts.ts";
 import { habitLogSchema, habitSchema } from "./habits.ts";
 import { shoppingListSchema, shoppingGroupSchema, priceBookSchema } from "./shopping.ts";
 import { planSchema, todoBucketSchema, todoItemSchema } from "./plans.ts";
@@ -18,6 +19,7 @@ export const ENTITY_TYPES = [
   "vault_secrets",
   "journal_entry",
   "journal_template",
+  "thought",
   "emotion_item",
   "habit",
   "habit_log",
@@ -138,6 +140,7 @@ export const vaultBackupPayloadSchema = z.object({
   collections: z.object({
     journalEntries: z.array(journalEntrySchema),
     journalTemplates: z.array(journalTemplateSchema),
+    thoughts: z.array(thoughtSchema).optional(),
     emotions: z.array(emotionCatalogItemSchema),
     habits: z.array(habitSchema),
     habitLogs: z.array(habitLogSchema),

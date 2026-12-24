@@ -69,7 +69,7 @@ export function HistoryResults({
                 type="button"
                 aria-current={active ? 'true' : undefined}
                 onClick={() => onSelectEntry(entry.id)}
-                className={`group relative flex w-full cursor-pointer items-center gap-3 overflow-hidden rounded-[var(--radius-inner)] border px-3 py-3 text-left transition-colors ${
+                className={`group relative flex w-full cursor-pointer items-center gap-3 overflow-hidden rounded-[var(--radius-inner)] border px-3 py-3.5 text-left transition-colors ${
                   active
                     ? 'border-[var(--accent)]/40 bg-[var(--bg-elevated)]'
                     : 'border-[var(--line)] bg-[var(--bg-elevated)]/45 hover:bg-[var(--bg-elevated)]/80'

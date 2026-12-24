@@ -47,7 +47,7 @@ export function Modal({
               aria-label={label}
               {...panel}
               ref={desktop ? setTriggerOrigin : undefined}
-              className={`fixed inset-x-0 bottom-0 z-[60] ${compact ? 'max-h-[82svh]' : 'max-h-[85svh]'} ${widths[size]} overflow-y-auto rounded-t-[1.5rem] border border-[var(--line)] bg-[var(--bg-elevated)] p-5 safe-bottom sm:inset-x-auto sm:bottom-auto sm:left-1/2 sm:top-1/2 sm:w-full sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-[var(--radius-outer)] sm:p-6`}
+              className={`fixed inset-x-0 bottom-0 z-[60] ${compact ? 'max-h-[82dvh]' : 'max-h-[85dvh]'} ${widths[size]} overflow-y-auto overscroll-contain rounded-t-[1.5rem] border border-[var(--line)] bg-[var(--bg-elevated)] px-4 py-4 pb-[calc(1rem+env(safe-area-inset-bottom,0px))] sm:inset-x-auto sm:bottom-auto sm:left-1/2 sm:top-1/2 sm:w-full sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-[var(--radius-outer)] sm:p-6`}
             >
               {children}
             </motion.div>
