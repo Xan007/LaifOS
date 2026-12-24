@@ -1,4 +1,4 @@
-import { useCallback, type Dispatch, type SetStateAction } from 'react';
+import { useCallback, useMemo, type Dispatch, type SetStateAction } from 'react';
 import {
   exportVaultBackup,
   importVaultBackup,
@@ -98,14 +98,26 @@ export function useVaultSessionActions({
     [finishOpening, manager, storage, setOfflineNotes],
   );
 
-  return {
-    connectCloudVault,
-    createVault,
-    unlockVault,
-    changePassword,
-    sealOfflineItem,
-    sealOfflineQuickNote,
-    exportBackup,
-    importBackup,
-  };
+  return useMemo(
+    () => ({
+      connectCloudVault,
+      createVault,
+      unlockVault,
+      changePassword,
+      sealOfflineItem,
+      sealOfflineQuickNote,
+      exportBackup,
+      importBackup,
+    }),
+    [
+      connectCloudVault,
+      createVault,
+      unlockVault,
+      changePassword,
+      sealOfflineItem,
+      sealOfflineQuickNote,
+      exportBackup,
+      importBackup,
+    ],
+  );
 }

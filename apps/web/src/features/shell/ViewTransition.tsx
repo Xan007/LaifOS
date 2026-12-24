@@ -21,7 +21,6 @@ export function ViewTransition({ ref, className, children, kind, source }: ViewP
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, transition: exitTransition }}
       transition={enterTransition}
-      style={!present ? { position: 'absolute', insetInline: 0, top: 0, pointerEvents: 'none' } : undefined}
       className={className}
     >
       {kind === 'plans' ? (

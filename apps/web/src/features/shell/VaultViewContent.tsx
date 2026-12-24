@@ -46,7 +46,7 @@ export interface VaultViewContentProps {
 
 export function VaultViewContent(p: VaultViewContentProps) {
   return (
-    <AnimatePresence initial={false}>
+    <AnimatePresence mode="popLayout" initial={false}>
       {!p.studioActive &&
         (p.activeIsToday ? (
           <ViewTransition key="today-view" kind="today" source={p.habitsState} className="flex flex-1 flex-col">

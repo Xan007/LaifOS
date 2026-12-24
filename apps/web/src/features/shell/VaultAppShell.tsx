@@ -50,6 +50,7 @@ export function VaultAppShell() {
       prepareView('journal');
       prepareView('habits');
       prepareView('plans');
+      prepareView('settings');
     };
     if (typeof window.requestIdleCallback === 'function') {
       const id = window.requestIdleCallback(preload, { timeout: 2500 });
@@ -117,8 +118,10 @@ export function VaultAppShell() {
 
   const navigate = (next: ViewId) => startTransition(() => setView(next));
   const openSettings = () => {
-    setSimpleView(false);
-    setView('settings');
+    startTransition(() => {
+      setSimpleView(false);
+      setView('settings');
+    });
   };
   const todayBase = useVaultToday(vault.phrases, vault.boundaries);
   const habitsState = useVaultHabits();

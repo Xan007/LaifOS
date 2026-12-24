@@ -221,5 +221,8 @@ export function useDebouncedEntitySave<T>(options: DebouncedEntitySaveOptions<T>
     [saver],
   );
 
-  return { schedule, flush, cancel, cancelAll, isDirty, markSaved };
+  return useMemo(
+    () => ({ schedule, flush, cancel, cancelAll, isDirty, markSaved }),
+    [schedule, flush, cancel, cancelAll, isDirty, markSaved],
+  );
 }
