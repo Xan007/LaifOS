@@ -177,7 +177,7 @@ it("seeds local records once at registration and tracks disconnected edits", asy
   expect((await storage.listSyncOutbox()).every(item => item.baseVersion === 0)).toBe(true);
   await storage.clearSyncOutbox();
   await storage.clearSyncState();
-  await repo.put("journal_entry", journalEntrySchema, entry);
+  await repo.put("journal_entry", journalEntrySchema, { ...entry, title: "edited while disconnected" });
   expect(await storage.listSyncOutbox()).toEqual([]);
   await storage.putSyncState(state);
   expect(await storage.listSyncOutbox()).toMatchObject([{ recordId: entry.id, baseVersion: 1 }]);

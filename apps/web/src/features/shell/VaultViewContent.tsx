@@ -1,0 +1,152 @@
+import { serializeJournalForAi, type Thought } from '@laifos/core';
+import { AnimatePresence } from 'motion/react';
+import type { ReactNode } from 'react';
+import type { NavigationController } from '../../lib/navigation-history';
+import { TodayView } from '../today/TodayView';
+import { VaultPlansView } from '../plans/VaultPlansView';
+import { HabitsView, VaultChatView, VaultJournalView, VaultSettingsView } from './viewModules';
+import { ViewTransition } from './ViewTransition';
+import type { ViewId } from './navigation';
+import type { useVaultHabits } from '../vault/hooks/useVaultHabits';
+import type { useVaultJournal } from '../vault/hooks/useVaultJournal';
+import type { useVaultThoughts } from '../vault/hooks/useVaultThoughts';
+import type { useVaultChat } from '../vault/hooks/useVaultChat';
+import type { useVaultToday } from '../vault/hooks/useVaultToday';
+import type { useTodayEntry } from './hooks/useTodayEntry';
+
+export interface VaultViewContentProps {
+  view: ViewId;
+  activeIsToday: boolean;
+  simpleView: boolean;
+  studioActive: boolean;
+  studioLink: ReactNode;
+  habitsState: ReturnType<typeof useVaultHabits>;
+  journalState: ReturnType<typeof useVaultJournal>;
+  thoughtsState: ReturnType<typeof useVaultThoughts>;
+  chatState: ReturnType<typeof useVaultChat>;
+  todayBase: ReturnType<typeof useVaultToday>;
+  todayEntry: ReturnType<typeof useTodayEntry>;
+  rescueThought: Thought | null;
+  selectedHabitId: string | undefined;
+  selectedJournalId: string | null;
+  journalSubView: 'entries' | 'thoughts' | 'map';
+  plansSubView: 'plans' | 'pending';
+  navigationHistory: NavigationController | null;
+  setSimpleView: (next: boolean) => void;
+  setView: (next: ViewId, restore?: boolean) => void;
+  setQuick: (next: boolean) => void;
+  setSelectedHabitId: (id: string | undefined) => void;
+  setSelectedJournalId: (id: string | null) => void;
+  setJournalSubView: (next: 'entries' | 'thoughts' | 'map') => void;
+  setPlansSubView: (next: 'plans' | 'pending') => void;
+  setReadingThoughtId: (id: string | null) => void;
+  openSettings: () => void;
+  handleOpenJournalToday: () => void;
+}
+
+export function VaultViewContent(p: VaultViewContentProps) {
+  return (
+    <AnimatePresence initial={false}>
+      {!p.studioActive &&
+        (p.activeIsToday ? (
+          <ViewTransition key="today-view" kind="today" source={p.habitsState} className="flex flex-1 flex-col">
+            <TodayView
+              habits={p.habitsState.habits}
+              simpleView={p.simpleView}
+              onLogPositive={p.habitsState.handleLogPositive}
+              onLogNegative={p.habitsState.handleLogNegative}
+              onOpenJournal={p.handleOpenJournalToday}
+              onOpenHabits={(habitId) => {
+                if (habitId) p.setSelectedHabitId(habitId);
+                p.setSimpleView(false);
+                p.setView('habits');
+              }}
+              isVaultMode
+              phrase={p.todayBase.phrase}
+              selfLimit={p.todayBase.selfLimit}
+              othersLimit={p.todayBase.othersLimit}
+              rescueThought={p.rescueThought}
+              onOpenThought={(thought) => p.setReadingThoughtId(thought.id)}
+            />
+          </ViewTransition>
+        ) : p.view === 'habits' ? (
+          <ViewTransition key="habits-view" kind="habits" source={p.habitsState} className="flex flex-1 flex-col">
+            <HabitsView
+              habits={p.habitsState.habits}
+              initialHabitId={p.selectedHabitId}
+              onAddHabit={p.habitsState.handleAddHabit}
+              onUpdateHabit={p.habitsState.handleUpdateHabit}
+              onDeleteHabit={p.habitsState.handleDeleteHabit}
+              onRecord={p.habitsState.recordHabit}
+            />
+          </ViewTransition>
+        ) : p.view === 'journal' ? (
+          <ViewTransition key="journal-view" kind="journal" source={p.todayEntry} className="flex flex-1 flex-col">
+            <VaultJournalView
+              journal={p.journalState}
+              thoughtsState={p.thoughtsState}
+              selectedEntryId={p.selectedJournalId}
+              onSelectEntryId={p.setSelectedJournalId}
+              subView={p.journalSubView}
+              onSubViewChange={(next) => {
+                p.setJournalSubView(next);
+                p.navigationHistory?.pushView(
+                  next === 'map' ? 'journal:map' : next === 'thoughts' ? 'journal:thoughts' : 'journal',
+                );
+              }}
+              onOpenSettings={p.openSettings}
+              onContinueInChat={(entry, initialDraft) => {
+                const summary = entry.aiSummary ?? entry.daySummary;
+                const reading = entry.aiReflection?.text ?? entry.aiOpinion?.summary;
+                const questions = entry.aiReflection?.questions ?? entry.aiOpinion?.questions;
+                p.chatState.startFromJournalEntry({
+                  entryId: entry.id,
+                  title: entry.title,
+                  daySummary: summary,
+                  aiSummary: reading,
+                  excerpt: summary ? '' : serializeJournalForAi(entry).body.slice(0, 800),
+                  questions,
+                  initialDraft,
+                });
+                p.setQuick(true);
+              }}
+            />
+          </ViewTransition>
+        ) : p.view === 'plans' ? (
+          <ViewTransition key="plans-view" kind="plans" className="flex w-full flex-1 flex-col">
+            <VaultPlansView
+              subView={p.plansSubView}
+              onSubViewChange={(next) => {
+                p.setPlansSubView(next);
+                p.navigationHistory?.pushView(next === 'pending' ? 'plans:pending' : 'plans');
+              }}
+            />
+          </ViewTransition>
+        ) : p.view === 'chat' ? (
+          <ViewTransition key="chat-view" kind="chat" source={p.chatState} className="mx-auto w-full max-w-2xl">
+            <VaultChatView
+              chat={p.chatState}
+              onOpenSettings={p.openSettings}
+              onOpenJournalEntry={(entryId) => {
+                if (entryId.startsWith('tho-') || p.thoughtsState.thoughts.some((t) => t.id === entryId)) {
+                  p.setReadingThoughtId(entryId);
+                  return;
+                }
+                p.setSelectedJournalId(entryId);
+                p.setSimpleView(false);
+                p.setView('journal');
+              }}
+            />
+          </ViewTransition>
+        ) : (
+          <ViewTransition
+            key="settings-view"
+            kind="settings"
+            className="mx-auto flex w-full max-w-5xl flex-1 flex-col"
+          >
+            <VaultSettingsView studioLink={p.studioLink} />
+          </ViewTransition>
+        ))}
+    </AnimatePresence>
+  );
+}

@@ -1,5 +1,13 @@
 import { z } from "zod";
-import { isAuthError, request, type CloudFolderAdapter, type RemoteFileMeta } from "./cloud-folder.ts";
+import {
+  computeRateLimitBackoffMs,
+  isAuthError,
+  isRateLimitError,
+  request,
+  type CloudFolderAdapter,
+  type RemoteFileMeta,
+} from "./cloud-folder.ts";
+import { abortableSleep } from "./cloud-folder-pull.ts";
 
 const file = z.object({ id: z.string(), path_display: z.string(), size: z.number(), server_modified: z.string() });
 function meta(raw: unknown): RemoteFileMeta {
@@ -93,5 +101,50 @@ export class DropboxFolderAdapter implements CloudFolderAdapter {
 
   async deleteFile(id: string) {
     await this.rpc("delete_v2", { path: path(id) });
+  }
+
+  async deleteFiles(ids: readonly string[]) {
+    if (!ids.length) return;
+    const chunkSize = 500;
+    for (let i = 0; i < ids.length; i += chunkSize) {
+      const chunk = ids.slice(i, i + chunkSize);
+      const res = await this.rpcWithRateLimitRetry("delete_batch", {
+        entries: chunk.map((id) => ({ path: path(id) })),
+      });
+      const result = z
+        .object({ ".tag": z.string(), async_job_id: z.string().optional() })
+        .passthrough()
+        .parse(await res.json());
+      if (result[".tag"] === "async_job_id" && result.async_job_id) {
+        await this.pollDeleteBatch(result.async_job_id);
+      }
+    }
+  }
+
+  private async rpcWithRateLimitRetry(action: string, args: object): Promise<Response> {
+    const maxRetries = 4;
+    for (let attempt = 0; ; attempt++) {
+      try {
+        return await this.rpc(action, args);
+      } catch (err) {
+        if (this.signal?.aborted || !isRateLimitError(err) || attempt >= maxRetries) throw err;
+        const delayMs = Math.min(computeRateLimitBackoffMs(attempt, err.retryAfterSeconds), 15_000);
+        await abortableSleep(delayMs, this.signal);
+      }
+    }
+  }
+
+  private async pollDeleteBatch(asyncJobId: string): Promise<void> {
+    const maxPolls = 30;
+    for (let i = 0; i < maxPolls; i++) {
+      await abortableSleep(Math.min(500 * (i + 1), 2_000), this.signal);
+      const res = await this.rpcWithRateLimitRetry("delete_batch/check", { async_job_id: asyncJobId });
+      const status = z.object({ ".tag": z.string() }).passthrough().parse(await res.json());
+      if (status[".tag"] === "complete") return;
+      if (status[".tag"] !== "in_progress") {
+        throw new Error("No se pudo completar el borrado en lote en Dropbox.");
+      }
+    }
+    throw new Error("Tiempo de espera agotado al compactar en Dropbox.");
   }
 }

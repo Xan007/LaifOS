@@ -34,8 +34,9 @@ import type { VaultStorageAdapter } from "../storage/storage-adapter.ts";
 import type { ActiveSession,VaultSessionOptions,UnlockVaultResult,VaultBackupContext } from "./session-types.ts";
 export type { UnlockedOfflineNote,SealedImportSummary,VaultSessionOptions,UnlockVaultResult,VaultBackupContext } from "./session-types.ts";
 import { VaultStaging,validateRecord } from "./staging.ts";
-import { importSealed, drainOfflineQueue } from "./sealed-import.ts";
+import { importSealed } from "./sealed-import.ts";
 import { rekey } from "./rekey.ts";
+import { requireStoredMeta, unlockWithDerivedMasterKey } from "./session-helpers.ts";
 
 export class VaultManager {
   private readonly storage: VaultStorageAdapter;
@@ -89,48 +90,18 @@ export class VaultManager {
   }
   /** Unlocks the vault using a previously unwrapped master key verified against authVerifierHash. */
   async unlockWithMasterKey(masterKeyBytes: Uint8Array): Promise<UnlockVaultResult> {
-    const rawMeta = await this.storage.getMeta();
-    if (!rawMeta) {
-      throw new CryptoError("INVALID_INPUT", "No vault exists on this device.");
-    }
-    const meta = vaultMetaSchema.parse(rawMeta);
-    const salt = fromBase64Url(meta.salt);
-    const masterKey = masterKeyBytes.slice();
-    let authVerifier: Bytes | undefined;
-    let completed = false;
-    try {
-      const subkeys = await deriveSubkeys(masterKey);
-      authVerifier = subkeys.authVerifier;
-      const candidateHash = await sha256(authVerifier);
-      const expectedHash = fromBase64Url(meta.authVerifierHash);
-      if (!bytesEqual(candidateHash, expectedHash)) {
-        throw new CryptoError("INVALID_PASSWORD", "Invalid unwrapped master key.");
-      }
-      const repo = new EncryptedRepo(this.storage, () => subkeys.dataKey, this.now);
-      const secrets = await repo.get("vault_secrets", vaultSecretsSchema, "secrets");
-      if (!secrets) {
-        throw new CryptoError("CORRUPTED_ENVELOPE", "Vault secrets record is missing.");
-      }
-      const { offlineNotes, sealedSummary } = await drainOfflineQueue(this.storage, secrets, repo);
-      this.lockVault();
-      this.session = {
-        meta,
-        secrets,
-        salt,
-        masterKey,
-        dataKey: subkeys.dataKey,
-        backupKey: subkeys.backupKey,
-        authVerifier,
-        repo: this.activeRepo(),
-      };
-      completed = true;
-      return { meta, secrets, offlineNotes, sealedSummary };
-    } finally {
-      if (!completed) {
-        wipeBytes(masterKey);
-        wipeBytes(authVerifier);
-      }
-    }
+    const meta = await requireStoredMeta(this.storage);
+    return unlockWithDerivedMasterKey({
+      storage: this.storage,
+      now: this.now,
+      masterKey: masterKeyBytes.slice(),
+      meta,
+      invalidPasswordMessage: "Invalid unwrapped master key.",
+      onUnlocked: (session) => {
+        this.lockVault();
+        this.session = { ...session, repo: this.activeRepo() };
+      },
+    });
   }
   async openRemoteSealedRecord(item: OfflineSealedRecord): Promise<boolean> {
     if (!this.session) {
@@ -268,53 +239,19 @@ export class VaultManager {
   }
 
   async unlockVault(password: string): Promise<UnlockVaultResult> {
-    const rawMeta = await this.storage.getMeta();
-    if (!rawMeta) {
-      throw new CryptoError("INVALID_INPUT", "No vault exists on this device.");
-    }
-    const meta = vaultMetaSchema.parse(rawMeta);
-    const salt = fromBase64Url(meta.salt);
-    const masterKey = await deriveMasterKey(password, salt, meta.kdfParams);
-    let authVerifier: Bytes | undefined;
-    let completed = false;
-
-    try {
-      const subkeys = await deriveSubkeys(masterKey);
-      authVerifier = subkeys.authVerifier;
-
-      const candidateHash = await sha256(authVerifier);
-      const expectedHash = fromBase64Url(meta.authVerifierHash);
-      if (!bytesEqual(candidateHash, expectedHash)) {
-        throw new CryptoError("INVALID_PASSWORD", "Incorrect password.");
-      }
-
-      const repo = new EncryptedRepo(this.storage, () => subkeys.dataKey, this.now);
-      const secrets = await repo.get("vault_secrets", vaultSecretsSchema, "secrets");
-      if (!secrets) {
-        throw new CryptoError("CORRUPTED_ENVELOPE", "Vault secrets record is missing.");
-      }
-
-      const { offlineNotes, sealedSummary } = await drainOfflineQueue(this.storage,secrets,repo);
-
-      this.lockVault();
-      this.session = {
-        meta,
-        secrets,
-        salt,
-        masterKey,
-        dataKey: subkeys.dataKey,
-        backupKey: subkeys.backupKey,
-        authVerifier,
-        repo:this.activeRepo(),
-      };
-      completed = true;
-      return { meta, secrets, offlineNotes, sealedSummary };
-    } finally {
-      if (!completed) {
-        wipeBytes(masterKey);
-        wipeBytes(authVerifier);
-      }
-    }
+    const meta = await requireStoredMeta(this.storage);
+    const masterKey = await deriveMasterKey(password, fromBase64Url(meta.salt), meta.kdfParams);
+    return unlockWithDerivedMasterKey({
+      storage: this.storage,
+      now: this.now,
+      masterKey,
+      meta,
+      invalidPasswordMessage: "Incorrect password.",
+      onUnlocked: (session) => {
+        this.lockVault();
+        this.session = { ...session, repo: this.activeRepo() };
+      },
+    });
   }
 
   private controller = new AbortController();

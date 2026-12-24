@@ -1,24 +1,25 @@
-import { useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import { useBackHandler } from '../../lib/navigation-history';
-import type { AiChatRequest, AiChatResponse } from '@laifos/core';
+import type { AiChatRequest, AiChatResponse, Thought } from '@laifos/core';
 import { motion, MotionConfig } from 'motion/react';
-import { Plus } from 'lucide-react';
-import type { Thought } from '@laifos/core';
-import { defaults, beats, springs } from '../../lib/motion';
-import { Button } from '../../components/ui/Controls';
+import { defaults } from '../../lib/motion';
 import type { EntryCanvasProps, JournalEntry, JournalSession } from './types';
 import { type JournalChatContext } from './journal';
-import { JournalHistory } from './JournalHistory';
-import { JournalDayBar } from './JournalDayBar';
-import { EntryCanvas } from './EntryCanvas';
-import { EmotionMapView } from './map/EmotionMapView';
-import { ThoughtsView } from './thoughts/ThoughtsView';
+import { JournalWorkspaceHeader } from './JournalWorkspaceHeader';
+import { JournalEntriesPane } from './JournalEntriesPane';
 import { ThoughtReadModal } from './thoughts/ThoughtReadModal';
 import { useDemoThoughts } from './thoughts/mocks/thoughts';
 import { findEmotionCheckIn, upsertEmotionCheckIn } from './emotions/emotionCheckIn';
 import './journal.css';
 import { demoAnalysis } from './mocks/demoAnalysis';
 import { useJournal } from './hooks/useJournal';
+
+const EmotionMapView = lazy(() =>
+  import('./map/EmotionMapView').then((m) => ({ default: m.EmotionMapView })),
+);
+const ThoughtsView = lazy(() =>
+  import('./thoughts/ThoughtsView').then((m) => ({ default: m.ThoughtsView })),
+);
 
 export interface ThoughtsWorkspaceState {
   thoughts: readonly Thought[];
@@ -112,24 +113,14 @@ export function JournalWorkspace({
     setMobileScreen,
     sidebarOpen,
     setSidebarOpen,
-    setHistoryExpanded,
-    historyViewMode,
-    setHistoryViewMode,
-    templates,
     emotions,
-    notice,
     selectedEntry,
     showNotice,
     updateEntry,
     handleSelectEntry,
     handleNewEntry,
-    handlePickRandom,
-    handleDeleteCurrentEntry,
-    handleSaveCustomTemplate,
     handleCreateEmotion,
     expanded,
-    showHistory,
-    showEditor,
   } = state;
 
   useBackHandler(
@@ -176,57 +167,13 @@ export function JournalWorkspace({
   return (
     <MotionConfig reducedMotion="user">
       <div className="workspace-page">
-        {/* Stable fixed-height header: 0px layout shift switching Entradas | Mapa */}
-        <header className="workspace-header">
-          <div className="workspace-tabs">
-            {(
-              [
-                { id: 'entries', label: 'Entradas' },
-                { id: 'thoughts', label: 'Escritos' },
-                { id: 'map', label: 'Mapa' },
-              ] as const
-            ).map((tab) => {
-              const active = subView === tab.id;
-              return (
-                <button
-                  key={tab.id}
-                  type="button"
-                  aria-pressed={active}
-                  onClick={() => setSubView(tab.id)}
-                  className="transition-colors"
-                >
-                  <span>{tab.label}</span>
-                  {active && (
-                    <motion.span
-                      layoutId="journal-subview-underline"
-                      transition={springs.snappy}
-                      className="workspace-underline"
-                    />
-                  )}
-                </button>
-              );
-            })}
-          </div>
-
-          {!(subView === 'thoughts' && thoughtDetailOpen) && (
-            <Button
-              type="button"
-              variant="primary"
-              onClick={() => {
-                if (subView === 'thoughts') {
-                  setCreateThoughtKey((prev) => prev + 1);
-                } else {
-                  handleNewEntry();
-                  setSubView('entries');
-                }
-              }}
-              className="workspace-action shrink-0"
-            >
-              <Plus size={15} />
-              <span>{subView === 'thoughts' ? 'Nuevo escrito' : 'Nueva'}</span>
-            </Button>
-          )}
-        </header>
+        <JournalWorkspaceHeader
+          subView={subView}
+          setSubView={setSubView}
+          thoughtDetailOpen={thoughtDetailOpen}
+          onNewThought={() => setCreateThoughtKey((prev) => prev + 1)}
+          onNewEntry={handleNewEntry}
+        />
 
         {subView === 'thoughts' ? (
           <motion.div
@@ -235,23 +182,25 @@ export function JournalWorkspace({
             animate={{ opacity: 1, y: 0 }}
             transition={defaults}
           >
-            <ThoughtsView
-              thoughts={activeThoughts.thoughts}
-              emotions={emotions}
-              recentEntries={entries}
-              onCreateEmotion={handleCreateEmotion}
-              onCreate={activeThoughts.createThought}
-              onUpdate={activeThoughts.updateThought}
-              onDelete={activeThoughts.deleteThought}
-              onMarkHelpful={activeThoughts.markHelpful}
-              onAppendPostscript={activeThoughts.appendPostscript}
-              createRequestKey={createThoughtKey}
-              onDetailOpenChange={setThoughtDetailOpen}
-              runChat={runChat}
-              hasConfiguredModel={hasConfiguredModel}
-              demo={demo}
-              onOpenSettings={onOpenSettings}
-            />
+            <Suspense fallback={null}>
+              <ThoughtsView
+                thoughts={activeThoughts.thoughts}
+                emotions={emotions}
+                recentEntries={entries}
+                onCreateEmotion={handleCreateEmotion}
+                onCreate={activeThoughts.createThought}
+                onUpdate={activeThoughts.updateThought}
+                onDelete={activeThoughts.deleteThought}
+                onMarkHelpful={activeThoughts.markHelpful}
+                onAppendPostscript={activeThoughts.appendPostscript}
+                createRequestKey={createThoughtKey}
+                onDetailOpenChange={setThoughtDetailOpen}
+                runChat={runChat}
+                hasConfiguredModel={hasConfiguredModel}
+                demo={demo}
+                onOpenSettings={onOpenSettings}
+              />
+            </Suspense>
           </motion.div>
         ) : subView === 'map' ? (
           <motion.div
@@ -260,106 +209,35 @@ export function JournalWorkspace({
             animate={{ opacity: 1, y: 0 }}
             transition={defaults}
           >
-            <EmotionMapView
-              updateEntry={updateEntry}
-              createEmotion={handleCreateEmotion}
-              entries={entries}
-              emotions={emotions}
-              onOpenEntry={handleOpenFromMap}
-              onAddHelpedBy={handleAddHelpedBy}
-              assistantName={assistantName}
-              assistantTone={assistantTone}
-              runChat={runChat}
-              hasConfiguredModel={hasConfiguredModel}
-            />
-          </motion.div>
-        ) : (
-          <div
-            className={
-              showHistory && showEditor
-                ? 'journal relative workspace-split'
-                : 'journal relative w-full'
-            }
-          >
-            <motion.aside
-              inert={!showHistory}
-              transition={isDesktop ? defaults : beats.slide}
-              className={
-                showHistory
-                  ? 'min-w-0'
-                  : 'pointer-events-none absolute inset-y-0 left-0 w-full overflow-hidden lg:w-[272px]'
-              }
-              initial={false}
-              animate={{ opacity: showHistory ? 1 : 0, x: showHistory ? 0 : isDesktop ? -12 : -28 }}
-              aria-label="Historial del diario"
-            >
-              <JournalHistory
+            <Suspense fallback={null}>
+              <EmotionMapView
+                updateEntry={updateEntry}
+                createEmotion={handleCreateEmotion}
                 entries={entries}
                 emotions={emotions}
-                templates={templates}
-                selectedId={selectedEntry?.id ?? null}
-                dark={dark}
-                viewMode={historyViewMode}
-                onChangeViewMode={setHistoryViewMode}
-                expanded={expanded}
-                onToggleExpanded={isDesktop ? () => setHistoryExpanded((v) => !v) : undefined}
-                onSelectEntry={handleSelectEntry}
-                onNewEntry={handleNewEntry}
-                onPickRandom={handlePickRandom}
+                onOpenEntry={handleOpenFromMap}
+                onAddHelpedBy={handleAddHelpedBy}
+                assistantName={assistantName}
+                assistantTone={assistantTone}
+                runChat={runChat}
+                hasConfiguredModel={hasConfiguredModel}
               />
-            </motion.aside>
-            {showEditor && (
-              <motion.div
-                layout="position"
-                layoutDependency={sidebarOpen && !expanded}
-                transition={isDesktop ? defaults : beats.slide}
-                className="min-w-0"
-                initial={{ opacity: 0, x: isDesktop ? 0 : 36 }}
-                animate={{ opacity: 1, x: 0 }}
-              >
-                {selectedEntry ? (
-                  <>
-                    <JournalDayBar
-                      entries={entries}
-                      current={selectedEntry}
-                      select={handleSelectEntry}
-                      onSaveDate={(date, createdAt) => {
-                        updateEntry(selectedEntry.id, { date, createdAt });
-                        showNotice('Fecha actualizada');
-                      }}
-                      sidebar={sidebarOpen}
-                      toggleSidebar={() => setSidebarOpen((value) => !value)}
-                      back={() => setMobileScreen('history')}
-                      notice={notice}
-                    />
-                    <EntryCanvas
-                      renderOpinion={renderOpinion}
-                      detailAssistant={runChat && hasConfiguredModel ? { runChat, demo: runChat === demoAnalysis } : undefined}
-                      key={selectedEntry.id}
-                      selectedEntry={selectedEntry}
-                      allEntries={entries}
-                      customTriggerTags={customTriggerTags}
-                      onCreateTriggerTag={onCreateTriggerTag}
-                      updateEntry={updateEntry}
-                      emotions={emotions}
-                      templates={templates}
-                      handleCreateEmotion={handleCreateEmotion}
-                      saveTemplate={handleSaveCustomTemplate}
-                      handleDeleteCurrentEntry={handleDeleteCurrentEntry}
-                      sidebarOpen={sidebarOpen}
-                      setSidebarOpen={setSidebarOpen}
-                      showNotice={showNotice}
-                      onContinueInChat={onContinueInChat}
-                      thoughts={activeThoughts.thoughts}
-                      onOpenThought={(thought) => setModalThoughtId(thought.id)}
-                    />
-                  </>
-                ) : (
-                  empty
-                )}
-              </motion.div>
-            )}
-          </div>
+            </Suspense>
+          </motion.div>
+        ) : (
+          <JournalEntriesPane
+            state={state}
+            dark={dark}
+            renderOpinion={renderOpinion}
+            empty={empty}
+            customTriggerTags={customTriggerTags}
+            onCreateTriggerTag={onCreateTriggerTag}
+            runChat={runChat}
+            hasConfiguredModel={hasConfiguredModel}
+            onContinueInChat={onContinueInChat}
+            thoughts={activeThoughts.thoughts}
+            onOpenThought={(thought) => setModalThoughtId(thought.id)}
+          />
         )}
         <ThoughtReadModal
           thought={modalThought}

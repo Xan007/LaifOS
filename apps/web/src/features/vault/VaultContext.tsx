@@ -7,20 +7,17 @@ import {
   useContext,
   useEffect,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
   type ReactNode,
 } from 'react';
 import {
   DEFAULT_USER_SETTINGS,
-  exportVaultBackup,
-  importVaultBackup,
   IndexedDbVaultAdapter,
   VaultManager,
   type Boundary,
-  type BoundaryCategory,
-  type EncryptedRepo,
-  type OfflineSealedPayload,
+  type EntityType,
   type Phrase,
   type SealedImportSummary,
   type UnlockedOfflineNote,
@@ -29,66 +26,13 @@ import {
 import { useNavigationHistory } from '../../lib/navigation-history';
 import { useAutoLock } from './useAutoLock';
 import { useVaultSync } from '../sync/useVaultSync';
+import { VaultSyncContext } from './VaultSyncContext';
+import { useVaultSessionActions } from './hooks/useVaultSessionActions';
+import { applyThemeToDocument, type VaultContextValue, type VaultStatus } from './vaultContextTypes';
 
-export type VaultStatus = 'checking' | 'onboarding' | 'locked' | 'sealed' | 'unlocked';
-
-export interface VaultContextValue {
-  status: VaultStatus;
-  opening: boolean;
-  settings: UserSettings;
-  phrases: Phrase[];
-  boundaries: Boundary[];
-  offlineNotes: readonly UnlockedOfflineNote[];
-  sealedSummary: SealedImportSummary | null;
-  sync: ReturnType<typeof useVaultSync>;
-  dismissOfflineNotes: () => void;
-  dismissSealedSummary: () => void;
-  agentRevision:Record<string,number>; refreshData:(type:string)=>Promise<void>;
-  getRepo: () => EncryptedRepo;
-  getMcpOwnerInfo: () => Promise<{ vaultId: string; authVerifierHash: string; authVerifierB64: string } | null>;
-  createVault: (password: string) => Promise<void>;
-  unlockVault: (password: string) => Promise<void>;
-  passkeySupported: boolean;
-  passkeyEnabled: boolean;
-  enablePasskeyUnlock: () => Promise<void>;
-  disablePasskeyUnlock: () => void;
-  unlockWithPasskey: () => Promise<void>;
-  connectCloudVault: (params: {
-    serverUrl: string;
-    accountKey: string;
-    password: string;
-    totpCode?: string;
-    recoveryCode?: string;
-  }) => Promise<void>;
-  enterSealedMode: () => void;
-  requestUnlock: () => void;
-  lockVault: () => void;
-  registerBeforeLock: (listener: () => Promise<void> | void) => () => void;
-  changePassword: (currentPassword: string, newPassword: string) => Promise<void>;
-  sealOfflineItem: (payload: OfflineSealedPayload) => Promise<void>;
-  sealOfflineQuickNote: (text: string) => Promise<void>;
-  exportBackup: () => Promise<Uint8Array>;
-  importBackup: (password: string, fileBytes: Uint8Array) => Promise<void>;
-  saveSettings: (patch: Partial<UserSettings>) => Promise<void>;
-  addPhrase: (text: string) => Promise<void>;
-  togglePhrase: (id: string) => Promise<void>;
-  deletePhrase: (id: string) => Promise<void>;
-  addBoundary: (category: BoundaryCategory, text: string) => Promise<void>;
-  toggleBoundary: (id: string) => Promise<void>;
-  updateBoundary: (id: string, text: string) => Promise<void>;
-  deleteBoundary: (id: string) => Promise<void>;
-  moveBoundary: (id: string, direction: -1 | 1) => Promise<void>;
-}
+export type { VaultContextValue, VaultStatus } from './vaultContextTypes';
 
 const VaultContext = createContext<VaultContextValue | null>(null);
-
-function applyThemeToDocument(settings: UserSettings) {
-  const root = document.documentElement;
-  root.classList.toggle('dark', settings.theme === 'dark');
-  root.style.setProperty('--hue-a', String(settings.palette.primaryHue));
-  root.style.setProperty('--hue-b', String(settings.palette.auraHue));
-  root.style.setProperty('--grad-intensity', String(settings.palette.intensity / 100));
-}
 
 export function VaultProvider({ children }: { children: ReactNode }) {
   const storageRef = useRef<IndexedDbVaultAdapter | null>(null);
@@ -181,15 +125,24 @@ export function VaultProvider({ children }: { children: ReactNode }) {
     onLock: lockVault,
   });
 
- const [agentRevision,refresh]=useState<Record<string,number>>({})
- const refreshData=useCallback(async(type:string)=>{
- if(['user_settings','phrase','boundary'].includes(type))await loadUnlockedData()
- else refresh(old=>({...old,[type]:(old[type]??0)+1}))
- },[loadUnlockedData])
+  const [agentRevision, refresh] = useState<Record<string, number>>({});
+  const refreshData = useCallback(
+    async (type: string) => {
+      if (managerRef.current?.isUnlocked()) {
+        managerRef.current.getRepo().invalidateCache(type as EntityType);
+      }
+      if (['user_settings', 'phrase', 'boundary'].includes(type)) await loadUnlockedData();
+      else refresh((old) => ({ ...old, [type]: (old[type] ?? 0) + 1 }));
+    },
+    [loadUnlockedData],
+  );
   const [revision, setRevision] = useState(0);
   const onRemoteDataApplied = useCallback(async () => {
+    if (managerRef.current?.isUnlocked()) {
+      managerRef.current.getRepo().invalidateCache();
+    }
     await loadUnlockedData();
-    setRevision(value => value + 1);
+    setRevision((value) => value + 1);
   }, [loadUnlockedData]);
   const onRestored = useCallback(() => setStatus('unlocked'), []);
   const sync = useVaultSync({
@@ -212,69 +165,14 @@ export function VaultProvider({ children }: { children: ReactNode }) {
     }
   }, [loadUnlockedData]);
 
-  const connectCloudVault = useCallback(
-    async (params: {
-      serverUrl: string;
-      accountKey: string;
-      password: string;
-      totpCode?: string;
-      recoveryCode?: string;
-    }) => {
-      await sync.connectExistingCloudVault(params);
-      await finishOpening();
-    },
-    [finishOpening, sync],
-  );
-
-  const createVault = useCallback(
-    async (password: string) => {
-      await managerRef.current!.createVault(password);
-      setOfflineNotes([]);
-      await finishOpening();
-    },
-    [finishOpening],
-  );
-
-  const unlockVault = useCallback(
-    async (password: string) => {
-      const result = await managerRef.current!.unlockVault(password);
-      setOfflineNotes(result.offlineNotes);
-      const total =
-        result.sealedSummary.journalEntries +
-        result.sealedSummary.todos +
-        result.sealedSummary.habitNotes;
-      setSealedSummary(total > 0 ? result.sealedSummary : null);
-      await finishOpening();
-    },
-    [finishOpening],
-  );
-
-  const changePassword = useCallback(async (currentPassword: string, newPassword: string) => {
-    await managerRef.current!.changePassword(currentPassword, newPassword);
-  }, []);
-
-  const sealOfflineItem = useCallback(async (payload: OfflineSealedPayload) => {
-    await managerRef.current!.sealOfflineItem(payload);
-  }, []);
-
-  const sealOfflineQuickNote = useCallback(async (text: string) => {
-    await managerRef.current!.sealOfflineQuickNote(text);
-  }, []);
-
-  const exportBackup = useCallback(async () => {
-    const context = managerRef.current!.getBackupContext();
-    return exportVaultBackup(context);
-  }, []);
-
-  const importBackup = useCallback(
-    async (password: string, fileBytes: Uint8Array) => {
-      await importVaultBackup(storageRef.current!, password, fileBytes);
-      const result = await managerRef.current!.unlockVault(password);
-      setOfflineNotes(result.offlineNotes);
-      await finishOpening();
-    },
-    [finishOpening],
-  );
+  const sessionActions = useVaultSessionActions({
+    manager: managerRef.current,
+    storage: storageRef.current,
+    sync,
+    finishOpening,
+    setOfflineNotes,
+    setSealedSummary,
+  });
 
   const preferences = useVaultPreferences(managerRef.current,settings,setSettings,phrases,setPhrases,boundaries,setBoundaries);
   const passkey = usePasskeyUnlock(managerRef.current, status, async (result) => {
@@ -300,7 +198,11 @@ export function VaultProvider({ children }: { children: ReactNode }) {
     };
   }, [revision]);
 
-  const value: VaultContextValue = {
+  const dismissOfflineNotes = useCallback(() => setOfflineNotes([]), []);
+  const dismissSealedSummary = useCallback(() => setSealedSummary(null), []);
+
+  const value = useMemo<VaultContextValue>(
+    () => ({
       status,
       opening,
       settings,
@@ -309,26 +211,50 @@ export function VaultProvider({ children }: { children: ReactNode }) {
       offlineNotes,
       sealedSummary,
       sync,
-      dismissOfflineNotes: () => setOfflineNotes([]),
-      dismissSealedSummary: () => setSealedSummary(null),
-      agentRevision,refreshData, getRepo, getMcpOwnerInfo,
-      createVault,
-      unlockVault,
+      dismissOfflineNotes,
+      dismissSealedSummary,
+      agentRevision,
+      refreshData,
+      getRepo,
+      getMcpOwnerInfo,
+      ...sessionActions,
       ...passkey,
-      connectCloudVault,
       enterSealedMode,
       requestUnlock,
       lockVault,
       registerBeforeLock,
-      changePassword,
-      sealOfflineItem,
-      sealOfflineQuickNote,
-      exportBackup,
-      importBackup,
       ...preferences,
-  };
+    }),
+    [
+      status,
+      opening,
+      settings,
+      phrases,
+      boundaries,
+      offlineNotes,
+      sealedSummary,
+      sync,
+      dismissOfflineNotes,
+      dismissSealedSummary,
+      agentRevision,
+      refreshData,
+      getRepo,
+      getMcpOwnerInfo,
+      sessionActions,
+      passkey,
+      enterSealedMode,
+      requestUnlock,
+      lockVault,
+      registerBeforeLock,
+      preferences,
+    ],
+  );
 
-  return <VaultContext.Provider value={value}>{children}</VaultContext.Provider>;
+  return (
+    <VaultContext.Provider value={value}>
+      <VaultSyncContext.Provider value={sync}>{children}</VaultSyncContext.Provider>
+    </VaultContext.Provider>
+  );
 }
 
 export function useVault(): VaultContextValue {

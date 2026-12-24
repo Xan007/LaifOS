@@ -5,11 +5,14 @@ import {
   type EncryptedRecord,
   type EntityType,
 } from "../schemas/vault.ts";
-import { habitLogSchema } from "../schemas/habits.ts";
-import { planSchema } from "../schemas/plans.ts";
 import type { VaultStorageAdapter } from "./storage-adapter.ts";
+import { stableStringify } from "./stable-json.ts";
+import { DecryptedVaultCache, type CachedRecord } from "../vault/decrypted-cache.ts";
+import { notifyHabitMark, notifyPlanProgress } from "./repo-reactions.ts";
 
 export const RECORD_AAD_PREFIX = "laifos-v1|record";
+const NOOP_OMIT_KEYS = new Set(["updatedAt"]);
+const DECRYPT_CONCURRENCY = 8;
 
 /** Builds strict AAD binding ciphertext to its record type and ID. */
 export function buildRecordAad(entityType: EntityType, id: string): string {
@@ -24,34 +27,53 @@ export interface ListOptions {
 /**
  * Type-safe encrypted repository over `VaultStorageAdapter`.
  * Every write validates with Zod before encryption; every read verifies AAD
- * and validates with Zod after decryption.
+ * and validates with Zod after decryption, backed by a session-scoped
+ * in-memory cache that is wiped immediately on lock.
  */
 export class EncryptedRepo {
   private readonly storage: VaultStorageAdapter;
   private getKey: () => CryptoKey;
   private readonly lifetime = new AbortController();
+  readonly cache = new DecryptedVaultCache();
 
-  private readonly habitListeners = new Set<(mark: 'positive' | 'negative') => void>();
+  private readonly habitListeners = new Set<(mark: "positive" | "negative") => void>();
+  private readonly planListeners = new Set<(complete: boolean) => void>();
+  private readonly buffers = new Set<WeakRef<Uint8Array>>();
+  private readonly now: () => Date;
+  private readonly unsubMutation?: () => void;
 
-  onHabitMark(listener: (mark: 'positive' | 'negative') => void) {
+  constructor(
+    storage: VaultStorageAdapter,
+    getKey: () => CryptoKey,
+    now: () => Date = () => new Date(),
+  ) {
+    this.storage = storage;
+    this.getKey = getKey;
+    this.now = now;
+    this.unsubMutation = storage.onStorageMutation?.(() => this.cache.invalidate());
+  }
+
+  onHabitMark(listener: (mark: "positive" | "negative") => void) {
     this.habitListeners.add(listener);
     return () => { this.habitListeners.delete(listener); };
   }
-
-  private readonly planListeners = new Set<(complete: boolean) => void>();
 
   onPlanProgress(listener: (complete: boolean) => void) {
     this.planListeners.add(listener);
     return () => { this.planListeners.delete(listener); };
   }
 
-  private readonly buffers = new Set<WeakRef<Uint8Array>>();
-
   get signal() { return this.lifetime.signal; }
 
+  invalidateCache(entityType?: EntityType): void {
+    this.cache.invalidate(entityType);
+  }
+
   close() {
+    this.unsubMutation?.();
     this.getKey = () => { throw new Error("Vault locked"); };
     this.lifetime.abort();
+    this.cache.clear();
     this.planListeners.clear();
     this.habitListeners.clear();
     for (const ref of this.buffers) ref.deref()?.fill(0);
@@ -75,17 +97,6 @@ export class EncryptedRepo {
     this.buffers.add(new WeakRef(bytes));
     return bytes;
   }
-  private readonly now: () => Date;
-
-  constructor(
-    storage: VaultStorageAdapter,
-    getKey: () => CryptoKey,
-    now: () => Date = () => new Date(),
-  ) {
-    this.storage = storage;
-    this.getKey = getKey;
-    this.now = now;
-  }
 
   async recordIv(id: string) {
     return (await this.storage.getRecord(id))?.envelope.iv ?? null;
@@ -99,13 +110,33 @@ export class EncryptedRepo {
   ): Promise<EncryptedRecord> {
     const validated = schema.parse(value);
     const existing = await this.storage.getRecord(validated.id);
-    if (options.expectedIv !== undefined && (existing?.envelope.iv ?? null) !== options.expectedIv) throw new Error("El registro ha cambiado.");
+    if (options.expectedIv !== undefined && (existing?.envelope.iv ?? null) !== options.expectedIv) {
+      throw new Error("El registro ha cambiado.");
+    }
     const baseVersion = existing ? existing.version : 0;
     const version = baseVersion + 1;
     const updatedAt = options.updatedAt ?? this.now().toISOString();
     const deletedAt = options.deletedAt ?? null;
 
     const key = this.getKey();
+    if (existing && !options.skipOutbox && existing.entityType === entityType && existing.deletedAt === deletedAt) {
+      const cached = this.cache.get(entityType, validated.id);
+      let prevValue: unknown;
+      if (cached && cached.iv === existing.envelope.iv) {
+        prevValue = cached.value;
+      } else {
+        const prevBytes = await decryptPayload(key, existing.envelope, buildRecordAad(entityType, validated.id));
+        try {
+          prevValue = JSON.parse(utf8Decode(prevBytes)) as unknown;
+        } finally {
+          prevBytes.fill(0);
+        }
+      }
+      if (stableStringify(prevValue, NOOP_OMIT_KEYS) === stableStringify(validated, NOOP_OMIT_KEYS)) {
+        return existing;
+      }
+    }
+
     const envelope = await encryptPayload(
       key,
       utf8Encode(JSON.stringify(validated)),
@@ -121,56 +152,24 @@ export class EncryptedRepo {
       envelope,
     };
     if (this.getKey() !== key) throw new Error("Bóveda bloqueada.");
-    await this.storage.commitRecord(record, existing, options.skipOutbox ? null : {
-      recordId: validated.id, entityType, baseVersion, queuedAt: updatedAt,
-    }, true);
-    if (entityType === 'habit_log' && !deletedAt && !options.skipOutbox && this.habitListeners.size) {
-      await this.notifyHabitMark(existing, validated);
+    await this.storage.commitRecord(
+      record,
+      existing,
+      options.skipOutbox ? null : { recordId: validated.id, entityType, baseVersion, queuedAt: updatedAt },
+      true,
+    );
+    this.cache.set(entityType, validated.id, {
+      iv: record.envelope.iv,
+      deletedAt: record.deletedAt,
+      value: validated,
+    });
+    if (entityType === "habit_log" && !deletedAt && !options.skipOutbox && this.habitListeners.size) {
+      await notifyHabitMark(this.getKey, this.habitListeners, existing, validated);
     }
-    if (entityType === 'plan' && existing && !deletedAt && this.planListeners.size) {
-      void this.notifyProgress(existing, validated);
+    if (entityType === "plan" && existing && !deletedAt && this.planListeners.size) {
+      void notifyPlanProgress(this.getKey, this.planListeners, existing, validated);
     }
     return record;
-  }
-
-  private async notifyHabitMark(previous: EncryptedRecord | null | undefined, value: unknown) {
-    try {
-      const log = habitLogSchema.parse(value);
-      let positive = 0, negative = 0;
-      if (previous) {
-        const aad = buildRecordAad('habit_log', previous.id);
-        const bytes = await decryptPayload(this.getKey(), previous.envelope, aad);
-        try {
-          const old = habitLogSchema.parse(JSON.parse(utf8Decode(bytes)));
-          positive = old.positiveCount;
-          negative = old.negativeCount;
-        } finally { bytes.fill(0); }
-      }
-      // Only a new mark is an action. Never forward text, dates or identifiers.
-      if (log.positiveCount > positive) {
-        for (const notify of this.habitListeners) notify('positive');
-      } else if (log.negativeCount > negative) {
-        for (const notify of this.habitListeners) notify('negative');
-      }
-    } catch {
-      // Optional reactions must never fail a committed write.
-    }
-  }
-
-  private async notifyProgress(previous: EncryptedRecord, value: unknown) {
-    try {
-      const bytes = await decryptPayload(this.getKey(), previous.envelope, buildRecordAad("plan", previous.id));
-      try {
-        const old = planSchema.parse(JSON.parse(utf8Decode(bytes))).stages.flatMap(stage => stage.steps);
-        const steps = planSchema.parse(value).stages.flatMap(stage => stage.steps);
-        const pending = new Set(old.filter(step => !step.done).map(step => step.id));
-        if (steps.some(step => step.done && pending.has(step.id))) {
-          for (const notify of this.planListeners) notify(steps.every(step => step.done));
-        }
-      } finally { bytes.fill(0); }
-    } catch {
-      // Optional feedback must never interrupt a committed write.
-    }
   }
 
   async get<T>(
@@ -179,19 +178,39 @@ export class EncryptedRepo {
     id: string,
     options: ListOptions = {},
   ): Promise<T | null> {
+    this.getKey();
+    const cached = this.cache.get(entityType, id);
+    if (cached) {
+      if (!options.includeDeleted && cached.deletedAt !== null) return null;
+      return cached.value as T;
+    }
+    if (this.cache.hasCollection(entityType)) return null;
+
     const raw = await this.storage.getRecord(id);
     if (!raw) return null;
     const record = encryptedRecordSchema.parse(raw);
     if (record.entityType !== entityType) return null;
-    if (!options.includeDeleted && record.deletedAt !== null) return null;
 
     const plaintext = await decryptPayload(
       this.getKey(),
       record.envelope,
       buildRecordAad(record.entityType, record.id),
     );
-    const parsed = JSON.parse(utf8Decode(plaintext)) as unknown;
-    return schema.parse(parsed);
+    let parsed: T;
+    try {
+      parsed = schema.parse(JSON.parse(utf8Decode(plaintext)) as unknown);
+    } finally {
+      plaintext.fill(0);
+    }
+    if (!this.signal.aborted) {
+      this.cache.set(entityType, record.id, {
+        iv: record.envelope.iv,
+        deletedAt: record.deletedAt,
+        value: parsed,
+      });
+    }
+    if (!options.includeDeleted && record.deletedAt !== null) return null;
+    return parsed;
   }
 
   async list<T>(
@@ -199,18 +218,41 @@ export class EncryptedRepo {
     schema: ZodType<T, ZodTypeDef, unknown>,
     options: ListOptions = {},
   ): Promise<T[]> {
+    const key = this.getKey();
+    if (this.cache.hasCollection(entityType)) {
+      return this.cache.list(entityType, Boolean(options.includeDeleted)) as T[];
+    }
+
     const rawRecords = await this.storage.listRecords(entityType);
-    const out: T[] = [];
-    for (const raw of rawRecords) {
-      const record = encryptedRecordSchema.parse(raw);
-      if (!options.includeDeleted && record.deletedAt !== null) continue;
-      const plaintext = await decryptPayload(
-        this.getKey(),
-        record.envelope,
-        buildRecordAad(record.entityType, record.id),
+    const entries: Array<readonly [string, CachedRecord]> = [];
+    for (let i = 0; i < rawRecords.length; i += DECRYPT_CONCURRENCY) {
+      this.signal.throwIfAborted();
+      const chunk = rawRecords.slice(i, i + DECRYPT_CONCURRENCY);
+      const decoded = await Promise.all(
+        chunk.map(async (raw): Promise<readonly [string, CachedRecord]> => {
+          const record = encryptedRecordSchema.parse(raw);
+          const plaintext = await decryptPayload(
+            key,
+            record.envelope,
+            buildRecordAad(record.entityType, record.id),
+          );
+          try {
+            const parsed = schema.parse(JSON.parse(utf8Decode(plaintext)) as unknown);
+            return [record.id, { iv: record.envelope.iv, deletedAt: record.deletedAt, value: parsed }];
+          } finally {
+            plaintext.fill(0);
+          }
+        }),
       );
-      const parsed = JSON.parse(utf8Decode(plaintext)) as unknown;
-      out.push(schema.parse(parsed));
+      entries.push(...decoded);
+    }
+    if (!this.signal.aborted) {
+      this.cache.setCollection(entityType, entries);
+    }
+    const out: T[] = [];
+    for (const [, entry] of entries) {
+      if (!options.includeDeleted && entry.deletedAt !== null) continue;
+      out.push(entry.value as T);
     }
     return out;
   }
@@ -223,16 +265,12 @@ export class EncryptedRepo {
     const current = await this.get(entityType, schema, id, { includeDeleted: true });
     if (!current) return;
     const deletedAt = this.now().toISOString();
-    await this.put(
-      entityType,
-      schema,
-      { ...current, deletedAt },
-      { deletedAt, updatedAt: deletedAt },
-    );
+    await this.put(entityType, schema, { ...current, deletedAt }, { deletedAt, updatedAt: deletedAt });
   }
 
   async purge(id: string): Promise<void> {
     await this.storage.deleteRecord(id);
+    this.cache.deleteById(id);
   }
 
   async listRaw(entityType?: EntityType): Promise<EncryptedRecord[]> {

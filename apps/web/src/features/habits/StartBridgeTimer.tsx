@@ -40,6 +40,7 @@ export function StartBridgeTimer({ stepText, durationMinutes, onFinish }: Props)
   useEffect(() => {
     if (!running || done) return;
     const id = window.setInterval(() => {
+      if (document.hidden) return;
       setRemaining((prev) => {
         if (prev <= 1) {
           setRunning(false);

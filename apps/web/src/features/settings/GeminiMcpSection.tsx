@@ -1,36 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Button } from '../../components/ui/Controls';
 import { useVault } from '../vault/VaultContext';
+import { McpOwnerPanel, type McpStatusResponse } from './McpOwnerPanel';
 
 const STORAGE_KEY = 'laifos_mcp_worker_url';
 const DEFAULT_MCP_URL = import.meta.env.VITE_MCP_SERVER_URL?.trim() || '';
-
-interface McpGrantSummary {
-  grantId: string;
-  clientName: string;
-  scope: string;
-  createdAt: string;
-  lastUsedAt: string | null;
-  active: boolean;
-  revokedAt: string | null;
-}
-
-interface McpAuditSummary {
-  id: string;
-  toolName: string;
-  entityType: string | null;
-  action: string;
-  status: string;
-  detail: string | null;
-  createdAt: string;
-}
-
-interface McpStatusResponse {
-  isOwner: boolean;
-  mcpUrl?: string;
-  grants: McpGrantSummary[];
-  audit: McpAuditSummary[];
-}
 
 function cleanBaseUrl(raw: string): string {
   return raw.trim().replace(/\/+$/, '').replace(/\/mcp$/, '');
@@ -184,90 +158,17 @@ export function GeminiMcpSection() {
         )}
 
         {status?.isOwner && (
-          <div className="space-y-5 pt-2">
-            <div className="space-y-1 border-t border-[var(--line)] pt-4">
-              <p className="text-xs font-medium text-[var(--ink)]">URL para pegar en Gemini</p>
-              <div className="flex items-center justify-between gap-3">
-                <code className="truncate text-xs text-[var(--ink-soft)]">
-                  {status.mcpUrl ?? `${cleanBaseUrl(workerUrl)}/mcp`}
-                </code>
-                <Button
-                  type="button"
-                  variant="quiet"
-                  onClick={() => {
-                    void navigator.clipboard.writeText(status.mcpUrl ?? `${cleanBaseUrl(workerUrl)}/mcp`);
-                    setNotice('URL MCP copiada.');
-                  }}
-                >
-                  Copiar
-                </Button>
-              </div>
-            </div>
-
-            <div className="space-y-3 border-t border-[var(--line)] pt-4">
-              <div className="flex items-center justify-between gap-3">
-                <p className="text-xs font-medium text-[var(--ink)]">
-                  Conexiones activas ({activeGrants.length})
-                </p>
-                {activeGrants.length > 0 && (
-                  <Button
-                    type="button"
-                    variant="quiet"
-                    disabled={loading}
-                    onClick={() => void handleRevoke()}
-                    className="text-[var(--danger)]"
-                  >
-                    Revocar todo ahora
-                  </Button>
-                )}
-              </div>
-
-              {activeGrants.length === 0 ? (
-                <p className="text-xs text-[var(--ink-soft)]">
-                  Ninguna conexión activa todavía. Pega la URL arriba en Gemini → Aplicaciones conectadas.
-                </p>
-              ) : (
-                <ul className="divide-y divide-[var(--line)]">
-                  {activeGrants.map((g) => (
-                    <li key={g.grantId} className="flex items-center justify-between gap-3 py-2.5 text-xs">
-                      <div className="min-w-0">
-                        <p className="font-medium text-[var(--ink)]">{g.clientName}</p>
-                        <p className="text-[var(--ink-soft)]">
-                          Último uso: {g.lastUsedAt ? new Date(g.lastUsedAt).toLocaleString() : 'Sin uso aún'}
-                        </p>
-                      </div>
-                      <Button
-                        type="button"
-                        variant="quiet"
-                        disabled={loading}
-                        onClick={() => void handleRevoke(g.grantId)}
-                      >
-                        Revocar
-                      </Button>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
-
-            {status.audit.length > 0 && (
-              <div className="space-y-2 border-t border-[var(--line)] pt-4">
-                <p className="text-xs font-medium text-[var(--ink)]">Actividad reciente</p>
-                <ul className="divide-y divide-[var(--line)]">
-                  {status.audit.slice(0, 8).map((item) => (
-                    <li key={item.id} className="flex items-center justify-between gap-3 py-2 text-xs">
-                      <span className="truncate text-[var(--ink)]">
-                        {item.toolName} ({item.status})
-                      </span>
-                      <span className="shrink-0 text-[var(--ink-faint)]">
-                        {new Date(item.createdAt).toLocaleString()}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )}
-          </div>
+          <McpOwnerPanel
+            mcpUrl={status.mcpUrl ?? `${cleanBaseUrl(workerUrl)}/mcp`}
+            activeGrants={activeGrants}
+            audit={status.audit}
+            loading={loading}
+            onCopyUrl={() => {
+              void navigator.clipboard.writeText(status.mcpUrl ?? `${cleanBaseUrl(workerUrl)}/mcp`);
+              setNotice('URL MCP copiada.');
+            }}
+            onRevoke={(grantId) => void handleRevoke(grantId)}
+          />
         )}
 
         {ownerInfo && (

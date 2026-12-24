@@ -57,7 +57,7 @@ export function ChatComposer({
         disabled={!generating && !canSend}
         onClick={generating ? onStop : undefined}
       >
-        <AnimatePresence mode="wait" initial={false}>
+        <AnimatePresence mode="popLayout" initial={false}>
           {generating ? (
             <motion.span
               key="stop"

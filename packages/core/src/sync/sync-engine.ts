@@ -220,6 +220,9 @@ export class SyncEngine {
     signal.throwIfAborted();
     const client = this.client(state.serverUrl);
     const result = await reconcile(this.storage,this.manager,client,state,this.now,signal);
+    if ((result.pulled || result.conflictsResolved || result.sealedImported) && this.manager.isUnlocked()) {
+      this.manager.getRepo().invalidateCache();
+    }
     await this.fetchMissingBlobs();
     return result;
   }

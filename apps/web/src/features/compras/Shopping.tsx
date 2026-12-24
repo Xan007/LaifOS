@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import {
   createGroupFromItems,
@@ -20,10 +20,13 @@ import { Groups } from './Groups';
 import { ShoppingList } from './ShoppingList';
 import { ShoppingSheets } from './ShoppingSheets';
 import { Universal } from './Universal';
-import { CookModeView } from './cook/CookModeView';
 import { displayDay, groupPromos } from './presentation';
 import { today } from './market';
 import './shopping.css';
+
+const CookModeView = lazy(() =>
+  import('./cook/CookModeView').then((m) => ({ default: m.CookModeView })),
+);
 
 export function Shopping({ vault }: { vault?: Vault }) {
   const {
@@ -262,17 +265,19 @@ export function Shopping({ vault }: { vault?: Vault }) {
           exitStore={() => toggle(false)}
         />
         {cookingGroup && (
-          <CookModeView
-            group={cookingGroup}
-            vault={vault}
-            onSaveNote={async (note) => {
-              const prev = cookingGroup.notes ? `${cookingGroup.notes}\n` : '';
-              const updated: ShoppingGroup = { ...cookingGroup, notes: `${prev}${note}`.trim() };
-              await save({ groups: groups.map((g) => (g.id === updated.id ? updated : g)) });
-              notify('Nota guardada en la receta');
-            }}
-            onExit={() => setCookingGroup(undefined)}
-          />
+          <Suspense fallback={null}>
+            <CookModeView
+              group={cookingGroup}
+              vault={vault}
+              onSaveNote={async (note) => {
+                const prev = cookingGroup.notes ? `${cookingGroup.notes}\n` : '';
+                const updated: ShoppingGroup = { ...cookingGroup, notes: `${prev}${note}`.trim() };
+                await save({ groups: groups.map((g) => (g.id === updated.id ? updated : g)) });
+                notify('Nota guardada en la receta');
+              }}
+              onExit={() => setCookingGroup(undefined)}
+            />
+          </Suspense>
         )}
       </section>
     </CurrencyContext.Provider>

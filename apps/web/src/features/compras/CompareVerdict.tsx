@@ -48,7 +48,7 @@ export function CompareVerdict({
 
   return (
     <div className="compare-result">
-      <AnimatePresence mode="wait">
+      <AnimatePresence mode="popLayout" initial={false}>
         <motion.div
           key={result.verdictTone + ':' + result.headline}
           className={'verdict-box tone-' + result.verdictTone}

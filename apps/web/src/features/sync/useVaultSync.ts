@@ -3,21 +3,22 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   isRateLimitError,
   providerKind,
-  type RestoreOptions,
+  type CompactCloudFolderResult,
   type FolderKind,
-  SyncClient,
-  sessionFetch,
-  expiredMessage,
-
   type IndexedDbVaultAdapter,
-  type SessionListItem,
+  type RemoteFolderStats,
+  type RestoreOptions,
   type SyncState,
   type VaultManager,
+  sessionFetch,
+  expiredMessage,
 } from '@laifos/core';
 
 import { SyncOrchestrator, type Grant } from './SyncOrchestrator';
 import { SyncScheduler } from './syncScheduler';
 import { useFolderAccess } from './useFolderAccess';
+import { useCloudSessions } from './useCloudSessions';
+import { useCloudVaultAuth } from './useCloudVaultAuth';
 
 export type SyncStatusKind = 'local' | 'idle' | 'syncing' | 'error';
 
@@ -30,7 +31,14 @@ export interface UseVaultSyncOptions {
   onRemoteDataApplied: () => Promise<void>;
 }
 
-export function useVaultSync({ storage, manager, unlocked, onboarding, onRestored, onRemoteDataApplied }: UseVaultSyncOptions) {
+export function useVaultSync({
+  storage,
+  manager,
+  unlocked,
+  onboarding,
+  onRestored,
+  onRemoteDataApplied,
+}: UseVaultSyncOptions) {
   const engine = useMemo(() => new SyncOrchestrator(storage, manager), [storage, manager]);
   const [folder, setFolder] = useState<{ provider: FolderKind; lastSyncedAt: string | null } | null>(null);
   const [syncState, setSyncState] = useState<SyncState | null>(null);
@@ -38,7 +46,6 @@ export function useVaultSync({ storage, manager, unlocked, onboarding, onRestore
   const [syncError, setSyncError] = useState<string | null>(null);
   const [rateLimitUntil, setRateLimitUntil] = useState<number | null>(null);
   const [pendingCount, setPendingCount] = useState(0);
-  const [sessions, setSessions] = useState<SessionListItem[]>([]);
   const pendingCountRef = useRef(0);
   pendingCountRef.current = pendingCount;
 
@@ -54,34 +61,53 @@ export function useVaultSync({ storage, manager, unlocked, onboarding, onRestore
     return st;
   }, [storage, manager]);
 
+  const clearSessionsRef = useRef<() => void>(() => undefined);
+
+  const protectedFetch = useMemo(
+    () =>
+      sessionFetch(manager, storage, fetch, () => {
+        setSyncState(null);
+        clearSessionsRef.current();
+        setSyncStatus('error');
+        setSyncError(expiredMessage);
+      }),
+    [manager, storage, unlocked],
+  );
+
+  const cloudSessions = useCloudSessions({ storage, manager, protectedFetch, refreshMeta });
+  clearSessionsRef.current = cloudSessions.clearSessions;
+
   useEffect(() => {
     if (!unlocked) {
       setFolder(null);
       setSyncState(null);
-      setSessions([]);
+      cloudSessions.clearSessions();
       setSyncStatus('local');
       setSyncError(null);
       return;
     }
     void refreshMeta().catch(() => setSyncError('No se pudo leer la sesión local.'));
-  }, [refreshMeta, unlocked]);
+  }, [refreshMeta, unlocked, cloudSessions.clearSessions]);
 
-  const link = useCallback(async (grant: Grant, password?: string, options?: RestoreOptions) => {
-    try {
-      await engine.link(grant, password, options);
-      await onRemoteDataApplied();
-      if (password !== undefined) onRestored();
-      setSyncError(null);
-    } finally {
-      await refreshMeta();
-    }
-  }, [engine, onRemoteDataApplied, onRestored, refreshMeta]);
+  const link = useCallback(
+    async (grant: Grant, password?: string, options?: RestoreOptions) => {
+      try {
+        await engine.link(grant, password, options);
+        await onRemoteDataApplied();
+        if (password !== undefined) onRestored();
+        setSyncError(null);
+      } finally {
+        await refreshMeta();
+      }
+    },
+    [engine, onRemoteDataApplied, onRestored, refreshMeta],
+  );
   const access = useFolderAccess(link, unlocked, onboarding);
 
   const syncNow = useCallback(async () => {
     if (!manager.isUnlocked()) return;
     try {
-      if (!await storage.getSyncState() && !await storage.folder.load()) return;
+      if (!(await storage.getSyncState()) && !(await storage.folder.load())) return;
       setSyncStatus('syncing');
       setSyncError(null);
       const changed = await engine.syncNow();
@@ -98,136 +124,50 @@ export function useVaultSync({ storage, manager, unlocked, onboarding, onRestore
       }
       if (err instanceof Error && err.message === expiredMessage) {
         setSyncState(null);
-        setSessions([]);
+        cloudSessions.clearSessions();
       }
       setSyncStatus('error');
-      setSyncError(err instanceof TypeError ? 'No se pudo alcanzar el servidor. Revisa tu conexión.'
-        : err instanceof Error ? err.message : 'No se pudo sincronizar.');
+      setSyncError(
+        err instanceof TypeError
+          ? 'No se pudo alcanzar el servidor. Revisa tu conexión.'
+          : err instanceof Error
+            ? err.message
+            : 'No se pudo sincronizar.',
+      );
     }
-  }, [engine, manager, onRemoteDataApplied, refreshMeta]);
+  }, [engine, manager, onRemoteDataApplied, refreshMeta, storage, cloudSessions.clearSessions]);
 
-  const registerCloudVault = useCallback(
-    async (serverUrl: string, accountKey: string, deviceLabel?: string) => {
-      setSyncStatus('syncing');
-      setSyncError(null);
-      try {
-        await engine.cloud.registerCloudVault({ serverUrl, accountKey, deviceLabel });
-        await refreshMeta();
-      } catch (err) {
-        const registered = await refreshMeta();
-        setSyncStatus('error');
-        if (registered) {
-          setSyncError('Se creó tu cuenta, pero la subida quedó incompleta. Pulsa Sincronizar ahora para reintentar.');
-        }
-        throw err;
-      }
-    },
-    [engine, refreshMeta],
-  );
+  const {
+    registerCloudVault,
+    connectExistingCloudVault,
+    disconnectCloud,
+    uploadSealedInBackground,
+  } = useCloudVaultAuth({
+    engine,
+    refreshMeta,
+    clearSessions: cloudSessions.clearSessions,
+    setSyncStatus,
+    setSyncError,
+  });
 
-  const connectExistingCloudVault = useCallback(
-    async (params: {
-      serverUrl: string;
-      accountKey: string;
-      password: string;
-      totpCode?: string;
-      recoveryCode?: string;
-      deviceLabel?: string;
-    }) => {
-      setSyncStatus('syncing');
-      setSyncError(null);
-      try {
-        await engine.cloud.connectExistingCloudVault(params);
-        await refreshMeta();
-      } catch (err) {
-        setSyncStatus('error');
-        throw err;
-      }
-    },
-    [engine, refreshMeta],
-  );
-
-  const disconnectCloud = useCallback(async () => {
-    await engine.disconnect();
-    setSyncError(null);
-    setSessions([]);
-    await refreshMeta();
-  }, [engine, refreshMeta]);
-
-  const uploadSealedInBackground = useCallback(async () => {
-    try {
-      await engine.cloud.uploadLocalSealedQueue();
-    } catch {
-      setSyncError('La nota sigue guardada aquí. No se pudo subir.');
-    }
+  const countRemoteFiles = useCallback((): Promise<RemoteFolderStats | null> => {
+    return engine.countRemoteFiles();
   }, [engine]);
 
-  const protectedFetch = useMemo(
-    () =>
-      sessionFetch(manager, storage, fetch, () => {
-        setSyncState(null);
-        setSessions([]);
-        setSyncStatus('error');
-        setSyncError(expiredMessage);
-      }),
-    [manager, storage, unlocked],
-  );
-
-  const loadSessions = useCallback(async () => {
-    const st = await storage.getSyncState();
-    if (!st) return;
-    const client = new SyncClient({ serverUrl: st.serverUrl, fetchFn: protectedFetch });
-    const res = await client.listSessions(st.sessionToken);
-    setSessions(res.sessions);
-  }, [storage, protectedFetch]);
-
-  const revokeSession = useCallback(
-    async (sessionId: string) => {
-      const st = await storage.getSyncState();
-      if (!st) return;
-      const client = new SyncClient({ serverUrl: st.serverUrl, fetchFn: protectedFetch });
-      await client.revokeSession(st.sessionToken, sessionId);
-      await loadSessions();
-    },
-    [loadSessions, storage, protectedFetch],
-  );
-
-  const setupTotp = useCallback(async () => {
-    const st = await storage.getSyncState();
-    if (!st) throw new Error('Sincronización no conectada.');
-    const client = new SyncClient({ serverUrl: st.serverUrl, fetchFn: protectedFetch });
-    return client.setupTotp(st.sessionToken);
-  }, [storage, protectedFetch]);
-
-  const verifyTotp = useCallback(
-    async (secret: string, code: string) => {
-      const st = await storage.getSyncState();
-      if (!st) throw new Error('Sincronización no conectada.');
-      const client = new SyncClient({ serverUrl: st.serverUrl, fetchFn: protectedFetch });
-      const res = await client.verifyTotp(st.sessionToken, secret, code);
-      await storage.putSyncState({ ...st, totpEnabled: res.enabled });
+  const compactCloudFolder = useCallback(async (): Promise<CompactCloudFolderResult> => {
+    setSyncStatus('syncing');
+    setSyncError(null);
+    try {
+      const result = await engine.compactNow();
       await refreshMeta();
-      return res;
-    },
-    [refreshMeta, storage, protectedFetch],
-  );
-
-  const disableTotp = useCallback(
-    async (params: { totpCode?: string; recoveryCode?: string }) => {
-      const st = await storage.getSyncState();
-      if (!st) throw new Error('Sincronización no conectada.');
-      const client = new SyncClient({ serverUrl: st.serverUrl, fetchFn: protectedFetch });
-      const res = await client.disableTotp(st.sessionToken, {
-        authVerifier: manager.getAuthVerifierBase64(),
-        totpCode: params.totpCode,
-        recoveryCode: params.recoveryCode,
-      });
-      await storage.putSyncState({ ...st, totpEnabled: res.enabled });
-      await refreshMeta();
-      return res;
-    },
-    [manager, refreshMeta, storage, protectedFetch],
-  );
+      setSyncStatus('idle');
+      return result;
+    } catch (err) {
+      setSyncStatus('error');
+      setSyncError(err instanceof Error ? err.message : 'No se pudo compactar la nube.');
+      throw err;
+    }
+  }, [engine, refreshMeta]);
 
   useEffect(() => {
     if (unlocked) void syncNow();
@@ -254,9 +194,14 @@ export function useVaultSync({ storage, manager, unlocked, onboarding, onRestore
     });
     schedulerRef.current = scheduler;
     const unsubscribe = storage.onOutboxChange(() => {
-      void storage.countSyncOutbox().then(count => {
-        if (active) setPendingCount(count);
-      }).catch(() => { if (active) setSyncError('No se pudieron contar los cambios pendientes.'); });
+      void storage
+        .countSyncOutbox()
+        .then((count) => {
+          if (active) setPendingCount(count);
+        })
+        .catch(() => {
+          if (active) setSyncError('No se pudieron contar los cambios pendientes.');
+        });
       scheduler.notifyLocalChange();
     });
     const onVisible = () => {
@@ -287,28 +232,51 @@ export function useVaultSync({ storage, manager, unlocked, onboarding, onRestore
     return syncNow();
   }, [syncNow]);
 
-  return {
-    shoppingInbox: createShoppingInbox(manager, storage, protectedFetch),
-    registerStandaloneInbox: (workerUrl: string) =>
+  const shoppingInbox = useMemo(
+    () => createShoppingInbox(manager, storage, protectedFetch),
+    [manager, storage, protectedFetch],
+  );
+  const registerStandalone = useCallback(
+    (workerUrl: string) =>
       registerStandaloneInbox(workerUrl, manager.getBackupContext().meta.sealedBoxPublicKey),
-    provider, access, folder,
-    syncState: unlocked ? syncState : null,
-    signal: manager.signal,
-    syncStatus,
-    syncError,
-    rateLimitUntil,
-    pendingCount,
-    sessions: unlocked ? sessions : [],
-    syncNow: syncNowManual,
-    refreshMeta,
-    registerCloudVault,
-    connectExistingCloudVault,
-    disconnectCloud,
-    uploadSealedInBackground,
-    loadSessions,
-    revokeSession,
-    setupTotp,
-    verifyTotp,
-    disableTotp,
-  };
+    [manager],
+  );
+
+  return useMemo(
+    () => ({
+      shoppingInbox,
+      registerStandaloneInbox: registerStandalone,
+      provider,
+      access,
+      folder,
+      syncState: unlocked ? syncState : null,
+      signal: manager.signal,
+      syncStatus,
+      syncError,
+      rateLimitUntil,
+      pendingCount,
+      sessions: unlocked ? cloudSessions.sessions : [],
+      syncNow: syncNowManual,
+      countRemoteFiles,
+      compactCloudFolder,
+      refreshMeta,
+      registerCloudVault,
+      connectExistingCloudVault,
+      disconnectCloud,
+      uploadSealedInBackground,
+      loadSessions: cloudSessions.loadSessions,
+      revokeSession: cloudSessions.revokeSession,
+      setupTotp: cloudSessions.setupTotp,
+      verifyTotp: cloudSessions.verifyTotp,
+      disableTotp: cloudSessions.disableTotp,
+    }),
+    [
+      shoppingInbox, registerStandalone, provider, access, folder, unlocked, syncState,
+      manager.signal, syncStatus, syncError, rateLimitUntil, pendingCount, cloudSessions.sessions,
+      syncNowManual, countRemoteFiles, compactCloudFolder, refreshMeta, registerCloudVault,
+      connectExistingCloudVault, disconnectCloud, uploadSealedInBackground,
+      cloudSessions.loadSessions, cloudSessions.revokeSession, cloudSessions.setupTotp,
+      cloudSessions.verifyTotp, cloudSessions.disableTotp,
+    ],
+  );
 }

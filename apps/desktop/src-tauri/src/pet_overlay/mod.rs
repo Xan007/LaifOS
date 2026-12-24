@@ -1,151 +1,15 @@
+mod types;
+
+pub use types::{Area, HitRect, Hits, Options, PetProbe, Session, Shelf, Surface, Worker};
+
 #[cfg(windows)]
 use crate::pet_windows as native;
-use serde::{Deserialize, Serialize};
 use std::{
     sync::{mpsc, Arc, Mutex},
     time::{Duration, Instant},
 };
 use tauri::{AppHandle, Emitter, Manager, WebviewWindow};
-#[derive(Default)]
-pub struct Session(pub Mutex<Option<Worker>>);
-pub struct Worker {
-    stop: mpsc::Sender<()>,
-    pub hits: Arc<Mutex<Hits>>,
-    dom: Arc<Mutex<Vec<Surface>>>,
-    probes: Arc<Mutex<Vec<PetProbe>>>,
-    options: Arc<Mutex<Arc<Options>>>,
-}
-impl Drop for Worker {
-    fn drop(&mut self) {
-        let _ = self.stop.send(());
-    }
-}
-#[derive(Clone, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct Options {
-    pub dom: bool,
-    pub blocks: bool,
-    preset: String,
-    activity: String,
-    jumps: bool,
-    social: bool,
-    drag: bool,
-    speech_frequency: String,
-    reactions: bool,
-    auto_pause: bool,
-    pub shelves: bool,
-    #[serde(default)]
-    pub visual_edges: bool,
-    #[serde(default)]
-    pub debug_platforms: bool,
-    presence: bool,
-    reminder: bool,
-}
-#[derive(Deserialize, Clone, Debug, PartialEq, Serialize)]
-pub struct Surface {
-    pub id: i64,
-    pub left: f64,
-    pub right: f64,
-    pub top: f64,
-    pub bottom: f64,
-    pub kind: String,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub owner: Option<i64>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub axis: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub role: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub confidence: Option<f32>,
-}
-#[derive(Deserialize, Clone, Copy)]
-pub struct HitRect {
-    pub x: f64,
-    pub y: f64,
-    pub width: f64,
-    pub height: f64,
-}
-#[derive(Deserialize, Clone, Debug, Default)]
-#[serde(rename_all = "camelCase")]
-pub struct PetProbe {
-    pub x: f64,
-    pub y: f64,
-    pub width: f64,
-    pub height: f64,
-    #[serde(default)]
-    pub support_y: Option<f64>,
-    #[serde(default)]
-    pub is_grounded: bool,
-}
-#[derive(Default, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct Hits {
-    pub rects: Vec<HitRect>,
-    pointer_capture_lock: bool,
-}
-impl Hits {
-    fn accepts(&self, (x, y): (f64, f64)) -> bool {
-        self.pointer_capture_lock
-            || self
-                .rects
-                .iter()
-                .any(|r| x >= r.x && x < r.x + r.width && y >= r.y && y < r.y + r.height)
-    }
-}
-#[derive(Copy, Clone, PartialEq)]
-pub struct Area {
-    pub x: i32,
-    pub y: i32,
-    pub w: u32,
-    pub h: u32,
-    pub scale: f64,
-}
-#[derive(Clone, Copy, Serialize, PartialEq, Debug)]
-pub struct Shelf {
-    pub left: f64,
-    pub right: f64,
-    pub top: f64,
-}
-impl Area {
-    pub fn logical(self, x: i32, y: i32) -> (f64, f64) {
-        (
-            (x - self.x) as f64 / self.scale,
-            (y - self.y) as f64 / self.scale,
-        )
-    }
-    pub fn shelf(self, l: i32, r: i32, t: i32) -> Option<Shelf> {
-        let (left, top) = self.logical(l, t);
-        let left = left.max(0.);
-        let right = self.logical(r, t).0.min(self.w as f64 / self.scale);
-        (right - left >= 20. && top >= 24. && top < self.h as f64 / self.scale).then_some(Shelf {
-            left,
-            right,
-            top,
-        })
-    }
-    fn read(pet: &WebviewWindow) -> Option<Self> {
-        let monitor = pet
-            .current_monitor()
-            .ok()
-            .flatten()
-            .or_else(|| pet.primary_monitor().ok().flatten())?;
-        Some(Self::from_monitor(&monitor))
-    }
-    fn from_monitor(monitor: &tauri::Monitor) -> Self {
-        let a = monitor.work_area();
-        Self {
-            x: a.position.x,
-            y: a.position.y,
-            w: a.size.width,
-            h: a.size.height,
-            scale: monitor.scale_factor(),
-        }
-    }
-    fn apply(self, pet: &WebviewWindow) -> tauri::Result<()> {
-        pet.set_position(tauri::PhysicalPosition::new(self.x, self.y))?;
-        pet.set_size(tauri::PhysicalSize::new(self.w, self.h))
-    }
-}
+
 pub fn bring(app: &AppHandle) {
     if let Some(pet) = app.get_webview_window("desktop-pet") {
         if let (Some(mut area), Ok(pos)) = (Area::read(&pet), pet.cursor_position()) {
@@ -163,6 +27,7 @@ pub fn bring(app: &AppHandle) {
         }
     }
 }
+
 pub fn start(pet: WebviewWindow, opts: Options) -> Result<(), String> {
     let state = pet.state::<Session>();
     let mut guard = state.0.lock().map_err(|_| "Sesión ocupada")?;
@@ -190,6 +55,7 @@ pub fn start(pet: WebviewWindow, opts: Options) -> Result<(), String> {
     std::thread::spawn(move || run(pet, area, rx, hits, dom, probes, options));
     Ok(())
 }
+
 #[cfg(windows)]
 fn next_visibility(auto_pause: bool, busy: bool, current: Option<bool>, streak: &mut u8) -> bool {
     if !auto_pause || !busy {
@@ -203,6 +69,7 @@ fn next_visibility(auto_pause: bool, busy: bool, current: Option<bool>, streak: 
         current.unwrap_or(true)
     }
 }
+
 #[cfg(windows)]
 fn run(
     pet: WebviewWindow,
@@ -274,7 +141,7 @@ fn run(
                         ignored = true;
                     }
                     if let Ok(mut h) = hits.lock() {
-                        *h = Hits::default()
+                        *h = Hits::default();
                     }
                 }
                 let _ = pet.emit_to("desktop-pet", "pet:paused", !show);
@@ -308,7 +175,7 @@ fn run(
                 })
                 .unwrap_or((false, Vec::new()));
             if ignored == capture && pet.set_ignore_cursor_events(!capture).is_ok() {
-                ignored = !capture
+                ignored = !capture;
             }
             let cur_gen = win_events.generation();
             let event_changed = cur_gen != last_event_gen;
@@ -336,17 +203,8 @@ fn run(
                     })
                     .unwrap_or_default();
                 let (next, mut diag) = native::surfaces(
-                    &pet,
-                    hwnd.0 as usize,
-                    area,
-                    &opts,
-                    &dom,
-                    &mut scanner,
-                    &edge_worker,
-                    &mut scene,
-                    phys_masks,
-                    phys_probes,
-                    excluded_from_capture,
+                    &pet, hwnd.0 as usize, area, &opts, &dom, &mut scanner,
+                    &edge_worker, &mut scene, phys_masks, phys_probes, excluded_from_capture,
                 );
                 if let Some(r) = last_pause_reason {
                     diag.pause_reason = r.to_string();
@@ -367,7 +225,7 @@ fn run(
                     0
                 };
                 if idle >= 300000 || !opts.reminder {
-                    since = now
+                    since = now;
                 }
                 let asleep = opts.presence && idle >= 300000;
                 if asleep != away {
@@ -380,7 +238,6 @@ fn run(
                 }
             }
         }
-        // Only the fullscreen watchdog remains armed until the shell accepts notifications.
         let delay = if visible == Some(true) { 32 } else { 1500 };
         if !matches!(
             rx.recv_timeout(Duration::from_millis(delay)),
@@ -390,6 +247,7 @@ fn run(
         }
     }
 }
+
 #[cfg(not(windows))]
 fn run(
     pet: WebviewWindow,
@@ -402,8 +260,9 @@ fn run(
 ) {
     let _ = pet.show();
 }
+
 #[cfg(test)]
-#[path = "pet_overlay_tests.rs"]
+#[path = "../pet_overlay_tests.rs"]
 mod tests;
 
 #[tauri::command]
@@ -411,9 +270,7 @@ pub fn pet_dom(session: tauri::State<'_, Session>, mut surfaces: Vec<Surface>) {
     surfaces.truncate(160);
     if let Ok(worker) = session.0.lock() {
         if let Some(w) = worker.as_ref() {
-            if let Ok(mut data) = w.dom.lock() {
-                *data = surfaces;
-            }
+            if let Ok(mut data) = w.dom.lock() { *data = surfaces; }
         }
     }
 }
@@ -423,17 +280,15 @@ pub fn pet_probes(session: tauri::State<'_, Session>, mut probes: Vec<PetProbe>)
     probes.truncate(8);
     if let Ok(worker) = session.0.lock() {
         if let Some(w) = worker.as_ref() {
-            if let Ok(mut data) = w.probes.lock() {
-                *data = probes;
-            }
+            if let Ok(mut data) = w.probes.lock() { *data = probes; }
         }
     }
 }
 
 #[test]
 fn maps_negative_monitor_origin_at_fractional_scale() {
-    let area = Area {x:-2560,y:-180,w:2560,h:1440,scale:1.25};
-    assert_eq!(area.logical(-2435,-55), (100.0,100.0));
-    let ledge = area.shelf(-2700,-2310,-55).unwrap();
-    assert_eq!((ledge.left,ledge.right,ledge.top), (0.0,200.0,100.0));
+    let area = Area { x: -2560, y: -180, w: 2560, h: 1440, scale: 1.25 };
+    assert_eq!(area.logical(-2435, -55), (100.0, 100.0));
+    let ledge = area.shelf(-2700, -2310, -55).unwrap();
+    assert_eq!((ledge.left, ledge.right, ledge.top), (0.0, 200.0, 100.0));
 }

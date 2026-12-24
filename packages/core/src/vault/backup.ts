@@ -1,15 +1,11 @@
 import { blobIds, EntityProfile } from "@laifos/entities";
 import {
-  fromBase64Url,
-  encryptPayload,
   MAX_BACKUP_BYTES,
   createSalt,
   CryptoError,
   DEFAULT_KDF_PARAMS,
   deriveMasterKey,
   deriveSubkeys,
-  exportPublicKeySpki,
-  importPrivateKeyJwk,
   packBackup,
   sha256,
   toBase64Url,
@@ -36,13 +32,13 @@ import {
   todoItemSchema,
   userSettingsSchema,
   vaultBackupPayloadSchema,
-  vaultSecretsSchema,
   type VaultBackupPayload,
   type VaultMeta,
 } from "../schemas/index.ts";
 import { VaultStaging } from "./staging.ts";
 import type { VaultStorageAdapter } from "../storage/storage-adapter.ts";
 import type { VaultBackupContext } from "./vault-session.ts";
+import { derivePublicSpkiFromSecrets, stageBackupBlobs, stageBackupCollections } from "./backup-helpers.ts";
 
 export interface ImportBackupOptions {
   readonly kdfParams?: Argon2idParams;
@@ -101,8 +97,9 @@ export async function exportVaultBackup(
     const bytes = await repo.getBlob(id);
     try {
       encodedSize += Math.ceil((bytes.length * 4) / 3);
-      if (encodedSize > MAX_BACKUP_BYTES)
+      if (encodedSize > MAX_BACKUP_BYTES) {
         throw new CryptoError("BACKUP_TOO_LARGE", "Blobs exceed backup limit.");
+      }
       blobs.push({ id, data: toBase64Url(bytes) });
     } finally {
       wipeBytes(bytes);
@@ -156,21 +153,7 @@ export async function importVaultBackup(
     throw new CryptoError("INVALID_BACKUP", "Backup payload failed schema validation.");
   }
   const payload = parsed.data;
-  const privateKey = await importPrivateKeyJwk(payload.secrets.sealedBoxPrivateKey as JsonWebKey);
-  // Derive public JWK fields cleanly only if available; otherwise derive from private key JWK.
-  const privJwk = payload.secrets.sealedBoxPrivateKey as JsonWebKey;
-  const publicJwk: JsonWebKey = {
-    kty: privJwk.kty,
-    n: privJwk.n,
-    e: privJwk.e,
-    alg: "RSA-OAEP-256",
-    ext: true,
-    key_ops: ["encrypt"],
-  };
-  const sealedBoxPublicKey = await exportPublicKeySpki(
-    await crypto.subtle.importKey("jwk", publicJwk, { name: "RSA-OAEP", hash: "SHA-256" }, true, ["encrypt"]),
-  );
-  void privateKey;
+  const sealedBoxPublicKey = await derivePublicSpkiFromSecrets(payload.secrets.sealedBoxPrivateKey);
 
   const kdfParams = options.kdfParams ?? DEFAULT_KDF_PARAMS;
   const now = options.now ?? (() => new Date());
@@ -195,112 +178,8 @@ export async function importVaultBackup(
     };
 
     const repo = new VaultStaging(subkeys.dataKey);
-    const required = new Set(blobIds(payload.collections.entities));
-    const staged = [];
-    for (const { id, data } of payload.collections.blobs) {
-      if (!required.delete(id)) throw new CryptoError("INVALID_BACKUP", "Unexpected blob");
-      const bytes = fromBase64Url(data);
-      try {
-        const envelope = await encryptPayload(subkeys.dataKey, bytes, "laifos-v1|blob|" + id);
-        if (envelope.ct.length + 128 > 5 * 1024 * 1024)
-          throw new CryptoError("INVALID_BACKUP", "Blob too large");
-        staged.push({ id, envelope });
-      } finally {
-        wipeBytes(bytes);
-      }
-    }
-    if (required.size) throw new CryptoError("INVALID_BACKUP", "Missing blobs");
-
-    await repo.put("vault_secrets", vaultSecretsSchema, payload.secrets, { updatedAt: timestamp });
-    const { collections } = payload;
-
-    for (const item of collections.entities) {
-      await repo.put("entity", EntityProfile, item, { deletedAt: item.deletedAt, updatedAt: item.updatedAt });
-    }
-    for (const item of collections.journalEntries) {
-      await repo.put("journal_entry", journalEntrySchema, item, {
-        deletedAt: item.deletedAt ?? null,
-        updatedAt: item.updatedAt,
-      });
-    }
-    for (const item of collections.journalTemplates) {
-      await repo.put("journal_template", journalTemplateSchema, item, {
-        deletedAt: item.deletedAt ?? null,
-        updatedAt: item.updatedAt,
-      });
-    }
-    for (const item of collections.thoughts ?? []) {
-      await repo.put("thought", thoughtSchema, item, {
-        deletedAt: item.deletedAt ?? null,
-        updatedAt: item.updatedAt,
-      });
-    }
-    for (const item of collections.emotions) {
-      await repo.put("emotion_item", emotionCatalogItemSchema, item, {
-        deletedAt: item.deletedAt ?? null,
-        updatedAt: item.createdAt,
-      });
-    }
-    for (const item of collections.habits) {
-      await repo.put("habit", habitSchema, item, {
-        deletedAt: item.deletedAt ?? null,
-        updatedAt: item.updatedAt,
-      });
-    }
-    for (const item of collections.habitLogs) {
-      await repo.put("habit_log", habitLogSchema, item, { updatedAt: item.updatedAt });
-    }
-    const shoppingVersion = ({deletedAt, updatedAt}: {deletedAt?: string | null; updatedAt?: string}) => ({
-      deletedAt: deletedAt ?? null, updatedAt: updatedAt ?? timestamp,
-    });
-    for (const item of collections.shopping_list ?? [])
-      await repo.put("shopping_list", shoppingListSchema, item, shoppingVersion(item));
-    for (const item of collections.shopping_group ?? [])
-      await repo.put("shopping_group", shoppingGroupSchema, item, shoppingVersion(item));
-    for (const item of collections.price_book ?? [])
-      await repo.put("price_book", priceBookSchema, item, shoppingVersion(item));
-    for (const item of collections.plans) {
-      await repo.put("plan", planSchema, item, {
-        deletedAt: item.deletedAt ?? null,
-        updatedAt: item.updatedAt,
-      });
-    }
-    for (const item of collections.todos) {
-      await repo.put("todo_item", todoItemSchema, item, {
-        deletedAt: item.deletedAt ?? null,
-        updatedAt: item.updatedAt,
-      });
-    }
-    for (const item of collections.phrases) {
-      await repo.put("phrase", phraseSchema, item, {
-        deletedAt: item.deletedAt ?? null,
-        updatedAt: item.updatedAt,
-      });
-    }
-    for (const item of collections.boundaries) {
-      await repo.put("boundary", boundarySchema, item, {
-        deletedAt: item.deletedAt ?? null,
-        updatedAt: item.updatedAt,
-      });
-    }
-    if (collections.settings) {
-      await repo.put("user_settings", userSettingsSchema, collections.settings, {
-        updatedAt: collections.settings.updatedAt,
-      });
-    }
-    for (const item of collections.chatThreads) {
-      await repo.put("chat_thread", chatThreadSchema, item, {
-        deletedAt: item.deletedAt ?? null,
-        updatedAt: item.updatedAt,
-      });
-    }
-    for (const item of collections.chatMessages) {
-      await repo.put("chat_message", chatMessageSchema, item, {
-        deletedAt: item.deletedAt ?? null,
-        updatedAt: item.createdAt,
-      });
-    }
-
+    const staged = await stageBackupBlobs(payload, subkeys.dataKey);
+    await stageBackupCollections(repo, payload, timestamp);
     await storage.replaceVault(meta, repo.records, undefined, false, staged);
     return { meta, payload };
   } finally {

@@ -1,85 +1,29 @@
 import { useRef, useState } from 'react';
-import { Camera, Plus, Search, X, ChevronDown } from 'lucide-react';
+import { Camera, Plus } from 'lucide-react';
 import {
   evaluateProductComparison,
-  getEffectivePrice,
   mergeGroupsIntoShoppingList,
   upsertPriceBookFromItem,
-  type CompareCandidate,
-  type CompareUnit,
   type PriceBookEntry,
 } from '@laifos/core';
-import { Button, Input, Switcher } from './Controls';
+import { Button } from './Controls';
 import { CompareVerdict } from './CompareVerdict';
 import { COMPARE_PHOTO_PROMPT, extractCompareFromPhoto } from './ask';
 import { market } from './market';
-import { allowedUnitsForItem, fromBook, normalized } from './presentation';
+import { fromBook, normalized } from './presentation';
 import type { Controls } from './types';
-
-type Draft = {
-  id: string;
-  label: string;
-  price: string;
-  listPrice: string;
-  quantity: string;
-  unit: CompareUnit;
-  sodium: string;
-  protein: string;
-  sugars: string;
-  ean?: string;
-  priceBookId?: string;
-  aisle?: PriceBookEntry['aisle'];
-  store?: PriceBookEntry['store'];
-  showNutrition: boolean;
-};
+import {
+  buildDemoCompareDrafts,
+  CompareOptionCard,
+  draftFromBook,
+  type CompareDraft,
+} from './CompareOptionCard';
+import { buildCompareCandidates, parsePositiveNumber as numVal, readResizedPhotoDataUrl } from './compareHelpers';
 
 type OffHit = {
   ean?: string;
   name?: string;
-  nutrition?: {
-    sodiumMgPer100g?: number;
-    sugarsGPer100g?: number;
-    novaGroup?: 1 | 2 | 3 | 4;
-  };
-};
-
-function draftFromBook(p?: PriceBookEntry): Draft {
-  if (!p) {
-    return {
-      id: crypto.randomUUID(),
-      label: '',
-      price: '',
-      listPrice: '',
-      quantity: '',
-      unit: 'g',
-      sodium: '',
-      protein: '',
-      sugars: '',
-      showNutrition: false,
-    };
-  }
-  const eff = getEffectivePrice(p);
-  return {
-    id: crypto.randomUUID(),
-    label: p.name,
-    price: eff.priceCop != null ? String(eff.priceCop) : '',
-    listPrice: p.listPriceCop != null ? String(p.listPriceCop) : '',
-    quantity: p.packageSize != null ? String(p.packageSize) : '1',
-    unit: p.unit,
-    sodium: p.nutrition?.sodiumMgPer100g != null ? String(p.nutrition.sodiumMgPer100g) : '',
-    protein: '',
-    sugars: p.nutrition?.sugarsGPer100g != null ? String(p.nutrition.sugarsGPer100g) : '',
-    ean: p.ean,
-    priceBookId: p.id,
-    aisle: p.aisle,
-    store: p.store,
-    showNutrition: p.nutrition?.sodiumMgPer100g != null,
-  };
-}
-
-const numVal = (s: string) => {
-  const n = Number(s.replace(',', '.').replace(/[^\d.]/g, ''));
-  return Number.isFinite(n) && n > 0 ? n : undefined;
+  nutrition?: { sodiumMgPer100g?: number; sugarsGPer100g?: number; novaGroup?: 1 | 2 | 3 | 4 };
 };
 
 export function CompareSheet({
@@ -91,72 +35,18 @@ export function CompareSheet({
   picked,
 }: Controls & { initialA?: PriceBookEntry; picked: (name: string) => void }) {
   const fileRef = useRef<HTMLInputElement>(null);
-  const [drafts, setDrafts] = useState<Draft[]>(() => {
-    const first = draftFromBook(initialA);
-    const second = draftFromBook();
-    return [first, second];
-  });
+  const [drafts, setDrafts] = useState<CompareDraft[]>(() => [draftFromBook(initialA), draftFromBook()]);
   const [activeAutocomplete, setActiveAutocomplete] = useState<string | null>(null);
   const [photoPreview, setPhotoPreview] = useState('');
   const [showDisclosure, setShowDisclosure] = useState(false);
   const [status, setStatus] = useState('');
   const [busy, setBusy] = useState(false);
 
-  function updateDraft(id: string, patch: Partial<Draft>) {
+  function updateDraft(id: string, patch: Partial<CompareDraft>) {
     setDrafts((prev) => prev.map((d) => (d.id === id ? { ...d, ...patch } : d)));
   }
 
-  function applyDemoPreset(kind: 'winner' | 'tradeoff' | 'calm') {
-    if (kind === 'winner') {
-      const ref = book[0];
-      setDrafts([
-        draftFromBook(ref),
-        {
-          ...draftFromBook(),
-          label: 'Pechuga bandeja familiar',
-          price: '23900',
-          quantity: '1',
-          unit: 'kg',
-          aisle: 'proteinas',
-          sodium: '68',
-          protein: '22',
-          showNutrition: true,
-        },
-      ]);
-    } else if (kind === 'tradeoff') {
-      setDrafts([
-        {
-          ...draftFromBook(),
-          label: 'Queso económico',
-          price: '10500',
-          quantity: '250',
-          unit: 'g',
-          aisle: 'lacteos',
-          sodium: '460',
-          protein: '18',
-          showNutrition: true,
-        },
-        {
-          ...draftFromBook(),
-          label: 'Queso fresco bajo sodio',
-          price: '12200',
-          quantity: '250',
-          unit: 'g',
-          aisle: 'lacteos',
-          sodium: '110',
-          protein: '19',
-          showNutrition: true,
-        },
-      ]);
-    } else {
-      setDrafts([
-        { ...draftFromBook(), label: 'Arroz A', price: '7100', quantity: '1000', unit: 'g', aisle: 'despensa' },
-        { ...draftFromBook(), label: 'Arroz B', price: '7300', quantity: '1000', unit: 'g', aisle: 'despensa' },
-      ]);
-    }
-  }
-
-  async function lookupOffForDraft(d: Draft) {
+  async function lookupOffForDraft(d: CompareDraft) {
     const q = d.label.trim();
     if (!q && !d.ean) return;
     setBusy(true);
@@ -187,18 +77,8 @@ export function CompareSheet({
   async function readPhoto(file?: File) {
     if (!file) return;
     try {
-      const image = await createImageBitmap(file);
-      try {
-        const canvas = document.createElement('canvas');
-        const ratio = Math.min(1, 1400 / Math.max(image.width, image.height));
-        canvas.width = image.width * ratio;
-        canvas.height = image.height * ratio;
-        canvas.getContext('2d')!.drawImage(image, 0, 0, canvas.width, canvas.height);
-        setPhotoPreview(canvas.toDataURL('image/jpeg', 0.88));
-        setStatus('Foto lista. Revisa qué se enviará y pulsa extraer datos.');
-      } finally {
-        image.close();
-      }
+      setPhotoPreview(await readResizedPhotoDataUrl(file));
+      setStatus('Foto lista. Revisa qué se enviará y pulsa extraer datos.');
     } catch {
       setStatus('No pude leer esa imagen.');
     }
@@ -242,32 +122,7 @@ export function CompareSheet({
     }
   }
 
-  const candidates: CompareCandidate[] = drafts.flatMap((d) => {
-    const priceCop = numVal(d.price);
-    const quantity = numVal(d.quantity);
-    if (!priceCop || !quantity) return [];
-    const sodium = numVal(d.sodium);
-    const protein = numVal(d.protein);
-    const sugars = numVal(d.sugars);
-    return [
-      {
-        id: d.id,
-        label: d.label.trim() || undefined,
-        priceCop: Math.round(priceCop),
-        listPriceCop: numVal(d.listPrice) ? Math.round(numVal(d.listPrice)!) : undefined,
-        quantity,
-        unit: d.unit,
-        aisle: d.aisle,
-        priceBookId: d.priceBookId,
-        ean: d.ean,
-        store: d.store ?? prefs.preferredStore,
-        nutrition:
-          sodium != null || protein != null || sugars != null
-            ? { sodiumMgPer100g: sodium, proteinGPer100g: protein, sugarsGPer100g: sugars }
-            : undefined,
-      },
-    ];
-  });
+  const candidates = buildCompareCandidates(drafts, prefs.preferredStore);
 
   const evaluation = evaluateProductComparison(candidates, book, prefs);
 
@@ -280,7 +135,6 @@ export function CompareSheet({
     const winnerName = chosen.label.trim() || `Opción ${String.fromCharCode(65 + drafts.indexOf(chosen))}`;
     let nextBook = [...book];
 
-    // Silently cache all named options (preserving confirmed store prices)
     for (const d of drafts) {
       const p = numVal(d.price);
       const q = numVal(d.quantity);
@@ -354,13 +208,13 @@ export function CompareSheet({
 
       {!vault && (
         <div className="picker-chips">
-          <Button className="picker-chip" onClick={() => applyDemoPreset('winner')}>
+          <Button className="picker-chip" onClick={() => setDrafts(buildDemoCompareDrafts('winner', book[0]))}>
             Ejemplo: Ganador claro
           </Button>
-          <Button className="picker-chip" onClick={() => applyDemoPreset('tradeoff')}>
+          <Button className="picker-chip" onClick={() => setDrafts(buildDemoCompareDrafts('tradeoff', book[0]))}>
             Ejemplo: Sodio vs precio
           </Button>
-          <Button className="picker-chip" onClick={() => applyDemoPreset('calm')}>
+          <Button className="picker-chip" onClick={() => setDrafts(buildDemoCompareDrafts('calm', book[0]))}>
             Ejemplo: Diferencia mínima
           </Button>
         </div>
@@ -399,120 +253,21 @@ export function CompareSheet({
 
       {status && <small role="status">{status}</small>}
 
-      {drafts.map((d, idx) => {
-        const letter = String.fromCharCode(65 + idx);
-        const matches =
-          activeAutocomplete === d.id && d.label.trim()
-            ? book.filter((p) => normalized(p.name).includes(normalized(d.label))).slice(0, 4)
-            : [];
-        const unitOptions = allowedUnitsForItem({ name: d.label, aisle: d.aisle, unit: d.unit });
-        return (
-          <div key={d.id} className="compare-option">
-            <div className="bar">
-              <Input
-                placeholder={`Opción ${letter} (nombre opcional)`}
-                value={d.label}
-                onFocus={() => setActiveAutocomplete(d.id)}
-                onChange={(e) => updateDraft(d.id, { label: e.target.value, priceBookId: undefined })}
-              />
-              <Button
-                className="scan"
-                title="Buscar tabla en Open Food Facts"
-                aria-label="Buscar en Open Food Facts"
-                disabled={busy || (!d.label.trim() && !d.ean)}
-                onClick={() => void lookupOffForDraft(d)}
-              >
-                <Search size={15} />
-              </Button>
-              {drafts.length > 2 && (
-                <Button
-                  className="scan"
-                  aria-label={`Quitar opción ${letter}`}
-                  onClick={() => setDrafts((prev) => prev.filter((x) => x.id !== d.id))}
-                >
-                  <X size={15} />
-                </Button>
-              )}
-            </div>
-
-            {!!matches.length && (
-              <div className="picker-chips">
-                {matches.map((m) => (
-                  <Button
-                    key={m.id}
-                    className="picker-chip"
-                    onClick={() => {
-                      updateDraft(d.id, { ...draftFromBook(m), id: d.id });
-                      setActiveAutocomplete(null);
-                    }}
-                  >
-                    {m.name}
-                  </Button>
-                ))}
-              </div>
-            )}
-
-            <div className="compare-inputs">
-              <Input
-                placeholder="Precio COP"
-                inputMode="decimal"
-                aria-label={`Precio opción ${letter}`}
-                value={d.price}
-                onChange={(e) => updateDraft(d.id, { price: e.target.value })}
-              />
-              <Input
-                placeholder="Tamaño (ej. 500)"
-                inputMode="decimal"
-                aria-label={`Tamaño opción ${letter}`}
-                value={d.quantity}
-                onChange={(e) => updateDraft(d.id, { quantity: e.target.value })}
-              />
-            </div>
-
-            <Switcher
-              label={`Unidad opción ${letter}`}
-              options={unitOptions}
-              current={d.unit}
-              select={(unit) => updateDraft(d.id, { unit })}
-            />
-
-            <Button
-              className="review"
-              aria-expanded={d.showNutrition}
-              onClick={() => updateDraft(d.id, { showNutrition: !d.showNutrition })}
-            >
-              <ChevronDown size={14} />
-              {d.showNutrition ? 'Ocultar tabla nutricional' : '+ Tabla nutricional (sodio, proteína, azúcar)'}
-            </Button>
-
-            {d.showNutrition && (
-              <div className="compare-nutrition-inputs">
-                <Input
-                  placeholder="Sodio (mg)"
-                  aria-label="Sodio mg por 100 g"
-                  inputMode="decimal"
-                  value={d.sodium}
-                  onChange={(e) => updateDraft(d.id, { sodium: e.target.value })}
-                />
-                <Input
-                  placeholder="Prot. (g)"
-                  aria-label="Proteína g por 100 g"
-                  inputMode="decimal"
-                  value={d.protein}
-                  onChange={(e) => updateDraft(d.id, { protein: e.target.value })}
-                />
-                <Input
-                  placeholder="Azúcar (g)"
-                  aria-label="Azúcares g por 100 g"
-                  inputMode="decimal"
-                  value={d.sugars}
-                  onChange={(e) => updateDraft(d.id, { sugars: e.target.value })}
-                />
-              </div>
-            )}
-          </div>
-        );
-      })}
+      {drafts.map((d, idx) => (
+        <CompareOptionCard
+          key={d.id}
+          draft={d}
+          idx={idx}
+          canRemove={drafts.length > 2}
+          busy={busy}
+          book={book}
+          activeAutocomplete={activeAutocomplete}
+          setActiveAutocomplete={setActiveAutocomplete}
+          updateDraft={updateDraft}
+          onLookupOff={(item) => void lookupOffForDraft(item)}
+          onRemove={(id) => setDrafts((prev) => prev.filter((x) => x.id !== id))}
+        />
+      ))}
     </div>
   );
 }

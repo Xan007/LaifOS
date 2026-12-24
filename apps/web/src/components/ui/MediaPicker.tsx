@@ -1,13 +1,14 @@
 import { springs } from '../../lib/motion';
 import { useLocalMedia } from './hooks/useLocalMedia';
-import { SearchInput, IconButton, Button, Input } from './Controls';
+import { SearchInput, IconButton, Button } from './Controls';
 import { Modal } from './Modal';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { motion } from 'motion/react';
-import { Search, Upload, X } from 'lucide-react';
+import { Search, X } from 'lucide-react';
 import type { KlipyCategory } from '../../lib/mediaApi';
 import type { MediaPickerModalProps, MediaPickerMode, MediaPickerTab } from './MediaPickerModal';
 import { useMediaSearch } from './hooks/useMediaSearch';
+import { MediaPickerUpload } from './MediaPickerUpload';
 
 const MODE_TITLES: Record<MediaPickerMode, string> = {
   cover: 'Portada de la entrada',
@@ -56,7 +57,6 @@ export default function MediaPicker({
     onClose,
     isRealMode,
   );
-  const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     if (!open) return;
@@ -119,50 +119,12 @@ export default function MediaPicker({
       </div>
 
       {activeTab === 'upload' ? (
-        <div className="space-y-3">
-          <Input
-            ref={fileInputRef}
-            type="file"
-            accept="image/png,image/jpeg,image/webp,image/gif"
-            onChange={(e) => {
-              handleLocalFile(e.target.files?.[0]);
-              e.target.value = '';
-            }}
-            className="hidden"
-          />
-
-          <Button
-            type="button"
-            onClick={() => fileInputRef.current?.click()}
-            onDragOver={(e) => {
-              e.preventDefault();
-              setDragActive(true);
-            }}
-            onDragLeave={() => setDragActive(false)}
-            onDrop={(e) => {
-              e.preventDefault();
-              setDragActive(false);
-              handleLocalFile(e.dataTransfer.files?.[0]);
-            }}
-            className={`flex w-full cursor-pointer flex-col items-center justify-center gap-2.5 rounded-[var(--radius-inner)] border border-dashed px-6 py-10 text-center transition-colors ${
-              dragActive
-                ? 'border-[var(--accent)] bg-[var(--bg-inset)]'
-                : 'border-[var(--line)] bg-[var(--bg-canvas)] hover:bg-[var(--bg-inset)]'
-            }`}
-          >
-            <span className="flex h-10 w-10 items-center justify-center rounded-full bg-[var(--bg-inset)] text-[var(--ink-soft)]">
-              <Upload className="h-4 w-4" />
-            </span>
-            <div className="space-y-0.5">
-              <p className="text-sm font-medium text-[var(--ink)]">Elegir archivo de este equipo</p>
-              <p className="text-xs text-[var(--ink-soft)]">
-                PNG, JPG, WebP o GIF local. Se guarda sin subir enlaces externos.
-              </p>
-            </div>
-          </Button>
-
-          {uploadError && <p className="text-xs text-[oklch(0.68_0.14_25)]">{uploadError}</p>}
-        </div>
+        <MediaPickerUpload
+          dragActive={dragActive}
+          setDragActive={setDragActive}
+          uploadError={uploadError}
+          onFile={handleLocalFile}
+        />
       ) : (
         <div className="space-y-3">
           <div className="flex items-center gap-2 rounded-[var(--radius-inner)] bg-[var(--bg-canvas)] px-3 py-2 border border-[var(--line)]">
@@ -261,6 +223,8 @@ export default function MediaPicker({
                     <img
                       src={item.url}
                       alt={item.label}
+                      loading="lazy"
+                      decoding="async"
                       className="h-full w-full object-cover transition-transform group-hover:scale-[1.03]"
                     />
                   </div>
@@ -286,6 +250,8 @@ export default function MediaPicker({
                     <img
                       src={item.url}
                       alt={item.label}
+                      loading="lazy"
+                      decoding="async"
                       className="h-full w-full object-cover transition-transform group-hover:scale-[1.04]"
                     />
                   </div>

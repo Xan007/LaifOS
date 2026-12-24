@@ -1,17 +1,15 @@
 import { useFrameBatch } from '../../components/ui/hooks/useFrameBatch';
-import { Choice } from '../../components/ui/Choice';
 import { CopyDrawing } from './CopyDrawing';
 import { Materials, colors } from './Materials';
 import { Layers } from './Layers';
-import { Toggle } from './Toggle';
-import { display, stroke, guide, guides } from './drawingTools';
+import { display, stroke, guide } from './drawingTools';
 import { useLayoutEffect, useRef, useState } from 'react';
 import type { PointerEvent } from 'react';
-import { Button } from '../../components/ui/Controls';
 import { base, canvas, context, flood } from './canvas';
 import type { Timeline } from './hooks/useTimeline';
 import type { Art, Tool } from './types';
 import { BrushBar } from './BrushBar';
+import { DrawingExtraBar } from './DrawingExtraBar';
 
 export function Drawing({ t, animate }: { t: Timeline; animate: boolean }) {
   const [more, expand] = useState(false);
@@ -250,49 +248,20 @@ export function Drawing({ t, animate }: { t: Timeline; animate: boolean }) {
         />
       </div>
       {more && (
-        <>
-          <div className="es-line">
-            <Toggle
-              active={enabled}
-              set={(v) => {
-                enable(v);
-                if (!pattern) template(1);
-              }}
-            >
-              Plantilla guía
-            </Toggle>
-            <Choice label="Plantilla guía" value={enabled ? pattern : 0}
-              items={guides.map((label, value) => ({ label, value }))}
-              change={value => { template(value); enable(!!value); }} />
-            {zoom > 1 && (
-              <Button aria-pressed={pan} onClick={() => move(!pan)}>
-                Desplazar lienzo
-              </Button>
-            )}
-            {[1, 1.5, 2].map((n) => (
-              <Button
-                key={n}
-                aria-pressed={zoom === n}
-                onClick={() => {
-                  scale(n);
-                  move(false);
-                }}
-              >
-                {n}×
-              </Button>
-            ))}
-          </div>
-          <div className="es-line">
-            <Toggle active={mirror} set={reflect}>
-              Espejo
-            </Toggle>
-            <label>
-              Estabilizador
-              <Choice label="Estabilizador" value={smooth} change={adjust}
-                items={[0.12, 0.48, 0.87].map((value, i) => ({ value, label: ['Bajo', 'Medio', 'Alto'][i] }))} />
-            </label>
-          </div>
-        </>
+        <DrawingExtraBar
+          enabled={enabled}
+          enable={enable}
+          pattern={pattern}
+          template={template}
+          zoom={zoom}
+          scale={scale}
+          pan={pan}
+          move={move}
+          mirror={mirror}
+          reflect={reflect}
+          smooth={smooth}
+          adjust={adjust}
+        />
       )}
       <Materials
         more={more}

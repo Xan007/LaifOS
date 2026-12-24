@@ -59,7 +59,7 @@ function useUpdates() {
   useEffect(() => {
     if (!service) return;
     const stop = web ? watchWebUpdates(() => announce('web')) : undefined;
-    const refresh = () => { void check(); };
+    const refresh = () => { if (!document.hidden) void check(); };
     const first = window.setTimeout(refresh, 2500);
     const timer = window.setInterval(refresh, interval);
     window.addEventListener('online', refresh);

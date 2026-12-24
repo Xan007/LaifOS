@@ -145,10 +145,13 @@ it('searches Open Food Facts by product name via /api/market/nutrition?q=', asyn
     env,
   );
   expect(res.status).toBe(200);
-  const body = (await res.json()) as { items: Array<{ name: string; ean?: string; nutrition: { healthVerdict: string } }> };
+  const body = (await res.json()) as {
+    items: Array<{ name: string; code: string; sodiumVerdict?: string; nutrition?: { sodiumMg?: number; sugarG?: number } }>;
+  };
   expect(body.items[0]).toMatchObject({
     name: 'Crema de Leche Alquería',
-    ean: '7702001001234',
-    nutrition: { healthVerdict: 'good' },
+    code: '7702001001234',
+    sodiumVerdict: 'low',
+    nutrition: { sodiumMg: 40, sugarG: 3.1 },
   });
 });

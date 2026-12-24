@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
-import { ChevronRight, X } from 'lucide-react';
+import { X } from 'lucide-react';
 import {
   findClosestEmotionByCoords,
   findEmotionGuide,
@@ -13,13 +13,14 @@ import { Button, IconButton, Input } from '../../../components/ui/Controls';
 import { Modal } from '../../../components/ui/Modal';
 import { timing } from '../../../lib/motion';
 import { EmotionFieldExplorer } from '../emotions/EmotionFieldExplorer';
-import { getThoughtExcerpt, getThoughtHeadline } from './thoughtContent';
+import { MomentLiveMatchCard } from './MomentLiveMatchCard';
 import {
   buildThoughtRescuePreview,
   requestThoughtRescue,
   type ThoughtRescueRecommendation,
   type ThoughtRunChat,
 } from './thoughtAi';
+import { MomentAiPanel } from './MomentAiPanel';
 
 const MAX_SELECTED = 5;
 
@@ -173,104 +174,27 @@ export function CurrentMomentPicker({
 
         <AnimatePresence mode="wait" initial={false}>
           {view === 'ai' ? (
-            <motion.div
-              key="moment-ai"
-              initial={reduced ? { opacity: 0 } : { opacity: 0, y: 4 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={reduced ? { opacity: 0 } : { opacity: 0, y: -4 }}
-              transition={timing.quick}
-              className="space-y-4"
-            >
-              {hasConfiguredModel && runChat ? (
-                <>
-                  <form onSubmit={(e) => void handleAskAi(e)} className="space-y-3">
-                    <textarea
-                      value={quickText}
-                      onChange={(event) => setQuickText(event.target.value)}
-                      placeholder="Cuéntame qué pasa, cómo te sientes o qué idea buscas..."
-                      rows={3}
-                      autoFocus
-                      className="w-full resize-none rounded-2xl border border-[var(--line)] bg-[var(--bg-elevated)] px-4 py-3 text-sm leading-relaxed text-[var(--ink)] placeholder:text-[var(--ink-faint)] focus-visible:outline-none"
-                    />
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <button
-                        type="button"
-                        aria-expanded={previewOpen}
-                        onClick={() => setPreviewOpen((prev) => !prev)}
-                        className="inline-flex cursor-pointer items-center gap-1.5 text-xs text-[var(--ink-faint)] hover:text-[var(--ink-soft)]"
-                      >
-                        <ChevronRight
-                          className={`h-3.5 w-3.5 shrink-0 transition-transform duration-150 ${previewOpen ? 'rotate-90' : ''}`}
-                          aria-hidden="true"
-                        />
-                        <span>Ver qué se enviará</span>
-                      </button>
-                      <Button
-                        type="submit"
-                        variant="primary"
-                        disabled={loading || thoughts.length === 0}
-                        className="inline-flex shrink-0 items-center whitespace-nowrap"
-                      >
-                        {loading ? 'Buscando…' : 'Buscar con IA'}
-                      </Button>
-                    </div>
-                  </form>
-
-                  {previewOpen && (
-                    <div className="space-y-1 border-l border-[var(--line)] pl-3">
-                      <p className="max-h-32 overflow-y-auto whitespace-pre-wrap break-words text-xs text-[var(--ink-soft)]">
-                        {preview}
-                      </p>
-                      <p className="text-[11px] text-[var(--ink-faint)]">
-                        {demo ? 'Simulación local. No se envía nada.' : 'Se enviará a tu proveedor configurado.'}
-                      </p>
-                    </div>
-                  )}
-
-                  {error && <p role="alert" className="text-xs text-[var(--danger)]">{error}</p>}
-
-                  {aiResults.length > 0 && (
-                    <div className="divide-y divide-[var(--line)] border-t border-[var(--line)]">
-                      {aiResults.map(({ thought, reason }) => (
-                        <button
-                          key={thought.id}
-                          type="button"
-                          onClick={() => {
-                            onReadThought(thought, selectedGuides, quickText.trim() || undefined);
-                            onClose();
-                          }}
-                          className="flex w-full cursor-pointer flex-col gap-0.5 py-3 text-left transition-opacity hover:opacity-85"
-                        >
-                          <span className="text-[15px] font-medium text-[var(--ink)]">{getThoughtHeadline(thought)}</span>
-                          <span className="text-xs text-[var(--ink-soft)]">{reason}</span>
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                </>
-              ) : (
-                <div className="flex flex-wrap items-center justify-between gap-2 py-2">
-                  <p className="text-sm text-[var(--ink-soft)]">
-                    Configura un proveedor de IA en Ajustes para buscar entre tus escritos.
-                  </p>
-                  {onOpenSettings && (
-                    <Button type="button" variant="primary" onClick={() => { onClose(); onOpenSettings(); }}>
-                      Ir a Ajustes
-                    </Button>
-                  )}
-                </div>
-              )}
-
-              <div className="border-t border-[var(--line)] pt-3">
-                <button
-                  type="button"
-                  onClick={() => setView('grid')}
-                  className="cursor-pointer text-xs text-[var(--ink-faint)] transition-colors hover:text-[var(--ink-soft)]"
-                >
-                  O elegir en la cuadrícula de emociones
-                </button>
-              </div>
-            </motion.div>
+            <MomentAiPanel
+              reduced={reduced}
+              hasConfiguredModel={hasConfiguredModel}
+              runChat={runChat}
+              quickText={quickText}
+              setQuickText={setQuickText}
+              previewOpen={previewOpen}
+              setPreviewOpen={setPreviewOpen}
+              preview={preview}
+              demo={demo}
+              loading={loading}
+              error={error}
+              thoughtsCount={thoughts.length}
+              aiResults={aiResults}
+              selectedGuides={selectedGuides}
+              onAskAi={(e) => void handleAskAi(e)}
+              onReadThought={onReadThought}
+              onOpenSettings={onOpenSettings}
+              onSwitchToGrid={() => setView('grid')}
+              onClose={onClose}
+            />
           ) : (
             <motion.div
               key="moment-grid"
@@ -338,43 +262,14 @@ export function CurrentMomentPicker({
               )}
 
               {liveMatch && (
-                <div className="rounded-2xl bg-[var(--bg-elevated)] p-4">
-                  <div className="space-y-3">
-                    <div className="space-y-1">
-                      <p className="text-xs text-[var(--ink-faint)]">Te puede servir leer</p>
-                      <p className="text-[15px] font-medium text-[var(--ink)]">
-                        {getThoughtHeadline(liveMatch.thought)}
-                      </p>
-                      <p className="line-clamp-2 text-xs leading-relaxed text-[var(--ink-soft)]">
-                        {getThoughtExcerpt(liveMatch.thought) || liveMatch.thought.readWhen}
-                      </p>
-                    </div>
-                    <div className="flex flex-wrap items-center gap-2">
-                      <Button
-                        type="button"
-                        variant="primary"
-                        onClick={() => {
-                          onReadThought(liveMatch.thought, effectiveGuides, quickText.trim() || undefined);
-                          onClose();
-                        }}
-                        className="inline-flex items-center whitespace-nowrap"
-                      >
-                        Leer este escrito
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="quiet"
-                        onClick={() => {
-                          onApplyMoment(effectiveGuides, quickText.trim() || undefined);
-                          onClose();
-                        }}
-                        className="inline-flex items-center whitespace-nowrap"
-                      >
-                        Usar este momento
-                      </Button>
-                    </div>
-                  </div>
-                </div>
+                <MomentLiveMatchCard
+                  thought={liveMatch.thought}
+                  effectiveGuides={effectiveGuides}
+                  quickText={quickText}
+                  onReadThought={onReadThought}
+                  onApplyMoment={onApplyMoment}
+                  onClose={onClose}
+                />
               )}
 
               <div className="border-t border-[var(--line)] pt-3">

@@ -13,6 +13,7 @@ export interface CloudFolderAdapter {
   readFile(fileIdOrPath: string): Promise<Uint8Array>;
   writeFile(path: string, bytes: Uint8Array, contentType?: string): Promise<RemoteFileMeta>;
   deleteFile(fileIdOrPath: string): Promise<void>;
+  deleteFiles?(fileIdsOrPaths: readonly string[]): Promise<void>;
 }
 export const credentialsSchema = z.object({
   accessToken: z.string().min(1),

@@ -14,6 +14,7 @@ export function TimelineView({ t, profile }: { t: Timeline; profile: EntityProfi
   useEffect(() => {
     if (!playing) return;
     const timer = setInterval(() => {
+      if (document.hidden) return;
       if (i + 1 >= frames.length && !seq.loop) {
         play(false);
         return;

@@ -12,6 +12,7 @@ import type { Vault } from './types';
 import { demo } from './mocks/demo';
 import { DEFAULT_WORKER_URL, testWorkerConnection } from './market';
 import { buildGemSkillInstructions, buildGeminiTaskPrompt } from './geminiPrompt';
+import { ShoppingInboxPrefs } from './ShoppingInboxPrefs';
 import './shopping.css';
 const cards = {
   mastercard: 'Mastercard',
@@ -242,66 +243,19 @@ export function Preferences({ vault }: { vault?: Vault }) {
           </Button>
         </div>
       </details>
-      <details>
-        <summary>Tareas de Gemini</summary>
-        <p>
-          Compatible con Dropbox, Drive, local o Cloudflare. El token es solo de escritura y cifra todo con tu llave
-          pública antes de guardar en D1.
-        </p>
-        <label className="pref-budget">
-          URL del Worker
-          <Input
-            type="url"
-            placeholder={DEFAULT_WORKER_URL}
-            value={workerUrlInput}
-            onChange={(e) => setWorkerUrlInput(e.target.value)}
-            onBlur={() => {
-              const trimmed = workerUrlInput.trim().replace(/\/+$/, '');
-              if (trimmed && trimmed !== prefs.workerUrl) void change({ workerUrl: trimmed });
-            }}
-          />
-        </label>
-        <div className="bar">
-          <Button onClick={() => tokenAction('POST')}>
-            {hasInbox ? 'Generar nuevo token' : 'Activar buzón y generar token'}
-          </Button>
-          {hasInbox && <Button onClick={() => tokenAction('DELETE')}>Revocar token</Button>}
-        </div>
-        <div className="bar">
-          <Button
-            onClick={async () => {
-              say('Probando conexión con el Worker…');
-              const res = await testWorkerConnection(activeWorkerUrl);
-              say(res.message);
-            }}
-          >
-            Probar conexión
-          </Button>
-          <Button onClick={copyGem}>Copiar instrucciones para Gemini</Button>
-        </div>
-        <small>
-          Gemini rechaza Gems o habilidades que incluyan tokens o cabeceras Authorization guardadas en sus
-          instrucciones. Usa la versión sin token para tu Gem y el prompt con token solo en una tarea privada.
-        </small>
-        {token && (
-          <>
-            <code>{token}</code>
-            <div className="bar">
-              <Button
-                onClick={() => {
-                  navigator.clipboard
-                    .writeText(token)
-                    .then(() => say('Token copiado.'))
-                    .catch(() => say('Sin acceso al portapapeles.'));
-                }}
-              >
-                Copiar token
-              </Button>
-              <Button onClick={copyTask}>Copiar prompt para Tarea en Gemini</Button>
-            </div>
-          </>
-        )}
-      </details>
+      <ShoppingInboxPrefs
+        workerUrlInput={workerUrlInput}
+        setWorkerUrlInput={setWorkerUrlInput}
+        savedWorkerUrl={prefs.workerUrl}
+        activeWorkerUrl={activeWorkerUrl}
+        hasInbox={hasInbox}
+        token={token}
+        onSaveWorkerUrl={(url) => void change({ workerUrl: url })}
+        onTokenAction={(method) => void tokenAction(method)}
+        onCopyGem={() => void copyGem()}
+        onCopyTask={() => void copyTask()}
+        say={say}
+      />
       <p role="status">{message}</p>
     </section>
   );

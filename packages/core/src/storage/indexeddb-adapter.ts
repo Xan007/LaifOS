@@ -3,6 +3,26 @@ import { encryptedRecordSchema, offlineSealedRecordSchema, vaultMetaSchema } fro
 import { outboxSchema } from "../sync/protocol.ts";
 import { CloudSession } from "./cloud-session.ts";
 import { requestToPromise, txDone } from "./idb-helpers.ts";
+import {
+  DEFAULT_DB_NAME,
+  STORE_BLOBS,
+  STORE_VAULT_META,
+  STORE_ENCRYPTED_RECORDS,
+  STORE_OFFLINE_QUEUE,
+  STORE_SYNC_STATE,
+  STORE_SYNC_OUTBOX,
+  openVaultDatabase,
+} from "./idb-schema.ts";
+export {
+  DEFAULT_DB_NAME,
+  DB_VERSION,
+  STORE_BLOBS,
+  STORE_VAULT_META,
+  STORE_ENCRYPTED_RECORDS,
+  STORE_OFFLINE_QUEUE,
+  STORE_SYNC_STATE,
+  STORE_SYNC_OUTBOX,
+} from "./idb-schema.ts";
 import type {
   EncryptedRecord,
   EntityType,
@@ -11,15 +31,6 @@ import type {
 } from "../schemas/vault.ts";
 import type { SyncOutboxItem, SyncState } from "../sync/types.ts";
 import type { StoredBlob, VaultStorageAdapter } from "./storage-adapter.ts";
-
-export const DEFAULT_DB_NAME = "laifos-vault";
-export const DB_VERSION = 4;
-export const STORE_BLOBS = "encrypted_blobs";
-export const STORE_VAULT_META = "vault_meta";
-export const STORE_ENCRYPTED_RECORDS = "encrypted_records";
-export const STORE_OFFLINE_QUEUE = "offline_queue";
-export const STORE_SYNC_STATE = "sync_state";
-export const STORE_SYNC_OUTBOX = "sync_outbox";
 
 const META_KEY = "primary";
 const SYNC_STATE_KEY = "primary";
@@ -38,50 +49,11 @@ export class IndexedDbVaultAdapter implements VaultStorageAdapter {
 
   private open(): Promise<IDBDatabase> {
     if (this.dbPromise) return this.dbPromise;
-    this.dbPromise = new Promise((resolve, reject) => {
-      const request = indexedDB.open(this.dbName, DB_VERSION);
-      request.onupgradeneeded = () => {
-        const db = request.result;
-        if (!db.objectStoreNames.contains(STORE_BLOBS)) {
-          db.createObjectStore(STORE_BLOBS, { keyPath: "id" });
-        }
-        if (!db.objectStoreNames.contains(STORE_VAULT_META)) {
-          db.createObjectStore(STORE_VAULT_META);
-        }
-        const records = db.objectStoreNames.contains(STORE_ENCRYPTED_RECORDS)
-          ? request.transaction!.objectStore(STORE_ENCRYPTED_RECORDS)
-          : db.createObjectStore(STORE_ENCRYPTED_RECORDS, { keyPath: "id" });
-        for (const key of ["entityType", "updatedAt"]) {
-          if (!records.indexNames.contains(key)) records.createIndex(key, key, { unique: false });
-        }
-        if (!db.objectStoreNames.contains(STORE_OFFLINE_QUEUE)) {
-          db.createObjectStore(STORE_OFFLINE_QUEUE, { keyPath: "id" });
-        }
-        if (!db.objectStoreNames.contains(STORE_SYNC_STATE)) {
-          db.createObjectStore(STORE_SYNC_STATE);
-        }
-        // v3 reuses the existing stores and drops only the obsolete boolean marker.
-        const upgrade = request.transaction;
-        if (upgrade) {
-          const sessions = upgrade.objectStore(STORE_SYNC_STATE);
-          const marker = sessions.get("linked");
-          marker.onsuccess = () => {
-            if (marker.result) upgrade.objectStore(STORE_VAULT_META).put(new Map(), "paused");
-            sessions.delete("linked");
-          };
-        }
-        if (!db.objectStoreNames.contains(STORE_SYNC_OUTBOX)) {
-          db.createObjectStore(STORE_SYNC_OUTBOX, { keyPath: "recordId" });
-        }
-      };
-      request.onsuccess = () => {
-        request.result.onversionchange = () => { void this.close(); };
-        resolve(request.result);
-      };
-      request.onerror = () => {
-        this.dbPromise = null;
-        reject(request.error ?? new Error("Failed to open IndexedDB."));
-      };
+    this.dbPromise = openVaultDatabase(this.dbName, () => {
+      void this.close();
+    }).catch((err) => {
+      this.dbPromise = null;
+      throw err;
     });
     return this.dbPromise;
   }
@@ -133,6 +105,7 @@ export class IndexedDbVaultAdapter implements VaultStorageAdapter {
     const tx = db.transaction(STORE_ENCRYPTED_RECORDS, "readwrite");
     tx.objectStore(STORE_ENCRYPTED_RECORDS).put(record);
     await txDone(tx);
+    this.notifyMutation();
   }
 
   async putRecords(records: readonly EncryptedRecord[]): Promise<void> {
@@ -144,6 +117,7 @@ export class IndexedDbVaultAdapter implements VaultStorageAdapter {
       store.put(record);
     }
     await txDone(tx);
+    this.notifyMutation();
   }
 
   async deleteRecord(id: string): Promise<void> {
@@ -151,6 +125,7 @@ export class IndexedDbVaultAdapter implements VaultStorageAdapter {
     const tx = db.transaction(STORE_ENCRYPTED_RECORDS, "readwrite");
     tx.objectStore(STORE_ENCRYPTED_RECORDS).delete(id);
     await txDone(tx);
+    this.notifyMutation();
   }
 
   async enqueueOffline(record: OfflineSealedRecord): Promise<void> {
@@ -204,10 +179,20 @@ export class IndexedDbVaultAdapter implements VaultStorageAdapter {
   }
 
   private readonly outboxListeners = new Set<() => void>();
+  private readonly mutationListeners = new Set<() => void>();
 
   onOutboxChange(listener: () => void) {
     this.outboxListeners.add(listener);
     return () => { this.outboxListeners.delete(listener); };
+  }
+
+  onStorageMutation(listener: () => void) {
+    this.mutationListeners.add(listener);
+    return () => { this.mutationListeners.delete(listener); };
+  }
+
+  private notifyMutation() {
+    for (const notify of this.mutationListeners) notify();
   }
 
   async countSyncOutbox(): Promise<number> {
@@ -299,27 +284,17 @@ export class IndexedDbVaultAdapter implements VaultStorageAdapter {
     store.clear();
     for (const record of records) store.add(record);
     await txDone(tx);
+    this.notifyMutation();
   }
 
   async clearAll(): Promise<void> {
     const db = await this.open();
-    const tx = db.transaction(
-      [
-        STORE_BLOBS,
-        STORE_VAULT_META,
-        STORE_ENCRYPTED_RECORDS,
-        STORE_OFFLINE_QUEUE,
-        STORE_SYNC_STATE,
-        STORE_SYNC_OUTBOX,
-      ],
-      "readwrite",
-    );
-    tx.objectStore(STORE_BLOBS).clear();
-    tx.objectStore(STORE_VAULT_META).clear();
-    tx.objectStore(STORE_ENCRYPTED_RECORDS).clear();
-    tx.objectStore(STORE_OFFLINE_QUEUE).clear();
-    tx.objectStore(STORE_SYNC_STATE).clear();
-    tx.objectStore(STORE_SYNC_OUTBOX).clear();
+    const stores = [
+      STORE_BLOBS, STORE_VAULT_META, STORE_ENCRYPTED_RECORDS,
+      STORE_OFFLINE_QUEUE, STORE_SYNC_STATE, STORE_SYNC_OUTBOX,
+    ];
+    const tx = db.transaction(stores, "readwrite");
+    for (const s of stores) tx.objectStore(s).clear();
     await txDone(tx);
   }
 }

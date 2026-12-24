@@ -44,4 +44,5 @@ export interface VaultStorageAdapter {
   clearSyncOutbox(): Promise<void>;
 
   clearAll(): Promise<void>;
+  onStorageMutation?(listener: () => void): () => void;
 }

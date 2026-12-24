@@ -11,11 +11,12 @@ export function Clock() {
   useEffect(() => {
     if (deadline === undefined) return;
     function tick() {
+      if (document.hidden) return;
       const left = Math.max(0, deadline! - Date.now());
       setRemaining(left);
       if (!left) setDeadline(undefined);
     }
-    const timer = window.setInterval(tick, 200);
+    const timer = window.setInterval(tick, 1000);
     document.addEventListener('visibilitychange', tick);
     return () => {
       window.clearInterval(timer);

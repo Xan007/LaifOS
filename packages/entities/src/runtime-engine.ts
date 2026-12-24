@@ -7,9 +7,10 @@ export type { Bounds, Platform } from './physics.ts';
 import { motion } from './motion.ts';
 import type { EntityProfile, EntityTrigger, EntityState } from './schemas.ts';
 import type { AppEvent } from './event-bus.ts';
-
-export const sizes = { sm: 48, md: 72, lg: 96 };
 import type { PetBehaviorConfig } from './behavior.ts';
+import { capVelocity, resolveClip, sizes } from './runtime-helpers.ts';
+
+export { resolveClip, sizes } from './runtime-helpers.ts';
 export class RuntimeEngine {
   behavior?: PetBehaviorConfig;
   private speech = new Speech();
@@ -185,9 +186,8 @@ export class RuntimeEngine {
   release(vx = 0, vy = 0) {
     if (!this.held) return;
     this.held = false;
-    const cap = (v: number) => Math.max(-1050, Math.min(1050, v));
-    this.body.vx = cap(vx);
-    this.body.vy = cap(vy);
+    this.body.vx = capVelocity(vx);
+    this.body.vy = capVelocity(vy);
     if (this.mode !== 'stationary' && Math.abs(vx) < 80 && (this.body.x === 0 || this.body.x === 1)) {
       this.wander.direction = this.body.x < 0.5 ? 1 : -1;
       this.body.vx = 0;
@@ -253,14 +253,7 @@ export class RuntimeEngine {
     else if (this.inactive) state = 'sleep';
     else if (this.until > this.time) state = this.reaction;
     else if (!reduced && this.mode === 'wander' && this.behavior?.preset !== 'minimal')
-      state = this.wander.step(
-        this.time,
-        dt,
-        b,
-        size,
-        this.behavior?.activity ?? this.profile.autonomyLevel,
-        this.idleFor,
-      );
+      state = this.wander.step(this.time, dt, b, size, this.behavior?.activity ?? this.profile.autonomyLevel, this.idleFor);
     else if (this.mode === 'perch' && (this.body.x === 0 || this.body.x === 1)) state = 'peek';
     if (
       !this.held &&
@@ -298,8 +291,4 @@ export class RuntimeEngine {
       line: this.quiet ? '' : this.speech.current(this.time),
     };
   }
-}
-
-export function resolveClip(profile: EntityProfile, state: EntityState) {
-  return profile.clips[state] ?? profile.clips.idle!;
 }

@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
-import { ArrowUpRight, Search, X } from 'lucide-react';
 import {
   inferRecentEmotionalContext,
   matchWritingsForMoment,
@@ -9,13 +8,14 @@ import {
   type Thought,
 } from '@laifos/core';
 import { useBackHandler } from '../../../lib/navigation-history';
-import { springs, timing } from '../../../lib/motion';
-import { Button, IconButton } from '../../../components/ui/Controls';
+import { timing } from '../../../lib/motion';
 import type { JournalEmotion } from '../types';
 import { ThoughtReadView } from './ThoughtReadView';
 import { ThoughtWriteView, type ThoughtDraft } from './ThoughtWriteView';
 import { CurrentMomentPicker } from './CurrentMomentPicker';
-import { getThoughtExcerpt, getThoughtHeadline, thoughtBodyToPlainText } from './thoughtContent';
+import { ThoughtsListSection } from './ThoughtsListSection';
+import { ThoughtsMomentHero } from './ThoughtsMomentHero';
+import { thoughtBodyToPlainText } from './thoughtContent';
 import type { ThoughtRunChat } from './thoughtAi';
 import { getDemoRecentEntries } from './mocks/thoughts';
 
@@ -216,216 +216,44 @@ export function ThoughtsView({
           transition={timing.quick}
           className="mx-auto w-full max-w-[720px] space-y-8 pb-12"
         >
-          {/* Block 1: Protagonist "Para este momento" */}
-          <section className="rounded-3xl bg-[var(--bg-elevated)] p-4 sm:p-6">
-            {thoughts.length === 0 ? (
-              <div className="space-y-4">
-                <p className="text-xs font-medium text-[var(--ink-faint)]">Para este momento</p>
-                <p className="text-sm text-[var(--ink-soft)]">
-                  Aún no tienes escritos. Empieza con uno para dejarte algo claro cuando lo necesites:
-                </p>
-                <div className="divide-y divide-[var(--line)] border-t border-[var(--line)]">
-                  {[
-                    'Una idea que no quiero olvidar',
-                    'Algo que aprendí esta semana',
-                    'Algo que me gustaría recordar',
-                  ].map((prompt) => (
-                    <motion.button
-                      key={prompt}
-                      type="button"
-                      whileHover={reduced ? undefined : { x: 2 }}
-                      whileTap={reduced ? undefined : { scale: 0.99 }}
-                      transition={springs.snappy}
-                      onClick={() => setMode({ kind: 'write', presetReadWhen: prompt })}
-                      className="flex w-full cursor-pointer items-center justify-between gap-3 py-3 text-left text-sm text-[var(--ink)] transition-colors hover:text-[var(--accent)]"
-                    >
-                      <span>{prompt}</span>
-                      <ArrowUpRight className="h-4 w-4 shrink-0 text-[var(--ink-faint)]" aria-hidden="true" />
-                    </motion.button>
-                  ))}
-                </div>
-              </div>
-            ) : recommended ? (
-              <div className="space-y-4">
-                <div className="flex items-center justify-between gap-2">
-                  <p className="text-xs text-[var(--ink-faint)]">{contextLabel}</p>
-                  {manualMoments.length > 0 && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setManualMoments([]);
-                        setManualQuery('');
-                        setExcludedIds([]);
-                      }}
-                      className="cursor-pointer text-xs text-[var(--ink-faint)] hover:text-[var(--ink-soft)]"
-                    >
-                      Automático
-                    </button>
-                  )}
-                </div>
+          <ThoughtsMomentHero
+            thoughtsCount={thoughts.length}
+            recommended={recommended}
+            contextLabel={contextLabel}
+            manualMoments={manualMoments}
+            recentSource={recentContext.source}
+            reduced={reduced}
+            onStartPreset={(presetReadWhen) => setMode({ kind: 'write', presetReadWhen })}
+            onResetManual={() => {
+              setManualMoments([]);
+              setManualQuery('');
+              setExcludedIds([]);
+            }}
+            onRead={(id) => setMode({ kind: 'read', id })}
+            onOpenPicker={() => {
+              setPickerAiOpen(false);
+              setPickerOpen(true);
+            }}
+            onNextOption={handleNextOption}
+            onOpenAiPicker={() => {
+              setPickerAiOpen(true);
+              setPickerOpen(true);
+            }}
+          />
 
-                <AnimatePresence mode="wait" initial={false}>
-                  <motion.button
-                    key={recommended.thought.id}
-                    type="button"
-                    initial={reduced ? { opacity: 0 } : { opacity: 0, y: 4 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={reduced ? { opacity: 0 } : { opacity: 0, y: -4 }}
-                    transition={timing.quick}
-                    onClick={() => setMode({ kind: 'read', id: recommended.thought.id })}
-                    className="group block w-full cursor-pointer space-y-1.5 text-left"
-                  >
-                    <h2 className="text-xl font-semibold tracking-[-0.025em] text-[var(--ink)] transition-colors group-hover:text-[var(--accent)] sm:text-[22px]">
-                      {getThoughtHeadline(recommended.thought)}
-                    </h2>
-                    <p className="line-clamp-2 text-sm leading-relaxed text-[var(--ink-soft)]">
-                      {getThoughtExcerpt(recommended.thought) || recommended.thought.readWhen}
-                    </p>
-                  </motion.button>
-                </AnimatePresence>
-
-                <div className="flex flex-wrap items-center gap-2.5 pt-1">
-                  <Button
-                    type="button"
-                    variant="primary"
-                    onClick={() => {
-                      setPickerAiOpen(false);
-                      setPickerOpen(true);
-                    }}
-                    className="inline-flex min-h-11 items-center whitespace-nowrap sm:min-h-9"
-                  >
-                    {manualMoments.length > 0 || recentContext.source !== 'none' ? 'Me siento distinto ahora' : 'Cómo estoy ahora'}
-                  </Button>
-                  {thoughts.length >= 2 && (
-                    <button
-                      type="button"
-                      onClick={handleNextOption}
-                      className="inline-flex min-h-11 cursor-pointer items-center whitespace-nowrap px-2 text-xs font-medium text-[var(--ink-soft)] transition-colors hover:text-[var(--ink)] sm:min-h-9"
-                    >
-                      Otra opción
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setPickerAiOpen(true);
-                      setPickerOpen(true);
-                    }}
-                    className="inline-flex min-h-11 cursor-pointer items-center whitespace-nowrap px-2 text-xs text-[var(--ink-faint)] transition-colors hover:text-[var(--ink-soft)] sm:min-h-9"
-                  >
-                    Pedirle a la IA
-                  </button>
-                </div>
-              </div>
-            ) : null}
-          </section>
-
-          {/* Block 2: Calm "Tus escritos" list (zero emotion pills) */}
           {thoughts.length > 0 && (
-            <section className="space-y-3">
-              <div className="flex items-center justify-between gap-3">
-                <div className="flex items-center gap-4">
-                  <h2 className="text-sm font-medium text-[var(--ink)]">Tus escritos</h2>
-                  {hasHelpful && (
-                    <div className="flex items-center gap-2 text-xs">
-                      <button
-                        type="button"
-                        aria-pressed={listSort === 'all'}
-                        onClick={() => setListSort('all')}
-                        className={`cursor-pointer transition-colors ${
-                          listSort === 'all' ? 'font-medium text-[var(--ink)]' : 'text-[var(--ink-faint)] hover:text-[var(--ink-soft)]'
-                        }`}
-                      >
-                        Todos
-                      </button>
-                      <button
-                        type="button"
-                        aria-pressed={listSort === 'helpful'}
-                        onClick={() => setListSort('helpful')}
-                        className={`cursor-pointer transition-colors ${
-                          listSort === 'helpful' ? 'font-medium text-[var(--ink)]' : 'text-[var(--ink-faint)] hover:text-[var(--ink-soft)]'
-                        }`}
-                      >
-                        Más útiles
-                      </button>
-                    </div>
-                  )}
-                </div>
-
-                <IconButton
-                  type="button"
-                  aria-label={searchOpen ? 'Cerrar búsqueda' : 'Buscar en tus escritos'}
-                  onClick={() => {
-                    if (searchOpen) {
-                      setQuery('');
-                      setSearchOpen(false);
-                    } else {
-                      setSearchOpen(true);
-                    }
-                  }}
-                  className="inline-flex size-11 items-center justify-center rounded-full text-[var(--ink-soft)] transition-colors hover:bg-[var(--bg-elevated)] hover:text-[var(--ink)] sm:size-8"
-                >
-                  {searchOpen ? <X className="h-4 w-4" aria-hidden="true" /> : <Search className="h-4 w-4" aria-hidden="true" />}
-                </IconButton>
-              </div>
-
-              <AnimatePresence initial={false}>
-                {searchOpen && (
-                  <motion.div
-                    initial={{ opacity: 0, height: 0 }}
-                    animate={{ opacity: 1, height: 'auto' }}
-                    exit={{ opacity: 0, height: 0 }}
-                    transition={timing.quick}
-                    className="overflow-hidden"
-                  >
-                    <input
-                      type="text"
-                      value={query}
-                      onChange={(event) => setQuery(event.target.value)}
-                      placeholder="Buscar por título, frase o contenido..."
-                      aria-label="Buscar en tus escritos"
-                      autoFocus
-                      className="mb-2 w-full rounded-xl border border-[var(--line)] bg-[var(--bg-elevated)] px-3.5 py-2.5 text-base text-[var(--ink)] placeholder:text-[var(--ink-faint)] focus-visible:outline-none sm:py-2 sm:text-sm"
-                    />
-                  </motion.div>
-                )}
-              </AnimatePresence>
-
-              {filtered.length === 0 ? (
-                <p className="py-8 text-center text-sm text-[var(--ink-soft)]">
-                  No hay escritos que coincidan con esa búsqueda.
-                </p>
-              ) : (
-                <div className="divide-y divide-[var(--line)] border-t border-[var(--line)]">
-                  {filtered.map((item) => {
-                    const headline = getThoughtHeadline(item);
-                    const subline = getThoughtExcerpt(item) || item.readWhen?.trim() || '';
-                    return (
-                      <motion.button
-                        key={item.id}
-                        type="button"
-                        whileHover={reduced ? undefined : { x: 2 }}
-                        whileTap={reduced ? undefined : { scale: 0.99 }}
-                        transition={springs.snappy}
-                        onClick={() => setMode({ kind: 'read', id: item.id })}
-                        className="group flex w-full cursor-pointer items-center justify-between gap-4 py-4 text-left"
-                      >
-                        <div className="min-w-0 flex-1 space-y-0.5">
-                          <p className="truncate text-[15px] font-medium text-[var(--ink)]">{headline}</p>
-                          {subline && subline !== headline && (
-                            <p className="truncate text-sm text-[var(--ink-soft)]">{subline}</p>
-                          )}
-                        </div>
-                        <ArrowUpRight
-                          className="h-4 w-4 shrink-0 text-[var(--ink-faint)] opacity-0 transition-opacity group-hover:opacity-100"
-                          aria-hidden="true"
-                        />
-                      </motion.button>
-                    );
-                  })}
-                </div>
-              )}
-            </section>
+            <ThoughtsListSection
+              filtered={filtered}
+              hasHelpful={hasHelpful}
+              listSort={listSort}
+              setListSort={setListSort}
+              searchOpen={searchOpen}
+              setSearchOpen={setSearchOpen}
+              query={query}
+              setQuery={setQuery}
+              reduced={reduced}
+              onSelectThought={(id) => setMode({ kind: 'read', id })}
+            />
           )}
 
           <CurrentMomentPicker

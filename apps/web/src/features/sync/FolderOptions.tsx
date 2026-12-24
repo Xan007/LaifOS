@@ -1,13 +1,13 @@
-import type { RestoreProgress } from '@laifos/core';
+import type { RemoteFolderStats, RestoreProgress } from '@laifos/core';
 import { CancelAuthorization } from './CancelAuthorization';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Button } from '../../components/ui/Controls';
-import { useVault } from '../vault/VaultContext';
+import { useVaultSyncState } from '../vault/VaultSyncContext';
 import { PasswordField } from '../vault/screens/PasswordField';
 import { ids, names } from './oauth';
 
 export function FolderOptions({ restore = false }: { restore?: boolean }) {
-  const { access } = useVault().sync;
+  const { access } = useVaultSyncState();
 
   return (
     <div className={restore ? 'space-y-3' : 'divide-y divide-[var(--line)]'}>
@@ -53,7 +53,7 @@ function restoreLabel(progress: RestoreProgress, providerName: string) {
 }
 
 export function FolderRestore() {
-  const { access } = useVault().sync;
+  const { access } = useVaultSyncState();
   const [password, setPassword] = useState('');
   if (!access.restoring) return null;
   const provider = access.restoring;
@@ -100,14 +100,53 @@ export function FolderRestore() {
 }
 
 export function FolderStatus({ now }: { now: number }) {
-  const { sync } = useVault();
+  const sync = useVaultSyncState();
   const { folder, access } = sync;
+  const [stats, setStats] = useState<RemoteFolderStats | null>(null);
+  const [compacting, setCompacting] = useState(false);
+  const [compactMessage, setCompactMessage] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!folder) return;
+    let active = true;
+    void sync
+      .countRemoteFiles()
+      .then((res) => {
+        if (active) setStats(res);
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, [folder?.provider, folder?.lastSyncedAt, sync.countRemoteFiles]);
+
   if (!folder) return null;
   const name = names[folder.provider];
   const elapsed = folder.lastSyncedAt ? Math.max(0, Math.floor((now - Date.parse(folder.lastSyncedAt)) / 60000)) : 0;
-  const busy = sync.syncStatus === 'syncing' || access.busy;
+  const busy = sync.syncStatus === 'syncing' || access.busy || compacting;
   const error = access.error || sync.syncError;
   const waitSeconds = sync.rateLimitUntil ? Math.max(0, Math.ceil((sync.rateLimitUntil - now) / 1000)) : 0;
+
+  const handleCompact = async () => {
+    setCompacting(true);
+    setCompactMessage(null);
+    try {
+      const result = await sync.compactCloudFolder();
+      const next = await sync.countRemoteFiles().catch(() => null);
+      if (next) setStats(next);
+      const remaining = next?.syncFiles ?? result.remainingSyncFiles ?? 1;
+      setCompactMessage(
+        result.compacted
+          ? `Listo: quedaron ${remaining} ${remaining === 1 ? 'archivo' : 'archivos'} de sincronización.`
+          : `Tu carpeta ya está compactada (${remaining} ${remaining === 1 ? 'archivo' : 'archivos'}).`,
+      );
+    } catch {
+      setCompactMessage('No se pudo compactar ahora. Tus archivos siguen intactos.');
+    } finally {
+      setCompacting(false);
+    }
+  };
+
   return (
     <section className="space-y-4">
       <div className="space-y-1">
@@ -118,11 +157,21 @@ export function FolderStatus({ now }: { now: number }) {
             : folder.lastSyncedAt ? (elapsed ? `Hace ${elapsed} min` : 'Hace un momento') : 'Primera copia pendiente'}
           {sync.pendingCount > 0 && (sync.pendingCount === 1 ? ' — 1 cambio pendiente' : ` — ${sync.pendingCount} cambios pendientes`)}
         </p>
+        {stats && (
+          <p className="text-xs text-[var(--ink-soft)]">
+            {stats.syncFiles} {stats.syncFiles === 1 ? 'archivo' : 'archivos'} de sincronización en {name}
+            {stats.blobs > 0 ? ` (${stats.blobs} adjuntos cifrados)` : ''}
+          </p>
+        )}
       </div>
       {error && <p role="status" className="text-sm text-[var(--ink-soft)]">{error}</p>}
+      {compactMessage && <p role="status" className="text-xs text-[var(--ink-soft)]">{compactMessage}</p>}
       <div className="flex flex-wrap gap-2">
         <Button disabled={busy} variant="primary" className="min-h-11" onClick={() => void sync.syncNow()}>
-          {busy ? 'Sincronizando…' : 'Sincronizar ahora'}
+          {busy && !compacting ? 'Sincronizando…' : 'Sincronizar ahora'}
+        </Button>
+        <Button disabled={busy} variant="quiet" className="min-h-11 bg-[var(--bg-inset)]" onClick={() => void handleCompact()}>
+          {compacting ? 'Compactando…' : 'Compactar nube ahora'}
         </Button>
         <CancelAuthorization/>
         {error && ids[folder.provider] && <Button disabled={busy} variant="quiet"

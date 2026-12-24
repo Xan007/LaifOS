@@ -31,6 +31,7 @@ export function useCookTimers(initial: CookTimer[] = []) {
   useEffect(() => {
     if (timers.length === 0) return;
     const id = window.setInterval(() => {
+      if (document.hidden) return;
       const current = Date.now();
       setNow(current);
       for (const t of timers) {

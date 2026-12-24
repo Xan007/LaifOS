@@ -1,3 +1,4 @@
+import { lazy, Suspense } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import {
   computeShoppingSummary,
@@ -17,10 +18,13 @@ import { Offers, Inbox } from './Panels';
 import { Recipe } from './Recipe';
 import { ProductQuickSheet } from './Product';
 import { Scanner } from './Scanner';
-import { CompareSheet } from './CompareSheet';
 import { useCurrency } from './currency';
 import type { Controls, Parcel } from './types';
 import type { groupPromos } from './presentation';
+
+const CompareSheet = lazy(() =>
+  import('./CompareSheet').then((m) => ({ default: m.CompareSheet })),
+);
 
 export function ShoppingSheets({
   controls,
@@ -197,14 +201,16 @@ export function ShoppingSheets({
             )}
             {panel === 'Cámara' && <Scanner {...controls} show={show} />}
             {panel === 'Comparar productos' && (
-              <CompareSheet
-                {...controls}
-                initialA={compareInitial}
-                picked={(title) => {
-                  notify('Elegido para tu lista: ' + title);
-                  close();
-                }}
-              />
+              <Suspense fallback={null}>
+                <CompareSheet
+                  {...controls}
+                  initialA={compareInitial}
+                  picked={(title) => {
+                    notify('Elegido para tu lista: ' + title);
+                    close();
+                  }}
+                />
+              </Suspense>
             )}
             {(panel === 'Finalizar compra' || savingGroup) && (
               <>

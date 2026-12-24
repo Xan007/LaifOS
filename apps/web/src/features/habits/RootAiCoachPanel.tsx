@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
-import { ChevronRight, CornerDownRight, RefreshCw, X } from 'lucide-react';
+import { RefreshCw, X } from 'lucide-react';
 import {
   askHabitFrictionQuestion,
   buildHabitRootContextPayload,
@@ -9,11 +9,12 @@ import {
   type HabitRoot,
   type HabitRootIdeasResponse,
 } from '@laifos/core';
-import { Button, IconButton, Input } from '../../components/ui/Controls';
-import { timing } from '../../lib/motion';
+import { Button, IconButton } from '../../components/ui/Controls';
 import { formatAiError } from '../vault/useVaultAi';
 import type { Habit } from './types';
 import type { HabitRootAiContext } from './rootIdeas';
+import { RootAiCoachConfirmStep } from './RootAiCoachConfirmStep';
+import { RootAiCoachIdeasStep, RootAiCoachQuestionStep } from './RootAiCoachSteps';
 
 interface Props {
   habit: Pick<Habit, 'label' | 'successDefinition' | 'minimalDefinition' | 'contextNote' | 'positiveLabel'>;
@@ -27,8 +28,6 @@ interface Props {
 }
 
 type Phase = 'confirm' | 'asking' | 'question' | 'proposing' | 'ideas';
-
-const pill = 'inline-flex min-h-9 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full px-3 text-xs font-medium transition-colors';
 
 export function RootAiCoachPanel({
   habit,
@@ -203,66 +202,22 @@ export function RootAiCoachPanel({
 
       <AnimatePresence mode="wait" initial={false}>
         {phase === 'confirm' && (
-          <motion.div
-            key="coach-confirm"
-            initial={reduced ? { opacity: 0 } : { opacity: 0, y: 6 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={reduced ? { opacity: 0 } : { opacity: 0, y: -4 }}
-            transition={timing.quick}
-            className="space-y-3"
-          >
-            <p className="text-xs leading-relaxed text-[var(--ink-soft)]">
-              Antes de proponer ideas, la IA te hará 1 pregunta breve para entender tu contexto real.
-            </p>
-            <div>
-              <button
-                type="button"
-                aria-expanded={previewOpen}
-                onClick={() => setPreviewOpen((prev) => !prev)}
-                className="inline-flex cursor-pointer items-center gap-1.5 text-xs text-[var(--ink-faint)] hover:text-[var(--ink-soft)]"
-              >
-                <ChevronRight
-                  size={13}
-                  className={`shrink-0 transition-transform duration-150 ${previewOpen ? 'rotate-90' : ''}`}
-                  aria-hidden="true"
-                />
-                <span>Ver qué se enviará</span>
-              </button>
-              {previewOpen && (
-                <pre className="mt-2 whitespace-pre-wrap break-words border-l border-[var(--line)] pl-3 font-sans text-xs leading-relaxed text-[var(--ink-soft)]">
-                  {previewText}
-                </pre>
-              )}
-            </div>
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              {onWriteOwn ? (
-                <button
-                  type="button"
-                  onClick={() => {
+          <RootAiCoachConfirmStep
+            reduced={reduced}
+            previewOpen={previewOpen}
+            setPreviewOpen={setPreviewOpen}
+            previewText={previewText}
+            onWriteOwn={
+              onWriteOwn
+                ? () => {
                     controllerRef.current?.abort();
                     onWriteOwn();
-                  }}
-                  className="cursor-pointer text-xs text-[var(--ink-faint)] transition-colors hover:text-[var(--ink-soft)]"
-                >
-                  Escribir la mía
-                </button>
-              ) : (
-                <span />
-              )}
-              <div className="flex items-center gap-2">
-                <Button type="button" onClick={onClose} className={`${pill} text-[var(--ink-soft)] hover:text-[var(--ink)]`}>
-                  Cancelar
-                </Button>
-                <Button
-                  type="button"
-                  onClick={() => void requestQuestion([])}
-                  className={`${pill} bg-[var(--accent)] text-[var(--accent-ink)]`}
-                >
-                  Hacerme una pregunta
-                </Button>
-              </div>
-            </div>
-          </motion.div>
+                  }
+                : undefined
+            }
+            onClose={onClose}
+            onStart={() => void requestQuestion([])}
+          />
         )}
 
         {(phase === 'asking' || phase === 'proposing') && (
@@ -278,144 +233,49 @@ export function RootAiCoachPanel({
         )}
 
         {phase === 'question' && question && (
-          <motion.form
-            key="coach-question"
-            initial={reduced ? { opacity: 0 } : { opacity: 0, y: 6 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={reduced ? { opacity: 0 } : { opacity: 0, y: -4 }}
-            transition={timing.quick}
+          <RootAiCoachQuestionStep
+            reduced={reduced}
+            question={question}
+            answer={answer}
+            setAnswer={setAnswer}
+            askedCount={askedQuestions.length}
             onSubmit={(e) => void requestIdeas(e)}
-            className="space-y-3"
-          >
-            <p className="text-sm font-medium leading-relaxed text-[var(--ink)]">{question.question}</p>
-
-            {question.quickHints && question.quickHints.length > 0 && (
-              <div className="flex flex-wrap gap-1.5">
-                {question.quickHints.map((hint) => (
-                  <button
-                    key={hint}
-                    type="button"
-                    onClick={() => setAnswer(hint)}
-                    className="cursor-pointer rounded-full bg-[var(--bg-inset)] px-3 py-1 text-xs text-[var(--ink-soft)] transition-colors hover:text-[var(--ink)]"
-                  >
-                    {hint}
-                  </button>
-                ))}
-              </div>
-            )}
-
-            <div className="flex items-center gap-2">
-              <Input
-                value={answer}
-                onChange={(e) => setAnswer(e.target.value)}
-                placeholder="Tu respuesta en 1 frase..."
-                autoFocus
-                className="min-w-0 flex-1 rounded-xl border border-[var(--line)] bg-[var(--bg-inset)] px-3.5 py-2 text-sm text-[var(--ink)] placeholder:text-[var(--ink-faint)]"
-              />
-              <Button
-                type="submit"
-                disabled={!answer.trim()}
-                className={`${pill} shrink-0 bg-[var(--accent)] text-[var(--accent-ink)] disabled:opacity-45`}
-              >
-                Ver ideas
-              </Button>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-              {askedQuestions.length < 2 && (
-                <button
-                  type="button"
-                  onClick={() => void requestQuestion(askedQuestions)}
-                  className="cursor-pointer text-xs text-[var(--ink-faint)] transition-colors hover:text-[var(--ink-soft)]"
-                >
-                  Otra pregunta
-                </button>
-              )}
-              {onWriteOwn && (
-                <button
-                  type="button"
-                  onClick={() => {
+            onAnotherQuestion={() => void requestQuestion(askedQuestions)}
+            onWriteOwn={
+              onWriteOwn
+                ? () => {
                     controllerRef.current?.abort();
                     onWriteOwn();
-                  }}
-                  className="cursor-pointer text-xs text-[var(--ink-faint)] transition-colors hover:text-[var(--ink-soft)]"
-                >
-                  Escribir la mía
-                </button>
-              )}
-            </div>
-          </motion.form>
+                  }
+                : undefined
+            }
+          />
         )}
 
         {phase === 'ideas' && ideasResult && (
-          <motion.div
-            key="coach-ideas"
-            initial={reduced ? { opacity: 0 } : { opacity: 0, y: 6 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={reduced ? { opacity: 0 } : { opacity: 0, y: -4 }}
-            transition={timing.quick}
-            className="space-y-3"
-          >
-            <div className="divide-y divide-[var(--line)]">
-              {ideasResult.ideas.map((idea) => (
-                <div key={idea.experimentText} className="space-y-1.5 py-3 first:pt-0">
-                  <p className="text-sm font-medium text-[var(--ink)]">{idea.experimentText}</p>
-                  <p className="text-xs leading-relaxed text-[var(--ink-faint)]">{idea.whyFitsContext}</p>
-                  <div className="pt-1">
-                    <Button
-                      type="button"
-                      onClick={() => onPick(idea.experimentText)}
-                      className={`${pill} bg-[var(--bg-inset)] text-[var(--ink)] hover:bg-[var(--accent)] hover:text-[var(--accent-ink)]`}
-                    >
-                      <CornerDownRight size={13} aria-hidden="true" />
-                      <span>Probar esta idea</span>
-                    </Button>
-                  </div>
-                </div>
-              ))}
-            </div>
-
-            {ideasResult.suggestedContextNote && onSaveContextNote && (
-              <div className="border-t border-[var(--line)] pt-2.5">
-                {noteSaved ? (
-                  <p className="text-xs text-[var(--accent)]">Guardado en el contexto de este árbol.</p>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onSaveContextNote(ideasResult.suggestedContextNote!);
-                      setNoteSaved(true);
-                    }}
-                    className="cursor-pointer text-left text-xs text-[var(--ink-soft)] transition-colors hover:text-[var(--accent)]"
-                  >
-                    Recordar para este árbol: «{ideasResult.suggestedContextNote}»
-                  </button>
-                )}
-              </div>
-            )}
-
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-              <button
-                type="button"
-                onClick={() => setPhase('question')}
-                className="cursor-pointer text-xs text-[var(--ink-faint)] transition-colors hover:text-[var(--ink-soft)]"
-              >
-                Ajustar con otra respuesta
-              </button>
-              {onWriteOwn && (
-                <button
-                  type="button"
-                  onClick={() => {
+          <RootAiCoachIdeasStep
+            reduced={reduced}
+            ideasResult={ideasResult}
+            noteSaved={noteSaved}
+            onPick={onPick}
+            onSaveContextNote={
+              onSaveContextNote
+                ? (note) => {
+                    onSaveContextNote(note);
+                    setNoteSaved(true);
+                  }
+                : undefined
+            }
+            onBackToQuestion={() => setPhase('question')}
+            onWriteOwn={
+              onWriteOwn
+                ? () => {
                     controllerRef.current?.abort();
                     onWriteOwn();
-                  }}
-                  className="cursor-pointer text-xs text-[var(--ink-faint)] transition-colors hover:text-[var(--ink-soft)]"
-                >
-                  Escribir la mía
-                </button>
-              )}
-            </div>
-          </motion.div>
+                  }
+                : undefined
+            }
+          />
         )}
       </AnimatePresence>
 

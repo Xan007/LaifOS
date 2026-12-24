@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import { ChevronDown, ChevronLeft, ChevronRight, Clock, Pencil, Pin, X } from 'lucide-react';
 import { Button, IconButton } from '../../components/ui/Controls';
 import { describe } from '../schedule/calendar';
@@ -7,10 +7,13 @@ import { dayKey, type Habit, type RecordAction } from './habits';
 import { Canopy } from './Canopy';
 import { Roots } from './Roots';
 import { LeafActions } from './LeafActions';
-import { StartBridgeSheet } from './StartBridgeSheet';
 import { createRoot } from './rootHelpers';
 import { color, leafFor } from './leaves';
 import type { HabitRootAiContext } from './rootIdeas';
+
+const StartBridgeSheet = lazy(() =>
+  import('./StartBridgeSheet').then((m) => ({ default: m.StartBridgeSheet })),
+);
 
 interface Props {
   habit: Habit;
@@ -93,19 +96,23 @@ export function HabitRow({ habit, ai, onEdit, onPin, record, update }: Props) {
           Me cuesta empezar
         </Button>
       </div>
-      <StartBridgeSheet
-        open={bridgeOpen}
-        habit={habit}
-        ai={ai}
-        onClose={() => setBridgeOpen(false)}
-        onUpdateAnchors={(anchors) => update(anchors)}
-        onRecordLeaf={(leaf) => record(today, leaf)}
-        onSaveFrictionRoot={(text) => {
-          const nextRoot = createRoot('friction', text);
-          update({ roots: [...(habit.roots ?? []), nextRoot] });
-          record(today, { friction: nextRoot.text });
-        }}
-      />
+      {bridgeOpen && (
+        <Suspense fallback={null}>
+          <StartBridgeSheet
+            open={bridgeOpen}
+            habit={habit}
+            ai={ai}
+            onClose={() => setBridgeOpen(false)}
+            onUpdateAnchors={(anchors) => update(anchors)}
+            onRecordLeaf={(leaf) => record(today, leaf)}
+            onSaveFrictionRoot={(text) => {
+              const nextRoot = createRoot('friction', text);
+              update({ roots: [...(habit.roots ?? []), nextRoot] });
+              record(today, { friction: nextRoot.text });
+            }}
+          />
+        </Suspense>
+      )}
       <Roots
         habit={habit}
         ai={ai}

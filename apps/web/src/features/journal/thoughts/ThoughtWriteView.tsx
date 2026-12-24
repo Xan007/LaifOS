@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { EditorContent } from '@tiptap/react';
-import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
-import { ArrowLeft, Plus } from 'lucide-react';
+import { motion, useReducedMotion } from 'motion/react';
+import { ArrowLeft } from 'lucide-react';
 import type { Thought } from '@laifos/core';
-import { Button, Chip, Input } from '../../../components/ui/Controls';
+import { Button, Chip } from '../../../components/ui/Controls';
 import { MediaPickerModal } from '../../../components/ui/MediaPickerModal';
-import { springs, timing } from '../../../lib/motion';
+import { springs } from '../../../lib/motion';
 import { useJournalEditor, type MediaRequest } from '../hooks/useJournalEditor';
 import {
   LOCAL_AUTOSAVE_DEBOUNCE_MS,
@@ -18,8 +18,8 @@ import { EmotionExplorerPopover } from '../emotions/EmotionExplorerPopover';
 import { canonicalEmotionKey } from '../emotions/emotionCheckIn';
 import type { JournalEmotion, JournalEntry } from '../types';
 import { isThoughtBodyEmpty, thoughtBodyToHtml } from './thoughtContent';
-import { ThoughtAiSuggestPanel } from './ThoughtAiSuggestPanel';
 import type { ThoughtRunChat, ThoughtSuggestionResult } from './thoughtAi';
+import { ThoughtContextChips } from './ThoughtContextChips';
 
 export interface ThoughtDraft {
   id?: string;
@@ -87,17 +87,10 @@ export function ThoughtWriteView({
     tinyStep: initial?.tinyStep ?? '',
   });
 
-  const hasContent = (draft: ThoughtDraft) =>
-    Boolean(draft.title.trim() || draft.readWhen.trim() || !isThoughtBodyEmpty(draft.body));
-
-  const thoughtFingerprint = (draft: ThoughtDraft) => JSON.stringify({
-    title: draft.title,
-    body: draft.body,
-    readWhen: draft.readWhen,
-    linkedEmotions: draft.linkedEmotions,
-    linkedTriggers: draft.linkedTriggers,
-    topics: draft.topics,
-    tinyStep: draft.tinyStep,
+  const hasContent = (d: ThoughtDraft) => Boolean(d.title.trim() || d.readWhen.trim() || !isThoughtBodyEmpty(d.body));
+  const thoughtFingerprint = (d: ThoughtDraft) => JSON.stringify({
+    title: d.title, body: d.body, readWhen: d.readWhen,
+    linkedEmotions: d.linkedEmotions, linkedTriggers: d.linkedTriggers, topics: d.topics, tinyStep: d.tinyStep,
   });
 
   const saver = useDebouncedEntitySave<ThoughtDraft>({
@@ -156,36 +149,25 @@ export function ThoughtWriteView({
     const ids = linkedEmotions.map((label) => emotionByKey.get(canonicalEmotionKey(label))?.id ?? `custom:${label}`);
     const now = new Date().toISOString();
     return {
-      id: stableIdRef.current,
-      title,
-      date: now.slice(0, 10),
-      updatedAt: now,
-      templateId: 'libre',
-      emotions: ids,
-      contentHtml: body,
-      forReread: false,
-      concepts: [],
+      id: stableIdRef.current, title, date: now.slice(0, 10), updatedAt: now,
+      templateId: 'libre', emotions: ids, contentHtml: body, forReread: false, concepts: [],
     };
   }, [linkedEmotions, emotionByKey, title, body]);
 
   const handleApplySuggestion = (suggestion: ThoughtSuggestionResult) => {
-    const nextReadWhen = suggestion.readWhen ?? readWhen;
-    const nextEmotions = [...new Set([...linkedEmotions, ...suggestion.linkedEmotions])].slice(0, 8);
-    const nextTriggers = [...new Set([...linkedTriggers, ...suggestion.linkedTriggers])].slice(0, 12);
-    const nextTopics = [...new Set([...topics, ...suggestion.linkedTriggers])].slice(0, 12);
-    const nextStep = suggestion.tinyStep ?? tinyStep;
-    setReadWhen(nextReadWhen);
-    setLinkedEmotions(nextEmotions);
-    setLinkedTriggers(nextTriggers);
-    setTopics(nextTopics);
-    setTinyStep(nextStep);
-    updateDraft({
-      readWhen: nextReadWhen,
-      linkedEmotions: nextEmotions,
-      linkedTriggers: nextTriggers,
-      topics: nextTopics,
-      tinyStep: nextStep,
-    });
+    const next = {
+      readWhen: suggestion.readWhen ?? readWhen,
+      linkedEmotions: [...new Set([...linkedEmotions, ...suggestion.linkedEmotions])].slice(0, 8),
+      linkedTriggers: [...new Set([...linkedTriggers, ...suggestion.linkedTriggers])].slice(0, 12),
+      topics: [...new Set([...topics, ...suggestion.linkedTriggers])].slice(0, 12),
+      tinyStep: suggestion.tinyStep ?? tinyStep,
+    };
+    setReadWhen(next.readWhen);
+    setLinkedEmotions(next.linkedEmotions);
+    setLinkedTriggers(next.linkedTriggers);
+    setTopics(next.topics);
+    setTinyStep(next.tinyStep);
+    updateDraft(next);
   };
 
   return (
@@ -254,111 +236,29 @@ export function ThoughtWriteView({
         <SlashMenu {...slashMenu} />
       </div>
 
-      {/* Subtle single-row context chips (100% optional) */}
-      <section className="mt-4 border-t border-[var(--line)] pt-3">
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={() => setReadWhenOpen((prev) => !prev)}
-            className="inline-flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full bg-[var(--bg-elevated)] px-3 py-1.5 text-xs text-[var(--ink-soft)] transition-colors hover:bg-[var(--bg-inset)] hover:text-[var(--ink)]"
-          >
-            {!readWhen && <Plus className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />}
-            <span className="max-w-[200px] truncate">{readWhen || 'Para cuando...'}</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setEmotionsOpen(true)}
-            className="inline-flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full bg-[var(--bg-elevated)] px-3 py-1.5 text-xs text-[var(--ink-soft)] transition-colors hover:bg-[var(--bg-inset)] hover:text-[var(--ink)]"
-          >
-            {linkedEmotions.length === 0 && <Plus className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />}
-            <span>
-              {linkedEmotions.length > 0 ? linkedEmotions.slice(0, 3).join(', ') : 'Emociones'}
-            </span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setTinyStepOpen((prev) => !prev)}
-            className="inline-flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full bg-[var(--bg-elevated)] px-3 py-1.5 text-xs text-[var(--ink-soft)] transition-colors hover:bg-[var(--bg-inset)] hover:text-[var(--ink)]"
-          >
-            {!tinyStep && <Plus className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />}
-            <span className="max-w-[200px] truncate">{tinyStep || 'Paso pequeño'}</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setAiOpen((prev) => !prev)}
-            className="inline-flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-medium text-[var(--accent)] transition-colors hover:bg-[var(--bg-elevated)]"
-          >
-            <span>Categorizar con IA</span>
-          </button>
-        </div>
-
-        <AnimatePresence initial={false}>
-          {readWhenOpen && (
-            <motion.div
-              initial={{ opacity: 0, height: 0 }}
-              animate={{ opacity: 1, height: 'auto' }}
-              exit={{ opacity: 0, height: 0 }}
-              transition={timing.quick}
-              className="overflow-hidden"
-            >
-              <Input
-                value={readWhen}
-                onChange={(event) => {
-                  const next = event.target.value;
-                  setReadWhen(next);
-                  updateDraft({ readWhen: next });
-                }}
-                placeholder="Ej. Cuando siento que no avanzo"
-                autoFocus
-                className="mt-3 w-full rounded-xl border border-[var(--line)] bg-[var(--bg-elevated)] px-3.5 py-2.5 text-base text-[var(--ink)] placeholder:text-[var(--ink-faint)] sm:py-2 sm:text-sm"
-              />
-            </motion.div>
-          )}
-        </AnimatePresence>
-
-        <AnimatePresence initial={false}>
-          {tinyStepOpen && (
-            <motion.div
-              initial={{ opacity: 0, height: 0 }}
-              animate={{ opacity: 1, height: 'auto' }}
-              exit={{ opacity: 0, height: 0 }}
-              transition={timing.quick}
-              className="overflow-hidden"
-            >
-              <Input
-                value={tinyStep}
-                onChange={(event) => {
-                  const next = event.target.value;
-                  setTinyStep(next);
-                  updateDraft({ tinyStep: next });
-                }}
-                placeholder="Ej. Toma un vaso de agua y escribe 1 línea"
-                autoFocus
-                className="mt-3 w-full rounded-xl border border-[var(--line)] bg-[var(--bg-elevated)] px-3.5 py-2.5 text-base text-[var(--ink)] placeholder:text-[var(--ink-faint)] sm:py-2 sm:text-sm"
-              />
-            </motion.div>
-          )}
-        </AnimatePresence>
-
-        <AnimatePresence initial={false}>
-          {aiOpen && (
-            <ThoughtAiSuggestPanel
-              title={title}
-              body={body}
-              availableEmotions={emotions.map((item) => item.label)}
-              runChat={runChat}
-              hasConfiguredModel={hasConfiguredModel}
-              demo={demo}
-              onOpenSettings={onOpenSettings}
-              onApply={handleApplySuggestion}
-              onClose={() => setAiOpen(false)}
-            />
-          )}
-        </AnimatePresence>
-      </section>
+      <ThoughtContextChips
+        title={title}
+        body={body}
+        readWhen={readWhen}
+        setReadWhen={setReadWhen}
+        readWhenOpen={readWhenOpen}
+        setReadWhenOpen={setReadWhenOpen}
+        tinyStep={tinyStep}
+        setTinyStep={setTinyStep}
+        tinyStepOpen={tinyStepOpen}
+        setTinyStepOpen={setTinyStepOpen}
+        linkedEmotions={linkedEmotions}
+        onOpenEmotions={() => setEmotionsOpen(true)}
+        aiOpen={aiOpen}
+        setAiOpen={setAiOpen}
+        availableEmotions={emotions.map((item) => item.label)}
+        runChat={runChat}
+        hasConfiguredModel={hasConfiguredModel}
+        demo={demo}
+        onOpenSettings={onOpenSettings}
+        onUpdateDraft={updateDraft}
+        onApplySuggestion={handleApplySuggestion}
+      />
 
       <MediaPickerModal
         open={mediaModal.open}

@@ -1,14 +1,15 @@
 import { startTransition, useMemo, useState, type FormEvent } from 'react';
 import { Lock, PenLine, Plus } from 'lucide-react';
-import { Button, Chip, IconButton } from '../../components/ui/Controls';
+import { Button, IconButton } from '../../components/ui/Controls';
 import { timing } from '../../lib/motion';
-import { VaultTiptapBody, type TiptapChangePayload } from '../journal/VaultTiptapBody';
+import type { TiptapChangePayload } from '../journal/VaultTiptapBody';
 import { useVault } from '../vault/VaultContext';
 import { buildDefaultEmotions, buildDefaultTemplates } from '../vault/vaultSeeds';
 import { DesktopNav } from './DesktopNav';
 import { useSections } from './hooks/useSections';
 import { MobileNav } from './MobileNav';
 import type { ViewId } from './navigation';
+import { SealedJournalForm } from './SealedJournalForm';
 
 export function SealedAppShell() {
   const vault = useVault();
@@ -127,82 +128,23 @@ export function SealedAppShell() {
 
         <main className="relative mx-auto flex w-full max-w-2xl flex-1 flex-col pt-6 md:pt-8">
           {view === 'journal' ? (
-            <div className="space-y-5">
-              <header className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--line)] pb-3">
-                <div>
-                  <h1 className="text-lg font-semibold text-[var(--ink)]">Diario (modo sellado)</h1>
-                  <p className="text-xs text-[var(--ink-soft)]">
-                    Se cifra con tu llave pública RSA-OAEP sin abrir tu historial.
-                  </p>
-                </div>
-                <Button
-                  type="button"
-                  variant="primary"
-                  disabled={savingJournal || (!title.trim() && !content.plainText.trim())}
-                  onClick={() => void handleSealEntry()}
-                  className="h-9 px-4 text-xs disabled:opacity-45"
-                >
-                  {savingJournal ? 'Sellando…' : 'Guardar y sellar'}
-                </Button>
-              </header>
-
-              {journalNotice && (
-                <p role="status" className="text-xs text-[var(--accent)]">
-                  {journalNotice}
-                </p>
-              )}
-
-              <div className="flex flex-wrap gap-1.5">
-                {templates.map((tpl) => (
-                  <Chip
-                    key={tpl.id}
-                    type="button"
-                    aria-pressed={templateId === tpl.id}
-                    onClick={() => applyTemplate(tpl.id)}
-                    className="cursor-pointer rounded-full bg-[var(--bg-elevated)] px-3 py-1 text-xs text-[var(--ink-soft)] aria-pressed:bg-[var(--bg-inset)] aria-pressed:text-[var(--ink)]"
-                  >
-                    {tpl.name}
-                  </Chip>
-                ))}
-              </div>
-
-              <input
-                type="text"
-                value={title}
-                onChange={(e) => setTitle(e.target.value)}
-                placeholder="Título de la entrada"
-                aria-label="Título de la entrada sellada"
-                className="w-full bg-transparent text-2xl font-semibold tracking-[-0.02em] text-[var(--ink)] placeholder:text-[var(--ink-faint)]"
-              />
-
-              <VaultTiptapBody
-                entryKey={entryKey}
-                initialHtml={initialHtml}
-                showFormat
-                onChange={setContent}
-              />
-
-              <div className="flex flex-wrap gap-1.5 border-t border-[var(--line)] pt-4">
-                {emotions.map((em) => {
-                  const active = selectedEmotions.includes(em.label);
-                  return (
-                    <Chip
-                      key={em.id}
-                      type="button"
-                      aria-pressed={active}
-                      onClick={() =>
-                        setSelectedEmotions((prev) =>
-                          active ? prev.filter((x) => x !== em.label) : [...prev, em.label],
-                        )
-                      }
-                      className="cursor-pointer rounded-full bg-[var(--bg-elevated)] px-3 py-1 text-xs text-[var(--ink-soft)] aria-pressed:bg-[var(--bg-inset)] aria-pressed:text-[var(--ink)]"
-                    >
-                      {em.label}
-                    </Chip>
-                  );
-                })}
-              </div>
-            </div>
+            <SealedJournalForm
+              entryKey={entryKey}
+              title={title}
+              setTitle={setTitle}
+              templateId={templateId}
+              templates={templates}
+              applyTemplate={applyTemplate}
+              initialHtml={initialHtml}
+              content={content}
+              setContent={setContent}
+              emotions={emotions}
+              selectedEmotions={selectedEmotions}
+              setSelectedEmotions={setSelectedEmotions}
+              savingJournal={savingJournal}
+              journalNotice={journalNotice}
+              onSealEntry={() => void handleSealEntry()}
+            />
           ) : view === 'plans' ? (
             <div className="space-y-6">
               <header className="space-y-1 border-b border-[var(--line)] pb-3">

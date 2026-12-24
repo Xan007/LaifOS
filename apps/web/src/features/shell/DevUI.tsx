@@ -8,7 +8,7 @@ import { useSections } from './hooks/useSections';
 import { ViewId } from './navigation';
 import { ThemePalette } from '../theme/Palette';
 import { startTransition, useRef, useState } from 'react';
-import { AnimatePresence, motion, useIsPresent, usePresenceData } from 'motion/react';
+import { AnimatePresence, motion, useIsPresent, useReducedMotion } from 'motion/react';
 import { MessageCircle, Minimize2, Palette, Settings } from 'lucide-react';
 import { Skeleton } from '../../components/ui/Skeleton';
 import { HabitsView } from '../habits/HabitsView';
@@ -24,17 +24,21 @@ import { useHabits } from './hooks/useHabits';
 import { SettingsView } from '../settings/SettingsView';
 
 
+const enterTransition = { duration: 0.14, ease: [0.22, 1, 0.36, 1] as const };
+const exitTransition = { duration: 0.1, ease: [0.4, 0, 1, 1] as const };
+
 function ViewTransition({ ref, className, children }: React.ComponentProps<'section'>) {
   const present = useIsPresent();
-  const direction: number = usePresenceData() ?? 0;
+  const reduced = useReducedMotion();
   return (
     <motion.section
       ref={ref}
       inert={!present}
-      initial={{ opacity: 0, x: direction * 24, y: direction ? 0 : 5 }}
-      animate={{ opacity: 1, x: 0, y: 0 }}
-      exit={{ opacity: 0, x: direction * -16, y: direction ? 0 : -4, transition: timing.leave }}
-      transition={direction ? timing.section : timing.quick}
+      initial={{ opacity: 0, y: reduced ? 0 : 4 }}
+      animate={{ opacity: 1, y: 0 }}
+      exit={{ opacity: 0, transition: exitTransition }}
+      transition={enterTransition}
+      style={!present ? { position: 'absolute', insetInline: 0, top: 0, pointerEvents: 'none' } : undefined}
       className={className}
     >
       {children}
@@ -95,7 +99,7 @@ const DEMO_HABIT_ROOT_AI: HabitRootAiContext = {
 
 export function DevUI() {
   const [dark, setDark] = useState(true);
-  const { view, direction, setView, selectTab } = useSections();
+  const { view, setView, selectTab } = useSections();
   const [simpleView, setSimpleView] = useState(false);
   const [moving, setMoving] = useState(false);
   const [themeOpen, setThemeOpen] = useState(false);
@@ -215,7 +219,7 @@ export function DevUI() {
         {/* Main canvas */}
         <main className="relative flex flex-1 flex-col pt-6 md:pt-8">
           {(activeIsToday || view === 'habits') && state.writeFailed && <p role="alert">No se pudo guardar el cambio de hábitos. Vuelve a intentarlo.</p>}
-          <AnimatePresence mode="popLayout" custom={direction}>
+          <AnimatePresence initial={false}>
             {activeIsToday ? (
               <ViewTransition key="today-view" className="flex flex-1 flex-col">
                 <TodayView
