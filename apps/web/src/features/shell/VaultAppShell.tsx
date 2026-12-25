@@ -240,7 +240,7 @@ export function VaultAppShell() {
         </>}>
             <VaultHeader {...{setSimpleView,simpleView,setView,view,navigate,quick,setQuick,chatState,
               openSettings,setSelectedJournalId,setThemeOpen,themeOpen}} />
-            {view === 'today' && !simpleView && !quick && !entities.studio && !themeOpen &&
+            {view !== 'settings' && !simpleView && !quick && !entities.studio && !themeOpen &&
               journalState.saveState !== 'saving' && !habitsState.writeFailed && <UpdateNotice />}
             <VaultNotices
               journalState={journalState}

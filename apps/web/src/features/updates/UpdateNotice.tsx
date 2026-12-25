@@ -1,20 +1,27 @@
 import { useCallback, useContext, useEffect, useRef, useState, createContext, type ReactNode } from 'react';
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { ArrowDownToLine } from 'lucide-react';
 import { usePlatform } from '@laifos/platform';
 import { Button } from '../../components/ui/Controls';
 import { releases } from '../../config/releases';
+import { SPRING_TACTILE } from '../../lib/motion';
 import { useVault } from '../vault/VaultContext';
 import { newerVersion, snoozed } from './versions';
 import { watchWebUpdates, webUpdates } from './webUpdates';
 
 const installed = releases.version ?? '';
-const interval = 6 * 60 * 60 * 1000;
+const NATIVE_INTERVAL = 6 * 60 * 60 * 1000;
+const WEB_INTERVAL = 15 * 60 * 1000;
+const WEB_SNOOZE_MS = 3 * 60 * 60 * 1000;
+const NATIVE_SNOOZE_MS = 24 * 60 * 60 * 1000;
 const Updates = createContext<ReturnType<typeof useUpdates> | null>(null);
 
 function useUpdates() {
   const platform = usePlatform();
   const web = platform.runtime === 'web';
-  const service = web ? (import.meta.env.PROD && 'serviceWorker' in navigator ? webUpdates : null)
+  const interval = web ? WEB_INTERVAL : NATIVE_INTERVAL;
+  const service = web
+    ? (import.meta.env.PROD && 'serviceWorker' in navigator ? webUpdates : null)
     : platform.updates;
   const [version, setVersion] = useState('');
   const [hidden, setHidden] = useState(false);
@@ -24,9 +31,9 @@ function useUpdates() {
   const last = useRef(0);
   const busy = useRef(false);
 
-  const announce = useCallback((next: string) => {
+  const announce = useCallback((next: string, forceShow = false) => {
     setVersion(next);
-    setHidden(snoozed(next));
+    setHidden(forceShow ? false : snoozed(next));
     setMessage('');
   }, []);
 
@@ -42,7 +49,7 @@ function useUpdates() {
     try {
       const next = await service.check();
       if (next && !web && !newerVersion(next, installed)) throw Error('invalid_update');
-      if (next) announce(next);
+      if (next) announce(next, manual);
       else {
         setVersion('');
         if (manual) setMessage('Ya tienes la última versión.');
@@ -54,28 +61,31 @@ function useUpdates() {
       busy.current = false;
       setChecking(false);
     }
-  }, [service, web, announce]);
+  }, [service, web, interval, announce]);
 
   useEffect(() => {
     if (!service) return;
     const stop = web ? watchWebUpdates(() => announce('web')) : undefined;
     const refresh = () => { if (!document.hidden) void check(); };
-    const first = window.setTimeout(refresh, 2500);
+    const first = window.setTimeout(refresh, web ? 1500 : 2500);
     const timer = window.setInterval(refresh, interval);
     window.addEventListener('online', refresh);
+    window.addEventListener('focus', refresh);
     document.addEventListener('visibilitychange', refresh);
     return () => {
       stop?.();
       clearTimeout(first);
       clearInterval(timer);
       window.removeEventListener('online', refresh);
+      window.removeEventListener('focus', refresh);
       document.removeEventListener('visibilitychange', refresh);
     };
-  }, [service, web, announce, check]);
+  }, [service, web, interval, announce, check]);
 
   function later() {
     setHidden(true);
-    try { localStorage.setItem('laifos-update-later-' + version, String(Date.now() + 86400000)); }
+    const duration = version === 'web' ? WEB_SNOOZE_MS : NATIVE_SNOOZE_MS;
+    try { localStorage.setItem('laifos-update-later-' + version, String(Date.now() + duration)); }
     catch { /* The current session still remembers the choice. */ }
   }
 
@@ -116,34 +126,63 @@ export function UpdateNotice({ settings = false }: { settings?: boolean }) {
   const update = useContext(Updates);
   const vault = useVault();
   const { runtime } = usePlatform();
-  if (!update?.supported || (!settings && (!update.version || update.hidden))) return null;
+  const reduced = useReducedMotion();
   const blocked = vault.opening || vault.sync.access.busy || vault.sync.syncStatus === 'syncing';
-  if (blocked && !settings) return null;
-  const available = Boolean(update.version);
+  const visible = Boolean(
+    update?.supported && (settings || (update.version && !update.hidden && !blocked)),
+  );
+  const available = Boolean(update?.version);
   const title = available
-    ? update.version === 'web' ? 'Hay una nueva versión de LaifOS' : 'LaifOS ' + update.version + ' disponible'
+    ? update?.version === 'web'
+      ? 'Hay una nueva versión de LaifOS'
+      : 'LaifOS ' + update?.version + ' disponible'
     : 'LaifOS' + (installed ? ' ' + installed : '');
-  const detail = blocked ? 'Espera a que termine la sincronización.' : update.message || (available
-    ? runtime === 'web' ? 'Se recargará esta pestaña.' : runtime === 'desktop'
-      ? 'La app se reiniciará al terminar.' : 'Android te pedirá confirmación.'
-    : 'Buscamos actualizaciones al abrir la app.');
+  const detail = blocked
+    ? 'Espera a que termine la sincronización.'
+    : update?.message || (available
+      ? runtime === 'web'
+        ? 'Pulsa Actualizar para refrescar esta pestaña.'
+        : runtime === 'desktop'
+          ? 'La app se reiniciará al terminar.'
+          : 'Android te pedirá confirmación.'
+      : 'Buscamos actualizaciones al abrir la app.');
+
   return (
-    <aside aria-label="Actualizaciones" className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b border-[var(--line)] py-3 text-[var(--ink)]">
-      <div role="status" className="flex items-center gap-3 text-left">
-        <ArrowDownToLine aria-hidden="true" className="size-5 shrink-0 text-[var(--accent)]" />
-        <div>
-          <p className="text-sm font-semibold">{title}</p>
-          <p className="mt-0.5 text-xs leading-5 text-[var(--ink-soft)]">{detail}</p>
-        </div>
-      </div>
-      <div className="ml-auto flex items-center gap-1">
-        {!settings && <Button variant="quiet" className="min-h-11" onClick={update.later}>Más tarde</Button>}
-        <Button className="min-h-11" variant={available ? 'primary' : 'quiet'}
-          disabled={blocked || update.checking || update.installing}
-          onClick={() => void (available ? update.install() : update.check(true))}>
-          {available ? 'Actualizar' : update.checking ? 'Buscando…' : 'Buscar actualizaciones'}
-        </Button>
-      </div>
-    </aside>
+    <AnimatePresence initial={false}>
+      {visible && update && (
+        <motion.aside
+          key={settings ? 'update-settings' : 'update-banner'}
+          initial={reduced ? { opacity: 0 } : { opacity: 0, y: -6 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={reduced ? { opacity: 0 } : { opacity: 0, y: -4 }}
+          transition={reduced ? { duration: 0.12 } : SPRING_TACTILE}
+          aria-label="Actualizaciones"
+          className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-[var(--line)] py-3 text-[var(--ink)]"
+        >
+          <div role="status" className="flex items-center gap-3 text-left">
+            <ArrowDownToLine aria-hidden="true" className="size-5 shrink-0 text-[var(--accent)]" />
+            <div>
+              <p className="text-sm font-semibold">{title}</p>
+              <p className="mt-0.5 text-xs leading-5 text-[var(--ink-soft)]">{detail}</p>
+            </div>
+          </div>
+          <div className="ml-auto flex items-center gap-1.5">
+            {!settings && (
+              <Button variant="quiet" className="min-h-10" onClick={update.later}>
+                Más tarde
+              </Button>
+            )}
+            <Button
+              className="min-h-10"
+              variant={available ? 'primary' : 'quiet'}
+              disabled={blocked || update.checking || update.installing}
+              onClick={() => void (available ? update.install() : update.check(true))}
+            >
+              {available ? 'Actualizar' : update.checking ? 'Buscando…' : 'Buscar actualizaciones'}
+            </Button>
+          </div>
+        </motion.aside>
+      )}
+    </AnimatePresence>
   );
 }
