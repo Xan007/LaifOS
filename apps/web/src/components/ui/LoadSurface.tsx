@@ -1,14 +1,14 @@
-import { Suspense, useEffect, useLayoutEffect, useState, type ReactNode } from 'react';
-import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
-import { loadingMotion, timing } from '../../lib/motion';
+import { Suspense, useLayoutEffect, useState, type ReactNode } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
+import { timing } from '../../lib/motion';
 import { useDelayedLoading } from './hooks/useDelayedLoading';
 import { Skeleton, type SkeletonKind } from './Skeleton';
 
 // A suspended child does not run layout effects until it can actually paint.
-function Ready({ reveal }: { reveal: (value: boolean) => void }) {
+function Ready({ kind, onReady }: { kind: SkeletonKind; onReady: (k: SkeletonKind) => void }) {
   useLayoutEffect(() => {
-    reveal(true);
-  }, [reveal]);
+    onReady(kind);
+  }, [kind, onReady]);
   return null;
 }
 
@@ -19,16 +19,12 @@ type Props = {
   children: ReactNode;
 };
 
-export function LoadSurface({ kind, loading, failed, children }: Props) {
-  const [ready, reveal] = useState(false);
-  const reduced = useReducedMotion();
+export function LoadSurface({ kind, loading = false, failed = false, children }: Props) {
+  const [readyKind, setReadyKind] = useState<SkeletonKind | null>(null);
 
-  useEffect(() => {
-    reveal(false);
-  }, [kind]);
-
-  const rawPending = !failed && (Boolean(loading) || !ready);
-  const showSkeleton = useDelayedLoading(rawPending, { showDelayMs: 120, minDisplayMs: 220 });
+  const ready = readyKind === kind;
+  const rawPending = !failed && (loading || !ready);
+  const showSkeleton = useDelayedLoading(rawPending, { showDelayMs: 150, minDisplayMs: 200 });
 
   return (
     <div className="relative flex min-h-0 w-full min-w-0 flex-1 flex-col" aria-busy={rawPending}>
@@ -56,11 +52,11 @@ export function LoadSurface({ kind, loading, failed, children }: Props) {
             <motion.div
               key="content"
               className="flex min-h-0 min-w-0 flex-1 flex-col"
-              initial={{ opacity: 0, y: reduced ? 0 : loadingMotion.rise }}
-              animate={{ opacity: showSkeleton ? 0 : 1, y: 0 }}
+              initial={false}
+              animate={{ opacity: showSkeleton ? 0 : 1 }}
               transition={timing.section}
             >
-              <Ready reveal={reveal} />
+              <Ready kind={kind} onReady={setReadyKind} />
               {children}
             </motion.div>
           </Suspense>

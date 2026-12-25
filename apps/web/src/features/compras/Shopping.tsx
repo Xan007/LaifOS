@@ -1,5 +1,6 @@
 import { lazy, Suspense, useState } from 'react';
 import { Skeleton } from '../../components/ui/Skeleton';
+import { useDelayedLoading } from '../../components/ui/hooks/useDelayedLoading';
 import { AnimatePresence, motion } from 'motion/react';
 import {
   createGroupFromItems,
@@ -67,8 +68,10 @@ export function Shopping({ vault }: { vault?: Vault }) {
 
   const fx = useExchange(prefs.currency, panel === 'Moneda');
   const { money } = fx;
+  const showInitialSkeleton = useDelayedLoading(!data && !error, { showDelayMs: 150, minDisplayMs: 180 });
   if (!data) {
-    return error ? <p role="alert">{error}</p> : <Skeleton kind="shopping" immediate label="Abriendo compras…" />;
+    if (error) return <p role="alert">{error}</p>;
+    return showInitialSkeleton ? <Skeleton kind="shopping" immediate label="Abriendo compras…" /> : null;
   }
   const controls = { data, save, prefs, vault };
   const { list, book, groups } = data;
