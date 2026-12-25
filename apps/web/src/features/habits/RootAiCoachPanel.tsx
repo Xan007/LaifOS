@@ -10,6 +10,7 @@ import {
   type HabitRootIdeasResponse,
 } from '@laifos/core';
 import { Button, IconButton } from '../../components/ui/Controls';
+import { Skeleton } from '../../components/ui/Skeleton';
 import { formatAiError } from '../vault/useVaultAi';
 import type { Habit } from './types';
 import type { HabitRootAiContext } from './rootIdeas';
@@ -200,7 +201,7 @@ export function RootAiCoachPanel({
         </div>
       </div>
 
-      <AnimatePresence mode="wait" initial={false}>
+      <AnimatePresence mode="popLayout" initial={false}>
         {phase === 'confirm' && (
           <RootAiCoachConfirmStep
             reduced={reduced}
@@ -221,15 +222,18 @@ export function RootAiCoachPanel({
         )}
 
         {(phase === 'asking' || phase === 'proposing') && (
-          <motion.p
+          <motion.div
             key={`coach-loading-${phase}`}
             initial={{ opacity: 0 }}
-            animate={{ opacity: [0.45, 1, 0.45] }}
-            transition={{ duration: 1.6, repeat: Infinity, ease: 'easeInOut' }}
-            className="py-2 text-xs text-[var(--ink-soft)]"
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
           >
-            {phase === 'asking' ? 'Leyendo este bloqueo…' : 'Ajustando ideas a tu respuesta…'}
-          </motion.p>
+            <Skeleton
+              kind="ai-thinking"
+              immediate
+              label={phase === 'asking' ? 'Leyendo este bloqueo…' : 'Ajustando ideas a tu respuesta…'}
+            />
+          </motion.div>
         )}
 
         {phase === 'question' && question && (

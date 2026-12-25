@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, useState, useTransition, type PointerEvent } from 'react';
 import { animate, useMotionValue, useReducedMotion, useTransform } from 'motion/react';
 import { springs } from '../../../lib/motion';
+import { triggerHaptic } from '../../../lib/sound-haptics';
 import { SECTIONS, type ViewId } from '../navigation';
 
 type Gesture = {
@@ -36,6 +37,7 @@ export function useDock(view: ViewId, navigate: (next: ViewId) => void) {
   }, [selected, preview, position, reduced]);
 
   function choose(index: number) {
+    if (index !== active) triggerHaptic('selection');
     setChoice(index);
     start(() => navigate(SECTIONS[index].id));
   }
@@ -77,7 +79,10 @@ export function useDock(view: ViewId, navigate: (next: ViewId) => void) {
     const nearest = Math.round(at);
     // No easing while the finger controls the indicator.
     position.jump(reduced ? nearest : at);
-    setPreview(nearest);
+    setPreview((prev) => {
+      if (prev !== null && prev !== nearest) triggerHaptic('selection');
+      return nearest;
+    });
   }
 
   function release(event: PointerEvent<HTMLElement>) {

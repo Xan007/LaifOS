@@ -12,6 +12,7 @@ import {
 import { BottomSheet } from '../../../components/ui/BottomSheet';
 import { RollingNumber } from '../../../components/ui/RollingNumber';
 import { useBackHandler } from '../../../lib/navigation-history';
+import { useImmersiveMode } from '../../../lib/immersive-mode';
 import { SPRING_GENTLE } from '../../../lib/motion';
 import { Button } from '../Controls';
 import type { Vault } from '../types';
@@ -63,6 +64,7 @@ export function CookModeView({
   const timerState = useCookTimers(saved.timers);
 
   useWakeLock(true);
+  useImmersiveMode(true, 'cook-mode');
   useBackHandler(true, () => {
     if (showAsk) setShowAsk(false);
     else if (showIngredients) setShowIngredients(false);

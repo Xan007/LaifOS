@@ -1,5 +1,6 @@
 import { lazy, useState } from 'react';
 import { LoadSurface } from '../../components/ui/LoadSurface';
+import { SwipeableSubTabs } from '../../components/ui/SwipeableSubTabs';
 import { useBackHandler } from '../../lib/navigation-history';
 import type { AiChatRequest, AiChatResponse, Thought } from '@laifos/core';
 import { MotionConfig } from 'motion/react';
@@ -175,56 +176,63 @@ export function JournalWorkspace({
           onNewEntry={handleNewEntry}
         />
 
-        {subView === 'thoughts' ? (
-          <LoadSurface key="journal-thoughts" kind="journal">
-            <ThoughtsView
+        <SwipeableSubTabs
+          tabs={['entries', 'thoughts', 'map'] as const}
+          active={subView}
+          onChange={setSubView}
+          disabled={Boolean(thoughtDetailOpen || modalThought)}
+        >
+          {subView === 'thoughts' ? (
+            <LoadSurface key="journal-thoughts" kind="thoughts">
+              <ThoughtsView
+                thoughts={activeThoughts.thoughts}
+                emotions={emotions}
+                recentEntries={entries}
+                onCreateEmotion={handleCreateEmotion}
+                onCreate={activeThoughts.createThought}
+                onUpdate={activeThoughts.updateThought}
+                onDelete={activeThoughts.deleteThought}
+                onMarkHelpful={activeThoughts.markHelpful}
+                onAppendPostscript={activeThoughts.appendPostscript}
+                createRequestKey={createThoughtKey}
+                onDetailOpenChange={setThoughtDetailOpen}
+                runChat={runChat}
+                hasConfiguredModel={hasConfiguredModel}
+                demo={demo}
+                onOpenSettings={onOpenSettings}
+              />
+            </LoadSurface>
+          ) : subView === 'map' ? (
+            <LoadSurface key="journal-map" kind="map">
+              <EmotionMapView
+                updateEntry={updateEntry}
+                createEmotion={handleCreateEmotion}
+                entries={entries}
+                emotions={emotions}
+                onOpenEntry={handleOpenFromMap}
+                onAddHelpedBy={handleAddHelpedBy}
+                assistantName={assistantName}
+                assistantTone={assistantTone}
+                runChat={runChat}
+                hasConfiguredModel={hasConfiguredModel}
+              />
+            </LoadSurface>
+          ) : (
+            <JournalEntriesPane
+              state={state}
+              dark={dark}
+              renderOpinion={renderOpinion}
+              empty={empty}
+              customTriggerTags={customTriggerTags}
+              onCreateTriggerTag={onCreateTriggerTag}
+              runChat={runChat}
+              hasConfiguredModel={hasConfiguredModel}
+              onContinueInChat={onContinueInChat}
               thoughts={activeThoughts.thoughts}
-              emotions={emotions}
-              recentEntries={entries}
-              onCreateEmotion={handleCreateEmotion}
-              onCreate={activeThoughts.createThought}
-              onUpdate={activeThoughts.updateThought}
-              onDelete={activeThoughts.deleteThought}
-              onMarkHelpful={activeThoughts.markHelpful}
-              onAppendPostscript={activeThoughts.appendPostscript}
-              createRequestKey={createThoughtKey}
-              onDetailOpenChange={setThoughtDetailOpen}
-              runChat={runChat}
-              hasConfiguredModel={hasConfiguredModel}
-              demo={demo}
-              onOpenSettings={onOpenSettings}
+              onOpenThought={(thought) => setModalThoughtId(thought.id)}
             />
-          </LoadSurface>
-        ) : subView === 'map' ? (
-          <LoadSurface key="journal-map" kind="journal">
-            <EmotionMapView
-              updateEntry={updateEntry}
-              createEmotion={handleCreateEmotion}
-              entries={entries}
-              emotions={emotions}
-              onOpenEntry={handleOpenFromMap}
-              onAddHelpedBy={handleAddHelpedBy}
-              assistantName={assistantName}
-              assistantTone={assistantTone}
-              runChat={runChat}
-              hasConfiguredModel={hasConfiguredModel}
-            />
-          </LoadSurface>
-        ) : (
-          <JournalEntriesPane
-            state={state}
-            dark={dark}
-            renderOpinion={renderOpinion}
-            empty={empty}
-            customTriggerTags={customTriggerTags}
-            onCreateTriggerTag={onCreateTriggerTag}
-            runChat={runChat}
-            hasConfiguredModel={hasConfiguredModel}
-            onContinueInChat={onContinueInChat}
-            thoughts={activeThoughts.thoughts}
-            onOpenThought={(thought) => setModalThoughtId(thought.id)}
-          />
-        )}
+          )}
+        </SwipeableSubTabs>
         <ThoughtReadModal
           thought={modalThought}
           onClose={() => setModalThoughtId(null)}

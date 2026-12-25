@@ -35,7 +35,7 @@ export interface VaultViewContentProps {
   onClearIncomingShare: () => void;
   selectedJournalId: string | null;
   journalSubView: 'entries' | 'thoughts' | 'map';
-  plansSubView: 'plans' | 'pending';
+  plansSubView: 'plans' | 'pending' | 'shopping';
   navigationHistory: NavigationController | null;
   setSimpleView: (next: boolean) => void;
   setView: (next: ViewId, restore?: boolean) => void;
@@ -43,7 +43,7 @@ export interface VaultViewContentProps {
   setSelectedHabitId: (id: string | undefined) => void;
   setSelectedJournalId: (id: string | null) => void;
   setJournalSubView: (next: 'entries' | 'thoughts' | 'map') => void;
-  setPlansSubView: (next: 'plans' | 'pending') => void;
+  setPlansSubView: (next: 'plans' | 'pending' | 'shopping') => void;
   setReadingThoughtId: (id: string | null) => void;
   openSettings: () => void;
   handleOpenJournalToday: () => void;
@@ -130,7 +130,7 @@ export function VaultViewContent(p: VaultViewContentProps) {
               subView={p.plansSubView}
               onSubViewChange={(next) => {
                 p.setPlansSubView(next);
-                p.navigationHistory?.pushView(next === 'pending' ? 'plans:pending' : 'plans');
+                p.navigationHistory?.pushView(next === 'plans' ? 'plans' : `plans:${next}`);
               }}
             />
           </ViewTransition>

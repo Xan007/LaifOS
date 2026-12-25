@@ -3,6 +3,7 @@ import { Painter } from './Painter';
 import { Button } from '../../components/ui/Controls';
 import { Substeps } from './Substeps';
 import { springs, timing } from '../../lib/motion';
+import { useImmersiveMode } from '../../lib/immersive-mode';
 import { motion } from 'motion/react';
 import { ArrowLeft, ArrowRight } from 'lucide-react';
 import { quick, type Step } from './model';
@@ -11,6 +12,7 @@ import { Clock } from './Clock';
 import { type usePlans } from './hooks/usePlans';
 
 export function FocusModeView({ state, focused }: { state: ReturnType<typeof usePlans>; focused: Step }) {
+  useImmersiveMode(true, 'plans-focus-mode');
   const { stamp, zoom, plan, steps, update, fill, nextStep, index } = state;
   return (
     <motion.section

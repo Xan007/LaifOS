@@ -20,7 +20,7 @@
 .when.when .grid button { padding: 0; }
 .when.when .when-options > span { background: var(--bg-inset); border-radius: 20px; }
 .when.when .when-options > span button { min-width: 38px; }
-@media (hover:hover) { .when.when button:hover { background: var(--bg-inset); } }
+@media (hover: hover) and (pointer: fine) { .when.when button:hover { background: var(--bg-inset); } }
 @media (pointer:coarse) { .when.when button { min-height: 44px; } }
 
 .when.when input.when-amount {

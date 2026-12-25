@@ -1,11 +1,31 @@
 import { useBackHandler } from '../../lib/navigation-history';
 import { useSheetMotion } from './hooks/useSheetMotion';
 import { timing } from '../../lib/motion';
-import type { ReactNode } from 'react';
+import { useEffect, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'motion/react';
 import { Dialog } from '@base-ui/react/dialog';
 import { FocusScope, trapTab } from './FocusScope';
+
+let scrollLockCount = 0;
+let savedBodyOverflow = '';
+
+function useBodyScrollLock(active: boolean) {
+  useEffect(() => {
+    if (!active || typeof document === 'undefined') return;
+    if (scrollLockCount === 0) {
+      savedBodyOverflow = document.body.style.overflow;
+      document.body.style.overflow = 'hidden';
+    }
+    scrollLockCount += 1;
+    return () => {
+      scrollLockCount = Math.max(0, scrollLockCount - 1);
+      if (scrollLockCount === 0) {
+        document.body.style.overflow = savedBodyOverflow;
+      }
+    };
+  }, [active]);
+}
 
 type OverlayProps = { open: boolean; onClose: () => void; children: ReactNode };
 type ModalProps = OverlayProps & {
@@ -26,7 +46,8 @@ export function Modal({
   label,
   portalTarget,
 }: ModalProps) {
-  const { panel } = useSheetMotion(onClose);
+  const { desktop, backdropOpacity, panel } = useSheetMotion(onClose);
+  useBodyScrollLock(open);
   useBackHandler(open, onClose, `modal:${label}`);
   if (typeof document === 'undefined') return null;
   return createPortal(
@@ -38,6 +59,7 @@ export function Modal({
             animate={{ opacity: 1, pointerEvents: 'auto' }}
             exit={{ opacity: 0, pointerEvents: 'none' }}
             transition={timing.quick}
+            style={desktop ? undefined : { opacity: backdropOpacity }}
             onClick={onClose}
             className="fixed inset-0 z-[70] bg-black/48"
           />

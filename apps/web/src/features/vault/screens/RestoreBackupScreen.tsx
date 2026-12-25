@@ -1,5 +1,6 @@
 import { useRef, useState, type FormEvent } from 'react';
 import { ArrowLeft, Upload } from 'lucide-react';
+import { RestoreProgressBar } from '../../../components/ui/RestoreProgressBar';
 import { formatVaultError } from '../vaultErrors';
 import { PasswordField } from './PasswordField';
 import { VaultSubmitButton, type VaultSubmitStatus } from './VaultSubmitButton';
@@ -128,6 +129,9 @@ export function RestoreBackupScreen({
           loadingLabel="Restaurando"
           successLabel="Lista"
         />
+        {submitStatus === 'loading' && (
+          <RestoreProgressBar label="Descifrando y verificando tu respaldo…" />
+        )}
       </form>
     </div>
   );

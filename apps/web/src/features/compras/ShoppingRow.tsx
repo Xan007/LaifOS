@@ -3,6 +3,7 @@ import { ArrowLeftRight, Check } from 'lucide-react';
 import type { PriceBookEntry, ShoppingItem, ShoppingPreferences } from '@laifos/core';
 import { SPRING_GENTLE, timing } from '../../lib/motion';
 import { playCheckSoft, triggerHaptic } from '../../lib/sound-haptics';
+import { ProductImage } from '../../components/ui/ProductImage';
 import { TactileCheck } from '../../components/ui/TactileCheck';
 import { Button } from './Controls';
 import { InlinePrice } from './InlinePrice';
@@ -70,13 +71,7 @@ export function ShoppingRow({
         <TactileCheck checked={checked} size={18} />
       </Button>
       {(x.imageThumbUrl || x.imageUrl) && (
-        <img
-          src={x.imageThumbUrl ?? x.imageUrl}
-          alt=""
-          className="row-thumb"
-          loading="lazy"
-          decoding="async"
-        />
+        <ProductImage src={x.imageThumbUrl ?? x.imageUrl} className="row-thumb" />
       )}
       <motion.div
         className="description"

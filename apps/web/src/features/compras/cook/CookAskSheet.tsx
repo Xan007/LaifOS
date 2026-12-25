@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { RecipeStep, ShoppingGroup } from '@laifos/core';
 import { BottomSheet } from '../../../components/ui/BottomSheet';
+import { Skeleton } from '../../../components/ui/Skeleton';
 import { ask } from '../ask';
 import { Button, Input } from '../Controls';
 import type { Vault } from '../types';
@@ -81,6 +82,7 @@ export function CookAskSheet({
         <Button variant="primary" disabled={loading || !question.trim()} onClick={() => void send()}>
           {loading ? 'Consultando…' : 'Enviar pregunta'}
         </Button>
+        {loading && <Skeleton kind="ai-thinking" immediate label="Consultando este paso…" />}
         {error && <p role="alert">{error}</p>}
         {answer && <div className="cook-ask-answer">{answer}</div>}
       </div>

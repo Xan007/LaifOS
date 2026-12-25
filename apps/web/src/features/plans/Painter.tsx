@@ -49,7 +49,7 @@ export function Painter({
     finish,
   } = state;
   return (
-    <div className="pl-painter">
+    <div className="pl-painter" data-no-swipe="true">
       <div className="pl-pad">
         {reveal && gif && <img alt="" src={gif} />}
         <canvas

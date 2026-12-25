@@ -41,6 +41,7 @@ export function ShoppingSheets({
   product,
   parcels,
   promos,
+  offersLoading,
   offline,
   offersReason,
   retryOffers,
@@ -71,6 +72,7 @@ export function ShoppingSheets({
   product?: PriceBookEntry;
   parcels: Parcel[];
   promos: ReturnType<typeof groupPromos>;
+  offersLoading: boolean;
   offline: boolean;
   offersReason: string;
   retryOffers: () => void;
@@ -167,6 +169,7 @@ export function ShoppingSheets({
               <Offers
                 offers={promos}
                 items={items}
+                loading={offersLoading}
                 offline={offline}
                 reason={offersReason}
                 retry={retryOffers}
@@ -202,7 +205,7 @@ export function ShoppingSheets({
             )}
             {panel === 'Cámara' && <Scanner {...controls} show={show} />}
             {panel === 'Comparar productos' && (
-              <Suspense fallback={<Skeleton kind="plans" />}>
+              <Suspense fallback={<Skeleton kind="shopping" immediate />}>
                 <CompareSheet
                   {...controls}
                   initialA={compareInitial}

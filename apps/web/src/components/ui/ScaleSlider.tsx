@@ -20,7 +20,7 @@ export function ScaleSlider({ label, min, max, step = 1, value, change, onPointe
     update(min + (max - min) * (e.clientX - rect.left - 10) / Math.max(1, rect.width - 20));
   }
   return (
-    <span role="slider" tabIndex={0} aria-label={label} aria-valuenow={value}
+    <span role="slider" data-no-swipe="true" tabIndex={0} aria-label={label} aria-valuenow={value}
       aria-valuemin={min} aria-valuemax={max}
       className="inline-flex h-11 w-full min-w-20 touch-none cursor-pointer items-center rounded-xl px-2.5 align-middle focus-visible:outline-2 focus-visible:outline-[var(--focus-ring)]"
       onPointerDown={e => {

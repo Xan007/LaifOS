@@ -6,11 +6,14 @@ import { type ViewId, SECTIONS } from './navigation';
 import { DockIcon } from './DockIcon';
 import { useDock } from './hooks/useDock';
 import { useKeyboardVisible } from './hooks/useKeyboardVisible';
+import { useIsImmersive } from '../../lib/immersive-mode';
 import './dock.css';
 
 export function MobileNav({ view, setView }: { view: ViewId; setView: (value: ViewId) => void }) {
   const dock = useDock(view, setView);
-  const hidden = useKeyboardVisible();
+  const keyboardOpen = useKeyboardVisible();
+  const immersive = useIsImmersive();
+  const hidden = keyboardOpen || immersive;
   return (
     <motion.div
       className="mobile-dock md:hidden"

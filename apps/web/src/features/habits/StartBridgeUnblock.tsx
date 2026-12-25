@@ -8,6 +8,7 @@ import {
   type HabitStartClarify,
 } from '@laifos/core';
 import { Button, Chip, Input } from '../../components/ui/Controls';
+import { Skeleton } from '../../components/ui/Skeleton';
 import { timing } from '../../lib/motion';
 import { formatAiError } from '../vault/useVaultAi';
 import type { Habit } from './types';
@@ -214,7 +215,6 @@ export function StartBridgeUnblock({ habit, ai, onStartStep, onSaveAsRoot, onBac
   }
 
   const localFallback = !ai?.hasConfiguredModel ? buildLocalFallbackStart(habit) : null;
-
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
       <div className="space-y-1">
@@ -273,8 +273,8 @@ export function StartBridgeUnblock({ habit, ai, onStartStep, onSaveAsRoot, onBac
         </div>
       )}
 
+      {loading && <Skeleton kind="ai-thinking" immediate label="Buscando un arranque pequeño…" />}
       {error && <p className="text-xs text-[var(--danger)]">{error}</p>}
-
       <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
         <button
           type="button"

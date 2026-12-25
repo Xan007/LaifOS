@@ -79,9 +79,19 @@ body {
 }
 
 button,
-[role="button"] {
+[role="button"],
+[role="tab"],
+.workspace-header,
+.workspace-tabs {
   user-select: none;
   -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.tiptap,
+[contenteditable="true"] {
+  user-select: text;
+  -webkit-user-select: text;
 }
 
 @media (pointer: coarse) {
@@ -389,7 +399,10 @@ a:focus-visible {
   }
 }
 
-button:where(:not(.pl-grip)) {
+button:where(:not(.pl-grip)),
+a,
+[role="button"],
+[role="tab"] {
   touch-action: manipulation;
 }
 

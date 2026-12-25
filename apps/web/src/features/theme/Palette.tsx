@@ -85,6 +85,8 @@ export function ThemePalette({
     root.style.setProperty('--hue-a', String(hueA));
     root.style.setProperty('--hue-b', String(hueB));
     root.style.setProperty('--grad-intensity', String(intensity));
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute('content', dark ? '#1c1d22' : '#f3f1ec');
   }, [dark, hueA, hueB, intensity]);
   const { desktop, panel } = useSheetMotion(() => setThemeOpen(false), 768);
   useBackHandler(themeOpen, () => setThemeOpen(false), 'theme-palette');

@@ -775,7 +775,7 @@ button.pl-mini:focus-visible,
   white-space: nowrap;
   padding: 0;
 }
-@media (hover: hover) {
+@media (hover: hover) and (pointer: fine) {
   .pl-row:not(:hover, :focus-within) .pl-child { opacity: 0; }
 }
 @media (max-width: 639px) {

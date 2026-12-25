@@ -2,6 +2,7 @@ import type { RemoteFolderStats, RestoreProgress } from '@laifos/core';
 import { CancelAuthorization } from './CancelAuthorization';
 import { useEffect, useState } from 'react';
 import { Button } from '../../components/ui/Controls';
+import { RestoreProgressBar } from '../../components/ui/RestoreProgressBar';
 import { useVaultSyncState } from '../vault/VaultSyncContext';
 import { PasswordField } from '../vault/screens/PasswordField';
 import { ids, names } from './oauth';
@@ -87,9 +88,13 @@ export function FolderRestore() {
             {access.busy ? 'Abriendo…' : access.error ? 'Reintentar' : 'Abrir mi bóveda'}
           </Button>
         )}
-        {access.progress && <p role="status" className="text-center text-sm text-[var(--ink-soft)]">
-          {restoreLabel(access.progress, providerName)}
-        </p>}
+        {access.progress && (
+          <RestoreProgressBar
+            done={'done' in access.progress ? access.progress.done : undefined}
+            total={'total' in access.progress ? access.progress.total : undefined}
+            label={restoreLabel(access.progress, providerName)}
+          />
+        )}
         <Button variant="quiet" type="button" disabled={access.busy && (!access.progress || access.progress.stage === 'saving')}
           onClick={access.busy ? access.stopRestore : access.cancel} className="min-h-11">
           {access.busy ? 'Cancelar' : 'Volver'}

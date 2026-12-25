@@ -178,8 +178,13 @@
     justify-content: space-between;
     text-align: left;
   }
-  & .suggestions button:is(:hover, :focus-visible) {
+  & .suggestions button:focus-visible {
     background: var(--bg-inset);
+  }
+  @media (hover: hover) and (pointer: fine) {
+    & .suggestions button:hover {
+      background: var(--bg-inset);
+    }
   }
   & .suggestions button:last-child {
     color: var(--accent);
@@ -244,12 +249,15 @@
   color: var(--ink);
   transform-origin: var(--transform-origin);
   transition:
-    opacity 140ms ease-out,
-    transform 200ms cubic-bezier(0.2, 0.86, 0.28, 1.12);
+    opacity 160ms cubic-bezier(0.23, 1, 0.32, 1),
+    transform 180ms cubic-bezier(0.23, 1, 0.32, 1);
   &[data-starting-style],
   &[data-ending-style] {
     opacity: 0;
-    transform: translateY(-4px) scale(0.97);
+    transform: translateY(-4px) scale(0.95);
+  }
+  &[data-ending-style] {
+    transition-duration: 120ms;
   }
   & [role='menuitem'] {
     display: flex;

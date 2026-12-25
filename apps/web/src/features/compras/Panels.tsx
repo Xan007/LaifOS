@@ -1,5 +1,7 @@
 import { useState } from 'react';
 import { ChevronDown, ExternalLink, RotateCw } from 'lucide-react';
+import { Skeleton } from '../../components/ui/Skeleton';
+import { useDelayedLoading } from '../../components/ui/hooks/useDelayedLoading';
 import { Button } from './Controls';
 import { matches } from './market';
 import { storeName } from './Product';
@@ -10,17 +12,20 @@ import type { groupPromos } from './presentation';
 export function Offers({
   offers,
   items,
+  loading = false,
   offline,
   reason,
   retry,
 }: {
   offers: ReturnType<typeof groupPromos>;
   items: ShoppingItem[];
+  loading?: boolean;
   offline: boolean;
   reason?: string;
   retry?: () => void;
 }) {
   const [future, toggle] = useState(false);
+  const showSkeleton = useDelayedLoading(loading && offers.length === 0, { showDelayMs: 120, minDisplayMs: 220 });
   return (
     <>
       <div className="bar">
@@ -41,25 +46,31 @@ export function Offers({
           )}
         </div>
       )}
-      {!offers.some((x) => x.active) && <p>Sin ofertas para hoy.</p>}
-      {offers
-        .filter((p) => p.active || future)
-        .map((p, i) => (
-          <div className="line" key={i}>
-            <div>
-              <small>
-                {p.date} {p.sourceChannel && p.sourceChannel !== 'Ejemplo' && <span>{p.sourceChannel}</span>}
-              </small>
-              <strong>{p.title}</strong>
-              <small>{matches(p, items).join(', ')}</small>
-            </div>
-            {p.postUrl && /^https:\/\/t\.me\/\w+\/\d+$/.test(p.postUrl) && (
-              <a href={p.postUrl} rel="noreferrer" target="_blank" aria-label="Ver publicación">
-                <ExternalLink size={16} />
-              </a>
-            )}
-          </div>
-        ))}
+      {showSkeleton ? (
+        <Skeleton kind="offers" immediate label="Consultando ofertas…" />
+      ) : (
+        <>
+          {!offers.some((x) => x.active) && <p>Sin ofertas para hoy.</p>}
+          {offers
+            .filter((p) => p.active || future)
+            .map((p, i) => (
+              <div className="line" key={i}>
+                <div>
+                  <small>
+                    {p.date} {p.sourceChannel && p.sourceChannel !== 'Ejemplo' && <span>{p.sourceChannel}</span>}
+                  </small>
+                  <strong>{p.title}</strong>
+                  <small>{matches(p, items).join(', ')}</small>
+                </div>
+                {p.postUrl && /^https:\/\/t\.me\/\w+\/\d+$/.test(p.postUrl) && (
+                  <a href={p.postUrl} rel="noreferrer" target="_blank" aria-label="Ver publicación">
+                    <ExternalLink size={16} />
+                  </a>
+                )}
+              </div>
+            ))}
+        </>
+      )}
       <small>Confirma la vigencia y las condiciones en tienda.</small>
     </>
   );

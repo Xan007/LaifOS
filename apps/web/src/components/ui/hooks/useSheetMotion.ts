@@ -1,6 +1,14 @@
 import { useCallback, useMemo, useSyncExternalStore, type PointerEvent } from 'react';
-import { useDragControls, useReducedMotion, type PanInfo } from 'motion/react';
+import {
+  animate,
+  useDragControls,
+  useMotionValue,
+  useReducedMotion,
+  useTransform,
+  type PanInfo,
+} from 'motion/react';
 import { springs, timing } from '../../../lib/motion';
+import { triggerHaptic } from '../../../lib/sound-haptics';
 
 export function useSheetMotion(close: () => void, breakpoint = 640) {
   const query = useMemo(
@@ -21,10 +29,15 @@ export function useSheetMotion(close: () => void, breakpoint = 640) {
   );
   const controls = useDragControls();
   const reduced = useReducedMotion();
+  const y = useMotionValue(0);
+  const backdropOpacity = useTransform(y, [0, 260], [1, 0]);
   const hidden = desktop ? { opacity: 0, scale: 0.95 } : { opacity: 0, y: 64 };
   return {
     desktop,
+    y,
+    backdropOpacity,
     panel: {
+      style: desktop ? undefined : { y },
       initial: reduced ? (false as const) : hidden,
       animate: { pointerEvents: 'auto' as const, opacity: 1, y: 0, scale: 1 },
       exit: {
@@ -39,7 +52,7 @@ export function useSheetMotion(close: () => void, breakpoint = 640) {
       dragListener: false,
       dragMomentum: false,
       dragConstraints: { top: 0, bottom: 0 },
-      dragElastic: { top: 0.14, bottom: 1 },
+      dragElastic: { top: 0.12, bottom: 1 },
       dragTransition: { bounceStiffness: springs.sheet.stiffness, bounceDamping: springs.sheet.damping },
       onPointerDown(event: PointerEvent<HTMLElement>) {
         const target = event.target as Element;
@@ -54,7 +67,14 @@ export function useSheetMotion(close: () => void, breakpoint = 640) {
           controls.start(event);
       },
       onDragEnd(_: unknown, { offset, velocity }: PanInfo) {
-        if (offset.y > 90 || (offset.y > 8 && velocity.y > 550)) close();
+        if (offset.y > 88 || (offset.y > 12 && velocity.y > 480)) {
+          triggerHaptic('light');
+          close();
+        } else if (!reduced) {
+          animate(y, 0, { ...springs.sheet, velocity: velocity.y });
+        } else {
+          y.jump(0);
+        }
       },
     },
   };

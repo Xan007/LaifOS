@@ -1,8 +1,8 @@
 import { createPortal } from 'react-dom';
+import NumberFlow from '@number-flow/react';
 import { AnimatePresence, motion } from 'motion/react';
 import { Leaf, X } from 'lucide-react';
 import { Button } from '../../components/ui/Controls';
-import { RollingNumber } from '../../components/ui/RollingNumber';
 import { timing } from '../../lib/motion';
 import { LEAF_PATHS } from './tree-geometry';
 import type { useLeafPlanting } from './useLeafPlanting';
@@ -126,18 +126,18 @@ export function LivingTreeCaption({
     <figcaption className="mt-4 flex flex-wrap items-center justify-center gap-x-5 gap-y-1 text-xs text-[var(--ink-soft)]">
       <span className="inline-flex items-center gap-1.5">
         <Leaf size={14} color={fullColor} fill={fullColor} />
-        <RollingNumber
-          value={String(fullCount)}
-          ariaLabel={`${fullCount} completas`}
+        <NumberFlow
+          value={fullCount}
+          aria-label={`${fullCount} completas`}
           className="font-medium text-[var(--ink)] tabular-nums"
         />
         <span>completa{fullCount === 1 ? '' : 's'}</span>
       </span>
       <span className="inline-flex items-center gap-1.5">
         <Leaf size={14} color={minimalColor} fill={minimalColor} />
-        <RollingNumber
-          value={String(minimalCount)}
-          ariaLabel={`${minimalCount} mínimas`}
+        <NumberFlow
+          value={minimalCount}
+          aria-label={`${minimalCount} mínimas`}
           className="font-medium text-[var(--ink)] tabular-nums"
         />
         <span>mínima{minimalCount === 1 ? '' : 's'}</span>
@@ -149,7 +149,8 @@ export function LivingTreeCaption({
             style={{ background: 'color-mix(in oklab, var(--ink) 45%, oklch(52% .08 58))' }}
             aria-hidden="true"
           />
-          {rootsCount} {rootsCount === 1 ? 'raíz' : 'raíces'}
+          <NumberFlow value={rootsCount} className="font-medium text-[var(--ink)] tabular-nums" />
+          <span>{rootsCount === 1 ? 'raíz' : 'raíces'}</span>
         </span>
       )}
       {showNegatives && negativeTotal > 0 && (

@@ -4,12 +4,13 @@ import { planLabel, planTiming } from './planDates';
 import { useEffect, useState } from 'react';
 import { NavigationHistoryProvider, useBackHandler } from '../../lib/navigation-history';
 import { createPortal } from 'react-dom';
-import { springs, defaults, beats, hover } from '../../lib/motion';
-import { Chip, IconButton, Button } from '../../components/ui/Controls';
+import { defaults, beats, hover } from '../../lib/motion';
+import { Chip, Button } from '../../components/ui/Controls';
 import { BottomSheet } from '../../components/ui/BottomSheet';
+import { SwipeableSubTabs } from '../../components/ui/SwipeableSubTabs';
 import { FocusWorkspaceLayout } from '../../components/layout/FocusWorkspaceLayout';
 import { AnimatePresence, motion, MotionConfig } from 'motion/react';
-import { Plus, Repeat2 } from 'lucide-react';
+import { Repeat2 } from 'lucide-react';
 import { blank, reset, type Plan } from './model';
 import { Mark } from './Tools';
 import { Painter } from './Painter';
@@ -21,6 +22,7 @@ import { Pending } from './Pending';
 import type { Tasks } from './types';
 import { usePending } from './hooks/usePending';
 import { FocusModeView } from './FocusModeView';
+import { PlansHeader, type PlansTabId } from './PlansHeader';
 import { PostItCard } from './PostItCard';
 
 export function PlansView({
@@ -37,11 +39,11 @@ export function PlansView({
   save: (plan: Plan) => void | Promise<boolean>;
   remove: (id: string) => void;
   tasks: Tasks;
-  subView?: 'plans' | 'pending';
-  onSubViewChange?: (next: 'plans' | 'pending') => void;
+  subView?: PlansTabId;
+  onSubViewChange?: (next: PlansTabId) => void;
 }) {
-  const [shopping, shop] = useState(false);
-  useBackHandler(shopping, () => shop(false), 'plans-shopping');
+  const [shopping, shop] = useState(subView === 'shopping');
+  useBackHandler(!onSubViewChange && shopping, () => shop(false), 'plans-shopping');
   const state = usePlans(plans, save);
   const [creating, create] = useState<Plan>();
   const {
@@ -69,17 +71,20 @@ export function PlansView({
   } = state;
   useEffect(() => {
     if (!subView) return;
+    shop(subView === 'shopping');
     rawShow(subView === 'pending');
   }, [subView, rawShow]);
-  const show = (nextLoose: boolean) => {
-    rawShow(nextLoose);
-    onSubViewChange?.(nextLoose ? 'pending' : 'plans');
+  const activeTab: PlansTabId = shopping ? 'shopping' : loose ? 'pending' : 'plans';
+  const selectTab = (next: PlansTabId) => {
+    shop(next === 'shopping');
+    if (next !== 'shopping') rawShow(next === 'pending');
+    onSubViewChange?.(next);
   };
   useBackHandler(!onSubViewChange && loose, () => rawShow(false), 'plans-pending');
   useBackHandler(Boolean(focused), () => zoom(undefined), 'plans-focus');
   const pending = usePending(tasks, save, (id) => {
     select(id);
-    show(false);
+    selectTab('plans');
     window.scrollTo({ top: 0, behavior: 'instant' });
   });
   return (
@@ -109,56 +114,22 @@ export function PlansView({
               animate={{ opacity: 1, y: 0 }}
               className="workspace-page"
             >
-              <header className="workspace-header">
-                <div className="workspace-tabs">
-                  {['Planes', 'Pendientes', 'Compras'].map((name, i) => (
-                    <Chip
-                      key={name}
-                      whileHover={{ opacity: 1 }}
-                      disabled={!!editing}
-                      aria-pressed={(shopping ? 2 : Number(loose)) === i}
-                      onClick={() => {
-                        shop(i === 2);
-                        if (i !== 2) show(!!i);
-                      }}
-                    >
-                      {name}
-                      {(shopping ? 2 : Number(loose)) === i && (
-                        <motion.span
-                          className="workspace-underline"
-                          layoutId="pl-underline"
-                          transition={springs.snappy}
-                        />
-                      )}
-                    </Chip>
-                  ))}
-                </div>
-                {shopping ? null : !loose ? (
-                  <IconButton
-                    whileHover={hover.action}
-                    className="pl-new workspace-action"
-                    disabled={!!editing}
-                    aria-label="Nuevo plan"
-                    onClick={() => create(blank())}
-                  >
-                    <Plus size={15} /> <span className="new-plan-label">Nuevo plan</span>
-                  </IconButton>
-                ) : (
-                  pending.view === 'done' &&
-                  pending.visible.length > 0 && (
-                    <Button className="text-[var(--ink-soft)]" onClick={() => pending.ask(true)}>
-                      Limpiar hechos
-                    </Button>
-                  )
-                )}
-              </header>
-              {shopping ? (
-                <motion.div
-                  key="tab-shopping"
-                  initial={{ opacity: 0, y: 4 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={defaults}
-                >
+              <PlansHeader
+                activeTab={activeTab}
+                onTabChange={selectTab}
+                editing={!!editing}
+                onNewPlan={() => create(blank())}
+                canCleanDone={pending.view === 'done' && pending.visible.length > 0}
+                onCleanDone={() => pending.ask(true)}
+              />
+              <SwipeableSubTabs
+                tabs={['plans', 'pending', 'shopping'] as const}
+                active={activeTab}
+                onChange={selectTab}
+                disabled={Boolean(focused || editing || creating || settings || painting || confirm)}
+              >
+              {activeTab === 'shopping' ? (
+                <div>
                   {vault ? (
                     <Shopping vault={vault} />
                   ) : (
@@ -166,16 +137,10 @@ export function PlansView({
                       <Shopping />
                     </NavigationHistoryProvider>
                   )}
-                </motion.div>
+                </div>
               ) : (
-                <motion.div
-                  key={loose ? 'tab-pending' : 'tab-plans'}
-                  initial={{ opacity: 0, y: 4 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={defaults}
-                  className="pl-desk"
-                >
-                  {loose ? (
+                <div className="pl-desk">
+                  {activeTab === 'pending' ? (
                     <Pending state={pending} />
                   ) : (
                     <FocusWorkspaceLayout
@@ -225,8 +190,9 @@ export function PlansView({
                       )}
                     </FocusWorkspaceLayout>
                   )}
-                </motion.div>
+                </div>
               )}
+              </SwipeableSubTabs>
             </motion.div>
           </>
         )}

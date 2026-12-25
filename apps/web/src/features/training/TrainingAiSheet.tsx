@@ -18,6 +18,7 @@ import {
 } from '@laifos/core';
 import { TrainingSheet } from './TrainingSheet';
 import { Button } from '../../components/ui/Controls';
+import { Skeleton } from '../../components/ui/Skeleton';
 import { AdaptedResult, RotationResult, WikiDraftResult } from './TrainingAiResults';
 import type { TrainingAiContext } from './types';
 
@@ -213,6 +214,7 @@ export function TrainingAiSheet({
           </pre>
         </details>
 
+        {busy && <Skeleton kind="ai-thinking" immediate label="Preparando propuesta…" />}
         {error && <p className="text-xs text-[var(--tr-muscle-pain)]">{error}</p>}
 
         {adapted && template && (

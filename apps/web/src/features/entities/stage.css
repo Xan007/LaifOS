@@ -81,9 +81,11 @@
   min-width: 0;
   min-height: 0;
 }
-.pet-menu button:hover,
-.pet-segments button:hover {
-  background: var(--bg-inset);
+@media (hover: hover) and (pointer: fine) {
+  .pet-menu button:hover,
+  .pet-segments button:hover {
+    background: var(--bg-inset);
+  }
 }
 .pet-heading,
 .pet-tools {

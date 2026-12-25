@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
+import NumberFlow, { NumberFlowGroup } from '@number-flow/react';
 import { motion, useReducedMotion } from 'motion/react';
 import { Pause, Play } from 'lucide-react';
 import { Button } from '../../components/ui/Controls';
-import { RollingNumber } from '../../components/ui/RollingNumber';
 import { TactileCheck } from '../../components/ui/TactileCheck';
 import { timing } from '../../lib/motion';
 import { formatCountdown, type StartDuration } from './startBridge';
@@ -152,11 +152,16 @@ export function StartBridgeTimer({ stepText, durationMinutes, onFinish }: Props)
       <p className="text-sm font-medium leading-relaxed text-[var(--ink)]">{stepText}</p>
 
       <div className="space-y-4">
-        <RollingNumber
-          value={formatCountdown(remaining)}
-          ariaLabel={`Tiempo restante ${formatCountdown(remaining)}`}
-          className="justify-center text-5xl font-semibold tracking-tight text-[var(--ink)] tabular-nums"
-        />
+        <div
+          aria-label={`Tiempo restante ${formatCountdown(remaining)}`}
+          className="inline-flex items-baseline justify-center text-5xl font-semibold tracking-tight text-[var(--ink)] tabular-nums"
+        >
+          <NumberFlowGroup>
+            <NumberFlow value={Math.floor(remaining / 60)} format={{ minimumIntegerDigits: 2 }} />
+            <span>:</span>
+            <NumberFlow value={remaining % 60} format={{ minimumIntegerDigits: 2 }} />
+          </NumberFlowGroup>
+        </div>
         <div
           role="progressbar"
           aria-label="Progreso del arranque"

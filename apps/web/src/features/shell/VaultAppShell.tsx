@@ -66,7 +66,7 @@ export function VaultAppShell() {
   const [themeOpen, setThemeOpen] = useState(false);
   const [selectedJournalId, setSelectedJournalId] = useState<string | null>(null);
   const [journalSubView, setJournalSubView] = useState<'entries' | 'thoughts' | 'map'>('entries');
-  const [plansSubView, setPlansSubView] = useState<'plans' | 'pending'>('plans');
+  const [plansSubView, setPlansSubView] = useState<'plans' | 'pending' | 'shopping'>('plans');
   const [habitsSubView, setHabitsSubView] = useState<'trees' | 'training'>('trees');
   const [incomingShare, setIncomingShare] = useState<SharedTrainingLink | null>(null);
   const [selectedHabitId, setSelectedHabitId] = useState<string | undefined>(undefined);
@@ -88,8 +88,8 @@ export function VaultAppShell() {
       ? 'journal:map'
       : next === 'journal' && journalSubView === 'thoughts'
         ? 'journal:thoughts'
-        : next === 'plans' && plansSubView === 'pending'
-          ? 'plans:pending'
+        : next === 'plans' && plansSubView !== 'plans'
+          ? `plans:${plansSubView}`
           : next === 'habits' && habitsSubView === 'training'
             ? 'habits:training'
             : next;
@@ -118,8 +118,8 @@ export function VaultAppShell() {
         } else if (raw === 'journal') {
           setJournalSubView('entries');
           setRawView('journal', true);
-        } else if (raw === 'plans:pending') {
-          setPlansSubView('pending');
+        } else if (raw === 'plans:pending' || raw === 'plans:shopping') {
+          setPlansSubView(raw === 'plans:shopping' ? 'shopping' : 'pending');
           setRawView('plans', true);
         } else if (raw === 'plans') {
           setPlansSubView('plans');

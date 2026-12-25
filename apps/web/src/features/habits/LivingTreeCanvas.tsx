@@ -147,7 +147,7 @@ export function LivingTreeCanvas({
   );
 
   return (
-    <figure className="tree-root relative" data-paused={hidden ? 'true' : 'false'}>
+    <figure className="tree-root relative" data-no-swipe="true" data-paused={hidden ? 'true' : 'false'}>
       <div className="relative mx-auto w-full">
         <svg
           ref={plantingApi.svgRef}

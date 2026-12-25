@@ -11,6 +11,7 @@ import { startTransition, useRef, useState } from 'react';
 import { AnimatePresence, motion, useIsPresent, useReducedMotion } from 'motion/react';
 import { MessageCircle, Minimize2, Palette, Settings } from 'lucide-react';
 import { Skeleton } from '../../components/ui/Skeleton';
+import { DevSkeletonShowcase } from './DevSkeletonShowcase';
 import { HabitsView } from '../habits/HabitsView';
 import { DEMO_HABIT_ROOT_AI } from './devDemoAi';
 import { TodayView } from '../today/TodayView';
@@ -28,8 +29,8 @@ import type { SharedTrainingLink } from '../training/types';
 import { useCallback } from 'react';
 
 
-const enterTransition = { duration: 0.14, ease: [0.22, 1, 0.36, 1] as const };
-const exitTransition = { duration: 0.1, ease: [0.4, 0, 1, 1] as const };
+const enterTransition = timing.quick;
+const exitTransition = timing.leave;
 
 function ViewTransition({ ref, className, children }: React.ComponentProps<'section'>) {
   const present = useIsPresent();
@@ -54,6 +55,7 @@ export function DevUI() {
   const [dark, setDark] = useState(true);
   const { view, setView, selectTab } = useSections();
   const [simpleView, setSimpleView] = useState(false);
+  const [simulateLoading, setSimulateLoading] = useState(false);
   const [moving, setMoving] = useState(false);
   const [themeOpen, setThemeOpen] = useState(false);
   const [selectedHabitId, setSelectedHabitId] = useState<string | undefined>(undefined);
@@ -107,7 +109,7 @@ export function DevUI() {
       <div className="app-frame relative z-10 mx-auto flex min-h-svh w-full max-w-5xl flex-col px-4 pb-28 sm:px-6 md:px-8 md:pb-12">
         {/* Header */}
         <header className="flex h-12 items-center justify-between gap-4 border-b border-[var(--line)] sm:h-14">
-          <div className="flex items-center gap-6">
+          <div className="flex items-center gap-3 sm:gap-6">
             <Button
               type="button"
               onClick={() => {
@@ -119,7 +121,18 @@ export function DevUI() {
               LaifOS
             </Button>
 
-            <a className="text-xs" href="/dev/ui?access=1">Acceso</a>
+            <a className="hidden text-xs sm:inline" href="/dev/ui?access=1">Acceso</a>
+            <button
+              type="button"
+              aria-label="Simular carga (Skeletons)"
+              aria-pressed={simulateLoading}
+              onClick={() => setSimulateLoading((v) => !v)}
+              className={`!min-h-8 !min-w-0 cursor-pointer rounded-full px-2.5 text-[11px] font-medium ${
+                simulateLoading ? 'bg-[var(--accent)] text-[var(--accent-ink)]' : 'bg-[var(--bg-inset)] text-[var(--ink-soft)]'
+              }`}
+            >
+              Skeletons
+            </button>
             {!simpleView && <DesktopNav view={view} navigate={navigate} />}
           </div>
 
@@ -183,7 +196,11 @@ export function DevUI() {
         <main className="relative flex flex-1 flex-col pt-6 md:pt-8">
           {(activeIsToday || view === 'habits') && state.writeFailed && <p role="alert">No se pudo guardar el cambio de hábitos. Vuelve a intentarlo.</p>}
           <AnimatePresence initial={false}>
-            {activeIsToday ? (
+            {simulateLoading ? (
+              <ViewTransition key={`skeleton-${view}`} className="flex flex-1 flex-col">
+                <DevSkeletonShowcase view={view} />
+              </ViewTransition>
+            ) : activeIsToday ? (
               <ViewTransition key="today-view" className="flex flex-1 flex-col">
                 <TodayView
                   habits={habits}

@@ -11,6 +11,9 @@ import {
   type ShoppingGroup,
 } from '@laifos/core';
 import { useBackHandler } from '../../lib/navigation-history';
+import { ProductImage } from '../../components/ui/ProductImage';
+import { Skeleton } from '../../components/ui/Skeleton';
+import { useDelayedLoading } from '../../components/ui/hooks/useDelayedLoading';
 import { Button } from './Controls';
 import { useOffSearch } from './hooks/useOffSearch';
 import { fetchOffProduct } from './market';
@@ -51,6 +54,7 @@ export function Universal({
     ? groups.filter((g) => normalized(g.name).includes(normalized(q))).slice(0, 3)
     : [];
   const off = useOffSearch(vault, q, focused && q.length >= 2 && !recipe);
+  const showOffSkeleton = useDelayedLoading(off.status === 'loading', { showDelayMs: 120, minDisplayMs: 220 });
   const visible = focused && !!q && !recipe;
   useBackHandler(visible, () => focus(false));
 
@@ -200,7 +204,7 @@ export function Universal({
             <Button key={p.id} onClick={() => void addLocal(p)}>
               <span className="off-row">
                 {(p.imageThumbUrl || p.imageUrl) && (
-                  <img src={p.imageThumbUrl ?? p.imageUrl} alt="" className="off-thumb" loading="lazy" />
+                  <ProductImage src={p.imageThumbUrl ?? p.imageUrl} className="off-thumb" />
                 )}
                 <span>
                   {p.name}
@@ -221,19 +225,16 @@ export function Universal({
                     : 'Open Food Facts (Colombia)'}
             </div>
           )}
+          {showOffSkeleton && <Skeleton kind="off-search" immediate label="Buscando productos…" />}
           {off.status === 'error' && (
             <Button onClick={off.retry}>
               <span>Reintentar búsqueda</span>
             </Button>
           )}
-          {off.results.map((p) => (
+          {!showOffSkeleton && off.results.map((p) => (
             <Button key={'off-' + p.code} onClick={() => void addOffProduct(p)}>
               <span className="off-row">
-                {p.imageThumbUrl ? (
-                  <img src={p.imageThumbUrl} alt="" className="off-thumb" loading="lazy" decoding="async" />
-                ) : (
-                  <span className="off-thumb off-thumb-empty" aria-hidden />
-                )}
+                <ProductImage src={p.imageThumbUrl} className="off-thumb" />
                 <span>
                   {p.name}
                   <small>

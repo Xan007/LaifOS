@@ -82,8 +82,8 @@ export function VaultPlansView({
   subView,
   onSubViewChange,
 }: {
-  subView?: 'plans' | 'pending';
-  onSubViewChange?: (next: 'plans' | 'pending') => void;
+  subView?: 'plans' | 'pending' | 'shopping';
+  onSubViewChange?: (next: 'plans' | 'pending' | 'shopping') => void;
 } = {}) {
   const session = useVault();
   const vault = useVaultPlans();

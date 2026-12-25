@@ -12,6 +12,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import { ChevronRight, X } from 'lucide-react';
 import { Button, IconButton } from '../../components/ui/Controls';
 import { Modal } from '../../components/ui/Modal';
+import { Skeleton } from '../../components/ui/Skeleton';
 import { timing } from '../../lib/motion';
 import type { AiChatRequest, AiChatResponse } from '@laifos/core';
 import {
@@ -219,16 +220,7 @@ export function VaultJournalAiModal({
               </AnimatePresence>
             </div>
 
-            {loading && (
-              <div
-                role="status"
-                aria-live="polite"
-                className="flex items-center gap-2.5 text-xs text-[var(--ink-soft)]"
-              >
-                <span className="h-2 w-2 animate-pulse rounded-full bg-[var(--accent)]" />
-                <span>Leyendo con calma…</span>
-              </div>
-            )}
+            {loading && <Skeleton kind="ai-thinking" immediate label="Leyendo con calma…" />}
 
             {notice && !loading && (
               <p role="status" className="text-xs text-[var(--ink-soft)]">

@@ -28,6 +28,7 @@ export function useShopping(vault?: Vault) {
     [offers, promote] = useState<Promo[]>([]),
     [error, fail] = useState(''),
     [offline, stale] = useState(false),
+    [offersLoading, setOffersLoading] = useState(true),
     [offersReason, setOffersReason] = useState(''),
     [offersRetryKey, setOffersRetryKey] = useState(0);
   const busy = useRef(false);
@@ -80,13 +81,18 @@ export function useShopping(vault?: Vault) {
   }, [inboxReady, prefs.inboxReadToken, prefs.workerUrl, refresh, revision?.shopping_list, revision?.shopping_group, revision?.price_book]);
   useEffect(() => {
     let alive = true;
-    radar(vault).then((result) => {
-      if (alive) {
-        promote(vault ? result.items : [...demo.promos, ...result.items]);
-        stale(!!result.degraded);
-        setOffersReason(result.reason ?? '');
-      }
-    });
+    setOffersLoading(true);
+    radar(vault)
+      .then((result) => {
+        if (alive) {
+          promote(vault ? result.items : [...demo.promos, ...result.items]);
+          stale(!!result.degraded);
+          setOffersReason(result.reason ?? '');
+        }
+      })
+      .finally(() => {
+        if (alive) setOffersLoading(false);
+      });
     return () => {
       alive = false;
     };
@@ -168,6 +174,7 @@ export function useShopping(vault?: Vault) {
     changeCurrency,
     parcels,
     offers,
+    offersLoading,
     offline,
     offersReason,
     retryOffers: () => setOffersRetryKey((n) => n + 1),

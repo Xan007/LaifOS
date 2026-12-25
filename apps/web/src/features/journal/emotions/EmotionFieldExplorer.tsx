@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import { EMOTION_GUIDE, findEmotionGuide, findClosestEmotionByCoords, type EmotionGuideEntry } from '@laifos/core';
 import { Check, Plus } from 'lucide-react';
 import { Button } from '../../../components/ui/Controls';
+import { triggerHaptic } from '../../../lib/sound-haptics';
 import './emotion-field.css';
 import { EmotionVisual } from './EmotionVisual';
 
@@ -54,6 +55,7 @@ export function EmotionFieldExplorer({ onSelect, selected, initialLabel, full, o
     if (!snap && distance(guide.current) - distance(next) < 0.036) return;
     guide.current = next;
     setActiveGuide(next);
+    triggerHaptic('selection');
     onActiveChange?.(next);
   }
 
@@ -70,6 +72,7 @@ export function EmotionFieldExplorer({ onSelect, selected, initialLabel, full, o
         <span className="pr-1 leading-4">Me<br />incomoda</span>
         <div
           role="application"
+          data-no-swipe="true"
           aria-label="Explorar emociones. A la izquierda, incómodo. A la derecha, agradable. Arriba, más energía. Abajo, menos energía."
           style={{ color: 'oklch(0.83 0.16 ' + activeGuide.motionProfile.hue + ')' }}
           tabIndex={0}

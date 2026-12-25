@@ -38,6 +38,7 @@ export function Shopping({ vault }: { vault?: Vault }) {
     error,
     parcels,
     offers,
+    offersLoading,
     offline,
     offersReason,
     retryOffers,
@@ -66,7 +67,9 @@ export function Shopping({ vault }: { vault?: Vault }) {
 
   const fx = useExchange(prefs.currency, panel === 'Moneda');
   const { money } = fx;
-  if (!data) return <p>{error || 'Abriendo compras…'}</p>;
+  if (!data) {
+    return error ? <p role="alert">{error}</p> : <Skeleton kind="shopping" immediate label="Abriendo compras…" />;
+  }
   const controls = { data, save, prefs, vault };
   const { list, book, groups } = data;
   const { items } = list;
@@ -245,6 +248,7 @@ export function Shopping({ vault }: { vault?: Vault }) {
           product={product}
           parcels={parcels}
           promos={promos}
+          offersLoading={offersLoading}
           offline={offline}
           offersReason={offersReason}
           retryOffers={retryOffers}
@@ -266,7 +270,7 @@ export function Shopping({ vault }: { vault?: Vault }) {
           exitStore={() => toggle(false)}
         />
         {cookingGroup && (
-          <Suspense fallback={<Skeleton kind="plans" />}>
+          <Suspense fallback={<Skeleton kind="shopping" immediate />}>
             <CookModeView
               group={cookingGroup}
               vault={vault}

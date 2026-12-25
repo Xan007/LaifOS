@@ -1,8 +1,10 @@
 import { useState } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
 import { Leaf, PenLine } from 'lucide-react';
 import type { Thought } from '@laifos/core';
 import { MotionButton } from '../../components/ui/Controls';
-import { hover, springs } from '../../lib/motion';
+import { hover, springs, timing } from '../../lib/motion';
+import { triggerHaptic } from '../../lib/sound-haptics';
 import { showToday } from '../habits/habitDates';
 import { Bloom } from '../../components/ui/Completion';
 import { color } from '../habits/leaves';
@@ -116,8 +118,16 @@ export function TodayView({
       )}
 
       <div className="mt-8">
+        <AnimatePresence mode="popLayout" initial={false}>
         {simpleView ? (
-          <div className="space-y-6">
+          <motion.div
+            key="today-simple"
+            initial={{ opacity: 0, y: 6 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, transition: timing.leave }}
+            transition={timing.quick}
+            className="space-y-6"
+          >
             <QuietStep key={today} habits={[...pinnedHabits, ...available]} date={date.toDateString()} record={onLogPositive} />
             {rescueThought && onOpenThought && (
               <p className="text-sm text-[var(--ink-soft)]">
@@ -131,16 +141,25 @@ export function TodayView({
                 </button>
               </p>
             )}
-          </div>
+          </motion.div>
         ) : (
-          <PinnedHabits
-            pinnedHabits={pinnedHabits}
-            onLogPositive={onLogPositive}
-            onLogNegative={onLogNegative}
-            onOpenHabits={onOpenHabits}
-            onInspectHabit={openHabitTree}
-          />
+          <motion.div
+            key="today-full"
+            initial={{ opacity: 0, y: 6 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, transition: timing.leave }}
+            transition={timing.quick}
+          >
+            <PinnedHabits
+              pinnedHabits={pinnedHabits}
+              onLogPositive={onLogPositive}
+              onLogNegative={onLogNegative}
+              onOpenHabits={onOpenHabits}
+              onInspectHabit={openHabitTree}
+            />
+          </motion.div>
         )}
+        </AnimatePresence>
       </div>
 
       <HabitTreeQuickModal
@@ -174,6 +193,7 @@ function QuietStep({ habits, date, record }: {
       <MotionButton
         type="button"
         onClick={() => {
+          triggerHaptic('light');
           setChosen(step.id);
           record(step.id, done ? 'undo' : 'minimal');
         }}

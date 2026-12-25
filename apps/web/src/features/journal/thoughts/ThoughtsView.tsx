@@ -8,6 +8,7 @@ import {
   type Thought,
 } from '@laifos/core';
 import { useBackHandler } from '../../../lib/navigation-history';
+import { useImmersiveMode } from '../../../lib/immersive-mode';
 import { timing } from '../../../lib/motion';
 import type { JournalEmotion } from '../types';
 import { ThoughtReadView } from './ThoughtReadView';
@@ -77,6 +78,7 @@ export function ThoughtsView({
   }, [createRequestKey]);
 
   const isDetailOpen = mode.kind !== 'list';
+  useImmersiveMode(isDetailOpen, 'thoughts-detail');
   useEffect(() => {
     onDetailOpenChange?.(isDetailOpen);
     return () => {
@@ -173,7 +175,7 @@ export function ThoughtsView({
     : recentContext.label || 'Un escrito tuyo para tener a mano';
 
   return (
-    <AnimatePresence mode="wait" initial={false}>
+    <AnimatePresence mode="popLayout" initial={false}>
       {mode.kind === 'read' && activeThought ? (
         <ThoughtReadView
           key={`read-${activeThought.id}`}

@@ -51,8 +51,10 @@
   opacity: 0.36;
   cursor: default;
 }
-.es button:hover:not(:disabled, [class*='bg-[']) {
-  background-color: var(--bg-elevated);
+@media (hover: hover) and (pointer: fine) {
+  .es button:hover:not(:disabled, [class*='bg-[']) {
+    background-color: var(--bg-elevated);
+  }
 }
 .es button[aria-pressed='true'] {
   background: var(--bg-inset);

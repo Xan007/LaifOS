@@ -12,6 +12,7 @@ import {
   type WorkoutTemplate,
 } from '@laifos/core';
 import { FocusWorkspaceLayout, useIsDesktop } from '../../components/layout/FocusWorkspaceLayout';
+import { useImmersiveMode } from '../../lib/immersive-mode';
 import { useBackHandler } from '../../lib/navigation-history';
 import { ActiveWorkoutView } from './ActiveWorkoutView';
 import { ExerciseDetailView } from './ExerciseDetailView';
@@ -66,6 +67,7 @@ export function TrainingView({
   const [prefill, setPrefill] = useState<{ links: TrainingMediaLink[]; title: string } | null>(null);
 
   const inFocus = Boolean(activeTemplate || finishedSession || activeTimer);
+  useImmersiveMode(inFocus, 'training-focus');
   useEffect(() => {
     onFocusSessionChange?.(inFocus);
     return () => onFocusSessionChange?.(false);

@@ -1,4 +1,5 @@
 import { LoadSurface } from '../../components/ui/LoadSurface';
+import { timing } from '../../lib/motion';
 import { motion, useIsPresent, useReducedMotion } from 'motion/react';
 import type { ViewId } from './navigation';
 
@@ -7,8 +8,8 @@ type ViewProps = React.ComponentProps<'section'> & {
   source?: { loading: boolean; loadFailed: boolean };
 };
 
-const enterTransition = { duration: 0.14, ease: [0.22, 1, 0.36, 1] as const };
-const exitTransition = { duration: 0.1, ease: [0.4, 0, 1, 1] as const };
+const enterTransition = timing.quick;
+const exitTransition = timing.leave;
 
 export function ViewTransition({ ref, className, children, kind, source }: ViewProps) {
   const present = useIsPresent();
