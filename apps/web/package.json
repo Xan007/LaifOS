@@ -12,6 +12,11 @@
   },
   "dependencies": {
     "@base-ui/react": "^1.0.0-beta.0",
+    "@fontsource/dm-sans": "^6.0.0",
+    "@fontsource/jetbrains-mono": "^6.0.0",
+    "@fontsource/newsreader": "^6.0.0",
+    "@fontsource/patrick-hand": "^5.3.1",
+    "@fontsource/plus-jakarta-sans": "^5.3.1",
     "@laifos/core": "*",
     "@laifos/crypto": "*",
     "@laifos/entities": "*",

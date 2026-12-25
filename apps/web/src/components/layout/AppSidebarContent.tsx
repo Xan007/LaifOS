@@ -35,8 +35,8 @@ export function AppSidebarContent({
 
   return (
     <div className="flex h-full flex-col">
-      {/* Zone 1: Fixed 48px Header */}
-      <div className="flex h-12 shrink-0 items-center justify-between gap-2 px-3">
+      {/* Zone 1: Fixed 52px Header */}
+      <div className="flex h-[52px] shrink-0 items-center justify-between gap-2 px-3">
         <button
           type="button"
           onClick={() => {

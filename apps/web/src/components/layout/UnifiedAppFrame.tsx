@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { timing } from '../../lib/motion';
 import { useIsImmersive } from '../../lib/immersive-mode';
+import { AmbientBackground } from './AmbientBackground';
 import { useIsDesktop } from './FocusWorkspaceLayout';
 import { useAppSidebarState } from './useAppSidebarState';
 import {
@@ -17,7 +17,7 @@ export function UnifiedAppFrame({
   sidebar,
   mobileHeader,
   notices,
-  moving = false,
+  moving,
   outside,
   children,
 }: {
@@ -49,12 +49,7 @@ export function UnifiedAppFrame({
   return (
     <WorkspaceShellContext.Provider value={shellValue}>
       <div className="relative min-h-svh overflow-x-clip">
-        <div
-          className="aura-layer"
-          aria-hidden="true"
-          data-moving={moving}
-          style={{ animationDuration: `${timing.drift.duration}s` }}
-        />
+        <AmbientBackground immersive={immersive} motionOverride={moving} />
 
         <div className="relative z-10 flex min-h-svh w-full">
           <AppSidebar

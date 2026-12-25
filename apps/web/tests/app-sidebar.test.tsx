@@ -113,10 +113,12 @@ describe('AppSidebar state, persistence, immersive mode & WorkspaceTopHeader', (
     expect(isSidebarToggleShortcut({ key: 'k', ctrlKey: true, metaKey: false })).toBe(false);
   });
 
-  it('renders capped 5 inline items + Ver todos, hides Pets unless Tauri desktop, and renders Ctrl+K search', () => {
+  it('renders capped 5 inline items + Ver todos, clean 2-control footer, Mis planes without echo, and Ctrl+K search', () => {
     const html = renderToStaticMarkup(
       <AppSidebar
-        data={makeSidebarData({ showPetsButton: false })}
+        data={makeSidebarData({
+          syncIndicator: { state: 'idle', label: 'Sincronización al día' },
+        })}
         collapsed={false}
         immersive={false}
         sectionsOpen={{ journal: true, habits: true, plans: true }}
@@ -138,28 +140,12 @@ describe('AppSidebar state, persistence, immersive mode & WorkspaceTopHeader', (
     expect(html).toContain('Tomar agua');
     expect(html).not.toContain('Sexto árbol');
     expect(html).toContain('Ver todos (6)');
-    expect(html).not.toContain('Mascotas de escritorio');
+    expect(html).toContain('Mis planes');
     expect(html).toContain('Ajustes');
-
-    const desktopHtml = renderToStaticMarkup(
-      <AppSidebar
-        data={makeSidebarData({ showPetsButton: true, onOpenPets: vi.fn() })}
-        collapsed={false}
-        immersive={false}
-        sectionsOpen={{ journal: true, habits: true, plans: true }}
-        onToggleSection={vi.fn()}
-        expanded={{ trees: true, plans: true, training: true }}
-        onToggleExpanded={vi.fn()}
-        onCollapse={vi.fn()}
-        peeking={false}
-        onEdgeEnter={vi.fn()}
-        onEdgeLeave={vi.fn()}
-        onPeekEnter={vi.fn()}
-        onPeekLeave={vi.fn()}
-        closePeek={vi.fn()}
-      />,
-    );
-    expect(desktopHtml).toContain('Mascotas de escritorio');
+    expect(html).toContain('Apariencia');
+    expect(html).toContain('Ajustes — Sincronizado');
+    expect(html).not.toContain('Despejar vista');
+    expect(html).not.toContain('Mascotas de escritorio');
   });
 
   it('renders inline PanelLeftOpen in WorkspaceTopHeader when collapsed and omits header on mobile or immersive', () => {
@@ -233,8 +219,8 @@ describe('AppSidebar state, persistence, immersive mode & WorkspaceTopHeader', (
     );
     expect(headerHtml).toContain('Abrir menú');
     expect(headerHtml).toContain('Hábitos');
+    expect(headerHtml).toContain('Apariencia');
     expect(headerHtml).toContain('Buscar o preguntar');
-    expect(headerHtml).not.toContain('Paleta');
 
     const hiddenImmersive = renderToStaticMarkup(
       <MobileWorkspaceHeader data={data} immersive={true} onOpenDrawer={vi.fn()} />,

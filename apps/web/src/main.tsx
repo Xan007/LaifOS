@@ -3,9 +3,14 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { MotionConfig } from 'motion/react';
 import { defaults, loadingMotion, timing } from './lib/motion';
+import { initAppearance } from './lib/appearance';
+import './styles/fonts';
 import './index.css';
+import './styles/appearance.css';
 import { androidReturn } from './features/sync/androidReturn';
 import { App } from './App';
+
+initAppearance();
 
 document.documentElement.style.setProperty('--loading-delay', loadingMotion.delayMs + 'ms');
 document.documentElement.style.setProperty('--loading-sweep', loadingMotion.sweepMs + 'ms');

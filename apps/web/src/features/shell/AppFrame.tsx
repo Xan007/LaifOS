@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
+import { AmbientBackground } from '../../components/layout/AmbientBackground';
 import { Skeleton } from '../../components/ui/Skeleton';
-import { timing } from '../../lib/motion';
 import { MobileNav } from './MobileNav';
 
 export function AppFrame({ children, moving = false, outside }: {
@@ -10,12 +10,7 @@ export function AppFrame({ children, moving = false, outside }: {
 }) {
   return (
     <div className="relative min-h-svh overflow-x-clip">
-      <div
-        className="aura-layer"
-        aria-hidden="true"
-        data-moving={moving}
-        style={{ animationDuration: `${timing.drift.duration}s` }}
-      />
+      <AmbientBackground motionOverride={moving} />
       <div className="app-frame relative z-10 mx-auto flex min-h-svh w-full max-w-5xl flex-col px-4 pb-[calc(6rem+env(safe-area-inset-bottom,0px))] sm:px-6 md:px-8 md:pb-12">
         {children}
       </div>
@@ -29,12 +24,7 @@ const ignore = () => undefined;
 export function OpeningFrame({ sealed = false }: { sealed?: boolean }) {
   return (
     <div className="relative min-h-svh overflow-x-clip">
-      <div
-        className="aura-layer"
-        aria-hidden="true"
-        data-moving={false}
-        style={{ animationDuration: `${timing.drift.duration}s` }}
-      />
+      <AmbientBackground motionOverride={false} />
       <div className="relative z-10 flex min-h-svh w-full">
         <aside
           inert

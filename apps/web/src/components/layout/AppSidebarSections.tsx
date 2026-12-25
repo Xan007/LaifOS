@@ -202,7 +202,7 @@ export function AppSidebarSections({
             className="sidebar-row pr-14"
           >
             <StickyNote size={15} className="shrink-0" />
-            <span className="min-w-0 flex-1 truncate">Planes</span>
+            <span className="min-w-0 flex-1 truncate">Mis planes</span>
           </button>
           <div className="absolute right-1 flex items-center gap-0.5">
             <button

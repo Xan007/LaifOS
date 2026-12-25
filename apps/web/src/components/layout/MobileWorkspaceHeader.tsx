@@ -1,4 +1,4 @@
-import { Loader2, PanelLeft, Search } from 'lucide-react';
+import { Loader2, Palette, PanelLeft, Search } from 'lucide-react';
 import { IconButton } from '../ui/Controls';
 import { triggerHaptic } from '../../lib/sound-haptics';
 import { prepareView } from '../../features/shell/viewModules';
@@ -31,7 +31,7 @@ export function MobileWorkspaceHeader({
     data.syncIndicator?.state === 'syncing' || data.syncIndicator?.state === 'error';
 
   return (
-    <header className="sticky top-0 z-20 flex h-12 shrink-0 items-center justify-between gap-2 border-b border-[var(--line)]/70 bg-[var(--bg-canvas)] px-3 sm:px-5 md:hidden">
+    <header className="mobile-workspace-header sticky top-0 z-20 flex h-12 shrink-0 items-center justify-between gap-2 border-b border-[var(--line)]/70 bg-[var(--bg-canvas)] px-3 sm:px-5 md:hidden">
       <div className="flex min-w-0 items-center gap-1.5">
         <IconButton
           type="button"
@@ -75,6 +75,23 @@ export function MobileWorkspaceHeader({
             Vista completa
           </button>
         )}
+        <IconButton
+          type="button"
+          aria-label="Apariencia"
+          title="Apariencia"
+          aria-expanded={data.themeOpen}
+          onClick={() => {
+            triggerHaptic('selection');
+            data.onToggleTheme();
+          }}
+          className={`grid size-10 shrink-0 cursor-pointer place-items-center rounded-xl ${
+            data.themeOpen
+              ? 'bg-[var(--bg-inset)] text-[var(--ink)]'
+              : 'text-[var(--ink-soft)] active:bg-[var(--bg-inset)] active:text-[var(--ink)]'
+          }`}
+        >
+          <Palette size={18} />
+        </IconButton>
         <IconButton
           type="button"
           aria-label="Buscar o preguntar"

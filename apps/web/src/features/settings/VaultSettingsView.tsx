@@ -15,6 +15,8 @@ import { RemindersSection } from './RemindersSection';
 import { SecuritySection } from './SecuritySection';
 import { SoundPreferenceRow } from './SoundPreferenceRow';
 import { SyncSettingsSection } from './SyncSettingsSection';
+import { AppearanceStudioPanel } from '../theme/AppearanceStudioPanel';
+import { toLegacyVaultFields } from '../../lib/appearance';
 
 export function VaultSettingsView({
   studioLink,
@@ -37,7 +39,7 @@ export function VaultSettingsView({
     if (route.tab) setTab(route.tab);
   }, [route]);
   useEffect(() => {
-    if (tab !== 'reminders' && tab !== 'shopping' && tab !== 'entities') {
+    if (tab !== 'reminders' && tab !== 'shopping' && tab !== 'entities' && tab !== 'appearance') {
       current.tab = tab;
     } else {
       delete current.tab;
@@ -64,6 +66,20 @@ export function VaultSettingsView({
       dirty={integrationsDirty}
       action={platform.runtime === 'web' ? <InstallAppButton /> : null}
     >
+      {tab === 'appearance' && (
+        <section className="space-y-4">
+          <div className="space-y-1">
+            <h2 className="text-base font-semibold tracking-tight text-[var(--ink)]">Apariencia</h2>
+            <p className="text-xs text-[var(--ink-soft)]">
+              Elige un estilo completo o ajusta color, tipografía y fondo en vivo. Se guarda en tu bóveda.
+            </p>
+          </div>
+          <AppearanceStudioPanel
+            embedded
+            onChange={(next) => void vault.saveSettings(toLegacyVaultFields(next))}
+          />
+        </section>
+      )}
       {tab === 'shopping' && <Preferences vault={vault} />}
 
       {tab === 'base' && <UpdateNotice settings />}

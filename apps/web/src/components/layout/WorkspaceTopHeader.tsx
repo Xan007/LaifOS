@@ -61,7 +61,7 @@ export function WorkspaceTopHeader() {
   if (!isDesktop || immersive) return null;
 
   return (
-    <header className="workspace-top-header sticky top-0 z-20 hidden h-12 shrink-0 items-center justify-between gap-4 border-b border-[var(--line)] bg-[var(--bg-canvas)] px-6 md:flex lg:px-8">
+    <header className="workspace-top-header sticky top-0 z-20 hidden min-h-[52px] shrink-0 items-center justify-between gap-4 border-b border-[var(--line)] bg-[var(--bg-canvas)] px-6 py-2 md:flex lg:px-8">
       <div className="flex min-w-0 items-center gap-1.5">
         {effectiveCollapsed && (
           <IconButton

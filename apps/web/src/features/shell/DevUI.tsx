@@ -6,7 +6,8 @@ import type { AppSidebarData } from '../../components/layout/AppSidebarTypes';
 import { MobileNav } from './MobileNav';
 import { useSections } from './hooks/useSections';
 import { ViewId } from './navigation';
-import { ThemePalette } from '../theme/Palette';
+import { useAppearance } from '../../lib/appearance';
+import { AppearanceStudio } from '../theme/AppearanceStudio';
 import { startTransition, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion, useIsPresent, useReducedMotion } from 'motion/react';
 import { Skeleton } from '../../components/ui/Skeleton';
@@ -52,11 +53,10 @@ function ViewTransition({ ref, className, children }: React.ComponentProps<'sect
 }
 
 export function DevUI() {
-  const [dark, setDark] = useState(true);
+  const { isDark: dark } = useAppearance();
   const { view, setView, selectTab } = useSections();
   const [simpleView, setSimpleView] = useState(false);
   const [simulateLoading, setSimulateLoading] = useState(false);
-  const [moving, setMoving] = useState(false);
   const [themeOpen, setThemeOpen] = useState(false);
   const [selectedHabitId, setSelectedHabitId] = useState<string | undefined>(undefined);
   const [habitsSubView, setHabitsSubView] = useState<'trees' | 'training'>('trees');
@@ -145,12 +145,18 @@ export function DevUI() {
     <NavigationHistoryProvider>
       <UnifiedAppFrame
         sidebar={sidebar}
-        moving={moving}
         outside={
           <>
             {!simpleView && <MobileNav view={view} setView={selectTab} />}
             {!simpleView && lab.stage}
-            <ThemePalette {...{ themeOpen, setThemeOpen, dark, setDark, moving, setMoving }} />
+            <AppearanceStudio
+              open={themeOpen}
+              onClose={() => setThemeOpen(false)}
+              utilities={{
+                simpleView,
+                onToggleSimpleView: () => setSimpleView((v) => !v),
+              }}
+            />
           </>
         }
       >

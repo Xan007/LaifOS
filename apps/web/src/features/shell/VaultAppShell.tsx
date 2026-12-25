@@ -15,7 +15,12 @@ import type { SharedTrainingLink } from '../training/types';
 import type { TrainingSidebarSection } from '../training/TrainingSidebar';
 import type { SettingsTab } from '../settings/SettingsLayout';
 import { useBackHandler, useNavigationHistory } from '../../lib/navigation-history';
-import { ThemePalette } from '../theme/Palette';
+import {
+  hydrateAppearanceFromVault,
+  toLegacyVaultFields,
+  useAppearance,
+} from '../../lib/appearance';
+import { AppearanceStudio } from '../theme/AppearanceStudio';
 import { VaultViewContent } from './VaultViewContent';
 import { useVaultChat } from '../vault/hooks/useVaultChat';
 import { useVaultHabits } from '../vault/hooks/useVaultHabits';
@@ -63,7 +68,6 @@ export function VaultAppShell() {
     return () => window.clearTimeout(timer);
   }, []);
 
-  const [moving, setMoving] = useState(false);
   const [themeOpen, setThemeOpen] = useState(false);
   const [selectedJournalId, setSelectedJournalId] = useState<string | null>(null);
   const [journalSubView, setJournalSubView] = useState<'entries' | 'thoughts' | 'map'>('entries');
@@ -151,7 +155,13 @@ export function VaultAppShell() {
   const [quick, setQuick] = useState(false);
   const agent = useAgentUI(view, navigate, simpleView, setSimpleView, selectedJournalId, setSelectedJournalId, entities, todayBase.phrase, setQuick, journalState.saveState === 'saving');
   const chatState = useVaultChat(agent.ui);
-  const dark = vault.settings.theme === 'dark';
+  const { isDark: dark } = useAppearance();
+  useEffect(() => {
+    hydrateAppearanceFromVault(vault.settings.appearance, {
+      theme: vault.settings.theme,
+      palette: vault.settings.palette,
+    });
+  }, [vault.settings.appearance, vault.settings.palette, vault.settings.theme]);
   const activeIsToday = simpleView || view === 'today';
   const todayEntry = useTodayEntry(view, journalState, setSelectedJournalId);
   const handleOpenJournalToday = () => {
@@ -191,7 +201,6 @@ export function VaultAppShell() {
       <VaultMediaProvider value={{ unsplashKey: resolveUnsplashKey(vault.settings.apiKeys.unsplash), klipyKey: resolveKlipyKey(vault.settings.apiKeys.klipy), onOpenSettings: () => openSettings('integrations') }}>
         <UnifiedAppFrame
           sidebar={sidebar}
-          moving={moving}
           notices={
             <>
               {view !== 'settings' && !simpleView && !quick && !entities.studio && !themeOpen && journalState.saveState !== 'saving' && !habitsState.writeFailed && <UpdateNotice />}
@@ -204,16 +213,28 @@ export function VaultAppShell() {
               {entities.stage}
               <QuickAssistantDrawer
                 hideTrigger open={quick} setOpen={setQuick} chat={chatState}
+                quickActions={[
+                  { id: 'appearance', label: 'Apariencia', onSelect: () => setThemeOpen(true) },
+                  { id: 'simple', label: simpleView ? 'Vista completa' : 'Despejar vista', onSelect: () => setSimpleView((v) => !v) },
+                  ...(platform.capabilities.desktopPetOverlay ? [{ id: 'pets', label: 'Mascotas', onSelect: () => openSettings('entities') }] : []),
+                  { id: 'sync', label: 'Sincronización', onSelect: () => openSettings('sync') },
+                ]}
                 onExpand={() => { setSimpleView(false); navigate('chat'); }}
                 onOpenSettings={() => openSettings('integrations')}
                 onOpenJournalEntry={(id) => { setSelectedJournalId(id); setSimpleView(false); navigate('journal'); }}
               />
-              <ThemePalette
-                themeOpen={themeOpen} setThemeOpen={setThemeOpen} dark={dark}
-                setDark={(nextDark) => void vault.saveSettings({ theme: nextDark ? 'dark' : 'light' })}
-                moving={moving} setMoving={setMoving}
-                palette={{ hueA: vault.settings.palette.primaryHue, hueB: vault.settings.palette.auraHue, intensity: vault.settings.palette.intensity / 100 }}
-                onPaletteChange={(next) => void vault.saveSettings({ palette: { ...vault.settings.palette, primaryHue: next.hueA, auraHue: next.hueB, intensity: Math.round(next.intensity * 100) } })}
+              <AppearanceStudio
+                open={themeOpen}
+                onClose={() => setThemeOpen(false)}
+                onChange={(next) => void vault.saveSettings(toLegacyVaultFields(next))}
+                utilities={{
+                  simpleView,
+                  onToggleSimpleView: () => setSimpleView((v) => !v),
+                  showPetsButton: platform.capabilities.desktopPetOverlay,
+                  onOpenPets: () => openSettings('entities'),
+                  syncLabel: sidebar.syncIndicator?.label,
+                  onOpenSync: () => openSettings('sync'),
+                }}
               />
             </>
           }

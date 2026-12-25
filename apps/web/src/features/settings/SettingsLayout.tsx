@@ -1,12 +1,13 @@
 import { useState, type ReactNode } from 'react';
 import { Menu } from '@base-ui/react/menu';
-import { Leaf, Shapes, ShoppingBasket, Cloud, ShieldCheck, Bell, Plug, ChevronDown, Check } from 'lucide-react';
+import { Leaf, Palette, Shapes, ShoppingBasket, Cloud, ShieldCheck, Bell, Plug, ChevronDown, Check } from 'lucide-react';
 import { Button } from '../../components/ui/Controls';
 import { useWorkspaceHeader } from '../../components/layout/WorkspaceHeaderContext';
 import { useBackHandler } from '../../lib/navigation-history';
 import './settings.css';
 const sections = [
   ['base', 'Mi base', Leaf],
+  ['appearance', 'Apariencia', Palette],
   ['entities', 'Entidades', Shapes],
   ['shopping', 'Compras', ShoppingBasket],
   ['integrations', 'Integraciones', Plug],
@@ -32,7 +33,9 @@ export function SettingsLayout({
 }) {
   const [open, show] = useState(false);
   useBackHandler(open, () => show(false));
-  const items = sections.filter(([key]) => !lab || key === 'entities' || key === 'shopping');
+  const items = sections.filter(
+    ([key]) => !lab || key === 'appearance' || key === 'entities' || key === 'shopping',
+  );
   const [, title, Icon] = items.find(([key]) => key === tab) ?? items[0];
 
   useWorkspaceHeader({

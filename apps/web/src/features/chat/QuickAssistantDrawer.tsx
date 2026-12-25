@@ -28,14 +28,28 @@ function FocusDesktopInput() {
   return null;
 }
 
+export interface QuickAssistantAction {
+  id: string;
+  label: string;
+  onSelect: () => void;
+}
+
 type Props = ComponentProps<typeof VaultChatView> & {
   onExpand: () => void;
   open: boolean;
   setOpen: (value: boolean) => void;
   hideTrigger?: boolean;
+  quickActions?: readonly QuickAssistantAction[];
 };
 
-export function QuickAssistantDrawer({ open, setOpen, onExpand, hideTrigger = false, ...props }: Props) {
+export function QuickAssistantDrawer({
+  open,
+  setOpen,
+  onExpand,
+  hideTrigger = false,
+  quickActions,
+  ...props
+}: Props) {
   const isMobile = useSyncExternalStore(subscribeMobile, getIsMobile, () => false);
   const viewport = useViewportState();
   const dragControls = useDragControls();
@@ -176,6 +190,26 @@ export function QuickAssistantDrawer({ open, setOpen, onExpand, hideTrigger = fa
                     style={{ touchAction: 'none' }}
                   >
                     <span className="h-1 w-10 rounded-full bg-[var(--line)]" />
+                  </div>
+                )}
+                {quickActions && quickActions.length > 0 && (
+                  <div
+                    aria-label="Acciones rápidas"
+                    className="flex shrink-0 flex-wrap items-center gap-1.5 border-b border-[var(--line)] py-2"
+                  >
+                    {quickActions.map((action) => (
+                      <button
+                        key={action.id}
+                        type="button"
+                        onClick={() => {
+                          close();
+                          action.onSelect();
+                        }}
+                        className="!min-h-7 !min-w-0 cursor-pointer rounded-full border border-[var(--line)] bg-[var(--bg-elevated)] px-2.5 text-[11px] font-medium text-[var(--ink-soft)] hover:text-[var(--ink)]"
+                      >
+                        {action.label}
+                      </button>
+                    ))}
                   </div>
                 )}
                 <LoadSurface kind="chat" loading={props.chat.loading} failed={props.chat.loadFailed}>

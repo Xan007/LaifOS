@@ -27,6 +27,16 @@ export const boundarySchema = z.object({
 
 export const themeModeSchema = z.enum(["dark", "light"]);
 
+export const appearanceSettingsSchema = z.object({
+  mode: z.enum(["light", "dark", "system"]).default("dark"),
+  style: z.enum(["obsidian", "editorial", "forest", "coffee", "studio"]).default("obsidian"),
+  accent: z.enum(["mauve", "terracotta", "sage", "caramel", "indigo", "amber", "slate"]).default("mauve"),
+  typography: z.enum(["clean", "editorial", "soft", "precise"]).default("clean"),
+  readingScale: z.enum(["compact", "normal", "large"]).default("normal"),
+  background: z.enum(["matte", "aurora", "mist", "paper", "dots"]).default("mist"),
+  backgroundMotion: z.boolean().default(true),
+});
+
 export const paletteSettingsSchema = z.object({
   preset: z.string().min(1).max(60),
   primaryHue: z.number().min(0).max(360),
@@ -93,6 +103,7 @@ export const userSettingsSchema = z.object({
   id: z.literal("settings"),
   theme: themeModeSchema,
   palette: paletteSettingsSchema,
+  appearance: appearanceSettingsSchema.optional(),
   autoLockMinutes: z.number().int().min(1).max(24 * 60),
   assistant:z.object({agentPolicy:z.enum(['auto_safe','full_auto','confirm_writes']).default('auto_safe'),jsonProtocol:z.boolean().optional()}).optional(),
   assistantName: z.string().min(1).max(60),
@@ -155,6 +166,7 @@ export type BoundaryCategory = z.infer<typeof boundaryCategorySchema>;
 export type Boundary = z.infer<typeof boundarySchema>;
 export type ThemeMode = z.infer<typeof themeModeSchema>;
 export type PaletteSettings = z.infer<typeof paletteSettingsSchema>;
+export type AppearanceSettings = z.infer<typeof appearanceSettingsSchema>;
 export type CompanionSettings = z.infer<typeof companionSettingsSchema>;
 export type AiProviderId = z.infer<typeof aiProviderIdSchema>;
 export type AiProviderConfig = z.infer<typeof aiProviderConfigSchema>;
