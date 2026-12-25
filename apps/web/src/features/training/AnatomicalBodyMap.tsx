@@ -219,6 +219,11 @@ export function AnatomicalBodyMap({
           <>
             <span className="font-semibold">{MUSCLE_LABELS_ES[hoveredInfo.muscle]}</span>
             <span className="ml-2 text-[var(--ink-soft)]">{stateLabelEs(hoveredInfo.state)}</span>
+            {hoveredInfo.nextTransitionEs && (
+              <span className="block text-[11px] text-[var(--ink-soft)]">
+                {hoveredInfo.nextTransitionEs}
+              </span>
+            )}
             {hoveredInfo.source === 'workout' && hoveredInfo.lastWorkedAt && (
               <span className="block text-[11px] text-[var(--ink-faint)]">
                 {hoveredInfo.detailEs.replace(/^[^—]+—\s*/, '')}

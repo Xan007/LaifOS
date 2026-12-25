@@ -17,6 +17,12 @@ export interface MuscleReadiness {
   source: "feel" | "workout" | "rested";
   detailEs: string;
   lastWorkedAt?: string;
+  /** Estimated hours until transitioning from fatigued -> recovering (exponential decay). */
+  hoursToRecovering?: number;
+  /** Estimated hours until transitioning to fresh (< 22). Omitted for fresh and pain. */
+  hoursToFresh?: number;
+  /** Short natural Spanish estimate of the next recovery milestone. */
+  nextTransitionEs?: string;
 }
 
 export type MuscleReadinessMap = Record<MuscleGroup, MuscleReadiness>;
@@ -31,10 +37,7 @@ const RECOVERING_THRESHOLD = 22;
 /**
  * Muscle-group biological recovery half-lives (hours), grounded in resistance
  * training recovery literature (Korak et al. 2015, Vieira et al. 2019,
- * Moran-Navarro et al. 2017):
- * - Postural / small groups recover fastest (~20-22 h half-life).
- * - Upper body recovers in ~24-28 h half-life (ready ~36-50 h moderate volume).
- * - Large lower-body & spinal erectors need ~34-38 h half-life (48-72 h+).
+ * Moran-Navarro et al. 2017).
  */
 export const MUSCLE_HALF_LIFE_HOURS: Record<MuscleGroup, number> = {
   abs: 20,
@@ -54,11 +57,6 @@ export const MUSCLE_HALF_LIFE_HOURS: Record<MuscleGroup, number> = {
 };
 
 const SET_EFFORT_FACTOR = { easy: 0.75, good: 1.0, hard: 1.3 } as const;
-
-/**
- * Session subjective effort multiplier (Moran-Navarro et al. 2017, Refalo et al. 2023):
- * Proximity to failure / perceived strain strongly shifts recovery duration.
- */
 const SESSION_FEEL_FACTOR: Record<BodyFeelAfter, number> = {
   energized: 0.72,
   good: 1.0,
@@ -66,16 +64,21 @@ const SESSION_FEEL_FACTOR: Record<BodyFeelAfter, number> = {
   drained: 1.45,
 };
 
-function hoursBetween(fromMs: number, toMs: number): number {
-  if (!Number.isFinite(fromMs) || !Number.isFinite(toMs)) return Infinity;
-  return Math.max(0, (toMs - fromMs) / HOUR_MS);
-}
+const hoursBetween = (fromMs: number, toMs: number): number =>
+  Number.isFinite(fromMs) && Number.isFinite(toMs) ? Math.max(0, (toMs - fromMs) / HOUR_MS) : Infinity;
 
 function formatAgoEs(hours: number): string {
   if (hours < 1) return "hace menos de 1 h";
   if (hours < 48) return `hace ${Math.round(hours)} h`;
   const days = Math.round(hours / 24);
   return days === 1 ? "hace 1 día" : `hace ${days} días`;
+}
+
+export function formatRemainingEs(hours: number): string {
+  if (hours <= 1) return "menos de 1 h";
+  if (hours < 48) return `~${Math.round(hours)} h`;
+  const days = Math.round(hours / 24);
+  return days === 1 ? "~1 día" : `~${days} días`;
 }
 
 function stateFromScore(score: number): MuscleReadinessState {
@@ -88,6 +91,28 @@ function decayWithHalfLife(load: number, elapsedHours: number, halfLifeHours: nu
   if (load <= 0 || elapsedHours >= SESSION_LOOKBACK_HOURS) return 0;
   const next = load * Math.exp((-elapsedHours * Math.LN2) / halfLifeHours);
   return next < 3 ? 0 : next;
+}
+
+/** Exact analytical time remaining from current score along exponential decay curve. */
+function estimateRecoveryTiming(
+  score: number,
+  state: MuscleReadinessState,
+  halfLifeHours: number,
+): Pick<MuscleReadiness, "hoursToRecovering" | "hoursToFresh" | "nextTransitionEs"> {
+  if (state === "fresh" || state === "pain" || score < RECOVERING_THRESHOLD) return {};
+  const hoursToFresh = Math.max(1, Math.ceil(halfLifeHours * Math.log2(score / RECOVERING_THRESHOLD)));
+  if (state === "fatigued") {
+    const hoursToRecovering = Math.max(1, Math.ceil(halfLifeHours * Math.log2(score / FATIGUED_THRESHOLD)));
+    return {
+      hoursToRecovering,
+      hoursToFresh,
+      nextTransitionEs: `Recuperando en ${formatRemainingEs(hoursToRecovering)}, listo en ${formatRemainingEs(hoursToFresh)}`,
+    };
+  }
+  return {
+    hoursToFresh,
+    nextTransitionEs: `Listo en ${formatRemainingEs(hoursToFresh)}`,
+  };
 }
 
 interface SessionMuscleExposure {
@@ -117,12 +142,8 @@ function extractSessionExposures(
       for (const set of entry.sets) {
         if (!set.completed) continue;
         const effortMult = set.effort ? SET_EFFORT_FACTOR[set.effort] : 1.0;
-        for (const m of exercise.primaryMuscles) {
-          effectiveSets[m] = (effectiveSets[m] ?? 0) + 1.0 * effortMult;
-        }
-        for (const m of exercise.secondaryMuscles) {
-          effectiveSets[m] = (effectiveSets[m] ?? 0) + 0.45 * effortMult;
-        }
+        for (const m of exercise.primaryMuscles) effectiveSets[m] = (effectiveSets[m] ?? 0) + 1.0 * effortMult;
+        for (const m of exercise.secondaryMuscles) effectiveSets[m] = (effectiveSets[m] ?? 0) + 0.45 * effortMult;
       }
     }
     exposures.push({
@@ -137,14 +158,8 @@ function extractSessionExposures(
 }
 
 /**
- * Evidence-based deterministic muscle readiness calculator.
- * Combines:
- * 1. Fractional primary (1.0) / secondary (0.45) set volume with concave dose-response.
- * 2. Session subjective strain (`bodyFeelAfter`) & set effort (Moran-Navarro 2017, Refalo 2023).
- * 3. Muscle-group specific biological half-lives (Korak 2015, Vieira 2019).
- * 4. Repeated Bout Effect (RBE) adaptation from prior 14-day history.
- * 5. Subjective `MuscleFeelLog` priority with smooth biological decay (Saw et al. 2016),
- *    automatically superseded by newer workouts (except safety-first `pain`).
+ * Evidence-based deterministic muscle readiness calculator with real biological
+ * remaining-time estimates derived from each muscle's decay half-life.
  */
 export function computeMuscleReadiness(
   sessions: readonly WorkoutSession[],
@@ -169,7 +184,6 @@ export function computeMuscleReadiness(
       const effSets = exp.effectiveSets[muscle];
       if (!effSets || effSets <= 0) continue;
 
-      // Repeated Bout Effect: count prior sessions targeting this muscle in previous 14 days
       let priorCount = 0;
       for (const other of exposures) {
         if (other === exp) continue;
@@ -179,8 +193,6 @@ export function computeMuscleReadiness(
         }
       }
       const rbeMult = priorCount >= 2 ? 0.88 : priorCount === 0 && effSets >= 3 ? 1.1 : 1.0;
-
-      // Concave per-session fatigue curve (prevents runaway linear inflation on high volume)
       const sessionLoad = Math.min(135, 26 * Math.pow(effSets, 0.78) * feelMult * rbeMult);
       loads[muscle] += decayWithHalfLife(sessionLoad, elapsed, MUSCLE_HALF_LIFE_HOURS[muscle]);
 
@@ -197,14 +209,13 @@ export function computeMuscleReadiness(
     const elapsed = hoursBetween(recordedMs, nowMs);
     if (!Number.isFinite(elapsed) || elapsed > SESSION_LOOKBACK_HOURS) continue;
     const prev = latestFeel[log.muscle];
-    if (!prev || recordedMs > prev.ms) {
-      latestFeel[log.muscle] = { log, ms: recordedMs };
-    }
+    if (!prev || recordedMs > prev.ms) latestFeel[log.muscle] = { log, ms: recordedMs };
   }
 
   const map = {} as MuscleReadinessMap;
   for (const muscle of MUSCLE_GROUPS) {
-    const workoutScore = Math.round(Math.min(135, loads[muscle]));
+    const rawWorkoutScore = Math.min(135, loads[muscle]);
+    const workoutScore = Math.round(rawWorkoutScore);
     const worked = lastWorked[muscle];
     const feelEntry = latestFeel[muscle];
     const halfLife = MUSCLE_HALF_LIFE_HOURS[muscle];
@@ -214,7 +225,6 @@ export function computeMuscleReadiness(
       const elapsed = hoursBetween(feelMs, nowMs);
       const workoutAfterFeel = Boolean(worked && worked.ms > feelMs + 60_000);
 
-      // Pain stays active up to 72h unless overwritten by a newer feel log
       if (feel.status === "pain" && elapsed <= PAIN_EXPIRY_HOURS) {
         map[muscle] = {
           muscle,
@@ -227,7 +237,6 @@ export function computeMuscleReadiness(
         continue;
       }
 
-      // Non-pain subjective check-ins win over prior workouts, then decay smoothly with biology
       if (!workoutAfterFeel && feel.status !== "pain") {
         if (feel.status === "fresh" && elapsed <= 48) {
           map[muscle] = {
@@ -241,17 +250,19 @@ export function computeMuscleReadiness(
           continue;
         }
         const initialFeelScore = feel.status === "tired" ? 78 : feel.status === "sore" ? 44 : 0;
-        const decayedFeelScore = Math.round(decayWithHalfLife(initialFeelScore, elapsed, halfLife));
-        const feelState = stateFromScore(decayedFeelScore);
+        const decayedExact = decayWithHalfLife(initialFeelScore, elapsed, halfLife);
+        const decayedScore = Math.round(decayedExact);
+        const feelState = stateFromScore(decayedScore);
         if (feelState !== "fresh") {
           const feelLabel = feel.status === "tired" ? "Marcaste cansado" : "Marcaste recuperando";
           map[muscle] = {
             muscle,
             state: feelState,
-            score: decayedFeelScore,
+            score: decayedScore,
             source: "feel",
             detailEs: `${feelLabel} ${formatAgoEs(elapsed)}${feel.note ? ` — ${feel.note}` : ""}`,
             lastWorkedAt: worked?.at,
+            ...estimateRecoveryTiming(decayedExact, feelState, halfLife),
           };
           continue;
         }
@@ -269,6 +280,7 @@ export function computeMuscleReadiness(
         source: "workout",
         detailEs: `${stateLabel} — trabajado ${formatAgoEs(elapsed)} en ${worked.templateName}`,
         lastWorkedAt: worked.at,
+        ...estimateRecoveryTiming(rawWorkoutScore, state, halfLife),
       };
     } else {
       map[muscle] = {

@@ -192,4 +192,32 @@ describe("computeMuscleReadiness", () => {
     expect(postWorkout.source).toBe("workout");
     expect(postWorkout.state).toBe("fatigued");
   });
+
+  it("computes analytical remaining recovery hours for fatigued/recovering muscles and omits countdown for fresh/pain", () => {
+    const fatigued = computeMuscleReadiness([makeSession(2, 4, "good")], [pushup], [], NOW).chest;
+    expect(fatigued.state).toBe("fatigued");
+    expect(fatigued.hoursToRecovering).toBeGreaterThan(0);
+    expect(fatigued.hoursToFresh).toBeGreaterThan(fatigued.hoursToRecovering!);
+    expect(fatigued.nextTransitionEs).toContain("Recuperando en");
+    expect(fatigued.nextTransitionEs).toContain("listo en");
+
+    const recovering = computeMuscleReadiness([makeSession(24, 4, "good")], [pushup], [], NOW).chest;
+    expect(recovering.state).toBe("recovering");
+    expect(recovering.hoursToRecovering).toBeUndefined();
+    expect(recovering.hoursToFresh).toBeGreaterThan(0);
+    expect(recovering.nextTransitionEs).toContain("Listo en");
+
+    const fresh = computeMuscleReadiness([], [pushup], [], NOW).chest;
+    expect(fresh.hoursToFresh).toBeUndefined();
+    expect(fresh.nextTransitionEs).toBeUndefined();
+
+    const pain = computeMuscleReadiness(
+      [],
+      [pushup],
+      [{ id: "p1", muscle: "chest", status: "pain", recordedAt: hoursAgoIso(1), updatedAt: hoursAgoIso(1) }],
+      NOW,
+    ).chest;
+    expect(pain.hoursToFresh).toBeUndefined();
+    expect(pain.nextTransitionEs).toBeUndefined();
+  });
 });

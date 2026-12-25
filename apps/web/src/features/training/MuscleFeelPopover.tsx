@@ -201,9 +201,13 @@ export function MuscleFeelPopover({
               <p className="truncate text-[13px] font-semibold leading-tight text-[var(--ink)]">
                 {MUSCLE_LABELS_ES[selection.muscle]}
               </p>
-              {recentHint && (
+              {readiness.nextTransitionEs ? (
+                <p className="mt-0.5 text-[11px] leading-snug text-[var(--ink-soft)]">
+                  {readiness.nextTransitionEs}
+                </p>
+              ) : recentHint ? (
                 <p className="mt-0.5 text-[11px] leading-tight text-[var(--ink-faint)]">{recentHint}</p>
-              )}
+              ) : null}
             </div>
             <button
               type="button"

@@ -50,7 +50,14 @@ export function MuscleFeelSheet({
   return (
     <TrainingSheet title={MUSCLE_LABELS_ES[muscle]} close={onClose} size="sm">
       <div className="training-scope space-y-4">
-        {detail && <p className="text-xs text-[var(--ink-soft)]">{detail}</p>}
+        {(readiness.nextTransitionEs || detail) && (
+          <div className="space-y-0.5">
+            {readiness.nextTransitionEs && (
+              <p className="text-xs font-medium text-[var(--ink)]">{readiness.nextTransitionEs}</p>
+            )}
+            {detail && <p className="text-xs text-[var(--ink-soft)]">{detail}</p>}
+          </div>
+        )}
 
         <div className="grid grid-cols-2 gap-2.5">
           {FEEL_OPTIONS.map((opt) => {
