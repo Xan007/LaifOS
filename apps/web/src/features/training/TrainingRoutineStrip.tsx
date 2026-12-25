@@ -5,7 +5,6 @@ import { SPRING_TACTILE } from '../../lib/motion';
 export function TrainingRoutineStrip({
   templates,
   selectedId,
-  nextTemplateId,
   schedulingMode,
   onSelect,
   onHover,
@@ -26,7 +25,6 @@ export function TrainingRoutineStrip({
       <div className="flex min-w-0 flex-wrap items-center gap-1.5" role="tablist" aria-label="Rutinas">
         {templates.map((tpl) => {
           const active = tpl.id === selectedId;
-          const nextDot = schedulingMode === 'rotation' && tpl.id === nextTemplateId;
           return (
             <button
               key={tpl.id}
@@ -54,7 +52,6 @@ export function TrainingRoutineStrip({
                   className="absolute inset-0 -z-10 rounded-full bg-[var(--bg-inset)]"
                 />
               )}
-              {nextDot && <span className="size-1.5 shrink-0 rounded-full bg-[var(--accent)]" aria-label="Siguiente" />}
               <span className="truncate">{tpl.name}</span>
             </button>
           );

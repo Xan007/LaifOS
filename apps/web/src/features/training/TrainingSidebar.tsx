@@ -125,8 +125,12 @@ export function TrainingSidebar({
                     }`}
                   >
                     <span className="flex min-w-0 items-center gap-2">
-                      {isNext && <span className="size-1.5 shrink-0 rounded-full bg-[var(--accent)]" aria-label="Siguiente" />}
                       <span className="truncate text-sm font-medium">{tpl.name}</span>
+                      {isNext && (
+                        <span className="shrink-0 text-[10px] font-medium text-[var(--accent)]">
+                          Siguiente
+                        </span>
+                      )}
                     </span>
                     <span className="shrink-0 text-[11px] text-[var(--ink-faint)]">{tpl.exercises.length} ej.</span>
                   </button>

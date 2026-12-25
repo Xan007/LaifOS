@@ -63,6 +63,12 @@ export function WorkoutSummaryView({
       <AnatomicalBodyMap muscleMap={muscleMap} bodyModel={bodyModel} compact />
 
       <div className="space-y-3 border-t border-[var(--line)] pt-4">
+        <div className="space-y-0.5">
+          <p className="text-sm font-medium text-[var(--ink)]">¿Cómo te dejó la sesión?</p>
+          <p className="text-xs text-[var(--ink-soft)]">
+            Ajusta el tiempo estimado de recuperación de los músculos trabajados.
+          </p>
+        </div>
         <div className="flex flex-wrap gap-2">
           {FEEL_AFTER_OPTIONS.map((opt) => {
             const active = feel === opt.id;
