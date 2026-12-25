@@ -17,6 +17,7 @@ export interface TimerPhase {
   cycle: number;
   totalCycles: number;
   exerciseId?: string;
+  cue?: string;
 }
 
 export interface TimerState {
@@ -104,6 +105,7 @@ export function buildTimerTimeline(config: TimerPresetConfig): TimerPhase[] {
       round: 1, totalRounds: config.mode === "amrap" ? 1 : config.rounds,
       cycle: 1, totalCycles: config.mode === "amrap" ? 1 : config.cycles,
       exerciseId: config.roundExerciseIds[0],
+      cue: config.roundCues?.[0],
     });
   }
   if (config.mode === "amrap") {
@@ -112,19 +114,24 @@ export function buildTimerTimeline(config: TimerPresetConfig): TimerPhase[] {
   }
 
   const labelCount = config.roundLabels.length;
+  const durList = config.roundDurationsSec;
+  const cueList = config.roundCues;
   for (let c = 1; c <= config.cycles; c += 1) {
     for (let r = 1; r <= config.rounds; r += 1) {
       const slot = labelCount > 0 ? (r - 1) % labelCount : -1;
       const exId = config.roundExerciseIds.length > 0 ? config.roundExerciseIds[(r - 1) % config.roundExerciseIds.length] : undefined;
+      const roundDur = durList && durList.length > 0 ? durList[(r - 1) % durList.length]! : config.workSeconds;
+      const roundCue = cueList && cueList.length > 0 ? cueList[(r - 1) % cueList.length] : undefined;
       push({
         kind: "work",
         label: slot >= 0 ? config.roundLabels[slot]! : config.mode === "emom" ? `Minuto ${r}` : "Trabajo",
-        durationSec: Math.max(1, config.workSeconds),
+        durationSec: Math.max(1, roundDur),
         round: r,
         totalRounds: config.rounds,
         cycle: c,
         totalCycles: config.cycles,
         exerciseId: exId,
+        cue: roundCue,
       });
 
       const isLastRoundInCycle = r === config.rounds;
@@ -132,7 +139,7 @@ export function buildTimerTimeline(config: TimerPresetConfig): TimerPhase[] {
       if (!isLastRoundInCycle && config.restSeconds > 0) {
         push({
           kind: "rest",
-          label: "Descanso",
+          label: config.restLabel ?? "Descanso",
           durationSec: config.restSeconds,
           round: r,
           totalRounds: config.rounds,

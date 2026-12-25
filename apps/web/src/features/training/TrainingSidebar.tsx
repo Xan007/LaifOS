@@ -107,7 +107,8 @@ export function TrainingSidebar({
           <ul className="space-y-0.5">
             {templates.map((tpl) => {
               const active = tpl.id === selectedTemplateId;
-              const isNext = schedulingMode === 'rotation' && tpl.id === nextTemplateId;
+              const isMobility = tpl.kind === 'mobility';
+              const isNext = !isMobility && schedulingMode === 'rotation' && tpl.id === nextTemplateId;
               return (
                 <li key={tpl.id}>
                   <button
@@ -126,11 +127,15 @@ export function TrainingSidebar({
                   >
                     <span className="flex min-w-0 items-center gap-2">
                       <span className="truncate text-sm font-medium">{tpl.name}</span>
-                      {isNext && (
+                      {isMobility ? (
+                        <span className="shrink-0 text-[10px] font-normal text-[var(--ink-faint)]">
+                          Movilidad
+                        </span>
+                      ) : isNext ? (
                         <span className="shrink-0 text-[10px] font-medium text-[var(--accent)]">
                           Siguiente
                         </span>
-                      )}
+                      ) : null}
                     </span>
                     <span className="shrink-0 text-[11px] text-[var(--ink-faint)]">{tpl.exercises.length} ej.</span>
                   </button>

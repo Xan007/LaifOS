@@ -88,4 +88,51 @@ describe("pickNextSession", () => {
     expect(rec.whisperEs).toContain("molestia");
     expect(rec.alternativeTemplate).not.toBeNull();
   });
+
+  it("excludes mobility templates and sessions from strength rotation order", () => {
+    const mobilityTpl = {
+      id: "tpl-mob-1",
+      name: "Movilidad completa suave",
+      kind: "mobility" as const,
+      orderIndex: 3,
+      exercises: [],
+      mediaLinks: [],
+      archived: false,
+      createdAt: daysAgoIso(30),
+      updatedAt: daysAgoIso(30),
+      deletedAt: null,
+    };
+    const lastPush: WorkoutSession = {
+      id: "s-push-rot",
+      templateId: templates[0]!.id,
+      templateName: templates[0]!.name,
+      kind: "strength",
+      startedAt: daysAgoIso(2),
+      finishedAt: daysAgoIso(2),
+      entries: [],
+      updatedAt: daysAgoIso(2),
+    };
+    const laterMobility: WorkoutSession = {
+      id: "s-mob-rot",
+      templateId: mobilityTpl.id,
+      templateName: mobilityTpl.name,
+      kind: "mobility",
+      startedAt: daysAgoIso(1),
+      finishedAt: daysAgoIso(1),
+      entries: [],
+      updatedAt: daysAgoIso(1),
+    };
+    const map = computeMuscleReadiness([laterMobility, lastPush], exercises, [], NOW);
+    const rec = pickNextSession(
+      [...templates, mobilityTpl],
+      [laterMobility, lastPush],
+      exercises,
+      map,
+      { schedulingMode: "rotation" },
+      NOW,
+    );
+    expect(rec.template?.id).toBe(templates[1]!.id);
+    expect(rec.template?.kind).not.toBe("mobility");
+    expect(rec.daysSinceLastWorkout).toBe(2);
+  });
 });

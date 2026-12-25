@@ -74,6 +74,8 @@ export async function executeTrainingMutate(repo: McpVaultRepo, args: TrainingMu
       const updated = {
         ...existing.data,
         name: args.name ?? existing.data.name,
+        kind: args.kind ?? existing.data.kind,
+        executionStyle: args.executionStyle ?? existing.data.executionStyle,
         orderIndex: args.orderIndex ?? existing.data.orderIndex,
         exercises: args.exercises ?? existing.data.exercises,
         notes: args.notes ?? existing.data.notes,
@@ -94,6 +96,8 @@ export async function executeTrainingMutate(repo: McpVaultRepo, args: TrainingMu
     const created = {
       id: crypto.randomUUID(),
       name: args.name,
+      kind: args.kind ?? "strength",
+      executionStyle: args.executionStyle ?? (args.kind === "mobility" ? "circuit" : "sets"),
       orderIndex: args.orderIndex ?? all.length,
       exercises: args.exercises ?? [],
       notes: args.notes,
@@ -164,6 +168,8 @@ export async function executeTrainingMutate(repo: McpVaultRepo, args: TrainingMu
       id: args.id ?? crypto.randomUUID(),
       templateId: args.templateId,
       templateName: args.templateName,
+      kind: args.kind,
+      warmedUp: args.warmedUp,
       startedAt: args.startedAt ?? now,
       finishedAt: args.finishedAt ?? now,
       entries: args.entries,

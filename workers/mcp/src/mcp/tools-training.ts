@@ -1,7 +1,9 @@
 import {
   bodyFeelAfterSchema,
   calisthenicsExerciseSchema,
+  computeExerciseHistory,
   computeMuscleReadiness,
+  computeWeeklyPatternBalance,
   exerciseModeSchema,
   movementPatternSchema,
   muscleFeelLogSchema,
@@ -17,6 +19,7 @@ import {
   trainingWikiCategorySchema,
   trainingWikiNoteSchema,
   workoutEntryLogSchema,
+  workoutKindSchema,
   workoutSessionSchema,
   workoutTemplateExerciseSchema,
   workoutTemplateSchema,
@@ -48,6 +51,8 @@ export const trainingMutateArgsSchema = z.discriminatedUnion("target", [
     target: z.literal("template"),
     id: z.string().min(1).max(128).optional(),
     name: z.string().trim().min(1).max(120).optional(),
+    kind: workoutKindSchema.optional(),
+    executionStyle: z.enum(["sets", "circuit"]).optional(),
     orderIndex: z.number().int().min(0).optional(),
     exercises: z.array(workoutTemplateExerciseSchema).max(40).optional(),
     notes: z.string().trim().max(4000).optional(),
@@ -60,6 +65,8 @@ export const trainingMutateArgsSchema = z.discriminatedUnion("target", [
     id: z.string().min(1).max(128).optional(),
     templateId: z.string().min(1).max(128).optional(),
     templateName: z.string().trim().min(1).max(120),
+    kind: workoutKindSchema.optional(),
+    warmedUp: z.boolean().optional(),
     startedAt: z.string().datetime({ offset: true }).optional(),
     finishedAt: z.string().datetime({ offset: true }).optional(),
     entries: z.array(workoutEntryLogSchema).max(40),
@@ -105,11 +112,20 @@ export const TRAINING_TOOLS: readonly McpToolDef[] = [
   {
     name: "laifos_training_get",
     description:
-      "Obtiene el estado completo de Entreno: mapa de fatiga muscular, siguiente rutina, ejercicios personales, rutinas, últimas 5 sesiones, wiki y ajustes.",
+      "Obtiene el estado completo de Entreno: mapa de fatiga muscular, balance semanal de patrones, siguiente rutina, ejercicios personales, rutinas (fuerza y movilidad), últimas 5 sesiones, wiki y ajustes. Opcionalmente recibe exerciseId para resumir progreso del ejercicio.",
     action: "read",
     entityType: "training_session",
-    inputSchema: { type: "object", properties: {} },
-    execute: async (repo) => {
+    inputSchema: {
+      type: "object",
+      properties: {
+        exerciseId: { type: "string", description: "Opcional: ID de ejercicio para incluir su curva de progreso y récords." },
+      },
+    },
+    execute: async (repo, rawArgs) => {
+      const parsedArgs = z
+        .object({ exerciseId: z.string().min(1).max(128).optional() })
+        .safeParse(rawArgs ?? {});
+      const exerciseId = parsedArgs.success ? parsedArgs.data.exerciseId : undefined;
       const [exList, tplList, sesList, feelList, wikiList, cfg, timerList] = await Promise.all([
         repo.list("training_exercise", calisthenicsExerciseSchema),
         repo.list("training_template", workoutTemplateSchema),
@@ -137,8 +153,10 @@ export const TRAINING_TOOLS: readonly McpToolDef[] = [
       };
       const muscleReadiness = computeMuscleReadiness(sessions, exercises, feelLogs);
       const nextSession = pickNextSession(templates, sessions, exercises, muscleReadiness, settings);
+      const weeklyBalance = computeWeeklyPatternBalance(sessions, exercises);
       return {
         muscleReadiness,
+        weeklyBalance,
         nextSession,
         settings,
         exercises,
@@ -146,6 +164,7 @@ export const TRAINING_TOOLS: readonly McpToolDef[] = [
         recentSessions: sessions.slice(0, 5),
         wikiNotes,
         savedTimers: timerList.map((t) => t.data),
+        ...(exerciseId ? { exerciseProgress: computeExerciseHistory(exerciseId, sessions) } : {}),
       };
     },
   },

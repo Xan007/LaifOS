@@ -158,9 +158,13 @@ export const workoutTemplateExerciseSchema = z.object({
 });
 export type WorkoutTemplateExercise = z.infer<typeof workoutTemplateExerciseSchema>;
 
+export const workoutKindSchema = z.enum(["strength", "mobility"]);
+export type WorkoutKind = z.infer<typeof workoutKindSchema>;
+
 export const workoutTemplateSchema = z.object({
   id: idSchema,
   name: z.string().trim().min(1).max(120),
+  kind: workoutKindSchema.optional(),
   orderIndex: z.number().int().min(0).default(0),
   exercises: z.array(workoutTemplateExerciseSchema).max(40).default([]),
   notes: z.string().trim().max(4000).optional(),
@@ -180,12 +184,15 @@ export const workoutSetLogSchema = z.object({
   repsOrSec: z.number().int().min(0).max(3600),
   completed: z.boolean(),
   effort: setEffortSchema.optional(),
+  loadNote: z.string().trim().max(120).optional(),
 });
 export type WorkoutSetLog = z.infer<typeof workoutSetLogSchema>;
 
 export const workoutEntryLogSchema = z.object({
   exerciseId: idSchema,
   exerciseName: z.string().trim().max(120).optional(),
+  loadNote: z.string().trim().max(120).optional(),
+  exerciseNote: z.string().trim().max(400).optional(),
   sets: z.array(workoutSetLogSchema).max(30),
 });
 export type WorkoutEntryLog = z.infer<typeof workoutEntryLogSchema>;
@@ -197,6 +204,8 @@ export const workoutSessionSchema = z.object({
   id: idSchema,
   templateId: idSchema.optional(),
   templateName: z.string().trim().min(1).max(120),
+  kind: workoutKindSchema.optional(),
+  warmedUp: z.boolean().optional(),
   startedAt: isoTimestampSchema,
   finishedAt: isoTimestampSchema,
   entries: z.array(workoutEntryLogSchema).max(40),

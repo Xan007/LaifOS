@@ -19,12 +19,14 @@ export function TrainingRoutineStrip({
   onModeChange: (mode: SchedulingMode) => void;
 }) {
   if (templates.length === 0) return null;
+  const strengthCount = templates.filter((t) => t.kind !== 'mobility').length;
 
   return (
     <div className="flex flex-wrap items-center justify-between gap-3">
       <div className="flex min-w-0 flex-wrap items-center gap-1.5" role="tablist" aria-label="Rutinas">
         {templates.map((tpl) => {
           const active = tpl.id === selectedId;
+          const isMobility = tpl.kind === 'mobility';
           return (
             <button
               key={tpl.id}
@@ -53,12 +55,17 @@ export function TrainingRoutineStrip({
                 />
               )}
               <span className="truncate">{tpl.name}</span>
+              {isMobility && (
+                <span className="shrink-0 text-[10px] font-normal text-[var(--ink-faint)]">
+                  Movilidad
+                </span>
+              )}
             </button>
           );
         })}
       </div>
 
-      {templates.length > 1 && (
+      {strengthCount > 1 && (
         <div className="relative flex shrink-0 rounded-full bg-[var(--bg-inset)] p-0.5 text-[11px]">
           {(['rotation', 'free'] as const).map((m) => {
             const active = schedulingMode === m;

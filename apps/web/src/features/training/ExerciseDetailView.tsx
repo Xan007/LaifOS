@@ -1,12 +1,14 @@
 import { ArrowLeft } from 'lucide-react';
-import type { CalisthenicsExercise } from '@laifos/core';
+import type { CalisthenicsExercise, WorkoutSession } from '@laifos/core';
 import { Button } from '../../components/ui/Controls';
+import { ExerciseProgressChart } from './ExerciseProgressChart';
 import { MusclePickerMap } from './MusclePickerMap';
 import { VideoReferenceCard } from './VideoReferenceCard';
 
 export function ExerciseDetailView({
   exercise,
   allExercises,
+  sessions = [],
   bodyModel = 'male',
   onBack,
   onEdit,
@@ -14,6 +16,7 @@ export function ExerciseDetailView({
 }: {
   exercise: CalisthenicsExercise;
   allExercises: readonly CalisthenicsExercise[];
+  sessions?: readonly WorkoutSession[];
   bodyModel?: 'male' | 'female';
   onBack?: () => void;
   onEdit: (ex: CalisthenicsExercise) => void;
@@ -63,6 +66,8 @@ export function ExerciseDetailView({
           {notesTrim && <p className="whitespace-pre-line">{notesTrim}</p>}
         </div>
       )}
+
+      <ExerciseProgressChart exerciseId={exercise.id} mode={exercise.mode} sessions={sessions} />
 
       {exercise.mediaLinks.length > 0 && (
         <div className="space-y-3 border-t border-[var(--line)] pt-5">

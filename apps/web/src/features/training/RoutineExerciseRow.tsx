@@ -8,6 +8,7 @@ export function RoutineExerciseRow({
   exercise,
   index,
   total,
+  isMobility = false,
   onUpdate,
   onMove,
   onRemove,
@@ -16,11 +17,12 @@ export function RoutineExerciseRow({
   exercise?: CalisthenicsExercise;
   index: number;
   total: number;
+  isMobility?: boolean;
   onUpdate: (patch: Partial<WorkoutTemplateExercise>) => void;
   onMove: (dir: -1 | 1) => void;
   onRemove: () => void;
 }) {
-  const isHold = exercise?.mode === 'hold';
+  const isHold = isMobility || exercise?.mode === 'hold';
   return (
     <motion.li layout="position" transition={SPRING_TACTILE} className="space-y-2 py-3">
       <div className="flex items-center justify-between gap-2">
@@ -57,16 +59,20 @@ export function RoutineExerciseRow({
         </div>
       </div>
       <div className="flex items-center gap-2 text-xs text-[var(--ink-faint)]">
-        <input
-          type="number"
-          aria-label="Series"
-          min={1}
-          max={20}
-          value={item.targetSets}
-          onChange={(e) => onUpdate({ targetSets: Math.max(1, Number(e.target.value) || 1) })}
-          className="w-12 rounded-xl bg-[var(--bg-inset)] px-2 py-1.5 text-center text-sm font-medium tabular-nums text-[var(--ink)]"
-        />
-        <span>×</span>
+        {!isMobility && (
+          <>
+            <input
+              type="number"
+              aria-label="Series"
+              min={1}
+              max={20}
+              value={item.targetSets}
+              onChange={(e) => onUpdate({ targetSets: Math.max(1, Number(e.target.value) || 1) })}
+              className="w-12 rounded-xl bg-[var(--bg-inset)] px-2 py-1.5 text-center text-sm font-medium tabular-nums text-[var(--ink)]"
+            />
+            <span>×</span>
+          </>
+        )}
         <input
           type="number"
           aria-label={isHold ? 'Segundos' : 'Repeticiones'}
@@ -77,6 +83,7 @@ export function RoutineExerciseRow({
           className="w-14 rounded-xl bg-[var(--bg-inset)] px-2 py-1.5 text-center text-sm font-medium tabular-nums text-[var(--ink)]"
         />
         <span>{isHold ? 's' : 'reps'}</span>
+        {isMobility && <span className="ml-1 text-[11px]">(5 s cambio)</span>}
       </div>
     </motion.li>
   );

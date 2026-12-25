@@ -22,8 +22,11 @@ export const timerPresetConfigSchema = z.object({
   cycles: z.number().int().min(1).max(20).default(1),
   cycleRestSeconds: z.number().int().min(0).max(600).default(60),
   amrapMinutes: z.number().int().min(1).max(180).default(12),
-  roundLabels: z.array(z.string().trim().max(80)).max(24).default([]),
-  roundExerciseIds: z.array(idSchema).max(24).default([]),
+  roundLabels: z.array(z.string().trim().max(80)).max(40).default([]),
+  roundExerciseIds: z.array(idSchema).max(40).default([]),
+  roundDurationsSec: z.array(z.number().int().min(1).max(3600)).max(40).optional(),
+  roundCues: z.array(z.string().trim().max(220)).max(40).optional(),
+  restLabel: z.string().trim().max(40).optional(),
 });
 export type TimerPresetConfig = z.infer<typeof timerPresetConfigSchema>;
 

@@ -6,6 +6,7 @@ import type {
   TodayEquipmentSelection,
   TrainingMediaLink,
   TrainingWikiNote,
+  WorkoutKind,
   WorkoutTemplate,
 } from '@laifos/core';
 import { ExerciseEditorSheet } from './ExerciseEditorSheet';
@@ -55,6 +56,7 @@ export function TrainingOverlays({
   setSelectedNoteId,
   setEditingNote,
   quickCreateExercise,
+  ensureExercises,
   attachSharedLink,
   onStartAdapted,
 }: {
@@ -91,7 +93,8 @@ export function TrainingOverlays({
   setSelectedTplId: (id: string) => void;
   setSelectedNoteId: (id: string) => void;
   setEditingNote: (note: TrainingWikiNote | 'new' | null) => void;
-  quickCreateExercise: (name: string) => CalisthenicsExercise;
+  quickCreateExercise: (name: string, kind?: WorkoutKind) => CalisthenicsExercise;
+  ensureExercises: (list: readonly CalisthenicsExercise[]) => void;
   attachSharedLink: (kind: 'exercise' | 'routine' | 'wiki', id: string, link: TrainingMediaLink) => void;
   onStartAdapted: (tpl: WorkoutTemplate) => void;
 }) {
@@ -166,6 +169,7 @@ export function TrainingOverlays({
           }}
           onDelete={store.deleteTemplate}
           onQuickCreateExercise={quickCreateExercise}
+          onEnsureExercises={ensureExercises}
           onOpenAiRotation={
             ai
               ? () => {

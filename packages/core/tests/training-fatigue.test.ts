@@ -220,4 +220,17 @@ describe("computeMuscleReadiness", () => {
     expect(pain.hoursToFresh).toBeUndefined();
     expect(pain.nextTransitionEs).toBeUndefined();
   });
+
+  it("ignores kind='mobility' sessions so active recovery adds zero muscle fatigue", () => {
+    const mobilitySession: WorkoutSession = {
+      ...makeSession(1, 5, "hard", { id: "ses-mob-1" }),
+      kind: "mobility",
+      templateName: "Movilidad completa suave",
+    };
+    const map = computeMuscleReadiness([mobilitySession], [pushup], [], NOW);
+    expect(map.chest.state).toBe("fresh");
+    expect(map.chest.score).toBe(0);
+    expect(map.chest.lastWorkedAt).toBeUndefined();
+    expect(map.triceps.state).toBe("fresh");
+  });
 });

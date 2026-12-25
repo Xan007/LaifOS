@@ -67,11 +67,11 @@ export function pickNextSession(
 ): NextSessionRecommendation {
   const mode = settings?.schedulingMode ?? "rotation";
   const active = templates
-    .filter((t) => !t.archived && !t.deletedAt)
+    .filter((t) => !t.archived && !t.deletedAt && t.kind !== "mobility")
     .sort((a, b) => a.orderIndex - b.orderIndex || a.createdAt.localeCompare(b.createdAt));
 
   const sortedSessions = sessions
-    .filter((s) => !s.deletedAt)
+    .filter((s) => !s.deletedAt && s.kind !== "mobility")
     .sort((a, b) => Date.parse(b.finishedAt) - Date.parse(a.finishedAt));
 
   const lastSession = sortedSessions[0];

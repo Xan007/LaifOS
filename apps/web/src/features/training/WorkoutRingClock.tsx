@@ -12,7 +12,9 @@ export function formatTimerClock(ms: number, countUp = false): string {
 
 function phaseLabelEs(phase: TimerPhase): string {
   if (phase.kind === 'prep') return 'PREPARACIÓN';
-  if (phase.kind === 'rest') return 'DESCANSO';
+  if (phase.kind === 'rest') {
+    return phase.label === 'Cambio' || phase.label === 'Cambio de postura' ? 'CAMBIO' : 'DESCANSO';
+  }
   if (phase.kind === 'cycle_rest') return 'PAUSA DE CICLO';
   if (phase.kind === 'amrap') return 'AMRAP';
   if (phase.kind === 'stopwatch') return 'CRONÓMETRO';
@@ -132,7 +134,13 @@ export function WorkoutRingClock({
         content
       )}
 
-      {!compact && phase.label && phase.label !== 'Trabajo' && phase.label !== 'Descanso' && phase.kind !== 'prep' && (
+      {!compact &&
+        phase.label &&
+        phase.label !== 'Trabajo' &&
+        phase.label !== 'Descanso' &&
+        phase.label !== 'Cambio' &&
+        phase.label !== 'Cambio de postura' &&
+        phase.kind !== 'prep' && (
         <p className="mt-4 max-w-xs truncate text-center text-lg font-medium text-[var(--ink)]">
           {phase.label}
         </p>

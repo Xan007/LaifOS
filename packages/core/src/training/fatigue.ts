@@ -130,7 +130,7 @@ function extractSessionExposures(
 ): SessionMuscleExposure[] {
   const exposures: SessionMuscleExposure[] = [];
   for (const session of sessions) {
-    if (session.deletedAt) continue;
+    if (session.deletedAt || session.kind === "mobility") continue;
     const finishedMs = Date.parse(session.finishedAt);
     const elapsed = hoursBetween(finishedMs, nowMs);
     if (!Number.isFinite(elapsed) || elapsed > SESSION_LOOKBACK_HOURS + RBE_LOOKBACK_HOURS) continue;
