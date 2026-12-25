@@ -11,6 +11,7 @@ import { QuickAssistantDrawer } from '../chat/QuickAssistantDrawer';
 import { useEntityBridge } from '../entities/EntityBridge';
 import { useEffect, useRef, useState, useCallback, startTransition } from 'react';
 import { useSharedTrainingLink } from '../training/hooks/useSharedTrainingLink';
+import { usePendingWorkoutRecovery } from '../training/hooks/usePendingWorkoutRecovery';
 import type { SharedTrainingLink } from '../training/types';
 import type { TrainingSidebarSection } from '../training/TrainingSidebar';
 import type { SettingsTab } from '../settings/SettingsLayout';
@@ -90,6 +91,20 @@ export function VaultAppShell() {
     [navigationHistory, setRawView],
   );
   useSharedTrainingLink(handleIncomingShare);
+
+  const openTrainingFromRecovery = useCallback(() => {
+    setSimpleView(false);
+    setHabitsSubView('training');
+    navigationHistory?.pushView('habits:training');
+    setRawView('habits');
+  }, [navigationHistory, setRawView]);
+
+  const { savedNotice } = usePendingWorkoutRecovery({
+    unlocked: vault.status === 'unlocked',
+    getRepo: vault.getRepo,
+    refreshData: vault.refreshData,
+    onOpenTraining: openTrainingFromRecovery,
+  });
 
   const routeKey = (next: ViewId) =>
     next === 'journal' && journalSubView !== 'entries' ? `journal:${journalSubView}`
@@ -204,6 +219,11 @@ export function VaultAppShell() {
           notices={
             <>
               {view !== 'settings' && !simpleView && !quick && !entities.studio && !themeOpen && journalState.saveState !== 'saving' && !habitsState.writeFailed && <UpdateNotice />}
+              {savedNotice && (
+                <p role="status" className="mx-auto mb-2 w-fit rounded-full bg-[var(--bg-elevated)] px-3.5 py-1.5 text-xs font-medium text-[var(--ink)] border border-[var(--line)]">
+                  {savedNotice}
+                </p>
+              )}
               <VaultNotices journalState={journalState} openJournal={() => { setSimpleView(false); setView('journal'); }} />
             </>
           }

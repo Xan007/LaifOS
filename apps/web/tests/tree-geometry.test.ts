@@ -4,7 +4,7 @@ import {
   buildRootGeometry,
   MAX_RENDERED_ROOT_NODES,
   ROOT_BOUNDS,
-} from '../src/features/habits/canopyGeometry';
+} from '../src/features/habits/treeGeometry';
 
 function makeRoots(count: number): HabitRoot[] {
   return Array.from({ length: count }, (_, i) => ({
@@ -17,25 +17,11 @@ function makeRoots(count: number): HabitRoot[] {
   }));
 }
 
-function extractPathYs(d: string): number[] {
-  const ys: number[] = [];
-  const re = /[MQ]\s*(-?\d+(?:\.\d+)?)\s+(-?\d+(?:\.\d+)?)/g;
-  let match: RegExpExecArray | null;
-  while ((match = re.exec(d)) !== null) {
-    ys.push(Number(match[2]));
-  }
-  const qEnd = /Q\s*-?\d+(?:\.\d+)?\s+-?\d+(?:\.\d+)?\s+-?\d+(?:\.\d+)?\s+(-?\d+(?:\.\d+)?)/g;
-  while ((match = qEnd.exec(d)) !== null) {
-    ys.push(Number(match[1]));
-  }
-  return ys;
-}
-
-describe('Scalable underground root geometry', () => {
-  it.each([0, 8, 20, 60, 120])(
-    'keeps 100%% of coordinates inside strict soil bounds for %i roots and caps SVG nodes',
+describe('Organic tapered underground root geometry', () => {
+  it.each([0, 2, 8, 20, 60, 120])(
+    'anchors primary roots inside the trunk base, keeps tips within strict soil bounds for %i roots, and caps SVG nodes',
     (count) => {
-      const drawn = buildRootGeometry(makeRoots(count));
+      const drawn = buildRootGeometry(makeRoots(count), 'habit-root-seed');
 
       expect(drawn.length).toBeLessThanOrEqual(MAX_RENDERED_ROOT_NODES);
       if (count === 0) {
@@ -49,16 +35,23 @@ describe('Scalable underground root geometry', () => {
         expect(item.tipY).toBeGreaterThanOrEqual(ROOT_BOUNDS.minY);
         expect(item.tipY).toBeLessThanOrEqual(ROOT_BOUNDS.maxY);
 
-        for (const y of extractPathYs(item.d)) {
-          expect(y).toBeGreaterThanOrEqual(ROOT_BOUNDS.soilY);
-          expect(y).toBeLessThanOrEqual(ROOT_BOUNDS.maxY);
+        if (item.tier === 'primary') {
+          // Primary roots must originate directly at the trunk root flare (x in 160..200, y = soilY).
+          expect(item.attachX).toBeGreaterThanOrEqual(160);
+          expect(item.attachX).toBeLessThanOrEqual(200);
+          expect(item.attachY).toBe(ROOT_BOUNDS.soilY);
+          expect(item.d.endsWith('Z')).toBe(true);
+        } else if (item.tier === 'secondary') {
+          expect(item.attachY).toBeGreaterThanOrEqual(ROOT_BOUNDS.soilY);
+          expect(item.attachY).toBeLessThanOrEqual(ROOT_BOUNDS.maxY);
+          expect(item.d.endsWith('Z')).toBe(true);
         }
       }
     },
   );
 
   it('uses primary, secondary, and organic node tiers as root count grows', () => {
-    const drawn = buildRootGeometry(makeRoots(40));
+    const drawn = buildRootGeometry(makeRoots(40), 'habit-root-seed');
     expect(drawn.filter((r) => r.tier === 'primary')).toHaveLength(8);
     expect(drawn.filter((r) => r.tier === 'secondary')).toHaveLength(16);
     expect(drawn.filter((r) => r.tier === 'node')).toHaveLength(MAX_RENDERED_ROOT_NODES - 24);

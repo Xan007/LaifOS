@@ -2,6 +2,8 @@ import { useMemo } from 'react';
 import { ChevronDown, Plus } from 'lucide-react';
 import {
   computeWeeklyPatternBalance,
+  type CalisthenicsExercise,
+  type DailyWellbeingStatus,
   type MuscleFeelStatus,
   type MuscleGroup,
   type TodayEquipmentSelection,
@@ -20,18 +22,29 @@ export function TrainingHomeSection({
   store,
   selectedTemplate,
   previewMuscles,
+  todayWellbeing,
   todayEquipment,
   todayOverrides,
+  warmupChecked,
+  onToggleWarmup,
+  onOpenWarmup,
+  onClearTodayEquipment,
   desktopSelection,
   onClearDesktopMuscle,
   onOpenEquipment,
   onOpenSwap,
   onSelectTemplate,
   onHoverTemplate,
+  onHoverExercise,
+  onSelectExercise,
   onOpenMobileSheet,
   onStartWorkout,
-  onStartWarmup,
+  onStartFreeSession,
+  onOpenGentleDay,
+  onStartMobilityQuick,
+  onClearRestDay,
   onEditTemplate,
+  onRequestDeleteTemplate,
   onNewTemplate,
   onSelectMuscle,
   onSaveMuscleFeel,
@@ -42,18 +55,29 @@ export function TrainingHomeSection({
   store: TrainingStore;
   selectedTemplate: WorkoutTemplate | null;
   previewMuscles: readonly MuscleGroup[];
+  todayWellbeing: DailyWellbeingStatus;
   todayEquipment: TodayEquipmentSelection;
   todayOverrides: Readonly<Record<number, string>>;
+  warmupChecked: boolean;
+  onToggleWarmup: () => void;
+  onOpenWarmup: () => void;
+  onClearTodayEquipment: () => void;
   desktopSelection: DesktopMuscleSelection | null;
   onClearDesktopMuscle: () => void;
   onOpenEquipment: () => void;
   onOpenSwap: () => void;
   onSelectTemplate?: (id: string) => void;
   onHoverTemplate?: (id: string | null) => void;
+  onHoverExercise?: (ex: CalisthenicsExercise | null) => void;
+  onSelectExercise?: (id: string) => void;
   onOpenMobileSheet?: () => void;
   onStartWorkout: (tpl: WorkoutTemplate) => void;
-  onStartWarmup: (tpl: WorkoutTemplate) => void;
+  onStartFreeSession: () => void;
+  onOpenGentleDay: () => void;
+  onStartMobilityQuick: () => void;
+  onClearRestDay: () => void;
   onEditTemplate: (tpl: WorkoutTemplate) => void;
+  onRequestDeleteTemplate: (tpl: WorkoutTemplate) => void;
   onNewTemplate: () => void;
   onSelectMuscle: (muscle: MuscleGroup, anchor?: MuscleClickAnchor) => void;
   onSaveMuscleFeel: (muscle: MuscleGroup, status: MuscleFeelStatus, note?: string) => void;
@@ -62,24 +86,16 @@ export function TrainingHomeSection({
   onOpenTimerSetup: () => void;
 }) {
   const { isDesktop } = useWorkspaceShell();
-  const { nextSession, muscleMap, settings, updateSettings } = store;
+  const { nextSession, muscleMap, settings } = store;
 
   const weeklyBalance = useMemo(
     () => computeWeeklyPatternBalance(store.sessions, store.exercises),
     [store.sessions, store.exercises],
   );
-  const firstMobilityTpl = useMemo(
-    () => store.templates.find((t) => t.kind === 'mobility') ?? null,
-    [store.templates],
-  );
-  const fatiguedCount = useMemo(
-    () => Object.values(muscleMap).filter((m) => m.state === 'fatigued').length,
-    [muscleMap],
-  );
 
   return (
-    <div className="space-y-5 md:space-y-6">
-      {isDesktop && onSelectTemplate && (
+    <div className="space-y-6">
+      {onSelectTemplate && store.templates.length > 0 && (
         <TrainingRoutineStrip
           templates={store.templates}
           selectedId={selectedTemplate?.id}
@@ -87,56 +103,66 @@ export function TrainingHomeSection({
           schedulingMode={settings.schedulingMode}
           onSelect={onSelectTemplate}
           onHover={onHoverTemplate}
-          onModeChange={(schedulingMode) => updateSettings({ schedulingMode })}
         />
       )}
 
-      {selectedTemplate ? (
-        <TrainingRoutineHeader
-          store={store}
-          template={selectedTemplate}
-          isDesktop={isDesktop}
-          todayEquipment={todayEquipment}
-          todayOverrides={todayOverrides}
-          fatiguedCount={fatiguedCount}
-          firstMobilityTpl={firstMobilityTpl}
-          onOpenMobileSheet={onOpenMobileSheet}
-          onOpenEquipment={onOpenEquipment}
-          onOpenSwap={onOpenSwap}
-          onStartWorkout={onStartWorkout}
-          onStartWarmup={onStartWarmup}
-          onEditTemplate={onEditTemplate}
-          onOpenAdaptAi={onOpenAdaptAi}
-          onOpenHistory={onOpenHistory}
-          onOpenTimerSetup={onOpenTimerSetup}
-        />
-      ) : (
-        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[var(--line)] pb-5">
-          {isDesktop ? (
-            <p className="text-sm text-[var(--ink-soft)]">Crea tu primera rutina para empezar.</p>
-          ) : (
-            <button type="button" onClick={onOpenMobileSheet} className="inline-flex cursor-pointer items-center gap-1 text-xl font-semibold text-[var(--ink)]">
-              Entreno <ChevronDown size={18} className="text-[var(--ink-soft)]" />
-            </button>
-          )}
-          <div className="flex items-center gap-3">
-            <Button type="button" variant="primary" onClick={onNewTemplate} className="inline-flex min-h-10 items-center gap-1.5 whitespace-nowrap rounded-full px-4 text-sm">
-              <Plus size={14} /> Nueva rutina
-            </Button>
-            <button type="button" onClick={store.loadOptionalStarterLibrary} className="cursor-pointer whitespace-nowrap text-xs text-[var(--ink-soft)] hover:text-[var(--ink)] hover:underline">
-              Cargar 3 rutinas base
-            </button>
+      <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)] lg:items-start lg:gap-10">
+        {selectedTemplate ? (
+          <TrainingRoutineHeader
+            store={store}
+            template={selectedTemplate}
+            isDesktop={isDesktop}
+            todayWellbeing={todayWellbeing}
+            todayEquipment={todayEquipment}
+            todayOverrides={todayOverrides}
+            warmupChecked={warmupChecked}
+            onToggleWarmup={onToggleWarmup}
+            onOpenWarmup={onOpenWarmup}
+            onClearTodayEquipment={onClearTodayEquipment}
+            onOpenMobileSheet={onOpenMobileSheet}
+            onOpenEquipment={onOpenEquipment}
+            onOpenSwap={onOpenSwap}
+            onStartWorkout={onStartWorkout}
+            onStartFreeSession={onStartFreeSession}
+            onOpenGentleDay={onOpenGentleDay}
+            onStartMobilityQuick={onStartMobilityQuick}
+            onClearRestDay={onClearRestDay}
+            onEditTemplate={onEditTemplate}
+            onRequestDeleteTemplate={onRequestDeleteTemplate}
+            onOpenAdaptAi={onOpenAdaptAi}
+            onOpenHistory={onOpenHistory}
+            onOpenTimerSetup={onOpenTimerSetup}
+            onHoverExercise={onHoverExercise}
+            onSelectExercise={onSelectExercise}
+          />
+        ) : (
+          <div className="flex flex-col items-start gap-4 py-4">
+            {isDesktop ? (
+              <p className="text-sm text-[var(--ink-soft)]">Crea tu primera rutina para empezar.</p>
+            ) : (
+              <button type="button" onClick={onOpenMobileSheet} className="inline-flex cursor-pointer items-center gap-1 text-xl font-semibold text-[var(--ink)]">
+                Entreno <ChevronDown size={18} className="text-[var(--ink-soft)]" />
+              </button>
+            )}
+            <div className="flex flex-wrap items-center gap-3">
+              <Button type="button" variant="primary" onClick={onNewTemplate} className="inline-flex min-h-10 items-center gap-1.5 whitespace-nowrap rounded-full px-4 text-sm">
+                <Plus size={14} /> Nueva rutina
+              </Button>
+              <button type="button" onClick={store.loadOptionalStarterLibrary} className="cursor-pointer whitespace-nowrap text-xs text-[var(--ink-soft)] hover:text-[var(--ink)] hover:underline">
+                Cargar 3 rutinas base
+              </button>
+            </div>
           </div>
-        </div>
-      )}
+        )}
 
-      <AnatomicalBodyMap
-        muscleMap={muscleMap}
-        previewMuscles={previewMuscles}
-        activeMuscle={isDesktop ? (desktopSelection?.muscle ?? null) : null}
-        bodyModel={settings.bodyModel}
-        onSelectMuscle={onSelectMuscle}
-      />
+        <AnatomicalBodyMap
+          muscleMap={muscleMap}
+          previewMuscles={previewMuscles}
+          activeMuscle={isDesktop ? (desktopSelection?.muscle ?? null) : null}
+          bodyModel={settings.bodyModel}
+          onSelectMuscle={onSelectMuscle}
+        />
+      </div>
 
       <WeeklyBalanceStrip balance={weeklyBalance} />
 

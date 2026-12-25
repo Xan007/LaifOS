@@ -6,12 +6,12 @@ import { isOwnerVault } from "../security/vault-auth.ts";
 import type { Env, McpGrantRow } from "../types.ts";
 import { createDropboxAdapter, DropboxVaultMcpRepo } from "../vault/dropbox-repo.ts";
 import { VaultMcpRepo, type McpVaultRepo } from "../vault/mcp-repo.ts";
-import { CORE_MCP_TOOLS } from "./tools.ts";
+import { CORE_MCP_TOOLS, MCP_SCHEMA_HASH, MCP_SERVER_VERSION } from "./tools.ts";
 
 const SUPPORTED_PROTOCOL_VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26"] as const;
 const SERVER_INFO = {
   name: "laifos-mcp",
-  version: "1.0.0",
+  version: MCP_SERVER_VERSION,
 };
 
 interface JsonRpcRequest {
@@ -98,11 +98,12 @@ export async function handleMcpPost(c: Context<{ Bindings: Env }>) {
       : SUPPORTED_PROTOCOL_VERSIONS[0];
 
     c.header("MCP-Protocol-Version", protocolVersion);
+    c.header("X-MCP-Schema-Hash", MCP_SCHEMA_HASH);
     return c.json(
       rpcOk(body.id, {
         protocolVersion,
         capabilities: {
-          tools: { listChanged: false },
+          tools: { listChanged: true },
         },
         serverInfo: SERVER_INFO,
       }),
@@ -110,6 +111,7 @@ export async function handleMcpPost(c: Context<{ Bindings: Env }>) {
   }
 
   if (body.method === "tools/list") {
+    c.header("X-MCP-Schema-Hash", MCP_SCHEMA_HASH);
     return c.json(
       rpcOk(body.id, {
         tools: CORE_MCP_TOOLS.map((t) => ({

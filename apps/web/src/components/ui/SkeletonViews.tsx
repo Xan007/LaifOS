@@ -102,30 +102,63 @@ export function MapSkeletonGeometry() {
 
 export function TrainingSkeletonGeometry() {
   return (
-    <div className="mx-auto w-full max-w-4xl space-y-6">
-      <div className="flex items-center justify-between gap-3">
-        <div className="space-y-2">
-          <SkeletonBar shape="h-6 w-28" />
-          <div className="flex items-center gap-2">
+    <div className="mx-auto w-full max-w-5xl space-y-6">
+      <div className="flex items-center gap-2 overflow-hidden">
+        <SkeletonBar shape="h-9 w-28 shrink-0" />
+        <SkeletonBar shape="h-9 w-20 shrink-0" />
+        <SkeletonBar shape="h-9 w-24 shrink-0" />
+        <SkeletonBar shape="h-9 w-36 shrink-0" />
+      </div>
+      <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)] lg:items-start">
+        <div className="space-y-4">
+          <div className="flex items-center justify-between">
+            <div className="space-y-2">
+              <SkeletonBar shape="h-6 w-28" />
+              <SkeletonBar shape="h-3 w-20" />
+            </div>
+            <SkeletonBar shape="size-9" />
+          </div>
+          <div className="divide-y divide-[var(--line)] border-t border-[var(--line)]">
+            {['w-2/5', 'w-1/2', 'w-1/3'].map((w) => (
+              <div key={w} className="flex items-center justify-between py-3.5">
+                <SkeletonBar shape={`h-3.5 ${w}`} />
+                <SkeletonBar shape="h-3 w-12" />
+              </div>
+            ))}
+          </div>
+          <div className="flex items-center gap-3 pt-2">
+            <SkeletonBar shape="h-11 w-32" />
+            <SkeletonBar shape="h-5 w-28" />
+          </div>
+          <SkeletonBar shape="h-3.5 w-24" />
+        </div>
+        <div className="space-y-4">
+          <div className="mx-auto grid max-w-sm grid-cols-2 gap-6 pt-2">
+            <SkeletonBar shape="mx-auto h-64 w-32 rounded-[36px]" />
+            <SkeletonBar shape="mx-auto h-64 w-32 rounded-[36px]" />
+          </div>
+          <div className="mx-auto flex max-w-xs justify-center gap-4">
+            <SkeletonBar shape="h-3 w-12" />
             <SkeletonBar shape="h-3 w-20" />
-            <SkeletonBar shape="h-8 w-28" />
+            <SkeletonBar shape="h-3 w-16" />
           </div>
         </div>
-        <div className="flex items-center gap-2">
-          <SkeletonBar shape="size-10" />
-          <SkeletonBar shape="h-10 w-28" />
-        </div>
       </div>
-      <div className="border-t border-[var(--line)] pt-5">
-        <div className="mx-auto flex w-44 justify-center gap-6">
-          <SkeletonBar shape="h-4 w-14" />
-          <SkeletonBar shape="h-4 w-16" />
+      <div className="space-y-3 border-t border-[var(--line)] pt-5">
+        <div className="flex items-center justify-between">
+          <SkeletonBar shape="h-3.5 w-36" />
+          <SkeletonBar shape="h-3 w-28" />
         </div>
-        <SkeletonBar shape="mx-auto mt-6 h-72 w-44 rounded-[36px]" />
-        <div className="mx-auto mt-6 flex max-w-xs justify-between">
-          <SkeletonBar shape="h-3 w-12" />
-          <SkeletonBar shape="h-3 w-20" />
-          <SkeletonBar shape="h-3 w-16" />
+        <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+          {[0, 1, 2, 3].map((i) => (
+            <div key={i} className="space-y-2">
+              <div className="flex justify-between">
+                <SkeletonBar shape="h-3 w-14" />
+                <SkeletonBar shape="h-3 w-4" />
+              </div>
+              <SkeletonBar shape="h-1.5 w-full" />
+            </div>
+          ))}
         </div>
       </div>
     </div>

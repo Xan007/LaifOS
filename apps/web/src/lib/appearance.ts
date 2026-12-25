@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import type { AppearanceSettings, PaletteSettings, ThemeMode } from '@laifos/core';
+import { ensureTypographyFont } from '../styles/fonts';
 
 export type AppearanceMode = 'light' | 'dark' | 'system';
 export type AppearanceFontId = 'clean' | 'editorial' | 'soft' | 'precise';
@@ -214,6 +215,7 @@ export function applyAppearanceToDom(config: AppearanceConfig, animate = false):
   }
   root.classList.toggle('dark', isDark);
   root.dataset.font = config.typography;
+  ensureTypographyFont(config.typography);
   root.dataset.scale = config.readingScale;
   root.style.setProperty('--hue-a', String(config.primary.hue));
   root.style.setProperty('--chroma-a', String(config.primary.chroma));

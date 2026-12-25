@@ -25,6 +25,7 @@ export const timerPresetConfigSchema = z.object({
   roundLabels: z.array(z.string().trim().max(80)).max(40).default([]),
   roundExerciseIds: z.array(idSchema).max(40).default([]),
   roundDurationsSec: z.array(z.number().int().min(1).max(3600)).max(40).optional(),
+  roundRestSeconds: z.array(z.number().int().min(0).max(600)).max(40).optional(),
   roundCues: z.array(z.string().trim().max(220)).max(40).optional(),
   restLabel: z.string().trim().max(40).optional(),
 });

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useDeferredValue, useMemo, useState } from 'react';
 import { ArrowLeft, ChevronRight, Plus, Search } from 'lucide-react';
 import {
   MUSCLE_LABELS_ES,
@@ -30,16 +30,17 @@ export function TrainingMobileList({
   onBackToHome: () => void;
 }) {
   const [query, setQuery] = useState('');
+  const deferredQuery = useDeferredValue(query);
 
   const filteredExercises = useMemo(() => {
-    const q = query.trim().toLowerCase();
+    const q = deferredQuery.trim().toLowerCase();
     if (!q) return exercises;
     return exercises.filter(
       (ex) =>
         ex.name.toLowerCase().includes(q) ||
         ex.primaryMuscles.some((m) => MUSCLE_LABELS_ES[m].toLowerCase().includes(q)),
     );
-  }, [exercises, query]);
+  }, [exercises, deferredQuery]);
 
   return (
     <div className={`space-y-4 pb-8 ${desktop ? 'mx-auto w-full max-w-2xl' : ''}`}>

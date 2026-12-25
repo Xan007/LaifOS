@@ -63,7 +63,7 @@ export function AppearanceStudio({
                 animate={{ opacity: 1, scale: 1, y: 0 }}
                 exit={reduced ? { opacity: 0 } : { opacity: 0, scale: 0.96, y: 4 }}
                 transition={reduced ? { duration: 0.08 } : SPRING_TACTILE}
-                className="fixed bottom-16 left-4 z-[85] max-h-[calc(100dvh-5rem)] w-[320px] overflow-y-auto overscroll-contain rounded-[18px] border border-[var(--line)] bg-[var(--bg-elevated)] p-4 text-[var(--ink)] shadow-[0_18px_48px_oklch(0_0_0/0.26)]"
+                className="fixed bottom-[104px] left-4 z-[85] max-h-[calc(100dvh-7.5rem)] w-[320px] overflow-y-auto overscroll-contain rounded-[18px] border border-[var(--line)] bg-[var(--bg-elevated)] p-4 text-[var(--ink)] shadow-[0_18px_48px_oklch(0_0_0/0.26)]"
               >
                 <div className="mb-3 flex items-center justify-between gap-2">
                   <span className="text-[13px] font-semibold tracking-[-0.01em] text-[var(--ink)]">

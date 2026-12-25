@@ -86,7 +86,30 @@ export const SHOPPING_GROUPS_TOOLS: readonly McpToolDef[] = [
         prepMinutes: { type: "number" },
         notes: { type: "string" },
         store: { type: "string", enum: ["exito", "ara", "d1", "fruver", "otro"] },
-        items: { type: "array", items: { type: "object" } },
+        items: {
+          type: "array",
+          items: {
+            type: "object",
+            required: ["name"],
+            properties: {
+              name: { type: "string" },
+              quantity: { type: "number" },
+              unit: { type: "string", enum: ["und", "g", "kg", "ml", "l", "paq"] },
+              aisle: {
+                type: "string",
+                enum: ["proteinas", "frutas_verduras", "despensa", "lacteos", "bebidas", "aseo", "panaderia", "otros"],
+              },
+              store: { type: "string", enum: ["exito", "ara", "d1", "fruver", "otro"] },
+              plu: { type: "string" },
+              ean: { type: "string" },
+              brand: { type: "string" },
+              packageSize: { type: "number" },
+              estimatedPriceCop: { type: "number" },
+              listPriceCop: { type: "number" },
+              note: { type: "string" },
+            },
+          },
+        },
         steps: {
           type: "array",
           items: {

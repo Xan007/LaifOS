@@ -2,6 +2,7 @@ import { useCallback, useMemo, useState } from 'react';
 import {
   computeMuscleReadiness,
   createOptionalStarterLibrary,
+  normalizeSupersetGroups,
   pickNextSession,
   type CalisthenicsExercise,
   type MuscleFeelLog,
@@ -33,7 +34,23 @@ export function useLabTraining(): TrainingStore {
   const saveExercise = useCallback((ex: CalisthenicsExercise) => {
     setExercises((prev) => [...prev.filter((e) => e.id !== ex.id), { ...ex, updatedAt: new Date().toISOString() }].sort((a, b) => a.name.localeCompare(b.name, 'es')));
   }, []);
-  const deleteExercise = useCallback((id: string) => setExercises((prev) => prev.filter((e) => e.id !== id)), []);
+  const deleteExercise = useCallback((id: string) => {
+    setExercises((prev) =>
+      prev
+        .filter((e) => e.id !== id)
+        .map((e) => ({
+          ...e,
+          easierId: e.easierId === id ? undefined : e.easierId,
+          harderId: e.harderId === id ? undefined : e.harderId,
+        })),
+    );
+    setTemplates((prev) =>
+      prev.map((tpl) => ({
+        ...tpl,
+        exercises: normalizeSupersetGroups(tpl.exercises.filter((it) => it.exerciseId !== id)),
+      })),
+    );
+  }, []);
   const saveTemplate = useCallback((tpl: WorkoutTemplate) => {
     setTemplates((prev) => [...prev.filter((t) => t.id !== tpl.id), { ...tpl, updatedAt: new Date().toISOString() }].sort((a, b) => a.orderIndex - b.orderIndex));
   }, []);
@@ -51,6 +68,7 @@ export function useLabTraining(): TrainingStore {
     setSessions((prev) => [ses, ...prev.filter((s) => s.id !== ses.id)]);
     setSettings((prev) => (prev.nextTemplateId && ses.templateId === prev.nextTemplateId ? { ...prev, nextTemplateId: null } : prev));
   }, []);
+  const deleteSession = useCallback((id: string) => setSessions((prev) => prev.filter((s) => s.id !== id)), []);
   const logMuscleFeel = useCallback((muscle: MuscleGroup, status: MuscleFeelStatus, note?: string) => {
     const now = new Date().toISOString();
     setFeelLogs((prev) => [{ id: crypto.randomUUID(), muscle, status, note, recordedAt: now, updatedAt: now }, ...prev]);
@@ -72,7 +90,7 @@ export function useLabTraining(): TrainingStore {
   return {
     loading: false, loadFailed: false, writeFailed: false,
     exercises, templates, sessions, feelLogs, wikiNotes, timers, settings, muscleMap, nextSession,
-    saveExercise, deleteExercise, saveTemplate, deleteTemplate, reorderTemplates, saveSession,
+    saveExercise, deleteExercise, saveTemplate, deleteTemplate, reorderTemplates, saveSession, deleteSession,
     logMuscleFeel, saveWikiNote, deleteWikiNote, saveTimer, deleteTimer, updateSettings, loadOptionalStarterLibrary,
   };
 }

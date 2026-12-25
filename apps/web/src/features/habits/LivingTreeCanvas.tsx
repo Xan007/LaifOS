@@ -1,26 +1,18 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { timing } from '../../lib/motion';
 import { triggerHaptic } from '../../lib/sound-haptics';
-import { buildRootGeometry } from './canopyGeometry';
 import { color, leaves } from './leaves';
-import { LivingTreeBranch } from './LivingTreeBranch';
 import { LivingTreeCaption, LivingTreePlantingDock } from './LivingTreeDock';
+import { LivingTreeSvg } from './LivingTreeSvg';
 import {
-  TreeAtmosphere,
-  TreeBlossoms,
-  TreeParticleBurst,
-  TreePlantingOverlay,
-  TreeRootsLayer,
-} from './LivingTreeEffects';
-import {
+  buildRootGeometry,
+  buildTreeSkeleton,
   getAvailableBuds,
   getTreeStage,
   resolveLeafPlacements,
-  TREE_BRANCHES,
   type PlacedLeaf,
-  type TreeBranch,
-} from './tree-geometry';
+} from './treeGeometry';
 import { useLeafPlanting } from './useLeafPlanting';
 import type { Habit } from './types';
 import './living-tree.css';
@@ -64,31 +56,40 @@ export function LivingTreeCanvas({
   );
   const [trembleDate, setTrembleDate] = useState<string | null>(null);
   const [tooltipLeaf, setTooltipLeaf] = useState<PlacedLeaf | null>(null);
+  const [flexTrigger, setFlexTrigger] = useState<{ branchId: string; dir: 1 | -1; token: number } | null>(null);
+  const trembleTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
     const onVis = () => setHidden(document.visibilityState === 'hidden');
     document.addEventListener('visibilitychange', onVis);
-    return () => document.removeEventListener('visibilitychange', onVis);
+    return () => {
+      document.removeEventListener('visibilitychange', onVis);
+      if (trembleTimerRef.current !== null) window.clearTimeout(trembleTimerRef.current);
+    };
   }, []);
 
+  const skeleton = useMemo(() => buildTreeSkeleton(habit.id || 'default'), [habit.id]);
   const rawLeaves = useMemo(() => leaves(habit), [habit]);
   const foliage = useMemo(
-    () => resolveLeafPlacements(rawLeaves, habit.leafSlots),
-    [rawLeaves, habit.leafSlots],
+    () => resolveLeafPlacements(rawLeaves, habit.leafSlots, skeleton),
+    [rawLeaves, habit.leafSlots, skeleton],
   );
   const occupiedSlots = useMemo(() => new Set(foliage.map((f) => f.slot.id)), [foliage]);
-  const availableBuds = useMemo(() => getAvailableBuds(occupiedSlots, 7), [occupiedSlots]);
+  const availableBuds = useMemo(
+    () => getAvailableBuds(occupiedSlots, 7, skeleton),
+    [occupiedSlots, skeleton],
+  );
   const stage = useMemo(() => getTreeStage(foliage.length), [foliage.length]);
 
   const roots = useMemo(() => (showRoots ? (habit.roots ?? []) : []), [showRoots, habit.roots]);
   const drawnRoots = useMemo(
-    () => (showRoots ? buildRootGeometry(roots) : []),
-    [showRoots, roots],
+    () => (showRoots ? buildRootGeometry(roots, habit.id || 'default') : []),
+    [showRoots, roots, habit.id],
   );
   const hasRoots = showRoots && drawnRoots.length > 0;
-  const negativeTotal = Object.values(habit.log).reduce(
-    (sum, marks) => sum + marks.filter((m) => m === 'neg').length,
-    0,
+  const negativeTotal = useMemo(
+    () => Object.values(habit.log).reduce((sum, marks) => sum + marks.filter((m) => m === 'neg').length, 0),
+    [habit.log],
   );
 
   const plantingApi = useLeafPlanting({
@@ -99,6 +100,16 @@ export function LivingTreeCanvas({
       onPlantCommit?.(date, kind, slotId);
     },
   });
+
+  useEffect(() => {
+    if (!plantingApi.flexBranchId) return;
+    const branch = skeleton.branchMap.get(plantingApi.flexBranchId);
+    setFlexTrigger({
+      branchId: plantingApi.flexBranchId,
+      dir: branch?.flexDir ?? 1,
+      token: Date.now(),
+    });
+  }, [plantingApi.flexBranchId, skeleton.branchMap]);
 
   useEffect(() => {
     if (!plantingRequest) return;
@@ -118,100 +129,50 @@ export function LivingTreeCanvas({
   const minimalCount = foliage.filter((l) => l.type === 'minimal').length;
   const fullColor = color(habit, 'full');
   const minimalColor = color(habit, 'minimal');
-  const backBark = 'color-mix(in oklab, var(--ink) 34%, oklch(46% .06 58))';
-  const frontBark = 'color-mix(in oklab, var(--ink) 52%, oklch(58% .085 60))';
 
   const handleLeafTap = (leaf: PlacedLeaf) => {
     setTrembleDate(leaf.date);
     setTooltipLeaf(leaf);
     triggerHaptic('selection');
-    window.setTimeout(() => setTrembleDate((prev) => (prev === leaf.date ? null : prev)), 360);
+    const branch = skeleton.branchMap.get(leaf.slot.branchId);
+    setFlexTrigger({ branchId: leaf.slot.branchId, dir: branch?.flexDir ?? 1, token: Date.now() });
+    if (trembleTimerRef.current !== null) window.clearTimeout(trembleTimerRef.current);
+    trembleTimerRef.current = window.setTimeout(() => {
+      setTrembleDate((prev) => (prev === leaf.date ? null : prev));
+    }, 360);
     onSelectLeaf?.(leaf.date);
   };
-
-  const renderBranch = (branch: TreeBranch) => (
-    <LivingTreeBranch
-      key={branch.id}
-      branch={branch}
-      habit={habit}
-      bark={branch.layer === 'back' ? backBark : frontBark}
-      leaves={foliage.filter((f) => f.slot.branchId === branch.id)}
-      isFlexing={plantingApi.flexBranchId === branch.id}
-      selectedDate={selectedDate}
-      highlightDate={highlightDate}
-      highlightDelay={highlightDelay}
-      trembleDate={trembleDate}
-      reduce={reduce}
-      onLeafTap={handleLeafTap}
-    />
-  );
 
   return (
     <figure className="tree-root relative" data-no-swipe="true" data-paused={hidden ? 'true' : 'false'}>
       <div className="relative mx-auto w-full">
-        <svg
-          ref={plantingApi.svgRef}
+        <LivingTreeSvg
+          svgRef={plantingApi.svgRef}
+          habit={habit}
+          skeleton={skeleton}
+          foliage={foliage}
+          stage={stage}
+          drawnRoots={drawnRoots}
+          hasRoots={hasRoots}
           viewBox={viewBox}
-          style={plantingApi.planting ? { touchAction: 'none' } : undefined}
-          className={`mx-auto w-full select-none ${hasRoots ? 'h-64 sm:h-76' : 'h-56 sm:h-68'}`}
-          role="img"
-          aria-label={`Árbol con ${foliage.length} ${foliage.length === 1 ? 'hoja' : 'hojas'} y ${roots.length} ${roots.length === 1 ? 'raíz' : 'raíces'}`}
-        >
-          <TreeAtmosphere stage={stage} haloColor={fullColor} reduce={reduce} />
-
-          {hasRoots && (
-            <TreeRootsLayer
-              drawnRoots={drawnRoots}
-              selectedRootId={selectedRootId}
-              onSelectRoot={onSelectRoot}
-              workingColor={fullColor}
-              rootPulseKey={rootPulseKey}
-              reduce={reduce}
-            />
-          )}
-
-          {TREE_BRANCHES.filter((b) => b.layer === 'back').map(renderBranch)}
-
-          <g aria-hidden="true">
-            <path
-              d="M148 244 Q173 240 172 214 C172 184 164 166 175 130 Q185 106 174 72 Q191 102 182 138 C175 168 189 190 186 214 Q184 239 212 244 Q180 240 148 244"
-              fill={frontBark}
-            />
-            <path
-              d="M174 236 C176 208 172 176 177 138"
-              fill="none"
-              stroke="var(--bg-canvas)"
-              strokeWidth={1.6}
-              strokeLinecap="round"
-              opacity={0.18}
-            />
-          </g>
-
-          {TREE_BRANCHES.filter((b) => b.layer === 'front').map(renderBranch)}
-
-          <path
-            d="M64 245 Q162 238 296 245 M114 249 Q182 245 246 249"
-            stroke="var(--ink-faint)"
-            opacity={0.46}
-            fill="none"
-            strokeLinecap="round"
-          />
-
-          <TreeBlossoms totalLeaves={foliage.length} blossomColor={minimalColor} reduce={reduce} />
-
-          {(plantingApi.planting || plantingApi.flying) && (
-            <TreePlantingOverlay
-              availableBuds={plantingApi.planting ? availableBuds : []}
-              magnetBudId={plantingApi.magnetBudId}
-              budColor={plantingApi.planting ? color(habit, plantingApi.planting.kind) : fullColor}
-              flying={plantingApi.flying}
-              flyingColor={plantingApi.flying ? color(habit, plantingApi.flying.kind) : fullColor}
-              onSelectBud={plantingApi.plantAtBud}
-            />
-          )}
-
-          {plantingApi.burst && <TreeParticleBurst burst={plantingApi.burst} />}
-        </svg>
+          selectedDate={selectedDate}
+          highlightDate={highlightDate}
+          highlightDelay={highlightDelay}
+          trembleDate={trembleDate}
+          selectedRootId={selectedRootId}
+          onSelectRoot={onSelectRoot}
+          rootPulseKey={rootPulseKey}
+          planting={plantingApi.planting}
+          availableBuds={availableBuds}
+          magnetBudId={plantingApi.magnetBudId}
+          flying={plantingApi.flying}
+          burst={plantingApi.burst}
+          flexTrigger={flexTrigger}
+          reduce={reduce}
+          paused={hidden}
+          onLeafTap={handleLeafTap}
+          onSelectBud={plantingApi.plantAtBud}
+        />
 
         <AnimatePresence>
           {tooltipLeaf && !plantingApi.planting && (

@@ -7,11 +7,13 @@ import { triggerHaptic } from '../../lib/sound-haptics';
 export function RestTimerPill({
   remaining,
   total,
+  hint,
   onAdjust,
   onSkip,
 }: {
   remaining: number;
   total: number;
+  hint?: string | null;
   onAdjust: (delta: number) => void;
   onSkip: () => void;
 }) {
@@ -32,15 +34,20 @@ export function RestTimerPill({
       className="relative overflow-hidden rounded-2xl border border-[var(--line)] bg-[var(--bg-elevated)] px-3.5 py-2.5"
     >
       <div className="flex items-center justify-between gap-2">
-        <div className="flex items-baseline gap-2">
-          <span className="text-xs text-[var(--ink-soft)]">Descanso</span>
-          <NumberFlowGroup>
-            <span className="inline-flex items-baseline text-base font-semibold tabular-nums text-[var(--ink)]">
-              <NumberFlow value={mins} format={{ minimumIntegerDigits: 2 }} />
-              <span>:</span>
-              <NumberFlow value={secs} format={{ minimumIntegerDigits: 2 }} />
-            </span>
-          </NumberFlowGroup>
+        <div className="min-w-0">
+          <div className="flex items-baseline gap-2">
+            <span className="text-xs text-[var(--ink-soft)]">Descanso</span>
+            <NumberFlowGroup>
+              <span className="inline-flex items-baseline text-base font-semibold tabular-nums text-[var(--ink)]">
+                <NumberFlow value={mins} format={{ minimumIntegerDigits: 2 }} />
+                <span>:</span>
+                <NumberFlow value={secs} format={{ minimumIntegerDigits: 2 }} />
+              </span>
+            </NumberFlowGroup>
+          </div>
+          {hint && (
+            <p className="truncate text-[11px] text-[var(--ink-faint)]">{hint}</p>
+          )}
         </div>
         <div className="flex items-center gap-1.5">
           <button

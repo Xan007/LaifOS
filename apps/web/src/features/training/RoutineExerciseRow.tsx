@@ -1,6 +1,12 @@
+import { useState } from 'react';
 import { motion } from 'motion/react';
-import { ArrowDown, ArrowUp, Trash2 } from 'lucide-react';
-import type { CalisthenicsExercise, WorkoutTemplateExercise } from '@laifos/core';
+import { ArrowDown, ArrowUp, MoreHorizontal } from 'lucide-react';
+import type {
+  CalisthenicsExercise,
+  SupersetGroupInfo,
+  WorkoutTemplateExercise,
+} from '@laifos/core';
+import { Popover } from '../../components/ui/Popover';
 import { SPRING_TACTILE } from '../../lib/motion';
 
 export function RoutineExerciseRow({
@@ -9,8 +15,12 @@ export function RoutineExerciseRow({
   index,
   total,
   isMobility = false,
+  groupInfo,
+  linkedWithNext = false,
   onUpdate,
   onMove,
+  onLinkNext,
+  onUnlink,
   onRemove,
 }: {
   item: WorkoutTemplateExercise;
@@ -18,18 +28,45 @@ export function RoutineExerciseRow({
   index: number;
   total: number;
   isMobility?: boolean;
+  groupInfo?: SupersetGroupInfo;
+  linkedWithNext?: boolean;
   onUpdate: (patch: Partial<WorkoutTemplateExercise>) => void;
   onMove: (dir: -1 | 1) => void;
+  onLinkNext?: () => void;
+  onUnlink?: () => void;
   onRemove: () => void;
 }) {
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [detailsOpen, setDetailsOpen] = useState(
+    Boolean(item.repRangeMin || item.repRangeMax || item.tempo),
+  );
   const isHold = isMobility || exercise?.mode === 'hold';
+  const canLinkNext = !isMobility && index < total - 1 && !linkedWithNext && Boolean(onLinkNext);
+  const canUnlink = Boolean(groupInfo && onUnlink);
+
+  const parseOptInt = (raw: string): number | undefined => {
+    const n = Number(raw);
+    return raw.trim() && Number.isFinite(n) && n >= 1 ? Math.min(600, Math.round(n)) : undefined;
+  };
+
   return (
-    <motion.li layout="position" transition={SPRING_TACTILE} className="space-y-2 py-3">
+    <motion.li
+      layout="position"
+      transition={SPRING_TACTILE}
+      className={`space-y-2 py-3 ${
+        groupInfo ? 'border-l-2 border-l-[var(--accent)]/60 pl-3' : ''
+      }`}
+    >
+      {groupInfo?.isFirst && (
+        <span className="block text-[10px] font-medium tracking-[0.06em] uppercase text-[var(--accent)]">
+          {groupInfo.labelEs}
+        </span>
+      )}
       <div className="flex items-center justify-between gap-2">
         <span className="min-w-0 flex-1 truncate text-sm font-medium text-[var(--ink)]">
           {exercise?.name ?? 'Ejercicio'}
         </span>
-        <div className="flex shrink-0 items-center gap-0.5">
+        <div className="relative flex shrink-0 items-center gap-0.5">
           <button
             type="button"
             aria-label="Subir"
@@ -50,14 +87,54 @@ export function RoutineExerciseRow({
           </button>
           <button
             type="button"
-            aria-label="Quitar"
-            onClick={onRemove}
-            className="grid size-7 cursor-pointer place-items-center rounded-full text-[var(--ink-faint)] hover:text-[var(--tr-muscle-pain)]"
+            aria-label="Más opciones del ejercicio"
+            aria-expanded={menuOpen}
+            onClick={() => setMenuOpen((o) => !o)}
+            className="grid size-7 cursor-pointer place-items-center rounded-full text-[var(--ink-faint)] hover:bg-[var(--bg-inset)] hover:text-[var(--ink)]"
           >
-            <Trash2 size={13} />
+            <MoreHorizontal size={14} />
           </button>
+          <Popover open={menuOpen} onClose={() => setMenuOpen(false)} label="Opciones del ejercicio">
+            <div className="flex min-w-44 flex-col gap-0.5 text-xs">
+              {!isMobility && (
+                <button
+                  type="button"
+                  onClick={() => { setMenuOpen(false); setDetailsOpen((v) => !v); }}
+                  className="cursor-pointer rounded-xl px-3 py-2 text-left text-[var(--ink)] hover:bg-[var(--bg-inset)]"
+                >
+                  {detailsOpen ? 'Ocultar detalles' : '+ Rango, tempo y descanso'}
+                </button>
+              )}
+              {canLinkNext && (
+                <button
+                  type="button"
+                  onClick={() => { setMenuOpen(false); onLinkNext?.(); }}
+                  className="cursor-pointer rounded-xl px-3 py-2 text-left text-[var(--ink)] hover:bg-[var(--bg-inset)]"
+                >
+                  Unir en pareja con el siguiente
+                </button>
+              )}
+              {canUnlink && (
+                <button
+                  type="button"
+                  onClick={() => { setMenuOpen(false); onUnlink?.(); }}
+                  className="cursor-pointer rounded-xl px-3 py-2 text-left text-[var(--ink)] hover:bg-[var(--bg-inset)]"
+                >
+                  Separar
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => { setMenuOpen(false); onRemove(); }}
+                className="cursor-pointer rounded-xl px-3 py-2 text-left text-[var(--tr-muscle-pain)] hover:bg-[var(--bg-inset)]"
+              >
+                Quitar
+              </button>
+            </div>
+          </Popover>
         </div>
       </div>
+
       <div className="flex items-center gap-2 text-xs text-[var(--ink-faint)]">
         {!isMobility && (
           <>
@@ -85,6 +162,57 @@ export function RoutineExerciseRow({
         <span>{isHold ? 's' : 'reps'}</span>
         {isMobility && <span className="ml-1 text-[11px]">(5 s cambio)</span>}
       </div>
+
+      {!isMobility && detailsOpen && (
+        <div className="grid grid-cols-3 gap-2 pt-1 text-[11px] text-[var(--ink-faint)]">
+          <label className="space-y-1">
+            <span>Rango ({isHold ? 's' : 'reps'})</span>
+            <div className="flex items-center gap-1">
+              <input
+                type="number"
+                min={1}
+                max={600}
+                placeholder="Min"
+                value={item.repRangeMin ?? ''}
+                onChange={(e) => onUpdate({ repRangeMin: parseOptInt(e.target.value) })}
+                className="w-full rounded-lg bg-[var(--bg-inset)] px-2 py-1 text-center text-xs tabular-nums text-[var(--ink)] placeholder:text-[var(--ink-faint)]"
+              />
+              <span>–</span>
+              <input
+                type="number"
+                min={1}
+                max={600}
+                placeholder="Max"
+                value={item.repRangeMax ?? ''}
+                onChange={(e) => onUpdate({ repRangeMax: parseOptInt(e.target.value) })}
+                className="w-full rounded-lg bg-[var(--bg-inset)] px-2 py-1 text-center text-xs tabular-nums text-[var(--ink)] placeholder:text-[var(--ink-faint)]"
+              />
+            </div>
+          </label>
+          <label className="space-y-1">
+            <span>Tempo</span>
+            <input
+              type="text"
+              maxLength={24}
+              placeholder="ej. 2-1-2"
+              value={item.tempo ?? ''}
+              onChange={(e) => onUpdate({ tempo: e.target.value.trim() || undefined })}
+              className="w-full rounded-lg bg-[var(--bg-inset)] px-2 py-1 text-xs text-[var(--ink)] placeholder:text-[var(--ink-faint)]"
+            />
+          </label>
+          <label className="space-y-1">
+            <span>Descanso (s)</span>
+            <input
+              type="number"
+              min={0}
+              max={600}
+              value={item.restSeconds}
+              onChange={(e) => onUpdate({ restSeconds: Math.max(0, Math.min(600, Number(e.target.value) || 0)) })}
+              className="w-full rounded-lg bg-[var(--bg-inset)] px-2 py-1 text-center text-xs tabular-nums text-[var(--ink)]"
+            />
+          </label>
+        </div>
+      )}
     </motion.li>
   );
 }

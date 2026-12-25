@@ -49,6 +49,7 @@ export interface TrainingStore {
   deleteTemplate: (id: string) => void;
   reorderTemplates: (orderedIds: string[]) => void;
   saveSession: (session: WorkoutSession) => void;
+  deleteSession: (id: string) => void;
   logMuscleFeel: (muscle: MuscleGroup, status: MuscleFeelStatus, note?: string) => void;
   saveWikiNote: (note: TrainingWikiNote) => void;
   deleteWikiNote: (id: string) => void;

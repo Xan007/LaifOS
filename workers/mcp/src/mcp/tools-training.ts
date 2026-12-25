@@ -1,118 +1,37 @@
 import {
-  bodyFeelAfterSchema,
   calisthenicsExerciseSchema,
   computeExerciseHistory,
   computeMuscleReadiness,
+  computeProgressionSuggestions,
   computeWeeklyPatternBalance,
-  exerciseModeSchema,
-  movementPatternSchema,
   muscleFeelLogSchema,
-  muscleFeelStatusSchema,
-  muscleGroupSchema,
   pickNextSession,
+  resolveTodayWellbeing,
+  resolveWarmupForRoutine,
   savedWorkoutTimerSchema,
-  schedulingModeSchema,
-  timerPresetConfigSchema,
-  trainingEquipmentSchema,
-  trainingMediaLinkSchema,
   trainingSettingsSchema,
-  trainingWikiCategorySchema,
   trainingWikiNoteSchema,
-  workoutEntryLogSchema,
-  workoutKindSchema,
   workoutSessionSchema,
-  workoutTemplateExerciseSchema,
   workoutTemplateSchema,
   type TrainingSettings,
 } from "@laifos/core";
 import { z } from "zod";
 import type { McpToolDef } from "./tools.ts";
 import { executeTrainingMutate } from "./tools-training-mutate.ts";
+import {
+  TRAINING_MUTATE_INPUT_SCHEMA,
+  TRAINING_WARMUP_INPUT_SCHEMA,
+  trainingMutateArgsSchema,
+  trainingWarmupArgsSchema,
+} from "./tools-training-schema.ts";
 
-export const trainingMutateArgsSchema = z.discriminatedUnion("target", [
-  z.object({
-    target: z.literal("exercise"),
-    id: z.string().min(1).max(128).optional(),
-    name: z.string().trim().min(1).max(120).optional(),
-    alias: z.string().trim().max(120).optional(),
-    pattern: movementPatternSchema.optional(),
-    mode: exerciseModeSchema.optional(),
-    equipment: trainingEquipmentSchema.optional(),
-    primaryMuscles: z.array(muscleGroupSchema).max(6).optional(),
-    secondaryMuscles: z.array(muscleGroupSchema).max(8).optional(),
-    cue: z.string().trim().max(220).optional(),
-    notes: z.string().trim().max(4000).optional(),
-    mediaLinks: z.array(trainingMediaLinkSchema).max(12).optional(),
-    easierId: z.string().min(1).max(128).optional(),
-    harderId: z.string().min(1).max(128).optional(),
-    delete: z.boolean().optional(),
-  }),
-  z.object({
-    target: z.literal("template"),
-    id: z.string().min(1).max(128).optional(),
-    name: z.string().trim().min(1).max(120).optional(),
-    kind: workoutKindSchema.optional(),
-    executionStyle: z.enum(["sets", "circuit"]).optional(),
-    orderIndex: z.number().int().min(0).optional(),
-    exercises: z.array(workoutTemplateExerciseSchema).max(40).optional(),
-    notes: z.string().trim().max(4000).optional(),
-    mediaLinks: z.array(trainingMediaLinkSchema).max(12).optional(),
-    archived: z.boolean().optional(),
-    delete: z.boolean().optional(),
-  }),
-  z.object({
-    target: z.literal("session"),
-    id: z.string().min(1).max(128).optional(),
-    templateId: z.string().min(1).max(128).optional(),
-    templateName: z.string().trim().min(1).max(120),
-    kind: workoutKindSchema.optional(),
-    warmedUp: z.boolean().optional(),
-    startedAt: z.string().datetime({ offset: true }).optional(),
-    finishedAt: z.string().datetime({ offset: true }).optional(),
-    entries: z.array(workoutEntryLogSchema).max(40),
-    bodyFeelAfter: bodyFeelAfterSchema.optional(),
-    note: z.string().trim().max(1000).optional(),
-  }),
-  z.object({
-    target: z.literal("muscle_feel"),
-    muscle: muscleGroupSchema,
-    status: muscleFeelStatusSchema,
-    note: z.string().trim().max(400).optional(),
-  }),
-  z.object({
-    target: z.literal("wiki_note"),
-    id: z.string().min(1).max(128).optional(),
-    title: z.string().trim().min(1).max(140).optional(),
-    category: trainingWikiCategorySchema.optional(),
-    content: z.string().max(12000).optional(),
-    mediaLinks: z.array(trainingMediaLinkSchema).max(12).optional(),
-    pinned: z.boolean().optional(),
-    delete: z.boolean().optional(),
-  }),
-  z.object({
-    target: z.literal("settings"),
-    equipment: z.array(trainingEquipmentSchema).optional(),
-    schedulingMode: schedulingModeSchema.optional(),
-    nextTemplateId: z.string().min(1).max(128).nullable().optional(),
-    bodyModel: z.enum(["male", "female"]).optional(),
-    contextNote: z.string().trim().max(600).optional(),
-  }),
-  z.object({
-    target: z.literal("timer"),
-    id: z.string().min(1).max(128).optional(),
-    name: z.string().trim().min(1).max(80).optional(),
-    config: timerPresetConfigSchema.optional(),
-    delete: z.boolean().optional(),
-  }),
-]);
-
-export type TrainingMutateArgs = z.infer<typeof trainingMutateArgsSchema>;
+export { trainingMutateArgsSchema, type TrainingMutateArgs } from "./tools-training-schema.ts";
 
 export const TRAINING_TOOLS: readonly McpToolDef[] = [
   {
     name: "laifos_training_get",
     description:
-      "Obtiene el estado completo de Entreno: mapa de fatiga muscular, balance semanal de patrones, siguiente rutina, ejercicios personales, rutinas (fuerza y movilidad), últimas 5 sesiones, wiki y ajustes. Opcionalmente recibe exerciseId para resumir progreso del ejercicio.",
+      "Obtiene el estado completo de Entreno: mapa de fatiga muscular, balance semanal, siguiente rutina, calentamiento global, ejercicios, rutinas con su effectiveWarmup (routine|global|auto, steps, totalSeconds), repRangeMin/Max, tempo, groupId, últimas sesiones (con effort, warmedUp, loadNote, exerciseNote), sugerencias de progresión calibradas, timers, apuntes y ajustes.",
     action: "read",
     entityType: "training_session",
     inputSchema: {
@@ -136,7 +55,7 @@ export const TRAINING_TOOLS: readonly McpToolDef[] = [
         repo.list("training_timer", savedWorkoutTimerSchema),
       ]);
       const exercises = exList.map((e) => e.data);
-      const templates = tplList.map((t) => t.data).sort((a, b) => a.orderIndex - b.orderIndex);
+      const templatesRaw = tplList.map((t) => t.data).sort((a, b) => a.orderIndex - b.orderIndex);
       const sessions = sesList
         .map((s) => s.data)
         .sort((a, b) => Date.parse(b.finishedAt) - Date.parse(a.finishedAt));
@@ -151,17 +70,48 @@ export const TRAINING_TOOLS: readonly McpToolDef[] = [
         bodyModel: "male",
         updatedAt: new Date().toISOString(),
       };
+
+      const templates = templatesRaw.map((tpl) => {
+        const resolved = resolveWarmupForRoutine(tpl, settings, exercises);
+        return {
+          ...tpl,
+          effectiveWarmup: {
+            source: resolved.source,
+            totalSeconds: resolved.totalSeconds,
+            steps: resolved.steps,
+          },
+        };
+      });
+
       const muscleReadiness = computeMuscleReadiness(sessions, exercises, feelLogs);
-      const nextSession = pickNextSession(templates, sessions, exercises, muscleReadiness, settings);
+      const nextSession = pickNextSession(templatesRaw, sessions, exercises, muscleReadiness, settings);
       const weeklyBalance = computeWeeklyPatternBalance(sessions, exercises);
+      const todayWellbeing = resolveTodayWellbeing(settings);
+
+      const latestStrength = sessions.find((s) => s.kind !== "mobility");
+      const latestTpl = latestStrength?.templateId
+        ? templatesRaw.find((t) => t.id === latestStrength.templateId)
+        : undefined;
+      const progressionSuggestions = latestStrength
+        ? computeProgressionSuggestions({
+            session: latestStrength,
+            template: latestTpl,
+            exercises,
+            priorSessions: sessions.filter((s) => s.id !== latestStrength.id),
+          })
+        : [];
+
       return {
         muscleReadiness,
         weeklyBalance,
         nextSession,
+        todayWellbeing,
+        globalWarmup: settings.globalWarmup ?? [],
         settings,
         exercises,
         templates,
         recentSessions: sessions.slice(0, 5),
+        progressionSuggestions,
         wikiNotes,
         savedTimers: timerList.map((t) => t.data),
         ...(exerciseId ? { exerciseProgress: computeExerciseHistory(exerciseId, sessions) } : {}),
@@ -169,22 +119,37 @@ export const TRAINING_TOOLS: readonly McpToolDef[] = [
     },
   },
   {
+    name: "laifos_training_warmup",
+    description:
+      "Configura o borra el calentamiento guiado por tiempo (global para todas las rutinas o específico de una rutina). Los pasos solo requieren name y durationSeconds (id se genera solo).",
+    action: "write",
+    entityType: "training_settings",
+    inputSchema: TRAINING_WARMUP_INPUT_SCHEMA,
+    execute: async (repo, rawArgs) => {
+      const parsed = trainingWarmupArgsSchema.parse(rawArgs);
+      const action =
+        parsed.scope === "routine"
+          ? parsed.operation === "clear"
+            ? "clear_routine_warmup"
+            : "set_routine_warmup"
+          : parsed.operation === "clear"
+            ? "clear_global_warmup"
+            : "set_global_warmup";
+      return executeTrainingMutate(repo, {
+        action,
+        routineId: parsed.routineId,
+        warmupMode: parsed.warmupMode,
+        steps: parsed.steps,
+      });
+    },
+  },
+  {
     name: "laifos_training_mutate",
     description:
-      "Crea, edita o borra ejercicios, rutinas, notas de la wiki, sensaciones musculares, sesiones o ajustes de calistenia en la bóveda cifrada.",
+      "CRUD completo en la bóveda cifrada de Entreno con paridad 100% respecto a la UI: calentamientos global y por rutina (set/clear_global_warmup, set/clear_routine_warmup), rutinas (create/update/delete_routine con kind, groupId, repRangeMin/Max, tempo), ejercicios (create/update/delete_exercise limpiando referencias huérfanas), sesiones e historial (log/update/delete_session, clear_training_history con confirm:true), sensaciones musculares, ajustes (todayEquipment, dailyWellbeing, rotationMode), timers y apuntes.",
     action: "write",
     entityType: "training_exercise",
-    inputSchema: {
-      type: "object",
-      required: ["target"],
-      properties: {
-        target: {
-          type: "string",
-          enum: ["exercise", "template", "session", "muscle_feel", "wiki_note", "settings", "timer"],
-        },
-      },
-      additionalProperties: true,
-    },
+    inputSchema: TRAINING_MUTATE_INPUT_SCHEMA,
     execute: async (repo, rawArgs) => {
       const args = trainingMutateArgsSchema.parse(rawArgs);
       return executeTrainingMutate(repo, args);

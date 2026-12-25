@@ -17,6 +17,7 @@ import { Button, Input } from '../../components/ui/Controls';
 import { SPRING_TACTILE } from '../../lib/motion';
 import { MusclePickerMap } from './MusclePickerMap';
 import { MediaLinksField } from './MediaLinksField';
+import { TrainingConfirmDeleteSheet } from './TrainingConfirmDeleteSheet';
 
 export function ExerciseEditorSheet({
   exercise,
@@ -47,6 +48,7 @@ export function ExerciseEditorSheet({
   const [mediaLinks, setMediaLinks] = useState<TrainingMediaLink[]>(exercise?.mediaLinks ?? initialMediaLinks);
   const [easierId, setEasierId] = useState(exercise?.easierId ?? '');
   const [harderId, setHarderId] = useState(exercise?.harderId ?? '');
+  const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
 
   const otherExercises = allExercises.filter((e) => e.id !== exercise?.id);
 
@@ -77,6 +79,7 @@ export function ExerciseEditorSheet({
   };
 
   return (
+    <>
     <TrainingSheet
       title={exercise ? 'Editar ejercicio' : 'Nuevo ejercicio'}
       close={onClose}
@@ -86,13 +89,10 @@ export function ExerciseEditorSheet({
           {exercise && onDelete ? (
             <button
               type="button"
-              onClick={() => {
-                onDelete(exercise.id);
-                onClose();
-              }}
-              className="cursor-pointer text-xs text-[var(--tr-muscle-pain)] hover:underline"
+              onClick={() => setConfirmDeleteOpen(true)}
+              className="cursor-pointer text-xs font-medium text-[var(--tr-muscle-pain)] hover:underline"
             >
-              Eliminar ejercicio
+              Borrar ejercicio
             </button>
           ) : (
             <span />
@@ -271,5 +271,22 @@ export function ExerciseEditorSheet({
         </details>
       </div>
     </TrainingSheet>
+    <TrainingConfirmDeleteSheet
+      spec={
+        confirmDeleteOpen && exercise && onDelete
+          ? {
+              title: '¿Borrar este ejercicio?',
+              description: `Se quitará "${exercise.name}" de tus ejercicios y de las rutinas donde aparezca.`,
+              confirmLabel: 'Borrar ejercicio',
+              onConfirm: () => {
+                onDelete(exercise.id);
+                onClose();
+              },
+            }
+          : null
+      }
+      onClose={() => setConfirmDeleteOpen(false)}
+    />
+    </>
   );
 }

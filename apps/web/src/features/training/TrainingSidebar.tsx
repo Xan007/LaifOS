@@ -177,30 +177,16 @@ export function TrainingSidebar({
           )}
 
           <div className="mt-auto space-y-2 border-t border-[var(--line)] pt-3">
-            <div className="relative flex w-full rounded-full bg-[var(--bg-inset)] p-0.5 text-xs">
-              {(['rotation', 'free'] as const).map((m) => {
-                const active = schedulingMode === m;
-                return (
-                  <button
-                    key={m}
-                    type="button"
-                    onClick={() => onModeChange(m)}
-                    className={`relative z-10 flex-1 cursor-pointer rounded-full py-1.5 text-center transition-colors ${
-                      active ? 'font-medium text-[var(--ink)]' : 'text-[var(--ink-faint)]'
-                    }`}
-                  >
-                    {active && (
-                      <motion.span
-                        layoutId="training-mode-pill"
-                        transition={SPRING_TACTILE}
-                        className="absolute inset-0 -z-10 rounded-full bg-[var(--bg-elevated)]"
-                      />
-                    )}
-                    {m === 'rotation' ? 'Rotación' : 'Libre'}
-                  </button>
-                );
-              })}
-            </div>
+            <button
+              type="button"
+              onClick={() => onModeChange(schedulingMode === 'rotation' ? 'free' : 'rotation')}
+              className="flex min-h-10 w-full cursor-pointer items-center justify-between gap-2 rounded-2xl px-3 text-xs text-[var(--ink-soft)] hover:bg-[var(--bg-inset)] hover:text-[var(--ink)]"
+            >
+              <span>Modo rotación</span>
+              <span className="font-medium text-[var(--ink)]">
+                {schedulingMode === 'rotation' ? 'Sí' : 'No'}
+              </span>
+            </button>
             {onSimulateShare && (
               <Button
                 type="button"

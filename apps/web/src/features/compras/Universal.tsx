@@ -150,7 +150,7 @@ export function Universal({
       <textarea
         aria-label="Agregar a compras"
         rows={1}
-        placeholder="Busca un producto, marca o agrega a tu lista..."
+        placeholder="Buscar o agregar a tu lista..."
         maxLength={4000}
         value={text}
         onFocus={() => focus(true)}

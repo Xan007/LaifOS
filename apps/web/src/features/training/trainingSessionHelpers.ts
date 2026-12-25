@@ -1,8 +1,10 @@
 import {
   isPersonalRecord,
   type CalisthenicsExercise,
+  type ProgressionSuggestion,
   type TimerPresetConfig,
   type WorkoutSession,
+  type WorkoutTemplate,
 } from '@laifos/core';
 import type { SessionPrHighlight } from './WorkoutSummaryView';
 
@@ -25,6 +27,28 @@ export function computeSessionPrHighlights(
     }
   }
   return prs;
+}
+
+export function applyProgressionToTemplate(
+  template: WorkoutTemplate,
+  suggestion: ProgressionSuggestion,
+): WorkoutTemplate {
+  return {
+    ...template,
+    exercises: template.exercises.map((item) => {
+      if (item.exerciseId !== suggestion.exerciseId) return item;
+      if (suggestion.kind === 'upgrade_variant' && suggestion.suggestedExerciseId) {
+        return { ...item, exerciseId: suggestion.suggestedExerciseId };
+      }
+      if (suggestion.kind === 'add_tempo' && suggestion.suggestedTempo) {
+        return { ...item, tempo: suggestion.suggestedTempo };
+      }
+      if (suggestion.kind === 'increase_target' && suggestion.suggestedTargetRepsOrSec) {
+        return { ...item, targetRepsOrSec: suggestion.suggestedTargetRepsOrSec };
+      }
+      return item;
+    }),
+  };
 }
 
 export function buildTimerCompletionSession(params: {

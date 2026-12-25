@@ -1,57 +1,80 @@
-import { useState } from 'react';
-import { ChevronDown, MoreHorizontal, Play, Timer } from 'lucide-react';
+import { Check, ChevronDown, Play, X } from 'lucide-react';
+import { useMemo } from 'react';
 import {
   TRAINING_EQUIPMENT_LABELS_ES,
   estimateMobilityDurationMinutes,
   findIncompatibleExercises,
   formatTodayEquipmentLabel,
+  formatWarmupMinutes,
+  resolveWarmupForRoutine,
+  type CalisthenicsExercise,
+  type DailyWellbeingStatus,
   type TodayEquipmentSelection,
   type WorkoutTemplate,
 } from '@laifos/core';
-import { Button, IconButton } from '../../components/ui/Controls';
-import { Popover } from '../../components/ui/Popover';
+import { Button } from '../../components/ui/Controls';
+import { TrainingExercisePreviewList } from './TrainingExercisePreviewList';
+import { TrainingRoutineMenu } from './TrainingRoutineMenu';
 import type { TrainingStore } from './types';
 
 export function TrainingRoutineHeader({
   store,
   template,
   isDesktop,
+  todayWellbeing,
   todayEquipment,
   todayOverrides,
-  fatiguedCount,
-  firstMobilityTpl,
+  warmupChecked,
+  onToggleWarmup,
+  onOpenWarmup,
+  onClearTodayEquipment,
   onOpenMobileSheet,
   onOpenEquipment,
   onOpenSwap,
   onStartWorkout,
-  onStartWarmup,
+  onStartFreeSession,
+  onOpenGentleDay,
+  onStartMobilityQuick,
+  onClearRestDay,
   onEditTemplate,
+  onRequestDeleteTemplate,
   onOpenAdaptAi,
   onOpenHistory,
   onOpenTimerSetup,
+  onHoverExercise,
+  onSelectExercise,
 }: {
   store: TrainingStore;
   template: WorkoutTemplate;
   isDesktop: boolean;
+  todayWellbeing: DailyWellbeingStatus;
   todayEquipment: TodayEquipmentSelection;
   todayOverrides: Readonly<Record<number, string>>;
-  fatiguedCount: number;
-  firstMobilityTpl: WorkoutTemplate | null;
+  warmupChecked: boolean;
+  onToggleWarmup: () => void;
+  onOpenWarmup: () => void;
+  onClearTodayEquipment: () => void;
   onOpenMobileSheet?: () => void;
   onOpenEquipment: () => void;
   onOpenSwap: () => void;
   onStartWorkout: (tpl: WorkoutTemplate) => void;
-  onStartWarmup: (tpl: WorkoutTemplate) => void;
+  onStartFreeSession: () => void;
+  onOpenGentleDay: () => void;
+  onStartMobilityQuick: () => void;
+  onClearRestDay: () => void;
   onEditTemplate: (tpl: WorkoutTemplate) => void;
+  onRequestDeleteTemplate: (tpl: WorkoutTemplate) => void;
   onOpenAdaptAi: (tpl: WorkoutTemplate) => void;
   onOpenHistory: () => void;
   onOpenTimerSetup: () => void;
+  onHoverExercise?: (ex: CalisthenicsExercise | null) => void;
+  onSelectExercise?: (id: string) => void;
 }) {
-  const [menuOpen, setMenuOpen] = useState(false);
   const { nextSession, settings, updateSettings } = store;
-
   const isMobility = template.kind === 'mobility';
-  const isNext = !isMobility && settings.schedulingMode === 'rotation' && nextSession.template?.id === template.id;
+  const isRotation = settings.schedulingMode === 'rotation';
+  const isNext = !isMobility && isRotation && nextSession.template?.id === template.id;
+  const strengthCount = store.templates.filter((t) => t.kind !== 'mobility').length;
   const incompatible = !isMobility ? findIncompatibleExercises(template, store.exercises, todayEquipment) : [];
   const unresolved = incompatible.filter((item) => !todayOverrides[item.templateIndex]);
   const missingEqLabels = Array.from(
@@ -59,175 +82,192 @@ export function TrainingRoutineHeader({
   ).join(', ');
   const overrideCount = Object.keys(todayOverrides).length;
 
-  return (
-    <div className="space-y-2.5 border-b border-[var(--line)] pb-4">
-      <div className="flex items-center justify-between gap-3">
-        <div className="flex min-w-0 items-center gap-2">
-          {isDesktop ? (
-            <h2 className="truncate text-2xl font-semibold tracking-[-0.025em] text-[var(--ink)]">{template.name}</h2>
-          ) : (
+  const resolvedWarmup = useMemo(
+    () => (isMobility ? null : resolveWarmupForRoutine(template, settings, store.exercises)),
+    [isMobility, template, settings, store.exercises],
+  );
+  const warmupMinutes = resolvedWarmup ? formatWarmupMinutes(resolvedWarmup.totalSeconds) : 3;
+
+  if (todayWellbeing === 'rest') {
+    return (
+      <div className="space-y-4 py-2">
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="text-2xl font-semibold tracking-[-0.025em] text-[var(--ink)]">
+            Hoy toca descansar
+          </h2>
+          {!isDesktop && onOpenMobileSheet && (
             <button
               type="button"
               onClick={onOpenMobileSheet}
-              aria-haspopup="dialog"
-              className="inline-flex max-w-full cursor-pointer items-center gap-1.5 text-left text-2xl font-semibold tracking-[-0.025em] text-[var(--ink)]"
+              aria-label="Abrir secciones de entreno"
+              className="inline-flex min-h-9 cursor-pointer items-center gap-1 rounded-full px-2.5 text-xs text-[var(--ink-soft)] hover:bg-[var(--bg-inset)] hover:text-[var(--ink)]"
             >
-              <span className="truncate">{template.name}</span>
-              <ChevronDown size={19} className="shrink-0 text-[var(--ink-soft)]" />
+              Entreno <ChevronDown size={15} />
             </button>
           )}
-          {isMobility ? (
-            <span className="hidden shrink-0 text-[11px] text-[var(--ink-faint)] sm:inline">Movilidad</span>
-          ) : isNext ? (
-            <span className="hidden shrink-0 text-[11px] font-medium text-[var(--accent)] sm:inline">Siguiente</span>
-          ) : null}
         </div>
-
-        <div className="relative flex shrink-0 items-center gap-1.5">
-          <IconButton
-            type="button"
-            aria-label="Abrir Timer"
-            title="Timer"
-            onClick={onOpenTimerSetup}
-            className="grid size-10 place-items-center rounded-full bg-[var(--bg-inset)] text-[var(--ink-soft)] hover:text-[var(--ink)]"
-          >
-            <Timer size={16} />
-          </IconButton>
-          {!isMobility && (
-            <Button
-              type="button"
-              variant="quiet"
-              onClick={() => onStartWarmup(template)}
-              className="hidden min-h-10 items-center justify-center whitespace-nowrap rounded-full bg-[var(--bg-inset)] px-3.5 text-xs font-medium text-[var(--ink-soft)] hover:text-[var(--ink)] sm:inline-flex"
-            >
-              Calentar 3 min
-            </Button>
-          )}
-          <Button
-            type="button"
-            variant="primary"
-            onClick={() => onStartWorkout(template)}
-            className="inline-flex min-h-10 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-4 text-sm font-medium sm:px-5"
-          >
-            <Play size={14} /> Empezar
-          </Button>
-          <IconButton
-            type="button"
-            aria-label="Más opciones"
-            aria-expanded={menuOpen}
-            onClick={() => setMenuOpen((o) => !o)}
-            className="grid size-10 place-items-center rounded-full text-[var(--ink-soft)] hover:bg-[var(--bg-inset)] hover:text-[var(--ink)]"
-          >
-            <MoreHorizontal size={17} />
-          </IconButton>
-
-          <Popover open={menuOpen} onClose={() => setMenuOpen(false)} label="Opciones de rutina">
-            <div className="flex flex-col gap-0.5 text-xs">
-              {!isMobility && (
-                <button type="button" onClick={() => { setMenuOpen(false); onStartWarmup(template); }} className="cursor-pointer rounded-xl px-3 py-2 text-left text-[var(--ink)] hover:bg-[var(--bg-inset)] sm:hidden">
-                  Calentar 3 min
-                </button>
-              )}
-              <button type="button" onClick={() => { setMenuOpen(false); onEditTemplate(template); }} className="cursor-pointer rounded-xl px-3 py-2 text-left text-[var(--ink)] hover:bg-[var(--bg-inset)]">
-                Editar rutina
-              </button>
-              {!isMobility && settings.schedulingMode === 'rotation' && !isNext && (
-                <button type="button" onClick={() => { setMenuOpen(false); updateSettings({ nextTemplateId: template.id }); }} className="cursor-pointer rounded-xl px-3 py-2 text-left text-[var(--ink)] hover:bg-[var(--bg-inset)]">
-                  Dejar como siguiente
-                </button>
-              )}
-              {!isMobility && (
-                <button type="button" onClick={() => { setMenuOpen(false); onOpenAdaptAi(template); }} className="cursor-pointer rounded-xl px-3 py-2 text-left text-[var(--accent)] hover:bg-[var(--bg-inset)]">
-                  Adaptar hoy con IA
-                </button>
-              )}
-              <button type="button" onClick={() => { setMenuOpen(false); onOpenHistory(); }} className="cursor-pointer rounded-xl px-3 py-2 text-left text-[var(--ink)] hover:bg-[var(--bg-inset)]">
-                Historial
-              </button>
-              <button type="button" onClick={() => { setMenuOpen(false); updateSettings({ bodyModel: settings.bodyModel === 'female' ? 'male' : 'female' }); }} className="cursor-pointer rounded-xl px-3 py-2 text-left text-[var(--ink-soft)] hover:bg-[var(--bg-inset)] hover:text-[var(--ink)]">
-                Silueta: {settings.bodyModel === 'female' ? 'Femenina' : 'Masculina'}
-              </button>
-            </div>
-          </Popover>
+        <p className="max-w-md text-sm leading-relaxed text-[var(--ink-soft)]">
+          Descansar también es entrenar. Tu rutina te espera cuando quieras volver.
+        </p>
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-2 pt-1 text-sm">
+          <button type="button" onClick={onStartMobilityQuick} className="cursor-pointer font-medium text-[var(--accent)] hover:underline">
+            Hacer 6 min de movilidad
+          </button>
+          <button type="button" onClick={onClearRestDay} className="cursor-pointer text-[var(--ink-soft)] hover:text-[var(--ink)] hover:underline">
+            Volver a entrenar hoy
+          </button>
         </div>
       </div>
+    );
+  }
 
-      <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5 text-xs text-[var(--ink-faint)]">
-        <span className="shrink-0 whitespace-nowrap tabular-nums">
-          {isMobility
-            ? `${template.exercises.length} posturas, ~${estimateMobilityDurationMinutes(template)} min`
-            : `${template.exercises.length} ${template.exercises.length === 1 ? 'ejercicio' : 'ejercicios'}`}
-        </span>
-        {!isMobility && (
-          <>
-            <button
-              type="button"
-              onClick={onOpenEquipment}
-              aria-haspopup="dialog"
-              className={`tr-press inline-flex shrink-0 cursor-pointer items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-1 text-xs transition-colors ${
-                todayEquipment !== null
-                  ? 'bg-[var(--accent)] font-medium text-[var(--accent-ink)]'
-                  : 'bg-[var(--bg-inset)] text-[var(--ink-soft)] hover:text-[var(--ink)]'
-              }`}
-            >
-              <span>{formatTodayEquipmentLabel(todayEquipment)}</span>
-              <ChevronDown size={12} className="shrink-0" />
-            </button>
-            <button
-              type="button"
-              onClick={() => onStartWarmup(template)}
-              className="tr-press inline-flex shrink-0 cursor-pointer items-center whitespace-nowrap rounded-full bg-[var(--bg-inset)] px-2.5 py-1 text-xs text-[var(--ink-soft)] hover:text-[var(--ink)] sm:hidden"
-            >
-              Calentar 3 min
-            </button>
-          </>
-        )}
+  return (
+    <div className="space-y-4">
+      <div className="space-y-1.5">
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex min-w-0 items-center gap-2">
+            {isDesktop ? (
+              <h2 className="truncate text-2xl font-semibold tracking-[-0.025em] text-[var(--ink)]">{template.name}</h2>
+            ) : (
+              <button
+                type="button"
+                onClick={onOpenMobileSheet}
+                aria-haspopup="dialog"
+                className="inline-flex max-w-full cursor-pointer items-center gap-1.5 text-left text-2xl font-semibold tracking-[-0.025em] text-[var(--ink)]"
+              >
+                <span className="truncate">{template.name}</span>
+                <ChevronDown size={19} className="shrink-0 text-[var(--ink-soft)]" />
+              </button>
+            )}
+          </div>
+
+          <TrainingRoutineMenu
+            template={template}
+            isMobility={isMobility}
+            isNext={isNext}
+            strengthCount={strengthCount}
+            settings={settings}
+            onEditTemplate={onEditTemplate}
+            onOpenWarmup={onOpenWarmup}
+            onOpenEquipment={onOpenEquipment}
+            onOpenTimerSetup={onOpenTimerSetup}
+            onOpenHistory={onOpenHistory}
+            onStartFreeSession={onStartFreeSession}
+            onOpenAdaptAi={onOpenAdaptAi}
+            onUpdateSettings={updateSettings}
+            onRequestDeleteTemplate={onRequestDeleteTemplate}
+          />
+        </div>
+
+        <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-[var(--ink-faint)]">
+          <span className="tabular-nums">
+            {isMobility
+              ? `${template.exercises.length} posturas, ~${estimateMobilityDurationMinutes(template)} min`
+              : `${template.exercises.length} ${template.exercises.length === 1 ? 'ejercicio' : 'ejercicios'}`}
+          </span>
+          {todayEquipment !== null && (
+            <span className="inline-flex items-center gap-1 rounded-full bg-[var(--bg-inset)] py-0.5 pr-1 pl-2.5 text-[11px] font-medium text-[var(--ink)]">
+              <button type="button" onClick={onOpenEquipment} className="cursor-pointer hover:underline">
+                {formatTodayEquipmentLabel(todayEquipment)}
+              </button>
+              <button
+                type="button"
+                aria-label="Quitar filtro de equipo"
+                onClick={onClearTodayEquipment}
+                className="grid size-4 cursor-pointer place-items-center rounded-full text-[var(--ink-soft)] hover:bg-[var(--bg-elevated)] hover:text-[var(--ink)]"
+              >
+                <X size={11} />
+              </button>
+            </span>
+          )}
+        </div>
       </div>
 
       {isNext && nextSession.whisperEs && (
-        <p className="text-xs text-[var(--tr-muscle-recovering)]">{nextSession.whisperEs}</p>
-      )}
-
-      {!isMobility && fatiguedCount >= 2 && firstMobilityTpl && (
-        <p className="text-xs text-[var(--ink-faint)]">
-          Hoy tienes varios músculos cansados — puedes hacer{' '}
-          <button
-            type="button"
-            onClick={() => onStartWorkout(firstMobilityTpl)}
-            className="cursor-pointer font-medium text-[var(--ink-soft)] underline decoration-[var(--line)] underline-offset-2 hover:text-[var(--ink)]"
-          >
-            {firstMobilityTpl.name}
-          </button>{' '}
-          sin mover tu rotación.
-        </p>
+        <p className="text-xs leading-relaxed text-[var(--tr-muscle-recovering)]">{nextSession.whisperEs}</p>
       )}
 
       {unresolved.length > 0 && (
-        <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5 text-xs text-[var(--ink-soft)]">
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--ink-soft)]">
           <span>
             {unresolved.length === 1
               ? `1 ejercicio usa ${missingEqLabels} (no disponible hoy)`
               : `${unresolved.length} ejercicios usan ${missingEqLabels} (no disponible hoy)`}
           </span>
-          <div className="flex items-center gap-3">
-            <button type="button" onClick={onOpenSwap} className="cursor-pointer font-medium text-[var(--accent)] hover:underline">
-              Cambiar para hoy
-            </button>
-            <button type="button" onClick={() => onOpenAdaptAi(template)} className="cursor-pointer text-[var(--ink-soft)] hover:text-[var(--ink)] hover:underline">
-              Adaptar con IA
-            </button>
-          </div>
+          <button type="button" onClick={onOpenSwap} className="cursor-pointer font-medium text-[var(--accent)] hover:underline">
+            Cambiar para hoy
+          </button>
         </div>
       )}
 
       {unresolved.length === 0 && overrideCount > 0 && (
-        <div className="flex items-center justify-between gap-2 pt-0.5 text-xs text-[var(--ink-soft)]">
+        <div className="flex items-center justify-between gap-2 text-xs text-[var(--ink-soft)]">
           <span>{overrideCount === 1 ? '1 cambio aplicado para hoy' : `${overrideCount} cambios aplicados para hoy`}</span>
           <button type="button" onClick={onOpenSwap} className="cursor-pointer font-medium text-[var(--accent)] hover:underline">
             Ver cambios
           </button>
         </div>
       )}
+
+      <TrainingExercisePreviewList
+        template={template}
+        exercises={store.exercises}
+        todayOverrides={todayOverrides}
+        isDesktop={isDesktop}
+        onHoverExercise={onHoverExercise}
+        onSelectExercise={onSelectExercise}
+      />
+
+      <div className="space-y-2.5 pt-1">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2.5">
+          <Button
+            type="button"
+            variant="primary"
+            onClick={() => onStartWorkout(template)}
+            className="inline-flex min-h-11 items-center justify-center gap-2 whitespace-nowrap rounded-full px-6 text-sm font-medium"
+          >
+            <Play size={15} /> Empezar
+          </Button>
+          {!isMobility && (
+            <div className="inline-flex items-center gap-2.5">
+              <button
+                type="button"
+                role="checkbox"
+                aria-checked={warmupChecked}
+                onClick={onToggleWarmup}
+                className="inline-flex min-h-9 cursor-pointer items-center gap-2 text-xs text-[var(--ink-soft)] transition-colors hover:text-[var(--ink)]"
+              >
+                <span
+                  className={`grid size-4 place-items-center rounded-[5px] border transition-colors ${
+                    warmupChecked
+                      ? 'border-[var(--accent)] bg-[var(--accent)] text-[var(--accent-ink)]'
+                      : 'border-[var(--line)] bg-transparent'
+                  }`}
+                >
+                  {warmupChecked && <Check size={11} strokeWidth={2.75} />}
+                </span>
+                <span className="tabular-nums">Calentar {warmupMinutes} min</span>
+              </button>
+              <button
+                type="button"
+                onClick={onOpenWarmup}
+                className="cursor-pointer text-[11px] text-[var(--ink-faint)] transition-colors hover:text-[var(--ink)] hover:underline"
+              >
+                Editar
+              </button>
+            </div>
+          )}
+        </div>
+        <div>
+          <button
+            type="button"
+            onClick={onOpenGentleDay}
+            className="cursor-pointer text-xs text-[var(--ink-faint)] transition-colors hover:text-[var(--ink-soft)] hover:underline"
+          >
+            Hoy voy suave
+          </button>
+        </div>
+      </div>
     </div>
   );
 }

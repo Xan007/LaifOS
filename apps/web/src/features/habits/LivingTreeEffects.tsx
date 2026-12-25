@@ -1,7 +1,12 @@
 import { motion } from 'motion/react';
 import { SPRING_GENTLE, SPRING_TACTILE } from '../../lib/motion';
-import { ROOT_BOUNDS, type DrawnRoot } from './canopyGeometry';
-import { LEAF_PATHS, MILESTONE_BLOSSOMS, type TreeSlot, type TreeStageInfo } from './tree-geometry';
+import {
+  LEAF_PATHS,
+  ROOT_BOUNDS,
+  type DrawnRoot,
+  type TreeSlot,
+  type TreeStageInfo,
+} from './treeGeometry';
 import type { FlyingLeafState, PlantingBurst } from './useLeafPlanting';
 
 const MOTES = [
@@ -84,22 +89,28 @@ export function TreeRootsLayer({
   rootPulseKey?: number;
   reduce: boolean;
 }) {
+  const defaultRootFill = 'color-mix(in oklab, var(--ink) 44%, oklch(52% .08 58))';
+
   return (
     <g aria-label="Raíces subterráneas">
       <defs>
         <clipPath id="laifos-roots-clip">
-          <rect x={16} y={ROOT_BOUNDS.soilY} width={328} height={ROOT_BOUNDS.clipBottomY - ROOT_BOUNDS.soilY} />
+          <rect
+            x={16}
+            y={ROOT_BOUNDS.soilY - 3}
+            width={328}
+            height={ROOT_BOUNDS.clipBottomY - ROOT_BOUNDS.soilY + 3}
+          />
         </clipPath>
       </defs>
       <g clipPath="url(#laifos-roots-clip)">
-        {drawnRoots.map(({ root, tier, d, tipX, tipY, width, opacity }) => {
+        {drawnRoots.map(({ root, tier, d, centerline, tipX, tipY, opacity }) => {
           const isSelected = selectedRootId === root.id;
           const isWorking = root.status === 'working';
           const isCrossed = root.status === 'crossed';
-          const stroke = isWorking
-            ? workingColor
-            : 'color-mix(in oklab, var(--ink) 42%, oklch(52% .08 58))';
-          const baseOpacity = isSelected ? 1 : isCrossed ? opacity * 0.48 : opacity;
+          const fill = isWorking ? workingColor : defaultRootFill;
+          const baseOpacity = isSelected ? 1 : isCrossed ? opacity * 0.42 : opacity;
+
           return (
             <g
               key={root.id}
@@ -123,24 +134,39 @@ export function TreeRootsLayer({
               {tier !== 'node' && d && (
                 <motion.path
                   d={d}
-                  fill="none"
-                  stroke={stroke}
-                  strokeWidth={isSelected ? width + 1.1 : width}
-                  strokeLinecap="round"
-                  strokeDasharray={isCrossed ? '4 4' : undefined}
-                  initial={reduce ? false : { pathLength: 0, opacity: 0 }}
-                  animate={{ pathLength: 1, opacity: baseOpacity }}
+                  fill={fill}
+                  stroke={isSelected ? 'var(--ink)' : 'none'}
+                  strokeWidth={isSelected ? 1.1 : 0}
+                  initial={reduce ? false : { opacity: 0, scaleY: 0.65 }}
+                  animate={{ opacity: baseOpacity, scaleY: 1 }}
                   transition={reduce ? { duration: 0 } : SPRING_GENTLE}
+                  style={{ transformOrigin: `180px ${ROOT_BOUNDS.soilY}px` }}
+                />
+              )}
+              {tier !== 'node' && isCrossed && centerline && (
+                <path
+                  d={centerline}
+                  fill="none"
+                  stroke="var(--bg-canvas)"
+                  strokeWidth={0.85}
+                  strokeDasharray="2.5 5"
+                  opacity={0.42}
                 />
               )}
               {isWorking && (
-                <circle cx={tipX} cy={tipY} r={tier === 'node' ? 4.5 : 6} fill={workingColor} opacity={0.22} />
+                <circle
+                  cx={tipX}
+                  cy={tipY}
+                  r={tier === 'node' ? 4.5 : 5.8}
+                  fill={workingColor}
+                  opacity={0.22}
+                />
               )}
               <circle
                 cx={tipX}
                 cy={tipY}
-                r={isSelected ? 4 : isWorking ? 3 : tier === 'primary' ? 2.2 : 1.7}
-                fill={isWorking ? workingColor : stroke}
+                r={isSelected ? 3.8 : isWorking ? 2.8 : tier === 'primary' ? 1.9 : 1.5}
+                fill={fill}
                 opacity={baseOpacity}
               />
             </g>
@@ -160,35 +186,6 @@ export function TreeRootsLayer({
           transition={{ duration: 0.75, ease: [0.22, 1, 0.36, 1] }}
         />
       ) : null}
-    </g>
-  );
-}
-
-export function TreeBlossoms({
-  totalLeaves,
-  blossomColor,
-  reduce,
-}: {
-  totalLeaves: number;
-  blossomColor: string;
-  reduce: boolean;
-}) {
-  const active = MILESTONE_BLOSSOMS.filter((b) => totalLeaves >= b.threshold);
-  if (!active.length) return null;
-  return (
-    <g aria-hidden="true">
-      {active.map((b, idx) => (
-        <motion.g
-          key={idx}
-          initial={reduce ? false : { opacity: 0, scale: 0.9 }}
-          animate={{ opacity: 0.88, scale: 1 }}
-          transition={reduce ? { duration: 0 } : SPRING_GENTLE}
-          style={{ transformOrigin: `${b.x}px ${b.y}px` }}
-        >
-          <circle cx={b.x} cy={b.y} r={3.6} fill={blossomColor} opacity={0.28} />
-          <circle cx={b.x} cy={b.y} r={1.9} fill={blossomColor} />
-        </motion.g>
-      ))}
     </g>
   );
 }

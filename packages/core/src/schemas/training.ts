@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { idSchema, isoTimestampSchema } from "./common.ts";
+import { exerciseEffortSchema, warmupModeSchema, warmupStepSchema } from "./training-warmup.ts";
 
 export const MUSCLE_GROUPS = [
   "chest",
@@ -154,7 +155,11 @@ export const workoutTemplateExerciseSchema = z.object({
   targetSets: z.number().int().min(1).max(20).default(3),
   targetRepsOrSec: z.number().int().min(1).max(600).default(8),
   restSeconds: z.number().int().min(0).max(600).default(90),
+  repRangeMin: z.number().int().min(1).max(600).optional(),
+  repRangeMax: z.number().int().min(1).max(600).optional(),
+  tempo: z.string().trim().max(24).optional(),
   note: z.string().trim().max(300).optional(),
+  groupId: z.string().trim().min(1).max(64).optional(),
 });
 export type WorkoutTemplateExercise = z.infer<typeof workoutTemplateExerciseSchema>;
 
@@ -170,6 +175,8 @@ export const workoutTemplateSchema = z.object({
   notes: z.string().trim().max(4000).optional(),
   mediaLinks: z.array(trainingMediaLinkSchema).max(12).default([]),
   executionStyle: z.enum(["sets", "circuit"]).default("sets").optional(),
+  customWarmup: z.array(warmupStepSchema).max(20).optional(),
+  warmupMode: warmupModeSchema.optional(),
   archived: z.boolean().default(false),
   createdAt: isoTimestampSchema,
   updatedAt: isoTimestampSchema,
@@ -193,6 +200,7 @@ export const workoutEntryLogSchema = z.object({
   exerciseName: z.string().trim().max(120).optional(),
   loadNote: z.string().trim().max(120).optional(),
   exerciseNote: z.string().trim().max(400).optional(),
+  effort: exerciseEffortSchema.optional(),
   sets: z.array(workoutSetLogSchema).max(30),
 });
 export type WorkoutEntryLog = z.infer<typeof workoutEntryLogSchema>;
@@ -264,6 +272,15 @@ export type TrainingWikiNote = z.infer<typeof trainingWikiNoteSchema>;
 export const schedulingModeSchema = z.enum(["rotation", "free"]);
 export type SchedulingMode = z.infer<typeof schedulingModeSchema>;
 
+export const dailyWellbeingStatusSchema = z.enum(["normal", "light", "rest"]);
+export type DailyWellbeingStatus = z.infer<typeof dailyWellbeingStatusSchema>;
+
+export const dailyWellbeingSchema = z.object({
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  status: dailyWellbeingStatusSchema,
+});
+export type DailyWellbeing = z.infer<typeof dailyWellbeingSchema>;
+
 export const trainingSettingsSchema = z.object({
   id: z.literal("training-settings"),
   equipment: z.array(trainingEquipmentSchema).default(["none"]),
@@ -272,8 +289,12 @@ export const trainingSettingsSchema = z.object({
   linkedHabitId: idSchema.optional(),
   bodyModel: z.enum(["male", "female"]).default("male"),
   contextNote: z.string().trim().max(600).optional(),
+  dailyWellbeing: dailyWellbeingSchema.nullable().optional(),
+  todayEquipment: z.array(trainingEquipmentSchema).nullable().optional(),
+  globalWarmup: z.array(warmupStepSchema).max(20).optional(),
   wikiSeeded: z.boolean().optional(),
   updatedAt: isoTimestampSchema,
 });
 export type TrainingSettings = z.infer<typeof trainingSettingsSchema>;
 export * from "./training-timer.ts";
+export * from "./training-warmup.ts";

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowLeft, ArrowRight, Pause, Play, SkipBack, SkipForward, Sun, Volume2, VolumeX } from 'lucide-react';
+import { ArrowLeft, Pause, Play, SkipBack, SkipForward, Sun, Volume2, VolumeX } from 'lucide-react';
 import {
   createTimerState, incrementAmrapRound, pauseTimer, recordStopwatchLap,
   resolveTimerSnapshot, resumeTimer, stepTimerPhase, type TimerPresetConfig, type TimerState,
@@ -49,15 +49,9 @@ export function WorkoutTimerView({
 
   useEffect(() => {
     if (snap.status !== 'running') return;
-    let rafId = 0;
-    const tick = () => {
-      setNowMs(Date.now());
-      rafId = window.requestAnimationFrame(tick);
-    };
-    const interval = window.setInterval(() => setNowMs(Date.now()), 120);
-    rafId = window.requestAnimationFrame(tick);
+    // 5 Hz state sync keeps digits, audio cues, and SVG ring smooth with 92% fewer re-renders vs 60fps RAF.
+    const interval = window.setInterval(() => setNowMs(Date.now()), 200);
     return () => {
-      window.cancelAnimationFrame(rafId);
       window.clearInterval(interval);
     };
   }, [snap.status]);
@@ -102,7 +96,7 @@ export function WorkoutTimerView({
 
   const backgroundAlertAtMs =
     snap.status === 'running' && config.mode !== 'stopwatch' && snap.remainingMs > 1500
-      ? nowMs + snap.remainingMs
+      ? Math.round((nowMs + snap.remainingMs) / 1000) * 1000
       : null;
 
   useSmartWakeLock({
@@ -139,13 +133,6 @@ export function WorkoutTimerView({
     setState((prev) => stepTimerPhase(prev, delta, t));
   };
 
-  const phaseBg =
-    snap.currentPhase.kind === 'prep'
-      ? 'bg-[oklch(0.72_0.11_74_/_0.07)]'
-      : snap.currentPhase.kind === 'rest' || snap.currentPhase.kind === 'cycle_rest'
-        ? 'bg-transparent'
-        : 'bg-[oklch(0.72_0.09_var(--hue-b,18)_/_0.06)]';
-
   const audioLabel = audioMode === 'voice' ? 'Voz' : audioMode === 'beeps' ? 'Pitidos' : 'Silencio';
   const afterRestLabel = snap.nextPhase?.kind === 'rest' ? state.timeline[snap.phaseIndex + 2]?.label : undefined;
   const nextDisplay =
@@ -158,14 +145,14 @@ export function WorkoutTimerView({
           : null;
 
   return (
-    <div className={`training-scope mx-auto flex min-h-[calc(100svh-5rem)] w-full max-w-xl flex-col justify-between gap-6 py-2 transition-colors duration-300 ${phaseBg}`}>
+    <div className="training-scope mx-auto flex min-h-[calc(100svh-5rem)] w-full max-w-xl flex-col justify-between gap-6 bg-transparent py-2">
       <header className="flex items-center justify-between gap-2">
         <button
           type="button"
           onClick={handleExitAttempt}
           className="tr-press inline-flex min-h-9 cursor-pointer items-center gap-1 whitespace-nowrap rounded-full px-2 text-xs text-[var(--ink-soft)] hover:text-[var(--ink)]"
         >
-          <ArrowLeft size={14} /> {variant === 'warmup' ? 'Saltar' : 'Salir'}
+          <ArrowLeft size={14} /> Salir
         </button>
         <div className="flex items-center gap-1.5">
           <button
@@ -195,9 +182,20 @@ export function WorkoutTimerView({
 
       <div className="flex flex-1 flex-col items-center justify-center gap-4 px-2">
         {(variant === 'warmup' || variant === 'mobility') && (
-          <p className="text-xs font-medium text-[var(--ink-faint)]">
-            {variant === 'warmup' ? `Calentamiento — ${title}` : title}
-          </p>
+          <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-xs text-[var(--ink-faint)]">
+            <span className="font-medium">
+              {variant === 'warmup' ? `Calentamiento — ${title}` : title}
+            </span>
+            {variant === 'warmup' && onSkipToAction && (
+              <button
+                type="button"
+                onClick={onSkipToAction}
+                className="cursor-pointer font-medium text-[var(--ink-soft)] underline decoration-[var(--line)] underline-offset-2 hover:text-[var(--ink)]"
+              >
+                {skipToActionLabel || 'Saltar calentamiento'}
+              </button>
+            )}
+          </div>
         )}
 
         <WorkoutRingClock
@@ -215,17 +213,6 @@ export function WorkoutTimerView({
           </p>
         )}
         {nextDisplay && <p className="text-xs text-[var(--ink-faint)]">{nextDisplay}</p>}
-
-        {skipToActionLabel && onSkipToAction && (
-          <Button
-            type="button"
-            variant="quiet"
-            onClick={onSkipToAction}
-            className="mt-1 inline-flex min-h-9 items-center gap-1.5 rounded-full bg-[var(--bg-inset)] px-4 text-xs font-medium text-[var(--ink)]"
-          >
-            {skipToActionLabel} <ArrowRight size={13} />
-          </Button>
-        )}
 
         <WorkoutTimerExtras
           mode={config.mode}

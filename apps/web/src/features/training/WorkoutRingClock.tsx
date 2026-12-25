@@ -1,6 +1,6 @@
-import NumberFlow, { NumberFlowGroup } from '@number-flow/react';
 import { motion, useReducedMotion } from 'motion/react';
 import type { TimerPhase } from '@laifos/core';
+import { RollingNumber } from '../../components/ui/RollingNumber';
 import { SPRING_TACTILE } from '../../lib/motion';
 
 export function formatTimerClock(ms: number, countUp = false): string {
@@ -11,7 +11,7 @@ export function formatTimerClock(ms: number, countUp = false): string {
 }
 
 function phaseLabelEs(phase: TimerPhase): string {
-  if (phase.kind === 'prep') return 'PREPARACIÓN';
+  if (phase.kind === 'prep') return 'Prepárate';
   if (phase.kind === 'rest') {
     return phase.label === 'Cambio' || phase.label === 'Cambio de postura' ? 'CAMBIO' : 'DESCANSO';
   }
@@ -26,6 +26,15 @@ function ringStrokeColor(phase: TimerPhase): string {
   if (phase.kind === 'rest' || phase.kind === 'cycle_rest') return 'var(--ink-soft)';
   return 'var(--accent)';
 }
+
+const GENERIC_LABELS = new Set([
+  'Trabajo',
+  'Descanso',
+  'Cambio',
+  'Cambio de postura',
+  'Preparación',
+  'Libre',
+]);
 
 export function WorkoutRingClock({
   phase,
@@ -53,9 +62,10 @@ export function WorkoutRingClock({
   const strokeColor = ringStrokeColor(phase);
 
   const countUp = phase.kind === 'stopwatch';
-  const totalSec = countUp ? Math.floor(Math.max(0, displayMs) / 1000) : Math.ceil(Math.max(0, displayMs) / 1000);
-  const mins = Math.floor(totalSec / 60);
-  const secs = totalSec % 60;
+  const clockText = formatTimerClock(displayMs, countUp);
+
+  const hasSpecificTitle =
+    !compact && Boolean(phase.label && !GENERIC_LABELS.has(phase.label));
 
   const content = (
     <div className="relative grid place-items-center" style={{ width: size, height: size }}>
@@ -82,27 +92,25 @@ export function WorkoutRingClock({
         />
       </svg>
 
-      <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-1 text-center">
+      <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-1.5 text-center">
         <span
-          className={`font-semibold tracking-[0.14em] ${compact ? 'text-[10px]' : 'text-[11px]'}`}
+          className={`font-semibold tracking-[0.14em] uppercase ${compact ? 'text-[10px]' : 'text-[11px]'}`}
           style={{ color: strokeColor }}
         >
           {phaseLabelEs(phase)}
         </span>
         <motion.div
-          key={countdownTick ?? 'steady'}
-          aria-label={formatTimerClock(displayMs, countUp)}
-          animate={countdownTick && !reduced ? { scale: [1.05, 1] } : { scale: 1 }}
+          animate={countdownTick && !reduced ? { scale: [1.04, 1] } : { scale: 1 }}
           transition={SPRING_TACTILE}
-          className={`inline-flex items-baseline font-semibold tabular-nums tracking-tight text-[var(--ink)] ${
-            compact ? 'text-4xl' : 'text-6xl sm:text-7xl'
+          className={`inline-flex items-center justify-center font-semibold tracking-tight text-[var(--ink)] ${
+            compact ? 'text-4xl' : 'text-[3.5rem] sm:text-[3.75rem]'
           }`}
         >
-          <NumberFlowGroup>
-            <NumberFlow value={mins} format={{ minimumIntegerDigits: 2 }} />
-            <span>:</span>
-            <NumberFlow value={secs} format={{ minimumIntegerDigits: 2 }} />
-          </NumberFlowGroup>
+          <RollingNumber
+            value={clockText}
+            ariaLabel={clockText}
+            className="font-semibold leading-none tabular-nums"
+          />
         </motion.div>
         {!compact && phase.kind !== 'stopwatch' && phase.kind !== 'amrap' && (
           <span className="text-xs font-medium tabular-nums text-[var(--ink-soft)]">
@@ -111,7 +119,7 @@ export function WorkoutRingClock({
           </span>
         )}
         {!compact && onTapToggle && (
-          <span className="mt-1 text-[11px] text-[var(--ink-faint)]">
+          <span className="mt-0.5 text-[11px] text-[var(--ink-faint)]">
             {paused ? 'En pausa' : 'Toca para pausar'}
           </span>
         )}
@@ -121,6 +129,12 @@ export function WorkoutRingClock({
 
   return (
     <div className="relative flex flex-col items-center justify-center">
+      {hasSpecificTitle && phase.kind === 'prep' && (
+        <p className="mb-4 max-w-sm text-center text-2xl font-semibold tracking-tight text-[var(--ink)]">
+          {phase.label}
+        </p>
+      )}
+
       {onTapToggle ? (
         <button
           type="button"
@@ -134,14 +148,8 @@ export function WorkoutRingClock({
         content
       )}
 
-      {!compact &&
-        phase.label &&
-        phase.label !== 'Trabajo' &&
-        phase.label !== 'Descanso' &&
-        phase.label !== 'Cambio' &&
-        phase.label !== 'Cambio de postura' &&
-        phase.kind !== 'prep' && (
-        <p className="mt-4 max-w-xs truncate text-center text-lg font-medium text-[var(--ink)]">
+      {hasSpecificTitle && phase.kind !== 'prep' && (
+        <p className="mt-4 max-w-sm text-center text-2xl font-semibold tracking-tight text-[var(--ink)]">
           {phase.label}
         </p>
       )}

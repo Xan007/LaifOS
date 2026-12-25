@@ -1,17 +1,17 @@
-import { Shopping } from '../compras/Shopping';
 import type { Vault } from '../compras/types';
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { NavigationHistoryProvider, useBackHandler } from '../../lib/navigation-history';
 import { createPortal } from 'react-dom';
 import { defaults, beats } from '../../lib/motion';
 import { Button } from '../../components/ui/Controls';
 import { BottomSheet } from '../../components/ui/BottomSheet';
+import { LoadSurface } from '../../components/ui/LoadSurface';
 import { SwipeableSubTabs } from '../../components/ui/SwipeableSubTabs';
 import { useWorkspaceShell } from '../../components/layout/WorkspaceHeaderContext';
 import { AnimatePresence, motion, MotionConfig } from 'motion/react';
 import { ArrowLeft } from 'lucide-react';
+import { ensureHandwritingFont } from '../../styles/fonts';
 import { blank, reset, type Plan } from './model';
-import { Painter } from './Painter';
 import { Settings } from './Settings';
 import { paper } from './paper';
 import './plans.css';
@@ -24,6 +24,9 @@ import { PlansHeader, type PlansTabId } from './PlansHeader';
 import { PlansMobileList } from './PlansMobileList';
 import { PostItCard } from './PostItCard';
 import { usePlansDesktopHeader } from './usePlansDesktopHeader';
+
+const LazyShopping = lazy(() => import('../compras/Shopping').then((m) => ({ default: m.Shopping })));
+const LazyPainter = lazy(() => import('./Painter').then((m) => ({ default: m.Painter })));
 
 export function PlansView({
   vault,
@@ -49,6 +52,7 @@ export function PlansView({
   createRequestKey?: number;
 }) {
   const { isDesktop } = useWorkspaceShell();
+  useEffect(() => { ensureHandwritingFont(); }, []);
   const [shopping, shop] = useState(subView === 'shopping');
   const [mobileDetailOpen, setMobileDetailOpen] = useState(false);
   useBackHandler(!onSubViewChange && shopping, () => shop(false), 'plans-shopping');
@@ -141,13 +145,13 @@ export function PlansView({
               disabled={Boolean(focused || editing || creating || settings || painting || confirm)}
             >
               {activeTab === 'shopping' ? (
-                <div>
+                <LoadSurface kind="shopping">
                   {vault ? (
-                    <Shopping vault={vault} />
+                    <LazyShopping vault={vault} />
                   ) : (
-                    <NavigationHistoryProvider labLayers><Shopping /></NavigationHistoryProvider>
+                    <NavigationHistoryProvider labLayers><LazyShopping /></NavigationHistoryProvider>
                   )}
-                </div>
+                </LoadSurface>
               ) : activeTab === 'pending' ? (
                 <div className="pl-desk"><Pending state={pending} /></div>
               ) : isDesktop ? (
@@ -180,7 +184,9 @@ export function PlansView({
           )}
           {painting && (
             <BottomSheet key="painting" title={painting.label} close={() => paint(undefined)}>
-              <Painter plan={plan} step={painting} stamp={stamp} save={(art, source) => fill(painting, art, source)} />
+              <Suspense fallback={null}>
+                <LazyPainter plan={plan} step={painting} stamp={stamp} save={(art, source) => fill(painting, art, source)} />
+              </Suspense>
             </BottomSheet>
           )}
           {confirm && (

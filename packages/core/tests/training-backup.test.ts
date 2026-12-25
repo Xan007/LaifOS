@@ -65,4 +65,32 @@ describe("training backup schema compatibility", () => {
     expect(parsed.collections.trainingTemplates).toHaveLength(templates.length);
     expect(parsed.collections.trainingWikiNotes).toHaveLength(wikiNotes.length);
   });
+
+  it("round-trips superset groupId and dailyWellbeing in .laifos backups", () => {
+    const { templates } = createOptionalStarterLibrary(NOW);
+    const tpl = {
+      ...templates[0]!,
+      exercises: templates[0]!.exercises.map((item, i) => (i < 2 ? { ...item, groupId: "grp-pair" } : item)),
+    };
+    const parsed = vaultBackupPayloadSchema.parse({
+      ...basePayload(),
+      collections: {
+        ...basePayload().collections,
+        trainingTemplates: [tpl],
+        trainingSettings: {
+          id: "training-settings",
+          equipment: ["none"],
+          schedulingMode: "rotation",
+          bodyModel: "male",
+          dailyWellbeing: { date: "2026-12-25", status: "light" },
+          updatedAt: NOW,
+        },
+      },
+    });
+    expect(parsed.collections.trainingTemplates?.[0]?.exercises[0]?.groupId).toBe("grp-pair");
+    expect(parsed.collections.trainingSettings?.dailyWellbeing).toEqual({
+      date: "2026-12-25",
+      status: "light",
+    });
+  });
 });

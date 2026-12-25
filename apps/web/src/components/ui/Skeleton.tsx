@@ -153,21 +153,34 @@ function Geometry({ kind, label }: { kind: SkeletonKind; label?: string }) {
       );
     case 'habits':
       return (
-        <div className="workspace-split mx-auto max-w-5xl">
-          <div>
-            <SkeletonHeading tabs />
-            <div className="mt-3 hidden lg:block">
-              <Rows actions />
+        <div className="mx-auto w-full max-w-2xl">
+          <div className="mb-3 flex min-h-11 items-center justify-between gap-4 md:hidden">
+            <SkeletonBar shape="h-6 w-36" />
+            <div className="flex gap-2">
+              <SkeletonBar shape="size-10" />
+              <SkeletonBar shape="size-10" />
             </div>
-            <SkeletonBar shape="mt-3 h-11 w-40 rounded-2xl lg:hidden" />
           </div>
-          <div>
-            <SkeletonBar shape="mx-auto mt-3 h-52 w-48 rounded-full sm:h-64" />
-            <div className="mx-auto mt-6 flex max-w-xs justify-center gap-3">
-              <SkeletonBar shape="h-11 w-36" />
-              <SkeletonBar shape="h-11 w-32" />
+          <div className="py-2">
+            <SkeletonBar shape="mx-auto h-52 w-52 rounded-full sm:h-60 sm:w-60" />
+            <div className="mt-4 flex justify-center gap-5">
+              <SkeletonBar shape="h-3.5 w-20" />
+              <SkeletonBar shape="h-3.5 w-20" />
+              <SkeletonBar shape="h-3.5 w-16" />
             </div>
-            <SkeletonBar shape="mt-10 h-4 w-20" />
+          </div>
+          <div className="mt-5 flex justify-center gap-2.5">
+            <SkeletonBar shape="h-11 w-36" />
+            <SkeletonBar shape="h-11 w-32" />
+          </div>
+          <SkeletonBar shape="mx-auto mt-3 h-3 w-28" />
+          <div className="mt-8 space-y-4 border-t border-[var(--line)] pt-5">
+            <div className="flex items-center justify-between">
+              <SkeletonBar shape="h-4 w-20" />
+              <SkeletonBar shape="h-3 w-44" />
+            </div>
+            <SkeletonBar shape="h-12 w-full rounded-2xl" />
+            <Rows />
           </div>
         </div>
       );

@@ -26,27 +26,48 @@ export function useAutoLock({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [enabled, onLock]);
 
-  // Inactivity timer
+  // Timestamp-immune inactivity timer (handles Android/browser sleep reliably)
   useEffect(() => {
     if (!enabled || minutes >= NEVER_AUTO_LOCK_MINUTES || minutes <= 0) return;
 
     const timeoutMs = minutes * 60 * 1000;
+    let lastActivityMs = Date.now();
     let timerId = window.setTimeout(onLock, timeoutMs);
 
-    const resetTimer = () => {
+    const scheduleCheck = () => {
       window.clearTimeout(timerId);
-      timerId = window.setTimeout(onLock, timeoutMs);
+      const remaining = timeoutMs - (Date.now() - lastActivityMs);
+      if (remaining <= 0) {
+        onLock();
+        return;
+      }
+      timerId = window.setTimeout(onLock, remaining);
+    };
+
+    const resetTimer = () => {
+      lastActivityMs = Date.now();
+      scheduleCheck();
+    };
+
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        scheduleCheck();
+      }
     };
 
     for (const eventName of ACTIVITY_EVENTS) {
       window.addEventListener(eventName, resetTimer, { passive: true });
     }
+    document.addEventListener('visibilitychange', handleVisibility);
+    window.addEventListener('focus', scheduleCheck);
 
     return () => {
       window.clearTimeout(timerId);
       for (const eventName of ACTIVITY_EVENTS) {
         window.removeEventListener(eventName, resetTimer);
       }
+      document.removeEventListener('visibilitychange', handleVisibility);
+      window.removeEventListener('focus', scheduleCheck);
     };
   }, [enabled, minutes, onLock]);
 }

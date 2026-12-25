@@ -1,5 +1,5 @@
 import { Plus, X } from 'lucide-react';
-import type { CalisthenicsExercise, TrainingWikiNote, WorkoutTemplate } from '@laifos/core';
+import type { CalisthenicsExercise, TrainingWikiNote } from '@laifos/core';
 import { Button, IconButton } from '../../components/ui/Controls';
 import { Modal } from '../../components/ui/Modal';
 import {
@@ -14,14 +14,12 @@ export function useTrainingHeader({
   section,
   setSection,
   store,
-  selectedTemplate,
   selectedExercise,
   selectedNote,
   desktopDetailOpen,
   setDesktopDetailOpen,
   editingNote,
   setEditingNote,
-  onSelectTemplate,
   onNewTemplate,
   onNewExercise,
   onNewNote,
@@ -30,14 +28,12 @@ export function useTrainingHeader({
   section: TrainingSidebarSection;
   setSection: (next: TrainingSidebarSection) => void;
   store: TrainingStore;
-  selectedTemplate: WorkoutTemplate | null;
   selectedExercise: CalisthenicsExercise | null;
   selectedNote: TrainingWikiNote | null;
   desktopDetailOpen: boolean;
   setDesktopDetailOpen: (next: boolean) => void;
   editingNote: TrainingWikiNote | 'new' | null;
   setEditingNote: (next: TrainingWikiNote | 'new' | null) => void;
-  onSelectTemplate: (id: string) => void;
   onNewTemplate: () => void;
   onNewExercise: () => void;
   onNewNote: () => void;
@@ -49,27 +45,7 @@ export function useTrainingHeader({
 
   const breadcrumbs: BreadcrumbItem[] =
     section === 'routines'
-      ? selectedTemplate
-        ? [
-            ...base,
-            {
-              id: selectedTemplate.id,
-              label: selectedTemplate.name,
-              switcher:
-                store.templates.length > 1
-                  ? {
-                      ariaLabel: 'Cambiar rutina',
-                      items: store.templates.map((t) => ({
-                        id: t.id,
-                        label: t.name,
-                        active: t.id === selectedTemplate.id,
-                        onSelect: () => onSelectTemplate(t.id),
-                      })),
-                    }
-                  : undefined,
-            },
-          ]
-        : [...base, { id: 'routines', label: 'Rutinas' }]
+      ? base
       : section === 'exercises'
         ? desktopDetailOpen && selectedExercise
           ? [

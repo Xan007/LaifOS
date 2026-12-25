@@ -23,7 +23,14 @@ import {
 } from '@laifos/core';
 import { useVault } from '../../vault/VaultContext';
 import type { TrainingStore } from '../../training/types';
-import { defaultTrainingSettings, sortByFinishedDesc, sortByName, sortWiki } from './vaultTrainingHelpers';
+import {
+  defaultTrainingSettings,
+  pruneExerciseFromTemplates,
+  pruneExerciseProgressionLinks,
+  sortByFinishedDesc,
+  sortByName,
+  sortWiki,
+} from './vaultTrainingHelpers';
 
 export function useVaultTraining(): TrainingStore {
   const { status, getRepo, agentRevision } = useVault();
@@ -134,9 +141,17 @@ export function useVaultTraining(): TrainingStore {
   }, [repo, enqueue]);
   const deleteExercise = useCallback((id: string) => {
     if (!repo) return;
-    setExercises((prev) => prev.filter((e) => e.id !== id));
-    enqueue(() => repo.softDelete('training_exercise', calisthenicsExerciseSchema, id));
-  }, [repo, enqueue]);
+    const now = new Date().toISOString();
+    const { nextExercises, changed: changedEx } = pruneExerciseProgressionLinks(exercises, id, now);
+    const { nextTemplates, changed: changedTpl } = pruneExerciseFromTemplates(templates, id, now);
+    setExercises(nextExercises);
+    setTemplates(nextTemplates);
+    enqueue(async () => {
+      await repo.softDelete('training_exercise', calisthenicsExerciseSchema, id);
+      for (const ex of changedEx) await repo.put('training_exercise', calisthenicsExerciseSchema, ex, { updatedAt: now });
+      for (const tpl of changedTpl) await repo.put('training_template', workoutTemplateSchema, tpl, { updatedAt: now });
+    });
+  }, [repo, exercises, templates, enqueue]);
   const saveTemplate = useCallback((template: WorkoutTemplate) => {
     if (!repo) return;
     const now = new Date().toISOString();
@@ -196,6 +211,12 @@ export function useVaultTraining(): TrainingStore {
     },
     [repo, enqueue, settings.nextTemplateId, updateSettings],
   );
+
+  const deleteSession = useCallback((id: string) => {
+    if (!repo) return;
+    setSessions((prev) => prev.filter((s) => s.id !== id));
+    enqueue(() => repo.softDelete('training_session', workoutSessionSchema, id));
+  }, [repo, enqueue]);
 
   const logMuscleFeel = useCallback(
     (muscle: MuscleGroup, status: MuscleFeelStatus, note?: string) => {
@@ -278,18 +299,7 @@ export function useVaultTraining(): TrainingStore {
     settings,
     muscleMap,
     nextSession,
-    saveExercise,
-    deleteExercise,
-    saveTemplate,
-    deleteTemplate,
-    reorderTemplates,
-    saveSession,
-    logMuscleFeel,
-    saveWikiNote,
-    deleteWikiNote,
-    saveTimer,
-    deleteTimer,
-    updateSettings,
-    loadOptionalStarterLibrary,
+    saveExercise, deleteExercise, saveTemplate, deleteTemplate, reorderTemplates, saveSession, deleteSession,
+    logMuscleFeel, saveWikiNote, deleteWikiNote, saveTimer, deleteTimer, updateSettings, loadOptionalStarterLibrary,
   };
 }

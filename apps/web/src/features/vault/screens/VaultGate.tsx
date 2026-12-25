@@ -10,15 +10,23 @@ import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { vaultEase } from '../../../lib/motion';
 import { useBackHandler } from '../../../lib/navigation-history';
 import { useVault } from '../VaultContext';
-import { FolderRestore } from '../../sync/FolderOptions';
-import { ConnectCloudScreen } from '../../sync/ConnectCloudScreen';
 import { AccessShell } from './AccessShell';
-import { OnboardingScreen } from './OnboardingScreen';
-import { RestoreBackupScreen } from './RestoreBackupScreen';
 import { UnlockScreen } from './UnlockScreen';
+import {
+  ACTIVE_WORKOUT_CHANGED_EVENT,
+  readActiveWorkoutScratchpad,
+  type ActiveWorkoutScratchpad,
+} from '../../training/activeWorkoutScratchpad';
 
+const FolderRestore = lazy(() => import('../../sync/FolderOptions').then((m) => ({ default: m.FolderRestore })));
+const ConnectCloudScreen = lazy(() => import('../../sync/ConnectCloudScreen').then((m) => ({ default: m.ConnectCloudScreen })));
+const OnboardingScreen = lazy(() => import('./OnboardingScreen').then((m) => ({ default: m.OnboardingScreen })));
+const RestoreBackupScreen = lazy(() => import('./RestoreBackupScreen').then((m) => ({ default: m.RestoreBackupScreen })));
 const SealedAppShell = lazy(() =>
   import('../../shell/SealedAppShell').then((m) => ({ default: m.SealedAppShell })),
+);
+const LockedWorkoutShell = lazy(() =>
+  import('../../training/LockedWorkoutShell').then((m) => ({ default: m.LockedWorkoutShell })),
 );
 const ACCESS_THEME_KEY = 'laifos-access-theme';
 
@@ -42,7 +50,19 @@ export function VaultGate({ children, prepare }: { children: ReactNode; prepare:
   const [accessTheme, setAccessTheme] = useState<'dark' | 'light'>(readInitialAccessTheme);
 
   const [started, setStarted] = useState(false);
+  const [scratchpad, setScratchpad] = useState<ActiveWorkoutScratchpad | null>(() =>
+    readActiveWorkoutScratchpad(),
+  );
+  const [exitedLockedWorkout, setExitedLockedWorkout] = useState(false);
   const platform = usePlatform();
+
+  useEffect(() => {
+    const refresh = () => setScratchpad(readActiveWorkoutScratchpad());
+    refresh();
+    if (vault.status === 'locked') setExitedLockedWorkout(false);
+    window.addEventListener(ACTIVE_WORKOUT_CHANGED_EVENT, refresh);
+    return () => window.removeEventListener(ACTIVE_WORKOUT_CHANGED_EVENT, refresh);
+  }, [vault.status]);
   const welcome = shouldWelcome(platform.runtime, vault.status, invite);
   useEffect(() => {
     if (platform.runtime !== 'android') return;
@@ -106,6 +126,21 @@ export function VaultGate({ children, prepare }: { children: ReactNode; prepare:
     );
   }
 
+  if (vault.status === 'locked' && scratchpad?.status === 'active' && !exitedLockedWorkout) {
+    return (
+      <Suspense fallback={<OpeningFrame />}>
+        <LockedWorkoutShell
+          scratchpad={scratchpad}
+          onExitToUnlock={() => setExitedLockedWorkout(true)}
+          onFinishedPendingSave={(pending) => {
+            setScratchpad(pending);
+            setExitedLockedWorkout(true);
+          }}
+        />
+      </Suspense>
+    );
+  }
+
   const screenKey =
     vault.status === 'checking'
       ? 'checking'
@@ -148,41 +183,48 @@ export function VaultGate({ children, prepare }: { children: ReactNode; prepare:
                   <WelcomeScreen start={() => enter('new')} />
                 ) : screenKey === 'checking' ? (
                   <Skeleton kind="access" />
-                ) : screenKey === 'folder-restore' ? (
-                  <FolderRestore />
-                ) : screenKey === 'cloud' ? (
-                  <ConnectCloudScreen
-                    initialServer={invite.get('server') ?? undefined}
-                    initialAccount={invite.get('account') ?? undefined}
-                    onBack={() => setCloudMode(false)}
-                    onConnect={async (params) => {
-                      await vault.connectCloudVault(params);
-                      setCloudMode(false);
-                    }}
-                  />
-                ) : screenKey === 'restore' ? (
-                  <RestoreBackupScreen
-                    onBack={() => setRestoreMode(false)}
-                    onRestore={async (pw, bytes) => {
-                      await vault.importBackup(pw, bytes);
-                      setRestoreMode(false);
-                    }}
-                  />
-                ) : screenKey === 'onboarding' ? (
-                  <OnboardingScreen
-                    tab={onboardingTab}
-                    onTabChange={setOnboardingTab}
-                    onCreate={vault.createVault}
-                    onOpenRestore={() => setRestoreMode(true)}
-                    onOpenConnectCloud={() => setCloudMode(true)}
-                  />
-                ) : (
+                ) : screenKey === 'unlock' ? (
                   <UnlockScreen
                     onUnlock={vault.unlockVault}
                     onUnlockWithPasskey={vault.passkeyEnabled ? vault.unlockWithPasskey : undefined}
                     onEnterSealed={vault.enterSealedMode}
                     onOpenRestore={() => setRestoreMode(true)}
+                    pendingWorkoutName={scratchpad?.status === 'pending_save' ? scratchpad.templateName : null}
+                    resumableWorkoutName={scratchpad?.status === 'active' ? scratchpad.templateName : null}
+                    onResumeLockedWorkout={scratchpad?.status === 'active' ? () => setExitedLockedWorkout(false) : undefined}
                   />
+                ) : (
+                  <Suspense fallback={<Skeleton kind="access" />}>
+                    {screenKey === 'folder-restore' ? (
+                      <FolderRestore />
+                    ) : screenKey === 'cloud' ? (
+                      <ConnectCloudScreen
+                        initialServer={invite.get('server') ?? undefined}
+                        initialAccount={invite.get('account') ?? undefined}
+                        onBack={() => setCloudMode(false)}
+                        onConnect={async (params) => {
+                          await vault.connectCloudVault(params);
+                          setCloudMode(false);
+                        }}
+                      />
+                    ) : screenKey === 'restore' ? (
+                      <RestoreBackupScreen
+                        onBack={() => setRestoreMode(false)}
+                        onRestore={async (pw, bytes) => {
+                          await vault.importBackup(pw, bytes);
+                          setRestoreMode(false);
+                        }}
+                      />
+                    ) : (
+                      <OnboardingScreen
+                        tab={onboardingTab}
+                        onTabChange={setOnboardingTab}
+                        onCreate={vault.createVault}
+                        onOpenRestore={() => setRestoreMode(true)}
+                        onOpenConnectCloud={() => setCloudMode(true)}
+                      />
+                    )}
+                  </Suspense>
                 )}
               </motion.div>
             </AnimatePresence>

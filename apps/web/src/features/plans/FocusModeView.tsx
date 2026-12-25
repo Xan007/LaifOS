@@ -1,5 +1,5 @@
+import { lazy, Suspense } from 'react';
 import { Bloom } from '../../components/ui/Completion';
-import { Painter } from './Painter';
 import { Button } from '../../components/ui/Controls';
 import { Substeps } from './Substeps';
 import { springs, timing } from '../../lib/motion';
@@ -10,6 +10,8 @@ import { quick, type Step } from './model';
 import { Mark } from './Tools';
 import { Clock } from './Clock';
 import { type usePlans } from './hooks/usePlans';
+
+const LazyPainter = lazy(() => import('./Painter').then((m) => ({ default: m.Painter })));
 
 export function FocusModeView({ state, focused }: { state: ReturnType<typeof usePlans>; focused: Step }) {
   useImmersiveMode(true, 'plans-focus-mode');
@@ -59,7 +61,9 @@ export function FocusModeView({ state, focused }: { state: ReturnType<typeof use
           </div>
         )}
         {!focused.art && (
-          <Painter plan={plan} step={focused} stamp={stamp} save={(art) => fill(focused, art)} />
+          <Suspense fallback={null}>
+            <LazyPainter plan={plan} step={focused} stamp={stamp} save={(art) => fill(focused, art)} />
+          </Suspense>
         )}
         <div className="flex justify-center items-center gap-4 mt-2">
           {!focused.art && <Button onClick={() => fill(focused, quick(plan))}>Rellenar rápido</Button>}

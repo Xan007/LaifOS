@@ -14,11 +14,17 @@ export function UnlockScreen({
   onUnlockWithPasskey,
   onEnterSealed,
   onOpenRestore,
+  pendingWorkoutName,
+  resumableWorkoutName,
+  onResumeLockedWorkout,
 }: {
   onUnlock: (password: string) => Promise<void>;
   onUnlockWithPasskey?: () => Promise<void>;
   onEnterSealed: () => void;
   onOpenRestore: () => void;
+  pendingWorkoutName?: string | null;
+  resumableWorkoutName?: string | null;
+  onResumeLockedWorkout?: () => void;
 }) {
   const reduce = useReducedMotion();
   const [password, setPassword] = useState('');
@@ -89,10 +95,12 @@ export function UnlockScreen({
         <VaultEmblem state={emblemState} typePulse={typePulse} errorKey={errorKey} />
         <div className="space-y-1.5">
           <h1 className="text-[26px] font-semibold tracking-[-0.03em] text-[var(--ink)]">
-            Tu bóveda
+            {pendingWorkoutName ? 'Entreno listo' : 'Tu bóveda'}
           </h1>
           <p className="text-sm text-[var(--ink-soft)]">
-            Todo cifrado en este dispositivo
+            {pendingWorkoutName
+              ? 'Desbloquea para guardarlo cifrado'
+              : 'Todo cifrado en este dispositivo'}
           </p>
         </div>
       </motion.header>
@@ -165,6 +173,16 @@ export function UnlockScreen({
       </motion.form>
 
       <motion.div {...enter(0.1, 0)} className="space-y-4 border-t border-[var(--line)] pt-5">
+        {resumableWorkoutName && onResumeLockedWorkout && (
+          <button
+            type="button"
+            onClick={onResumeLockedWorkout}
+            className="flex min-h-11 w-full cursor-pointer items-center justify-between gap-2 rounded-[14px] border border-[var(--line)] bg-[var(--bg-inset)] px-4 text-left text-xs font-medium text-[var(--ink)] transition-colors hover:bg-[var(--bg-elevated)]"
+          >
+            <span className="truncate">Volver al entreno en curso ({resumableWorkoutName})</span>
+            <ArrowRight className="size-3.5 shrink-0 text-[var(--accent)]" aria-hidden="true" />
+          </button>
+        )}
         <button
           type="button"
           onClick={onEnterSealed}

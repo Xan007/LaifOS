@@ -1,6 +1,7 @@
 import { Hono } from "hono";
 import { cors } from "hono/cors";
 import { handleMcpPost } from "./mcp/handler.ts";
+import { CORE_MCP_TOOLS, MCP_SCHEMA_HASH, MCP_SERVER_VERSION } from "./mcp/tools.ts";
 import { adminRoutes } from "./routes/admin.ts";
 import { oauthRoutes } from "./routes/oauth.ts";
 import { isValidSecret } from "./security/split-key.ts";
@@ -65,7 +66,15 @@ export function createMcpApp() {
     return next();
   });
 
-  app.get("/health", (c) => c.json({ ok: true, service: "laifos-mcp" }));
+  app.get("/health", (c) =>
+    c.json({
+      ok: true,
+      service: "laifos-mcp",
+      version: MCP_SERVER_VERSION,
+      schemaHash: MCP_SCHEMA_HASH,
+      toolCount: CORE_MCP_TOOLS.length,
+    }),
+  );
 
   // OAuth 2.1 + RFC 9728 / RFC 8414 / RFC 7591
   app.route("/", oauthRoutes);

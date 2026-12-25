@@ -309,9 +309,18 @@ describe("LaifOS Gemini MCP Worker", () => {
     const init = await callMcp("initialize", { protocolVersion: "2025-11-25" });
     expect(init.status).toBe(200);
     expect(init.json.result?.protocolVersion).toBe("2025-11-25");
+    expect((init.json.result?.capabilities as { tools?: { listChanged?: boolean } })?.tools?.listChanged).toBe(true);
+    expect((init.json.result?.serverInfo as { version?: string })?.version).toMatch(/^1\.2\.0-[0-9a-f]{8}$/);
 
     const listedTools = await callMcp("tools/list");
-    expect((listedTools.json.result?.tools as unknown[]).length).toBe(28);
+    const toolsList = listedTools.json.result?.tools as Array<{ name: string; inputSchema: { properties?: Record<string, unknown> } }>;
+    expect(toolsList.length).toBe(29);
+    expect(toolsList.some((t) => t.name === "laifos_training_warmup")).toBe(true);
+    const mutateTool = toolsList.find((t) => t.name === "laifos_training_mutate")!;
+    expect(mutateTool.inputSchema.properties?.globalWarmup).toBeDefined();
+    expect(mutateTool.inputSchema.properties?.warmupSteps).toBeDefined();
+    expect(mutateTool.inputSchema.properties?.steps).toBeDefined();
+    expect(mutateTool.inputSchema.properties?.action).toBeDefined();
 
     const createPlan = await callMcp("tools/call", {
       name: "laifos_plan_upsert",

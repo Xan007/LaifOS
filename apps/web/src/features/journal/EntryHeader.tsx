@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Button } from '../../components/ui/Controls';
 import { Image as ImageIcon, SmilePlus } from 'lucide-react';
 import { type JournalEntry } from './journal';
@@ -14,11 +15,16 @@ export function EntryHeader({
   setMediaModal: (request: MediaRequest) => void;
   focusBody: () => void;
 }) {
+  const [touchActionsOpen, setTouchActionsOpen] = useState(false);
+
   return (
     <>
       {/* Cover Banner (if set) */}
       {selectedEntry.coverUrl && (
-        <div className="group relative mb-3 overflow-hidden rounded-[var(--radius-outer)] bg-[var(--bg-elevated)]">
+        <div
+          onClick={() => setTouchActionsOpen((v) => !v)}
+          className="group relative mb-3 overflow-hidden rounded-[var(--radius-outer)] bg-[var(--bg-elevated)]"
+        >
           <img
             src={selectedEntry.coverUrl}
             alt={selectedEntry.coverLabel ?? 'Portada de la entrada'}
@@ -31,22 +37,33 @@ export function EntryHeader({
               background: 'linear-gradient(to bottom, transparent 0%, var(--bg-canvas) 100%)',
             }}
           />
-          <div className="absolute right-3 top-3 flex items-center gap-2 opacity-90 transition-opacity sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100">
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className={`absolute right-3 top-3 flex items-center gap-2 transition-opacity ${
+              touchActionsOpen
+                ? 'pointer-events-auto opacity-100'
+                : 'pointer-events-none opacity-0 sm:group-hover:pointer-events-auto sm:group-hover:opacity-100 sm:group-focus-within:pointer-events-auto sm:group-focus-within:opacity-100'
+            }`}
+          >
             <Button
               type="button"
-              onClick={() => setMediaModal({ open: true, mode: 'cover', defaultTab: 'unsplash' })}
+              onClick={() => {
+                setTouchActionsOpen(false);
+                setMediaModal({ open: true, mode: 'cover', defaultTab: 'unsplash' });
+              }}
               className="cursor-pointer rounded-full bg-[var(--bg-canvas)]/90 px-3 py-1 text-xs font-medium text-[var(--ink)] transition-colors hover:bg-[var(--bg-canvas)]"
             >
               Cambiar portada
             </Button>
             <Button
               type="button"
-              onClick={() =>
+              onClick={() => {
+                setTouchActionsOpen(false);
                 updateEntry(selectedEntry.id, {
                   coverUrl: undefined,
                   coverLabel: undefined,
-                })
-              }
+                });
+              }}
               className="cursor-pointer rounded-full bg-[var(--bg-canvas)]/90 px-2.5 py-1 text-xs text-[var(--ink-soft)] transition-colors hover:bg-[var(--bg-canvas)] hover:text-[var(--ink)]"
             >
               Quitar
@@ -85,7 +102,11 @@ export function EntryHeader({
                 })
               }
               aria-label="Quitar sticker"
-              className="mb-1 cursor-pointer rounded-full bg-[var(--bg-elevated)] px-2 py-0.5 text-xs text-[var(--ink-soft)] opacity-100 transition-opacity hover:text-[var(--ink)] sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100"
+              className={`mb-1 cursor-pointer rounded-full bg-[var(--bg-elevated)] px-2 py-0.5 text-xs text-[var(--ink-soft)] transition-opacity hover:text-[var(--ink)] ${
+                touchActionsOpen
+                  ? 'opacity-100'
+                  : 'pointer-events-none opacity-0 sm:group-hover:pointer-events-auto sm:group-hover:opacity-100 sm:focus-visible:pointer-events-auto sm:focus-visible:opacity-100'
+              }`}
             >
               Quitar
             </Button>

@@ -136,25 +136,16 @@ export function buildTimerTimeline(config: TimerPresetConfig): TimerPhase[] {
 
       const isLastRoundInCycle = r === config.rounds;
       const isLastCycle = c === config.cycles;
-      if (!isLastRoundInCycle && config.restSeconds > 0) {
+      const restDur = config.roundRestSeconds?.length ? config.roundRestSeconds[(r - 1) % config.roundRestSeconds.length]! : config.restSeconds;
+      if (!isLastRoundInCycle && restDur > 0) {
         push({
-          kind: "rest",
-          label: config.restLabel ?? "Descanso",
-          durationSec: config.restSeconds,
-          round: r,
-          totalRounds: config.rounds,
-          cycle: c,
-          totalCycles: config.cycles,
+          kind: "rest", label: config.restLabel ?? "Descanso", durationSec: restDur,
+          round: r, totalRounds: config.rounds, cycle: c, totalCycles: config.cycles,
         });
       } else if (isLastRoundInCycle && !isLastCycle && config.cycleRestSeconds > 0) {
         push({
-          kind: "cycle_rest",
-          label: "Pausa de ciclo",
-          durationSec: config.cycleRestSeconds,
-          round: r,
-          totalRounds: config.rounds,
-          cycle: c,
-          totalCycles: config.cycles,
+          kind: "cycle_rest", label: "Pausa de ciclo", durationSec: config.cycleRestSeconds,
+          round: r, totalRounds: config.rounds, cycle: c, totalCycles: config.cycles,
         });
       }
     }

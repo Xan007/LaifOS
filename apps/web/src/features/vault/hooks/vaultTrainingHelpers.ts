@@ -1,4 +1,11 @@
-import type { TrainingSettings, TrainingWikiNote, WorkoutSession } from '@laifos/core';
+import {
+  normalizeSupersetGroups,
+  type CalisthenicsExercise,
+  type TrainingSettings,
+  type TrainingWikiNote,
+  type WorkoutSession,
+  type WorkoutTemplate,
+} from '@laifos/core';
 
 export function defaultTrainingSettings(nowIso = new Date().toISOString()): TrainingSettings {
   return {
@@ -19,3 +26,45 @@ export const sortWiki = (arr: TrainingWikiNote[]) =>
 
 export const sortByFinishedDesc = (arr: WorkoutSession[]) =>
   arr.sort((a, b) => Date.parse(b.finishedAt) - Date.parse(a.finishedAt));
+
+export function pruneExerciseFromTemplates(
+  templates: readonly WorkoutTemplate[],
+  exerciseId: string,
+  nowIso: string,
+): { nextTemplates: WorkoutTemplate[]; changed: WorkoutTemplate[] } {
+  const changed: WorkoutTemplate[] = [];
+  const nextTemplates = templates.map((tpl) => {
+    const filtered = tpl.exercises.filter((item) => item.exerciseId !== exerciseId);
+    if (filtered.length === tpl.exercises.length) return tpl;
+    const updated: WorkoutTemplate = {
+      ...tpl,
+      exercises: normalizeSupersetGroups(filtered),
+      updatedAt: nowIso,
+    };
+    changed.push(updated);
+    return updated;
+  });
+  return { nextTemplates, changed };
+}
+
+export function pruneExerciseProgressionLinks(
+  exercises: readonly CalisthenicsExercise[],
+  exerciseId: string,
+  nowIso: string,
+): { nextExercises: CalisthenicsExercise[]; changed: CalisthenicsExercise[] } {
+  const changed: CalisthenicsExercise[] = [];
+  const nextExercises = exercises
+    .filter((ex) => ex.id !== exerciseId)
+    .map((ex) => {
+      if (ex.easierId !== exerciseId && ex.harderId !== exerciseId) return ex;
+      const updated: CalisthenicsExercise = {
+        ...ex,
+        easierId: ex.easierId === exerciseId ? undefined : ex.easierId,
+        harderId: ex.harderId === exerciseId ? undefined : ex.harderId,
+        updatedAt: nowIso,
+      };
+      changed.push(updated);
+      return updated;
+    });
+  return { nextExercises, changed };
+}

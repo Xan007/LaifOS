@@ -6,7 +6,7 @@ import {
   playLeafPlant,
   triggerHaptic,
 } from '../../lib/sound-haptics';
-import type { TreeSlot } from './tree-geometry';
+import type { TreeSlot } from './treeGeometry';
 
 export interface PlantingBurst {
   key: number;

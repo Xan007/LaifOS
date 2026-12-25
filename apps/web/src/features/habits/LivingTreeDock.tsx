@@ -4,7 +4,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import { Leaf, X } from 'lucide-react';
 import { Button } from '../../components/ui/Controls';
 import { timing } from '../../lib/motion';
-import { LEAF_PATHS } from './tree-geometry';
+import { LEAF_PATHS } from './treeGeometry';
 import type { useLeafPlanting } from './useLeafPlanting';
 
 interface DockProps {

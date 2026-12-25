@@ -13,6 +13,7 @@ import {
   isExerciseCompatibleWithEquipment,
   type TodayEquipmentSelection,
 } from "../training/equipment.ts";
+import { resolveTodayWellbeing } from "../training/gentle-day.ts";
 import type { AiChatRequest, AiChatResponse } from "./types.ts";
 
 export type TrainingRunChat = (request: AiChatRequest) => Promise<AiChatResponse>;
@@ -119,9 +120,18 @@ export function buildTrainingAiContextPreview(params: {
     .slice(0, 40)
     .map((e) => `${e.id}: ${e.name} (${e.mode}, primarios: ${e.primaryMuscles.join("/") || "ninguno"})`);
 
+  const todayWellbeing = resolveTodayWellbeing(params.settings);
+  const wellbeingLine =
+    todayWellbeing === "rest"
+      ? "Cómo se siente hoy: día de descanso elegido (no presionar para entrenar)."
+      : todayWellbeing === "light"
+        ? "Cómo se siente hoy: poca energía / modo suave (sugerir sesión corta sin culpa)."
+        : "";
+
   return [
     `Equipo: ${eq}`,
     hasTodayFilter ? `Equipo disponible HOY: ${todayEqLabel}` : "",
+    wellbeingLine,
     params.settings?.contextNote ? `Contexto: ${params.settings.contextNote}` : "",
     params.template ? `Rutina actual: ${params.template.name}` : "",
     tired.length ? `Estado muscular:\n${tired.join("\n")}` : "Estado muscular: todo fresco",

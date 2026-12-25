@@ -3,8 +3,10 @@ import NumberFlow from '@number-flow/react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { Minus, Play, Plus, Square } from 'lucide-react';
 import {
+  EXERCISE_EFFORT_LABELS_ES,
   isPersonalRecord,
   type CalisthenicsExercise,
+  type ExerciseEffort,
   type SetEffort,
   type TimerPhase,
   type WorkoutSession,
@@ -24,6 +26,8 @@ export interface ActiveHoldState {
   countdownTick: 3 | 2 | 1 | null;
 }
 
+const EFFORT_OPTIONS: readonly ExerciseEffort[] = ['easy', 'target', 'failure'];
+
 function getPreviousReps(sessions: readonly WorkoutSession[], exerciseId: string, setIdx: number): number | null {
   for (const s of sessions) {
     if (s.deletedAt) continue;
@@ -35,21 +39,9 @@ function getPreviousReps(sessions: readonly WorkoutSession[], exerciseId: string
 }
 
 export function ActiveExerciseSets({
-  exerciseId,
-  exercise,
-  targetRepsOrSec,
-  sets,
-  sessions,
-  holdState,
-  loadNote,
-  exerciseNote,
-  lastLoadPlaceholder,
-  onChangeLoadNote,
-  onChangeExerciseNote,
-  onToggleHold,
-  onAdjustSet,
-  onToggleSetDone,
-  onAddSet,
+  exerciseId, exercise, targetRepsOrSec, sets, sessions, holdState, loadNote, exerciseNote, effort,
+  lastLoadPlaceholder, hideSetCounter = false, hidePrivateNotes = false,
+  onChangeLoadNote, onChangeExerciseNote, onChangeEffort, onToggleHold, onAdjustSet, onToggleSetDone, onAddSet,
 }: {
   exerciseId: string;
   exercise?: CalisthenicsExercise;
@@ -59,18 +51,30 @@ export function ActiveExerciseSets({
   holdState: ActiveHoldState | null;
   loadNote: string;
   exerciseNote: string;
+  effort?: ExerciseEffort;
   lastLoadPlaceholder?: string;
+  hideSetCounter?: boolean;
+  hidePrivateNotes?: boolean;
   onChangeLoadNote: (value: string) => void;
   onChangeExerciseNote: (value: string) => void;
+  onChangeEffort: (value: ExerciseEffort | undefined) => void;
   onToggleHold: () => void;
   onAdjustSet: (idx: number, delta: number) => void;
   onToggleSetDone: (idx: number) => void;
   onAddSet?: () => void;
 }) {
   const reduced = useReducedMotion();
+  const [showAllSets, setShowAllSets] = useState(false);
   const [metaOpen, setMetaOpen] = useState(Boolean(loadNote || exerciseNote));
   const isHold = exercise?.mode === 'hold';
   const step = isHold ? 5 : 1;
+
+  const firstPendingIdx = sets.findIndex((s) => !s.completed);
+  const activeIdx = firstPendingIdx >= 0 ? firstPendingIdx : Math.max(0, sets.length - 1);
+  const doneCount = sets.filter((s) => s.completed).length;
+  const lastSetCompleted = sets.length > 0 && Boolean(sets[sets.length - 1]?.completed);
+  const visibleIndices =
+    showAllSets || sets.length <= 1 ? sets.map((_, idx) => idx) : [activeIdx];
 
   const ringPhase: TimerPhase | null = holdState
     ? {
@@ -112,8 +116,22 @@ export function ActiveExerciseSets({
         </div>
       )}
 
+      {sets.length > 1 && (
+        <div className="flex items-center justify-between gap-2 text-xs text-[var(--ink-faint)]">
+          <span className="tabular-nums">
+            {hideSetCounter
+              ? firstPendingIdx >= 0 ? 'Objetivo actual' : `${doneCount} de ${sets.length} listas`
+              : firstPendingIdx >= 0 ? `Serie ${activeIdx + 1} de ${sets.length}` : `${doneCount} de ${sets.length} series listas`}
+          </span>
+          <button type="button" onClick={() => setShowAllSets((v) => !v)} className="cursor-pointer font-medium text-[var(--ink-soft)] hover:text-[var(--ink)] hover:underline">
+            {showAllSets ? 'Solo actual' : 'Ver todas'}
+          </button>
+        </div>
+      )}
+
       <ul className="divide-y divide-[var(--line)] border-t border-[var(--line)]">
-        {sets.map((set, idx) => {
+        {visibleIndices.map((idx) => {
+          const set = sets[idx]!;
           const prev = getPreviousReps(sessions, exerciseId, idx);
           const isPr = set.completed && isPersonalRecord(exerciseId, set.repsOrSec, sessions);
           return (
@@ -151,10 +169,7 @@ export function ActiveExerciseSets({
                 <button
                   type="button"
                   aria-label="Menos"
-                  onClick={() => {
-                    triggerHaptic('selection');
-                    onAdjustSet(idx, -step);
-                  }}
+                  onClick={() => { triggerHaptic('selection'); onAdjustSet(idx, -step); }}
                   className="tr-press grid size-9 cursor-pointer place-items-center rounded-full bg-[var(--bg-inset)] text-[var(--ink-soft)] hover:text-[var(--ink)]"
                 >
                   <Minus size={14} />
@@ -165,10 +180,7 @@ export function ActiveExerciseSets({
                 <button
                   type="button"
                   aria-label="Más"
-                  onClick={() => {
-                    triggerHaptic('selection');
-                    onAdjustSet(idx, step);
-                  }}
+                  onClick={() => { triggerHaptic('selection'); onAdjustSet(idx, step); }}
                   className="tr-press grid size-9 cursor-pointer place-items-center rounded-full bg-[var(--bg-inset)] text-[var(--ink-soft)] hover:text-[var(--ink)]"
                 >
                   <Plus size={14} />
@@ -192,37 +204,70 @@ export function ActiveExerciseSets({
         })}
       </ul>
 
+      <AnimatePresence>
+        {lastSetCompleted && (
+          <motion.div
+            initial={reduced ? { opacity: 0 } : { opacity: 0, y: 4 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0 }}
+            transition={SPRING_TACTILE}
+            className="space-y-1.5 border-t border-[var(--line)] pt-3"
+          >
+            <p className="text-xs text-[var(--ink-faint)]">¿Cómo la sentiste?</p>
+            <div className="flex flex-wrap gap-1.5" role="group" aria-label="Esfuerzo percibido">
+              {EFFORT_OPTIONS.map((opt) => {
+                const active = effort === opt;
+                return (
+                  <button
+                    key={opt}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => {
+                      triggerHaptic('selection');
+                      onChangeEffort(active ? undefined : opt);
+                    }}
+                    className={`tr-press min-h-8 cursor-pointer rounded-full px-3 text-xs font-medium transition-colors ${
+                      active
+                        ? 'bg-[var(--ink)] text-[var(--bg-canvas)]'
+                        : 'bg-[var(--bg-inset)] text-[var(--ink-soft)] hover:text-[var(--ink)]'
+                    }`}
+                  >
+                    {EXERCISE_EFFORT_LABELS_ES[opt]}
+                  </button>
+                );
+              })}
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
       <div className="flex flex-wrap items-center gap-2">
         {onAddSet && (
           <button
             type="button"
-            onClick={() => {
-              triggerHaptic('selection');
-              onAddSet();
-            }}
+            onClick={() => { triggerHaptic('selection'); onAddSet(); }}
             className="tr-press flex min-h-10 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-2xl bg-[var(--bg-inset)] px-3 text-xs font-medium text-[var(--ink-soft)] transition-colors hover:text-[var(--ink)]"
           >
             <Plus size={14} /> Añadir serie
           </button>
         )}
-        <button
-          type="button"
-          aria-expanded={metaOpen}
-          onClick={() => {
-            triggerHaptic('selection');
-            setMetaOpen((v) => !v);
-          }}
-          className={`tr-press inline-flex min-h-10 cursor-pointer items-center gap-1 rounded-2xl px-3.5 text-xs font-medium transition-colors ${
-            hasMeta || metaOpen
-              ? 'bg-[var(--bg-elevated)] text-[var(--ink)]'
-              : 'bg-[var(--bg-inset)] text-[var(--ink-soft)] hover:text-[var(--ink)]'
-          }`}
-        >
-          {loadNote.trim() ? loadNote.trim() : '+ Peso / Nota'}
-        </button>
+        {!hidePrivateNotes && (
+          <button
+            type="button"
+            aria-expanded={metaOpen}
+            onClick={() => { triggerHaptic('selection'); setMetaOpen((v) => !v); }}
+            className={`tr-press inline-flex min-h-10 cursor-pointer items-center gap-1 rounded-2xl px-3.5 text-xs font-medium transition-colors ${
+              hasMeta || metaOpen
+                ? 'bg-[var(--bg-elevated)] text-[var(--ink)]'
+                : 'bg-[var(--bg-inset)] text-[var(--ink-soft)] hover:text-[var(--ink)]'
+            }`}
+          >
+            {loadNote.trim() ? loadNote.trim() : '+ Peso / Nota'}
+          </button>
+        )}
       </div>
 
-      {metaOpen && (
+      {!hidePrivateNotes && metaOpen && (
         <div className="grid gap-2 pt-0.5 sm:grid-cols-2">
           <input
             type="text"

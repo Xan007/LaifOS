@@ -10,6 +10,7 @@ import type {
   WorkoutTemplate,
 } from '@laifos/core';
 import { ExerciseEditorSheet } from './ExerciseEditorSheet';
+import { GentleDaySheet } from './GentleDaySheet';
 import { MuscleFeelSheet } from './MuscleFeelSheet';
 import { RoutineBuilderSheet } from './RoutineBuilderSheet';
 import { SharedVideoInboxSheet } from './SharedVideoInboxSheet';
@@ -17,7 +18,9 @@ import { TimerSetupSheet } from './TimerSetupSheet';
 import { TodayEquipmentSheet } from './TodayEquipmentSheet';
 import { TodaySwapSheet } from './TodaySwapSheet';
 import { TrainingAiSheet, type TrainingAiMode } from './TrainingAiSheet';
+import { TrainingConfirmDeleteSheet, type ConfirmDeleteSpec } from './TrainingConfirmDeleteSheet';
 import { TrainingHistorySheet } from './TrainingHistorySheet';
+import { WarmupEditorSheet } from './WarmupEditorSheet';
 import type { TrainingSidebarSection } from './TrainingSidebar';
 import type { SharedTrainingLink, TrainingAiContext, TrainingStore } from './types';
 
@@ -39,11 +42,21 @@ export function TrainingOverlays({
   swapTemplate,
   swapOverrides,
   onSelectSwapOverride,
+  gentleOpen,
+  setGentleOpen,
+  onLightSession,
+  onMobilityQuick,
+  onRestDay,
   onStartTimer,
   editingExercise,
   setEditingExercise,
   editingTemplate,
   setEditingTemplate,
+  warmupEditorOpen,
+  setWarmupEditorOpen,
+  warmupTemplate,
+  confirmDeleteSpec,
+  setConfirmDeleteSpec,
   incomingShare,
   onClearIncomingShare,
   aiSheet,
@@ -77,11 +90,21 @@ export function TrainingOverlays({
   swapTemplate: WorkoutTemplate | null;
   swapOverrides: Readonly<Record<number, string>>;
   onSelectSwapOverride: (idx: number, replacementId: string | null) => void;
+  gentleOpen: boolean;
+  setGentleOpen: (open: boolean) => void;
+  onLightSession: () => void;
+  onMobilityQuick: () => void;
+  onRestDay: () => void;
   onStartTimer: (config: TimerPresetConfig, title?: string) => void;
   editingExercise: CalisthenicsExercise | 'new' | null;
   setEditingExercise: (ex: CalisthenicsExercise | 'new' | null) => void;
   editingTemplate: WorkoutTemplate | 'new' | null;
   setEditingTemplate: (tpl: WorkoutTemplate | 'new' | null) => void;
+  warmupEditorOpen: boolean;
+  setWarmupEditorOpen: (open: boolean) => void;
+  warmupTemplate: WorkoutTemplate | null;
+  confirmDeleteSpec: ConfirmDeleteSpec | null;
+  setConfirmDeleteSpec: (spec: ConfirmDeleteSpec | null) => void;
   incomingShare?: SharedTrainingLink | null;
   onClearIncomingShare?: () => void;
   aiSheet: { mode: TrainingAiMode; tpl?: WorkoutTemplate | null } | null;
@@ -109,7 +132,31 @@ export function TrainingOverlays({
         />
       )}
 
-      {historyOpen && <TrainingHistorySheet sessions={store.sessions} onClose={() => setHistoryOpen(false)} />}
+      {historyOpen && (
+        <TrainingHistorySheet
+          sessions={store.sessions}
+          onDeleteSession={store.deleteSession}
+          onClose={() => setHistoryOpen(false)}
+        />
+      )}
+
+      {warmupEditorOpen && (
+        <WarmupEditorSheet
+          template={warmupTemplate}
+          settings={store.settings}
+          exercises={store.exercises}
+          onSaveRoutineWarmup={store.saveTemplate}
+          onSaveGlobalWarmup={(globalWarmup) => store.updateSettings({ globalWarmup })}
+          onClose={() => setWarmupEditorOpen(false)}
+        />
+      )}
+
+      {confirmDeleteSpec && (
+        <TrainingConfirmDeleteSheet
+          spec={confirmDeleteSpec}
+          onClose={() => setConfirmDeleteSpec(null)}
+        />
+      )}
 
       {timerSetupOpen && (
         <TimerSetupSheet
@@ -137,6 +184,15 @@ export function TrainingOverlays({
           overrides={swapOverrides}
           onSelectOverride={onSelectSwapOverride}
           onClose={() => setSwapOpen(false)}
+        />
+      )}
+
+      {gentleOpen && (
+        <GentleDaySheet
+          onLightSession={onLightSession}
+          onMobility={onMobilityQuick}
+          onRestDay={onRestDay}
+          onClose={() => setGentleOpen(false)}
         />
       )}
 
@@ -168,6 +224,10 @@ export function TrainingOverlays({
             setSelectedTplId(tpl.id);
           }}
           onDelete={store.deleteTemplate}
+          onOpenWarmup={() => {
+            setEditingTemplate(null);
+            setWarmupEditorOpen(true);
+          }}
           onQuickCreateExercise={quickCreateExercise}
           onEnsureExercises={ensureExercises}
           onOpenAiRotation={

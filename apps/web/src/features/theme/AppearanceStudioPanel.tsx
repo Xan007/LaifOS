@@ -1,7 +1,9 @@
+import { useEffect } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
 import { Monitor, Moon, Sun } from 'lucide-react';
 import { FontSelectDropdown } from '../../components/appearance/FontSelectDropdown';
 import { OklchColorPad } from '../../components/appearance/OklchColorPad';
+import { ensureAllPreviewFonts } from '../../styles/fonts';
 import {
   APPEARANCE_SCALES,
   DEFAULT_APPEARANCE,
@@ -29,6 +31,7 @@ export function AppearanceStudioPanel({
 }) {
   const { config, isDark, update } = useAppearance();
   const reduced = useReducedMotion();
+  useEffect(() => { ensureAllPreviewFonts(); }, []);
   const idPrefix = embedded ? 'settings-appearance' : 'studio-appearance';
   const spring = reduced ? { duration: 0.01 } : SPRING_TACTILE;
 

@@ -63,9 +63,12 @@ export function OklchColorPad({
   onReset: () => void;
 }) {
   const [role, setRole] = useState<OklchColorRole>('accent');
-  const [dragCoord, setDragCoord] = useState<OklchColorCoord | null>(null);
+  const [dragging, setDragging] = useState(false);
   const [isTouchDrag, setIsTouchDrag] = useState(false);
   const padRef = useRef<HTMLDivElement>(null);
+  const thumbRef = useRef<HTMLSpanElement>(null);
+  const loupeRef = useRef<HTMLDivElement>(null);
+  const swatchRefs = useRef<Record<OklchColorRole, HTMLSpanElement | null>>({ accent: null, primary: null });
   const activePointerId = useRef<number | null>(null);
   const latestRef = useRef<OklchColorCoord | null>(null);
   const rafRef = useRef<number | null>(null);
@@ -80,14 +83,32 @@ export function OklchColorPad({
   );
 
   const stored = role === 'accent' ? accentColor : primary;
-  const live = dragCoord ?? stored;
-  const livePrimary = role === 'primary' && dragCoord ? dragCoord : primary;
-  const liveAccent = role === 'accent' && dragCoord ? dragCoord : accentColor;
 
   useEffect(() => {
-    setDragCoord(null);
+    setDragging(false);
     latestRef.current = null;
   }, [role]);
+
+  const applyLiveDom = (next: OklchColorCoord) => {
+    previewOklchColorToDom(role, next);
+    const xPct = `${(next.hue / 360) * 100}%`;
+    const yPct = `${(1 - next.chroma) * 100}%`;
+    const swatch = formatOklchSwatch(role, next, isDark);
+    const thumb = thumbRef.current;
+    if (thumb) {
+      thumb.style.left = xPct;
+      thumb.style.top = yPct;
+      thumb.style.backgroundColor = swatch;
+    }
+    const loupe = loupeRef.current;
+    if (loupe) {
+      loupe.style.left = xPct;
+      loupe.style.top = yPct;
+      loupe.style.backgroundColor = swatch;
+    }
+    const dot = swatchRefs.current[role];
+    if (dot) dot.style.backgroundColor = swatch;
+  };
 
   const updateFromPoint = (clientX: number, clientY: number) => {
     const el = padRef.current;
@@ -97,10 +118,7 @@ export function OklchColorPad({
     if (rafRef.current !== null) return;
     rafRef.current = requestAnimationFrame(() => {
       rafRef.current = null;
-      const latest = latestRef.current;
-      if (!latest) return;
-      setDragCoord(latest);
-      previewOklchColorToDom(role, latest);
+      if (latestRef.current) applyLiveDom(latestRef.current);
     });
   };
 
@@ -108,6 +126,7 @@ export function OklchColorPad({
     e.stopPropagation();
     e.currentTarget.setPointerCapture(e.pointerId);
     activePointerId.current = e.pointerId;
+    setDragging(true);
     setIsTouchDrag(e.pointerType === 'touch');
     setColorDraggingDom(true);
     triggerHaptic('selection');
@@ -128,11 +147,11 @@ export function OklchColorPad({
       cancelAnimationFrame(rafRef.current);
       rafRef.current = null;
     }
+    setDragging(false);
     setIsTouchDrag(false);
     setColorDraggingDom(false);
     const committed = latestRef.current;
     latestRef.current = null;
-    setDragCoord(null);
     if (committed) {
       previewOklchColorToDom(role, committed);
       onCommit(role, committed);
@@ -147,10 +166,10 @@ export function OklchColorPad({
     onCommit(role, next);
   };
 
-  const dotX = (live.hue / 360) * 100;
-  const dotY = (1 - live.chroma) * 100;
-  const dotColor = formatOklchSwatch(role, live, isDark);
-  const showReset = !isDefaultColors({ primary: livePrimary, accentColor: liveAccent });
+  const dotX = (stored.hue / 360) * 100;
+  const dotY = (1 - stored.chroma) * 100;
+  const dotColor = formatOklchSwatch(role, stored, isDark);
+  const showReset = !isDefaultColors({ primary, accentColor });
   const spring = reduced ? { duration: 0.01 } : SPRING_TACTILE;
 
   return (
@@ -159,7 +178,7 @@ export function OklchColorPad({
         <div role="tablist" aria-label="Rol de color" className="inline-flex items-center gap-1 rounded-xl bg-[var(--bg-inset)] p-1">
           {ROLES.map((item) => {
             const active = role === item.id;
-            const coord = item.id === 'accent' ? liveAccent : livePrimary;
+            const coord = item.id === 'accent' ? accentColor : primary;
             return (
               <button
                 key={item.id}
@@ -179,6 +198,7 @@ export function OklchColorPad({
                   />
                 )}
                 <span
+                  ref={(el) => { swatchRefs.current[item.id] = el; }}
                   aria-hidden="true"
                   className="relative z-10 size-3 shrink-0 rounded-full border border-black/15"
                   style={{ backgroundColor: formatOklchSwatch(item.id, coord, isDark) }}
@@ -207,8 +227,8 @@ export function OklchColorPad({
         aria-label={role === 'accent' ? 'Selector de color Acento' : 'Selector de color Ambiente'}
         aria-valuemin={0}
         aria-valuemax={360}
-        aria-valuenow={live.hue}
-        aria-valuetext={`Tono ${live.hue}°, intensidad ${Math.round(live.chroma * 100)}%`}
+        aria-valuenow={stored.hue}
+        aria-valuetext={`Tono ${stored.hue}°, intensidad ${Math.round(stored.chroma * 100)}%`}
         data-no-swipe="true"
         data-vaul-no-drag=""
         onTouchStart={(e) => e.stopPropagation()}
@@ -221,8 +241,9 @@ export function OklchColorPad({
         className="relative h-44 w-full cursor-crosshair select-none rounded-xl border border-[var(--line)] outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--bg-elevated)] md:h-36"
       >
         <AnimatePresence>
-          {isTouchDrag && dragCoord && (
+          {isTouchDrag && dragging && (
             <motion.div
+              ref={loupeRef}
               key="touch-loupe"
               aria-hidden="true"
               initial={{ opacity: 0, scale: 0.7 }}
@@ -241,10 +262,11 @@ export function OklchColorPad({
         </AnimatePresence>
 
         <span
+          ref={thumbRef}
           aria-hidden="true"
           style={{ left: `${dotX}%`, top: `${dotY}%`, backgroundColor: dotColor, transform: 'translate3d(-50%, -50%, 0)' }}
           className={`pointer-events-none absolute z-10 size-6 rounded-full border-2 border-white shadow-[0_0_0_1.5px_oklch(0_0_0/0.5),0_2px_8px_oklch(0_0_0/0.35)] md:size-5 ${
-            dragCoord || reduced ? '' : 'transition-[left,top] duration-150 ease-out'
+            dragging || reduced ? '' : 'transition-[left,top] duration-150 ease-out'
           }`}
         />
       </div>

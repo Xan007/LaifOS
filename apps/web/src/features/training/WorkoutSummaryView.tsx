@@ -1,8 +1,9 @@
 import { useState } from 'react';
-import { Leaf } from 'lucide-react';
+import { Check, Leaf } from 'lucide-react';
 import type {
   BodyFeelAfter,
   MuscleReadinessMap,
+  ProgressionSuggestion,
   WorkoutSession,
 } from '@laifos/core';
 import { Button } from '../../components/ui/Controls';
@@ -28,6 +29,8 @@ export function WorkoutSummaryView({
   bodyModel = 'male',
   linkedHabitLabel,
   prHighlights = [],
+  suggestions = [],
+  onApplySuggestion,
   onSaveFeel,
   onPlantHabitLeaf,
   onDone,
@@ -37,6 +40,8 @@ export function WorkoutSummaryView({
   bodyModel?: 'male' | 'female';
   linkedHabitLabel?: string;
   prHighlights?: readonly SessionPrHighlight[];
+  suggestions?: readonly ProgressionSuggestion[];
+  onApplySuggestion?: (suggestion: ProgressionSuggestion) => void;
   onSaveFeel: (feel: BodyFeelAfter | undefined, note?: string) => void;
   onPlantHabitLeaf?: () => void;
   onDone: () => void;
@@ -44,6 +49,7 @@ export function WorkoutSummaryView({
   const [feel, setFeel] = useState<BodyFeelAfter | undefined>(session.bodyFeelAfter);
   const [note, setNote] = useState(session.note ?? '');
   const [leafPlanted, setLeafPlanted] = useState(false);
+  const [appliedIds, setAppliedIds] = useState<string[]>([]);
 
   const isMobility = session.kind === 'mobility';
   const completedSets = session.entries.reduce(
@@ -85,6 +91,50 @@ export function WorkoutSummaryView({
       </div>
 
       {!isMobility && <AnatomicalBodyMap muscleMap={muscleMap} bodyModel={bodyModel} compact />}
+
+      {!isMobility && suggestions.length > 0 && (
+        <section aria-label="Sugerencias para la próxima" className="space-y-2.5 border-t border-[var(--line)] pt-4">
+          <p className="text-xs font-medium text-[var(--ink-faint)]">Para la próxima (opcional)</p>
+          <ul className="divide-y divide-[var(--line)]">
+            {suggestions.slice(0, 2).map((s) => {
+              const key = `${s.exerciseId}:${s.kind}`;
+              const applied = appliedIds.includes(key);
+              return (
+                <li key={key} className="flex items-center justify-between gap-3 py-2.5">
+                  <div className="min-w-0 space-y-0.5">
+                    <p className="text-sm font-medium text-[var(--ink)]">{s.summaryEs}</p>
+                    <p className="text-xs text-[var(--ink-soft)]">{s.detailEs}</p>
+                  </div>
+                  {onApplySuggestion && (
+                    <button
+                      type="button"
+                      disabled={applied}
+                      onClick={() => {
+                        triggerHaptic('selection');
+                        onApplySuggestion(s);
+                        setAppliedIds((prev) => [...prev, key]);
+                      }}
+                      className={`tr-press inline-flex min-h-8 shrink-0 cursor-pointer items-center gap-1 rounded-full px-3 text-xs font-medium transition-colors ${
+                        applied
+                          ? 'bg-[var(--bg-inset)] text-[var(--ink-faint)]'
+                          : 'bg-[var(--bg-inset)] text-[var(--ink)] hover:bg-[var(--bg-elevated)]'
+                      }`}
+                    >
+                      {applied ? (
+                        <>
+                          <Check size={12} /> Aplicado
+                        </>
+                      ) : (
+                        'Aplicar'
+                      )}
+                    </button>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      )}
 
       <div className="space-y-3 border-t border-[var(--line)] pt-4">
         {!isMobility && (
