@@ -32,9 +32,10 @@ type Props = ComponentProps<typeof VaultChatView> & {
   onExpand: () => void;
   open: boolean;
   setOpen: (value: boolean) => void;
+  hideTrigger?: boolean;
 };
 
-export function QuickAssistantDrawer({ open, setOpen, onExpand, ...props }: Props) {
+export function QuickAssistantDrawer({ open, setOpen, onExpand, hideTrigger = false, ...props }: Props) {
   const isMobile = useSyncExternalStore(subscribeMobile, getIsMobile, () => false);
   const viewport = useViewportState();
   const dragControls = useDragControls();
@@ -116,18 +117,20 @@ export function QuickAssistantDrawer({ open, setOpen, onExpand, ...props }: Prop
 
   return (
     <>
-      <IconButton
-        type="button"
-        aria-label="Asistente rápido"
-        title="Asistente rápido (Ctrl+K)"
-        onPointerEnter={() => prepareView('chat')}
-        onFocus={() => prepareView('chat')}
-        aria-expanded={open}
-        className="grid size-9 place-items-center rounded-full text-[var(--ink-soft)] hover:bg-[var(--bg-inset)]"
-        onClick={() => setOpen(!open)}
-      >
-        <MessageCircle size={17} />
-      </IconButton>
+      {!hideTrigger && (
+        <IconButton
+          type="button"
+          aria-label="Asistente rápido"
+          title="Asistente rápido (Ctrl+K)"
+          onPointerEnter={() => prepareView('chat')}
+          onFocus={() => prepareView('chat')}
+          aria-expanded={open}
+          className="grid size-9 place-items-center rounded-full text-[var(--ink-soft)] hover:bg-[var(--bg-inset)]"
+          onClick={() => setOpen(!open)}
+        >
+          <MessageCircle size={17} />
+        </IconButton>
+      )}
       {createPortal(
         <AnimatePresence>
           {open && (

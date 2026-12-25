@@ -1,3 +1,64 @@
+.market-header-actions .access {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.market-header-actions .access button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  height: 32px;
+  min-height: 32px;
+  padding: 0 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--ink-soft);
+  cursor: pointer;
+}
+
+.market-header-actions .access .more {
+  position: relative;
+  width: 32px;
+  padding: 0;
+  color: var(--ink-soft);
+}
+
+.market-header-actions .access .more i {
+  position: absolute;
+  right: 5px;
+  top: 5px;
+  display: block;
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--accent);
+}
+
+.market-header-actions .access .store-mode {
+  background: var(--bg-inset);
+  color: var(--ink);
+  padding: 0 12px;
+}
+
+.market-header-actions .access .store-mode[aria-pressed='true'] {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .market-header-actions .access button:hover {
+    background: var(--bg-inset);
+    color: var(--ink);
+  }
+  .market-header-actions .access .store-mode[aria-pressed='true']:hover {
+    background: var(--accent);
+    color: var(--accent-ink);
+  }
+}
+
 .market-page .market-top {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;

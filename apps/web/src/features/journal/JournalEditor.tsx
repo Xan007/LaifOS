@@ -1,6 +1,9 @@
-import { lazy, useState } from 'react';
+import { lazy, useEffect, useRef, useState } from 'react';
+import { Plus } from 'lucide-react';
+import { Button } from '../../components/ui/Controls';
 import { LoadSurface } from '../../components/ui/LoadSurface';
 import { SwipeableSubTabs } from '../../components/ui/SwipeableSubTabs';
+import { useWorkspaceHeader } from '../../components/layout/WorkspaceHeaderContext';
 import { useBackHandler } from '../../lib/navigation-history';
 import type { AiChatRequest, AiChatResponse, Thought } from '@laifos/core';
 import { MotionConfig } from 'motion/react';
@@ -43,11 +46,14 @@ export interface ThoughtsWorkspaceState {
 interface JournalEditorProps {
   session?: React.RefObject<JournalSession | null>;
   dark?: boolean;
+  subView?: 'entries' | 'thoughts' | 'map';
+  onSubViewChange?: (next: 'entries' | 'thoughts' | 'map') => void;
+  createEntryRequestKey?: number;
   onContinueInChat?: (context: JournalChatContext) => void;
 }
-export function JournalEditor({ dark = true, onContinueInChat, session }: JournalEditorProps) {
+export function JournalEditor({ dark = true, subView, onSubViewChange, createEntryRequestKey, onContinueInChat, session }: JournalEditorProps) {
   const state = useJournal(session);
-  return <JournalWorkspace assistantName="Demo" demo hasConfiguredModel runChat={demoAnalysis} state={state} dark={dark} onContinueInChat={onContinueInChat} />;
+  return <JournalWorkspace assistantName="Demo" demo hasConfiguredModel runChat={demoAnalysis} state={state} dark={dark} subView={subView} onSubViewChange={onSubViewChange} createEntryRequestKey={createEntryRequestKey} onContinueInChat={onContinueInChat} />;
 }
 
 type WorkspaceState = Omit<ReturnType<typeof useJournal>, 'selectedEntry'> & {
@@ -71,6 +77,7 @@ export function JournalWorkspace({
   demo = false,
   thoughtsState,
   onOpenSettings,
+  createEntryRequestKey = 0,
 }: {
   state: WorkspaceState;
   subView?: 'entries' | 'thoughts' | 'map';
@@ -88,6 +95,7 @@ export function JournalWorkspace({
   demo?: boolean;
   thoughtsState?: ThoughtsWorkspaceState;
   onOpenSettings?: () => void;
+  createEntryRequestKey?: number;
 }) {
   const [localSubView, setLocalSubView] = useState<'entries' | 'thoughts' | 'map'>('entries');
   const subView = controlledSubView ?? localSubView;
@@ -112,8 +120,6 @@ export function JournalWorkspace({
     isDesktop,
     entries,
     setMobileScreen,
-    sidebarOpen,
-    setSidebarOpen,
     emotions,
     selectedEntry,
     showNotice,
@@ -121,14 +127,45 @@ export function JournalWorkspace({
     handleSelectEntry,
     handleNewEntry,
     handleCreateEmotion,
-    expanded,
   } = state;
 
-  useBackHandler(
-    subView === 'entries' && isDesktop && !sidebarOpen && !expanded,
-    () => setSidebarOpen(true),
-    'journal-focus',
+  const lastCreateEntryKey = useRef(createEntryRequestKey);
+  useEffect(() => {
+    if (createEntryRequestKey > lastCreateEntryKey.current) {
+      lastCreateEntryKey.current = createEntryRequestKey;
+      handleNewEntry();
+      setSubView('entries');
+    }
+  }, [createEntryRequestKey]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useWorkspaceHeader(
+    subView === 'thoughts'
+      ? {
+          breadcrumbs: [
+            { id: 'journal', label: 'Diario', onClick: () => setSubView('entries') },
+            { id: 'thoughts', label: 'Escritos' },
+          ],
+          actions: !thoughtDetailOpen ? (
+            <Button
+              type="button"
+              variant="primary"
+              onClick={() => setCreateThoughtKey((prev) => prev + 1)}
+              className="inline-flex h-8 items-center gap-1.5 rounded-full px-3.5 text-xs font-medium"
+            >
+              <Plus size={14} /> Nuevo escrito
+            </Button>
+          ) : null,
+        }
+      : subView === 'map'
+        ? {
+            breadcrumbs: [
+              { id: 'journal', label: 'Diario', onClick: () => setSubView('entries') },
+              { id: 'map', label: 'Mapa' },
+            ],
+          }
+        : null,
   );
+
   useBackHandler(
     subView === 'entries' && !isDesktop && state.mobileScreen === 'editor' && !!selectedEntry,
     () => setMobileScreen('history'),

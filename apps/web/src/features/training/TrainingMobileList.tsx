@@ -12,6 +12,7 @@ export function TrainingMobileList({
   kind,
   exercises,
   notes,
+  desktop = false,
   onSelectExercise,
   onSelectNote,
   onNewExercise,
@@ -21,6 +22,7 @@ export function TrainingMobileList({
   kind: 'exercises' | 'notes';
   exercises: readonly CalisthenicsExercise[];
   notes: readonly TrainingWikiNote[];
+  desktop?: boolean;
   onSelectExercise: (id: string) => void;
   onSelectNote: (id: string) => void;
   onNewExercise: () => void;
@@ -40,30 +42,34 @@ export function TrainingMobileList({
   }, [exercises, query]);
 
   return (
-    <div className="space-y-4 pb-8">
-      <button
-        type="button"
-        onClick={onBackToHome}
-        className="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-full px-1 text-sm font-medium text-[var(--ink-soft)] hover:text-[var(--ink)]"
-      >
-        <ArrowLeft size={16} />
-        <span>Entreno</span>
-      </button>
+    <div className={`space-y-4 pb-8 ${desktop ? 'mx-auto w-full max-w-2xl' : ''}`}>
+      {!desktop && (
+        <>
+          <button
+            type="button"
+            onClick={onBackToHome}
+            className="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-full px-1 text-sm font-medium text-[var(--ink-soft)] hover:text-[var(--ink)]"
+          >
+            <ArrowLeft size={16} />
+            <span>Entreno</span>
+          </button>
 
-      <header className="flex items-center justify-between gap-3">
-        <h2 className="text-2xl font-semibold tracking-[-0.025em] text-[var(--ink)]">
-          {kind === 'exercises' ? 'Ejercicios' : 'Apuntes'}
-        </h2>
-        <Button
-          type="button"
-          variant="primary"
-          onClick={kind === 'exercises' ? onNewExercise : onNewNote}
-          className="inline-flex min-h-9 items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 text-xs font-medium"
-        >
-          <Plus size={14} />
-          {kind === 'exercises' ? 'Nuevo' : 'Nuevo apunte'}
-        </Button>
-      </header>
+          <header className="flex items-center justify-between gap-3">
+            <h2 className="text-2xl font-semibold tracking-[-0.025em] text-[var(--ink)]">
+              {kind === 'exercises' ? 'Ejercicios' : 'Apuntes'}
+            </h2>
+            <Button
+              type="button"
+              variant="primary"
+              onClick={kind === 'exercises' ? onNewExercise : onNewNote}
+              className="inline-flex min-h-9 items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 text-xs font-medium"
+            >
+              <Plus size={14} />
+              {kind === 'exercises' ? 'Nuevo' : 'Nuevo apunte'}
+            </Button>
+          </header>
+        </>
+      )}
 
       {kind === 'exercises' ? (
         <>

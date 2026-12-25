@@ -1,9 +1,16 @@
+import { useState } from 'react';
+import { History, Plus } from 'lucide-react';
 import type { AiChatRequest, AiChatResponse, Thought } from '@laifos/core';
-import { FocusWorkspaceLayout } from '../../components/layout/FocusWorkspaceLayout';
+import { Button, IconButton } from '../../components/ui/Controls';
+import {
+  useWorkspaceHeader,
+  useWorkspaceShell,
+} from '../../components/layout/WorkspaceHeaderContext';
 import type { EntryCanvasProps, JournalEntry } from './types';
 import type { JournalChatContext } from './journal';
 import { JournalHistory } from './JournalHistory';
-import { JournalDayBar } from './JournalDayBar';
+import { JournalHistoryDrawer } from './JournalHistoryDrawer';
+import { JournalDateNavigator, JournalDayBar } from './JournalDayBar';
 import { EntryCanvas } from './EntryCanvas';
 import { demoAnalysis } from './mocks/demoAnalysis';
 import type { useJournal } from './hooks/useJournal';
@@ -37,8 +44,10 @@ export function JournalEntriesPane({
   thoughts: readonly Thought[];
   onOpenThought: (thought: Thought) => void;
 }) {
+  const { isDesktop } = useWorkspaceShell();
+  const [historyDrawerOpen, setHistoryDrawerOpen] = useState(false);
+
   const {
-    isDesktop,
     entries,
     mobileScreen,
     setMobileScreen,
@@ -62,7 +71,64 @@ export function JournalEntriesPane({
     expanded,
   } = state;
 
-  const historyNode = (closeMobile?: () => void) => (
+  useWorkspaceHeader({
+    breadcrumbs: [
+      { id: 'journal', label: 'Diario' },
+      { id: 'entries', label: 'Entradas' },
+      ...(selectedEntry?.title.trim()
+        ? [{ id: selectedEntry.id, label: selectedEntry.title.trim() }]
+        : []),
+    ],
+    actions: (
+      <>
+        {notice && (
+          <span role="status" className="text-xs text-[var(--ink-soft)]">
+            {notice}
+          </span>
+        )}
+        <IconButton
+          type="button"
+          onClick={() => setHistoryDrawerOpen((v) => !v)}
+          aria-expanded={historyDrawerOpen}
+          aria-label="Historial de entradas"
+          title="Historial de entradas"
+          className={`inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium ${
+            historyDrawerOpen
+              ? 'bg-[var(--bg-inset)] text-[var(--ink)]'
+              : 'text-[var(--ink-soft)] hover:bg-[var(--bg-inset)] hover:text-[var(--ink)]'
+          }`}
+        >
+          <History size={14} />
+          <span>Historial</span>
+        </IconButton>
+        {selectedEntry && (
+          <JournalDateNavigator
+            compact
+            entries={entries}
+            current={selectedEntry}
+            select={handleSelectEntry}
+            onSaveDate={(date, createdAt) => {
+              updateEntry(selectedEntry.id, { date, createdAt });
+              showNotice('Fecha actualizada');
+            }}
+          />
+        )}
+        <Button
+          type="button"
+          variant="primary"
+          onClick={() => {
+            setHistoryDrawerOpen(false);
+            handleNewEntry();
+          }}
+          className="inline-flex h-8 items-center gap-1.5 rounded-full px-3.5 text-xs font-medium"
+        >
+          <Plus size={14} /> Nueva
+        </Button>
+      </>
+    ),
+  });
+
+  const historyNode = (closeAfter?: () => void) => (
     <JournalHistory
       entries={entries}
       emotions={emotions}
@@ -72,61 +138,27 @@ export function JournalEntriesPane({
       viewMode={historyViewMode}
       onChangeViewMode={setHistoryViewMode}
       expanded={expanded}
-      onToggleExpanded={isDesktop ? () => setHistoryExpanded((v) => !v) : undefined}
+      onToggleExpanded={undefined}
       onSelectEntry={(id) => {
         handleSelectEntry(id);
-        closeMobile?.();
+        closeAfter?.();
       }}
       onNewEntry={() => {
         handleNewEntry();
-        closeMobile?.();
+        closeAfter?.();
       }}
       onPickRandom={(list) => {
         handlePickRandom(list);
-        closeMobile?.();
+        closeAfter?.();
       }}
     />
   );
 
-  // Expanded desktop history mode uses full width without editor.
-  if (isDesktop && expanded) {
+  // Clean desktop layout: centered Notion-style editor + on-demand History drawer (zero double sidebar).
+  if (isDesktop) {
     return (
-      <div className="journal relative w-full" aria-label="Historial del diario">
-        {historyNode()}
-      </div>
-    );
-  }
-
-  return (
-    <FocusWorkspaceLayout
-      storageKey="journal"
-      panelLabel="Historial"
-      panelAriaLabel="Historial del diario"
-      mobilePattern="stack"
-      mobileShowDetail={mobileScreen === 'editor'}
-      onMobileShowDetailChange={(detail) => setMobileScreen(detail ? 'editor' : 'history')}
-      open={sidebarOpen}
-      onOpenChange={setSidebarOpen}
-      hideBar
-      centerWhenFocused={false}
-      className="journal"
-      panel={({ closeMobile }) => historyNode(closeMobile)}
-    >
-      {selectedEntry ? (
-        <>
-          <JournalDayBar
-            entries={entries}
-            current={selectedEntry}
-            select={handleSelectEntry}
-            onSaveDate={(date, createdAt) => {
-              updateEntry(selectedEntry.id, { date, createdAt });
-              showNotice('Fecha actualizada');
-            }}
-            sidebar={sidebarOpen}
-            toggleSidebar={() => setSidebarOpen((value) => !value)}
-            back={() => setMobileScreen('history')}
-            notice={notice}
-          />
+      <div className="journal mx-auto w-full max-w-2xl">
+        {selectedEntry ? (
           <EntryCanvas
             renderOpinion={renderOpinion}
             detailAssistant={runChat && hasConfiguredModel ? { runChat, demo: runChat === demoAnalysis } : undefined}
@@ -148,10 +180,64 @@ export function JournalEntriesPane({
             thoughts={thoughts}
             onOpenThought={onOpenThought}
           />
-        </>
+        ) : (
+          empty
+        )}
+        <JournalHistoryDrawer open={historyDrawerOpen} onClose={() => setHistoryDrawerOpen(false)}>
+          {historyNode(() => {
+            setHistoryDrawerOpen(false);
+            setHistoryExpanded(false);
+          })}
+        </JournalHistoryDrawer>
+      </div>
+    );
+  }
+
+  // Mobile stack layout: Historial <-> Editor
+  return (
+    <div className="journal w-full">
+      {mobileScreen === 'editor' ? (
+        selectedEntry ? (
+          <>
+            <JournalDayBar
+              entries={entries}
+              current={selectedEntry}
+              select={handleSelectEntry}
+              onSaveDate={(date, createdAt) => {
+                updateEntry(selectedEntry.id, { date, createdAt });
+                showNotice('Fecha actualizada');
+              }}
+              back={() => setMobileScreen('history')}
+              notice={notice}
+            />
+            <EntryCanvas
+              renderOpinion={renderOpinion}
+              detailAssistant={runChat && hasConfiguredModel ? { runChat, demo: runChat === demoAnalysis } : undefined}
+              key={selectedEntry.id}
+              selectedEntry={selectedEntry}
+              allEntries={entries}
+              customTriggerTags={customTriggerTags}
+              onCreateTriggerTag={onCreateTriggerTag}
+              updateEntry={updateEntry}
+              emotions={emotions}
+              templates={templates}
+              handleCreateEmotion={handleCreateEmotion}
+              saveTemplate={handleSaveCustomTemplate}
+              handleDeleteCurrentEntry={handleDeleteCurrentEntry}
+              sidebarOpen={sidebarOpen}
+              setSidebarOpen={setSidebarOpen}
+              showNotice={showNotice}
+              onContinueInChat={onContinueInChat}
+              thoughts={thoughts}
+              onOpenThought={onOpenThought}
+            />
+          </>
+        ) : (
+          empty
+        )
       ) : (
-        empty
+        <div className="min-w-0 pb-6">{historyNode(() => setMobileScreen('editor'))}</div>
       )}
-    </FocusWorkspaceLayout>
+    </div>
   );
 }

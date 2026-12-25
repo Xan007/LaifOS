@@ -1,7 +1,7 @@
 import { lazy, Suspense, useState } from 'react';
 import { ChevronDown, ChevronLeft, ChevronRight, Clock, Pencil, Pin, X } from 'lucide-react';
 import { Button, IconButton } from '../../components/ui/Controls';
-import { useFocusWorkspace } from '../../components/layout/FocusWorkspaceLayout';
+import { useWorkspaceShell } from '../../components/layout/WorkspaceHeaderContext';
 import { describe } from '../schedule/calendar';
 import { habitDates, habitTiming } from './habitDates';
 import { dayKey, type Habit, type RecordAction } from './habits';
@@ -21,14 +21,15 @@ interface Props {
   ai?: HabitRootAiContext;
   onEdit: () => void;
   onPin: () => void;
+  onOpenMobileList?: () => void;
   record: (date: string, action: RecordAction) => void;
   update: (patch: Partial<Habit>) => void;
 }
 
 const icon = 'grid size-11 shrink-0 place-items-center rounded-full text-[var(--ink-soft)] hover:bg-[var(--bg-inset)]';
 
-export function HabitRow({ habit, ai, onEdit, onPin, record, update }: Props) {
-  const { isDesktop, openMobile } = useFocusWorkspace();
+export function HabitRow({ habit, ai, onEdit, onPin, onOpenMobileList, record, update }: Props) {
+  const { isDesktop } = useWorkspaceShell();
   const [picked, setPicked] = useState<string>();
   const [selectedRootId, setSelectedRootId] = useState<string>();
   const [weekOffset, setWeekOffset] = useState(0);
@@ -65,28 +66,26 @@ export function HabitRow({ habit, ai, onEdit, onPin, record, update }: Props) {
 
   return (
     <article className="min-w-0 wrap-anywhere">
-      <header className="mb-3 flex min-h-11 items-center gap-4">
-        {isDesktop ? (
-          <h2 className="min-w-0 flex-1 text-xl font-semibold tracking-tight">{habit.label}</h2>
-        ) : (
+      {!isDesktop && (
+        <header className="mb-3 flex min-h-11 items-center gap-4">
           <button
             type="button"
-            onClick={openMobile}
+            onClick={onOpenMobileList}
             aria-haspopup="dialog"
             className="inline-flex min-h-11 min-w-0 flex-1 cursor-pointer items-center gap-1.5 text-left text-xl font-semibold tracking-tight text-[var(--ink)]"
           >
             <span className="truncate">{habit.label}</span>
             <ChevronDown size={18} className="shrink-0 text-[var(--ink-soft)]" />
           </button>
-        )}
-        <div className="flex gap-2">
-          <IconButton className={icon} aria-pressed={habit.pinnedInHoy} onClick={onPin}
-            aria-label={habit.pinnedInHoy ? 'Quitar de Hoy' : 'Mostrar en Hoy'}>
-            <Pin size={17} className={habit.pinnedInHoy ? 'fill-current text-[var(--accent)]' : ''}/>
-          </IconButton>
-          <IconButton className={icon} onClick={onEdit} aria-label="Editar árbol"><Pencil size={16}/></IconButton>
-        </div>
-      </header>
+          <div className="flex gap-2">
+            <IconButton className={icon} aria-pressed={habit.pinnedInHoy} onClick={onPin}
+              aria-label={habit.pinnedInHoy ? 'Quitar de Hoy' : 'Mostrar en Hoy'}>
+              <Pin size={17} className={habit.pinnedInHoy ? 'fill-current text-[var(--accent)]' : ''}/>
+            </IconButton>
+            <IconButton className={icon} onClick={onEdit} aria-label="Editar árbol"><Pencil size={16}/></IconButton>
+          </div>
+        </header>
+      )}
       <Canopy
         habit={habit}
         selectedDate={picked}

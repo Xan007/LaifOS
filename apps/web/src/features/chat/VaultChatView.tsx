@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { hover } from '../../lib/motion';
 import { Button, IconButton, SearchInput } from '../../components/ui/Controls';
+import { useWorkspaceHeader } from '../../components/layout/WorkspaceHeaderContext';
 import { ModalClose, ModalTitle, PanelModal } from '../../components/ui/Modal';
 import { useViewportState } from '../shell/hooks/useKeyboardVisible';
 import type { useVaultChat } from '../vault/hooks/useVaultChat';
@@ -49,6 +50,8 @@ export function VaultChatView({
   const { logs, prompt, notice } = chat.agent;
   const statusText = feedback || notice || '';
   const viewport = useViewportState();
+
+  useWorkspaceHeader(!compact ? { breadcrumbs: [{ id: 'chat', label: activeThread?.title || 'Chat' }] } : null);
 
   useEffect(() => {
     const el = log.current;

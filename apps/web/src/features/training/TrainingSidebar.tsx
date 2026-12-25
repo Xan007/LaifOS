@@ -9,7 +9,7 @@ import {
   type WorkoutTemplate,
 } from '@laifos/core';
 import { Button, Input } from '../../components/ui/Controls';
-import { useFocusWorkspace } from '../../components/layout/FocusWorkspaceLayout';
+import { useWorkspaceShell } from '../../components/layout/WorkspaceHeaderContext';
 import { SPRING_TACTILE } from '../../lib/motion';
 
 export type TrainingSidebarSection = 'routines' | 'exercises' | 'notes';
@@ -42,7 +42,7 @@ export function TrainingSidebar({
   onSimulateShare?: () => void;
   closeMobile: () => void;
 }) {
-  const { isDesktop } = useFocusWorkspace();
+  const { isDesktop } = useWorkspaceShell();
   const [query, setQuery] = useState('');
 
   const filteredExercises = useMemo(() => {

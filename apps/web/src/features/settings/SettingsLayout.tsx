@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { Menu } from '@base-ui/react/menu';
 import { Leaf, Shapes, ShoppingBasket, Cloud, ShieldCheck, Bell, Plug, ChevronDown, Check } from 'lucide-react';
 import { Button } from '../../components/ui/Controls';
+import { useWorkspaceHeader } from '../../components/layout/WorkspaceHeaderContext';
 import { useBackHandler } from '../../lib/navigation-history';
 import './settings.css';
 const sections = [
@@ -33,9 +34,18 @@ export function SettingsLayout({
   useBackHandler(open, () => show(false));
   const items = sections.filter(([key]) => !lab || key === 'entities' || key === 'shopping');
   const [, title, Icon] = items.find(([key]) => key === tab) ?? items[0];
+
+  useWorkspaceHeader({
+    breadcrumbs: [
+      { id: 'settings', label: 'Ajustes' },
+      { id: tab, label: title },
+    ],
+    actions: action,
+  });
+
   return (
     <div className="settings-page">
-      <header>
+      <header className="md:!hidden">
         <h1 className="workspace-title">Ajustes</h1>
         {action}
       </header>

@@ -1,17 +1,18 @@
-import { lazy, useContext, useEffect, useMemo, useState } from 'react';
+import { lazy, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, MotionConfig, motion } from 'motion/react';
 import { AgentRoute } from '../chat/AgentRoute';
 import { defaults, arrive } from '../../lib/motion';
-import { FocusWorkspaceLayout } from '../../components/layout/FocusWorkspaceLayout';
 import { LoadSurface } from '../../components/ui/LoadSurface';
 import { SwipeableSubTabs } from '../../components/ui/SwipeableSubTabs';
+import { useWorkspaceShell } from '../../components/layout/WorkspaceHeaderContext';
 import { dayKey } from './dates';
 import { MAX_PINNED_IN_HOY, type Habit, type HabitDraft, type RecordAction } from './habits';
 import { HabitEditor } from './HabitEditor';
 import { HabitRow } from './HabitRow';
-import { HabitsSidebarPanel } from './HabitsSidebarPanel';
+import { HabitsMobileSheet, useHabitsTreeHeader } from './HabitsMobileSheet';
 import { HabitsEmptyState, HabitsSubTabs } from './HabitsSubTabs';
 import type { HabitRootAiContext } from './rootIdeas';
+import type { TrainingSidebarSection } from '../training/TrainingSidebar';
 import type { SharedTrainingLink, TrainingAiContext, TrainingStore } from '../training/types';
 
 const LazyTrainingView = lazy(() =>
@@ -21,9 +22,13 @@ const LazyTrainingView = lazy(() =>
 export interface HabitsViewProps {
   habits: Habit[];
   initialHabitId?: string;
+  onSelectHabit?: (id: string | undefined) => void;
+  createRequestKey?: number;
   ai?: HabitRootAiContext;
   subView?: 'trees' | 'training';
   onSubViewChange?: (next: 'trees' | 'training') => void;
+  trainingSection?: TrainingSidebarSection;
+  onTrainingSectionChange?: (next: TrainingSidebarSection) => void;
   trainingStore?: TrainingStore;
   trainingAi?: TrainingAiContext;
   incomingShare?: SharedTrainingLink | null;
@@ -38,39 +43,74 @@ export interface HabitsViewProps {
 const limitHint = 'Ya hay tres en Hoy. Quita un pin para hacer espacio.';
 
 export function HabitsView(p: HabitsViewProps) {
-  const { habits, initialHabitId, ai, subView = 'trees', onSubViewChange, trainingStore, trainingAi, incomingShare, onClearIncomingShare, onSimulateShare, onAddHabit, onUpdateHabit, onDeleteHabit, onRecord } = p;
-  const [selected, select] = useState<string | undefined>(initialHabitId);
+  const {
+    habits,
+    initialHabitId,
+    onSelectHabit,
+    createRequestKey = 0,
+    ai,
+    subView = 'trees',
+    onSubViewChange,
+    trainingSection,
+    onTrainingSectionChange,
+    trainingStore,
+    trainingAi,
+    incomingShare,
+    onClearIncomingShare,
+    onSimulateShare,
+    onAddHabit,
+    onUpdateHabit,
+    onDeleteHabit,
+    onRecord,
+  } = p;
+  const { isDesktop } = useWorkspaceShell();
+  const [selected, selectRaw] = useState<string | undefined>(initialHabitId);
   const [localSubView, setLocalSubView] = useState<'trees' | 'training'>(subView);
   const [focusWorkout, setFocusWorkout] = useState(false);
-  useEffect(() => {
-    setLocalSubView(subView);
-  }, [subView]);
+  const [mobileSheetOpen, setMobileSheetOpen] = useState(false);
+
+  const select = (id: string | undefined) => {
+    selectRaw(id);
+    onSelectHabit?.(id);
+  };
+
+  useEffect(() => { setLocalSubView(subView); }, [subView]);
   const activeSubView = onSubViewChange ? subView : localSubView;
   const setSubView = (next: 'trees' | 'training') => {
     if (onSubViewChange) onSubViewChange(next);
     else setLocalSubView(next);
   };
   useEffect(() => {
-    if (initialHabitId) select(initialHabitId);
+    if (initialHabitId) selectRaw(initialHabitId);
   }, [initialHabitId]);
+
   const [editor, setEditor] = useState<Habit | 'new' | null>(null);
+  const lastCreateKey = useRef(createRequestKey);
+  useEffect(() => {
+    if (createRequestKey > lastCreateKey.current) {
+      lastCreateKey.current = createRequestKey;
+      setEditor('new');
+    }
+  }, [createRequestKey]);
+
   const [notice, setNotice] = useState<{ text: string }>();
   const { route, current } = useContext(AgentRoute);
-  const active = habits.filter(h => !h.paused);
-  const tree = active.find(h => h.id === selected) ?? active[0];
+  const active = habits.filter((h) => !h.paused);
+  const tree = active.find((h) => h.id === selected) ?? active[0];
   const linkedHabit = useMemo(() => {
     const preferredId = trainingStore?.settings.linkedHabitId;
-    const match = (preferredId ? active.find((h) => h.id === preferredId) : undefined)
-      ?? active.find((h) => /calisten|entren|ejercicio|gym|fuerza/i.test(h.label));
+    const match =
+      (preferredId ? active.find((h) => h.id === preferredId) : undefined) ??
+      active.find((h) => /calisten|entren|ejercicio|gym|fuerza/i.test(h.label));
     return match ? { id: match.id, label: match.label, onPlantLeaf: () => onRecord(match.id, dayKey(), 'pos') } : undefined;
   }, [active, onRecord, trainingStore?.settings.linkedHabitId]);
-  useEffect(() => {
-    if (route.habitId) select(route.habitId);
-  }, [route]);
+
+  useEffect(() => { if (route.habitId) select(route.habitId); }, [route]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     current.habitId = tree?.id;
     return () => { delete current.habitId; };
   }, [current, tree?.id]);
+
   const paused = habits.filter((h) => h.paused);
   const full = active.filter((h) => h.pinnedInHoy).length >= MAX_PINNED_IN_HOY;
   const editing = editor && editor !== 'new' ? editor : undefined;
@@ -101,6 +141,17 @@ export function HabitsView(p: HabitsViewProps) {
     setEditor(null);
   }
 
+  useHabitsTreeHeader({
+    enabled: activeSubView === 'trees',
+    active,
+    paused,
+    tree,
+    onSelect: select,
+    onEdit: setEditor,
+    onTogglePin: togglePin,
+    onNew: () => setEditor('new'),
+  });
+
   return (
     <MotionConfig reducedMotion="user" transition={defaults}>
       <div className="workspace-page [&_button]:cursor-pointer">
@@ -111,53 +162,58 @@ export function HabitsView(p: HabitsViewProps) {
           onChange={setSubView}
           disabled={Boolean(!trainingStore || focusWorkout || editor)}
         >
-        {trainingStore && activeSubView === 'training' ? (
-          <LoadSurface key="habits-training" kind="training">
-            <LazyTrainingView
-              store={trainingStore}
-              ai={trainingAi}
-              linkedHabit={linkedHabit}
-              incomingShare={incomingShare}
-              onClearIncomingShare={onClearIncomingShare}
-              onFocusSessionChange={setFocusWorkout}
-              onSimulateShare={onSimulateShare}
-            />
-          </LoadSurface>
-        ) : (
-        <FocusWorkspaceLayout
-          storageKey="habits"
-          panelLabel="Mis árboles"
-          mobilePattern="title-switcher"
-          mobileSheetTitle="Mis árboles"
-          panel={({ closeMobile }) => (
-            <HabitsSidebarPanel
-              active={active}
-              paused={paused}
-              selectedId={tree?.id}
-              onSelect={select}
-              onNew={() => setEditor('new')}
-              onEdit={setEditor}
-              onTogglePause={togglePause}
-              closeMobile={closeMobile}
-            />
-          )}
-        >
-          {tree ? (
-            <HabitRow
-              key={tree.id}
-              habit={tree}
-              ai={ai}
-              onEdit={() => setEditor(tree)}
-              onPin={() => togglePin(tree)}
-              record={(day, action) => onRecord(tree.id, day, action)}
-              update={(patch) => onUpdateHabit(tree.id, patch)}
-            />
+          {trainingStore && activeSubView === 'training' ? (
+            <LoadSurface key="habits-training" kind="training">
+              <LazyTrainingView
+                store={trainingStore}
+                ai={trainingAi}
+                section={trainingSection}
+                onSectionChange={onTrainingSectionChange}
+                linkedHabit={linkedHabit}
+                incomingShare={incomingShare}
+                onClearIncomingShare={onClearIncomingShare}
+                onFocusSessionChange={setFocusWorkout}
+                onSimulateShare={onSimulateShare}
+              />
+            </LoadSurface>
           ) : (
-            <HabitsEmptyState pausedCount={paused.length} onPlantNew={() => setEditor('new')} />
+            <div className="mx-auto w-full max-w-2xl">
+              {tree ? (
+                <HabitRow
+                  key={tree.id}
+                  habit={tree}
+                  ai={ai}
+                  onEdit={() => setEditor(tree)}
+                  onPin={() => togglePin(tree)}
+                  onOpenMobileList={() => setMobileSheetOpen(true)}
+                  record={(day, action) => onRecord(tree.id, day, action)}
+                  update={(patch) => onUpdateHabit(tree.id, patch)}
+                />
+              ) : (
+                <HabitsEmptyState
+                  pausedCount={paused.length}
+                  onPlantNew={() => setEditor('new')}
+                  onOpenMobileList={() => setMobileSheetOpen(true)}
+                />
+              )}
+            </div>
           )}
-        </FocusWorkspaceLayout>
-        )}
         </SwipeableSubTabs>
+
+        {!isDesktop && (
+          <HabitsMobileSheet
+            open={mobileSheetOpen}
+            onClose={() => setMobileSheetOpen(false)}
+            active={active}
+            paused={paused}
+            selectedId={tree?.id}
+            onSelect={select}
+            onNew={() => setEditor('new')}
+            onEdit={setEditor}
+            onTogglePause={togglePause}
+          />
+        )}
+
         <div
           role="status"
           className="pointer-events-none fixed inset-x-4 bottom-28 z-40 flex justify-center md:bottom-8"
@@ -173,6 +229,7 @@ export function HabitsView(p: HabitsViewProps) {
             )}
           </AnimatePresence>
         </div>
+
         <AnimatePresence>
           {editor && (
             <HabitEditor

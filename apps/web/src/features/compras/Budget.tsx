@@ -73,6 +73,40 @@ function ShoppingMenu({
     </Menu.Root>
   );
 }
+export function ShoppingHeaderActions({
+  store,
+  toggle,
+  open,
+  count,
+  offers,
+}: {
+  store: boolean;
+  toggle: (v: boolean) => void;
+  open: (s: string) => void;
+  count: number;
+  offers: number;
+}) {
+  return (
+    <div className="access flex items-center gap-2">
+      {store ? (
+        <>
+          <Button title="Comparar productos" aria-label="Comparar productos" onClick={() => open('Comparar productos')}>
+            <Scale size={17} />
+          </Button>
+          <Button title="Escanear etiqueta" aria-label="Cámara" onClick={() => open('Cámara')}>
+            <Camera size={18} />
+          </Button>
+        </>
+      ) : (
+        <ShoppingMenu open={open} offers={offers} count={count} />
+      )}
+      <Button className="store-mode" aria-pressed={store} onClick={() => toggle(!store)}>
+        {store ? <Check size={15} /> : <ShoppingBasket size={15} />}En tienda
+      </Button>
+    </div>
+  );
+}
+
 export function Budget({
   data: { list },
   save,
@@ -145,7 +179,7 @@ export function Budget({
           {!!s.unpricedCount && <small>{s.unpricedCount} sin precio</small>}
         </div>
       </div>
-      <div className="access">
+      <div className="access md:!hidden">
         {store ? (
           <>
             <Button title="Comparar productos" aria-label="Comparar productos" onClick={() => open('Comparar productos')}>

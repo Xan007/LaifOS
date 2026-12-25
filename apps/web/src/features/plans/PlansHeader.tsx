@@ -27,7 +27,7 @@ export function PlansHeader({
   onCleanDone: () => void;
 }) {
   return (
-    <header className="workspace-header">
+    <header className="workspace-header md:hidden">
       <div className="workspace-tabs" role="tablist" aria-label="Sección de Planes">
         {TABS.map((tab) => {
           const active = activeTab === tab.id;

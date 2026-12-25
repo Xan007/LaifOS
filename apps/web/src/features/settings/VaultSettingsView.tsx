@@ -16,11 +16,21 @@ import { SecuritySection } from './SecuritySection';
 import { SoundPreferenceRow } from './SoundPreferenceRow';
 import { SyncSettingsSection } from './SyncSettingsSection';
 
-export function VaultSettingsView({ studioLink }: { studioLink?: React.ReactNode }) {
+export function VaultSettingsView({
+  studioLink,
+  initialTab,
+}: {
+  studioLink?: React.ReactNode;
+  initialTab?: SettingsTab;
+}) {
   const vault = useVault();
   const platform = usePlatform();
-  const [tab, setTab] = useState<SettingsTab>('base');
+  const [tab, setTab] = useState<SettingsTab>(initialTab ?? 'base');
   const [integrationsDirty, setIntegrationsDirty] = useState(false);
+
+  useEffect(() => {
+    if (initialTab) setTab(initialTab);
+  }, [initialTab]);
 
   const { route, current } = useContext(AgentRoute);
   useEffect(() => {

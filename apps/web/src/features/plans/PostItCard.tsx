@@ -142,7 +142,7 @@ export function PostItCard({ state }: { state: ReturnType<typeof usePlans> }) {
   }
   return (
     <div className="min-w-0">
-      <header className="pl-actions mb-3 flex min-h-11 items-center justify-between gap-4">
+      <header className="pl-actions mb-3 flex min-h-11 items-center justify-between gap-4 md:hidden">
         {editing ? (
           <Button onClick={() => edit(undefined)}>Cancelar</Button>
         ) : (

@@ -81,12 +81,21 @@ function toVault(p: Plan, previous?: CorePlan): CorePlan {
 export function VaultPlansView({
   subView,
   onSubViewChange,
+  selectedPlanId,
+  onSelectPlan,
+  createRequestKey,
+  vaultPlans,
 }: {
   subView?: 'plans' | 'pending' | 'shopping';
   onSubViewChange?: (next: 'plans' | 'pending' | 'shopping') => void;
+  selectedPlanId?: string;
+  onSelectPlan?: (id: string) => void;
+  createRequestKey?: number;
+  vaultPlans?: ReturnType<typeof useVaultPlans>;
 } = {}) {
   const session = useVault();
-  const vault = useVaultPlans();
+  const fallbackVault = useVaultPlans(!vaultPlans);
+  const vault = vaultPlans ?? fallbackVault;
   return (
     <LoadSurface kind="plans" loading={vault.loading} failed={vault.loadFailed}>
       {vault.error && (
@@ -98,6 +107,9 @@ export function VaultPlansView({
         vault={session}
         subView={subView}
         onSubViewChange={onSubViewChange}
+        selectedPlanId={selectedPlanId}
+        onSelectPlan={onSelectPlan}
+        createRequestKey={createRequestKey}
         list={vault.plans.map(fromVault)}
         save={(p) =>
           vault.savePlan(

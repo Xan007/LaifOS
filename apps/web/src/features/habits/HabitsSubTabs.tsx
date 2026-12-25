@@ -1,7 +1,7 @@
 import { motion } from 'motion/react';
 import { Leaf, Plus } from 'lucide-react';
 import { Button } from '../../components/ui/Controls';
-import { useFocusWorkspace } from '../../components/layout/FocusWorkspaceLayout';
+import { useWorkspaceShell } from '../../components/layout/WorkspaceHeaderContext';
 import { SPRING_TACTILE } from '../../lib/motion';
 
 export function HabitsSubTabs({
@@ -12,7 +12,7 @@ export function HabitsSubTabs({
   onChange: (next: 'trees' | 'training') => void;
 }) {
   return (
-    <header className="workspace-header mb-4">
+    <header className="workspace-header mb-4 md:hidden">
       <div className="workspace-tabs" role="tablist" aria-label="Sección de Hábitos">
         {([
           { id: 'trees', label: 'Árboles' },
@@ -50,11 +50,13 @@ export function HabitsSubTabs({
 export function HabitsEmptyState({
   pausedCount,
   onPlantNew,
+  onOpenMobileList,
 }: {
   pausedCount: number;
   onPlantNew: () => void;
+  onOpenMobileList?: () => void;
 }) {
-  const { isDesktop, openMobile } = useFocusWorkspace();
+  const { isDesktop } = useWorkspaceShell();
   return (
     <section className="space-y-4 py-14 text-center">
       <Leaf className="mx-auto text-[var(--accent)]" size={32} />
@@ -65,8 +67,8 @@ export function HabitsEmptyState({
         <Button type="button" variant="primary" onClick={onPlantNew} className="inline-flex min-h-10 items-center gap-1.5 rounded-full px-4 text-sm">
           <Plus size={15} /> Plantar árbol
         </Button>
-        {!isDesktop && pausedCount > 0 && (
-          <Button type="button" variant="quiet" onClick={openMobile} className="min-h-10 rounded-full bg-[var(--bg-inset)] px-4 text-sm">
+        {!isDesktop && pausedCount > 0 && onOpenMobileList && (
+          <Button type="button" variant="quiet" onClick={onOpenMobileList} className="min-h-10 rounded-full bg-[var(--bg-inset)] px-4 text-sm">
             Ver pausados ({pausedCount})
           </Button>
         )}

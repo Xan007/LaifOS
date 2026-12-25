@@ -2,6 +2,8 @@ import { serializeJournalForAi, type Thought } from '@laifos/core';
 import { AnimatePresence } from 'motion/react';
 import type { ReactNode } from 'react';
 import type { NavigationController } from '../../lib/navigation-history';
+import type { TrainingSidebarSection } from '../training/TrainingSidebar';
+import type { SettingsTab } from '../settings/SettingsLayout';
 import { TodayView } from '../today/TodayView';
 import { VaultPlansView } from '../plans/VaultPlansView';
 import { HabitsView, VaultChatView, VaultJournalView, VaultSettingsView } from './viewModules';
@@ -9,6 +11,7 @@ import { ViewTransition } from './ViewTransition';
 import type { ViewId } from './navigation';
 import type { useVaultHabits } from '../vault/hooks/useVaultHabits';
 import type { useVaultJournal } from '../vault/hooks/useVaultJournal';
+import type { useVaultPlans } from '../vault/hooks/useVaultPlans';
 import type { useVaultThoughts } from '../vault/hooks/useVaultThoughts';
 import type { useVaultChat } from '../vault/hooks/useVaultChat';
 import type { useVaultToday } from '../vault/hooks/useVaultToday';
@@ -23,6 +26,7 @@ export interface VaultViewContentProps {
   studioLink: ReactNode;
   habitsState: ReturnType<typeof useVaultHabits>;
   journalState: ReturnType<typeof useVaultJournal>;
+  plansState: ReturnType<typeof useVaultPlans>;
   thoughtsState: ReturnType<typeof useVaultThoughts>;
   chatState: ReturnType<typeof useVaultChat>;
   todayBase: ReturnType<typeof useVaultToday>;
@@ -31,6 +35,14 @@ export interface VaultViewContentProps {
   selectedHabitId: string | undefined;
   habitsSubView: 'trees' | 'training';
   setHabitsSubView: (next: 'trees' | 'training') => void;
+  trainingSection: TrainingSidebarSection;
+  setTrainingSection: (next: TrainingSidebarSection) => void;
+  selectedPlanId: string | undefined;
+  setSelectedPlanId: (id: string | undefined) => void;
+  newTreeKey: number;
+  newPlanKey: number;
+  newJournalKey: number;
+  settingsTab?: SettingsTab;
   incomingShare: SharedTrainingLink | null;
   onClearIncomingShare: () => void;
   selectedJournalId: string | null;
@@ -45,7 +57,7 @@ export interface VaultViewContentProps {
   setJournalSubView: (next: 'entries' | 'thoughts' | 'map') => void;
   setPlansSubView: (next: 'plans' | 'pending' | 'shopping') => void;
   setReadingThoughtId: (id: string | null) => void;
-  openSettings: () => void;
+  openSettings: (tab?: SettingsTab) => void;
   handleOpenJournalToday: () => void;
 }
 
@@ -58,6 +70,7 @@ export function VaultViewContent(p: VaultViewContentProps) {
             <TodayView
               habits={p.habitsState.habits}
               simpleView={p.simpleView}
+              onExitSimpleView={() => p.setSimpleView(false)}
               onLogPositive={p.habitsState.handleLogPositive}
               onLogNegative={p.habitsState.handleLogNegative}
               onOpenJournal={p.handleOpenJournalToday}
@@ -79,11 +92,15 @@ export function VaultViewContent(p: VaultViewContentProps) {
             <HabitsView
               habits={p.habitsState.habits}
               initialHabitId={p.selectedHabitId}
+              onSelectHabit={p.setSelectedHabitId}
+              createRequestKey={p.newTreeKey}
               subView={p.habitsSubView}
               onSubViewChange={(next) => {
                 p.setHabitsSubView(next);
                 p.navigationHistory?.pushView(next === 'training' ? 'habits:training' : 'habits');
               }}
+              trainingSection={p.trainingSection}
+              onTrainingSectionChange={p.setTrainingSection}
               incomingShare={p.incomingShare}
               onClearIncomingShare={p.onClearIncomingShare}
               onAddHabit={p.habitsState.handleAddHabit}
@@ -106,7 +123,8 @@ export function VaultViewContent(p: VaultViewContentProps) {
                   next === 'map' ? 'journal:map' : next === 'thoughts' ? 'journal:thoughts' : 'journal',
                 );
               }}
-              onOpenSettings={p.openSettings}
+              createEntryRequestKey={p.newJournalKey}
+              onOpenSettings={() => p.openSettings()}
               onContinueInChat={(entry, initialDraft) => {
                 const summary = entry.aiSummary ?? entry.daySummary;
                 const reading = entry.aiReflection?.text ?? entry.aiOpinion?.summary;
@@ -127,18 +145,22 @@ export function VaultViewContent(p: VaultViewContentProps) {
         ) : p.view === 'plans' ? (
           <ViewTransition key="plans-view" kind="plans" className="flex w-full flex-1 flex-col">
             <VaultPlansView
+              vaultPlans={p.plansState}
               subView={p.plansSubView}
               onSubViewChange={(next) => {
                 p.setPlansSubView(next);
                 p.navigationHistory?.pushView(next === 'plans' ? 'plans' : `plans:${next}`);
               }}
+              selectedPlanId={p.selectedPlanId}
+              onSelectPlan={p.setSelectedPlanId}
+              createRequestKey={p.newPlanKey}
             />
           </ViewTransition>
         ) : p.view === 'chat' ? (
           <ViewTransition key="chat-view" kind="chat" source={p.chatState} className="mx-auto w-full max-w-2xl">
             <VaultChatView
               chat={p.chatState}
-              onOpenSettings={p.openSettings}
+              onOpenSettings={() => p.openSettings()}
               onOpenJournalEntry={(entryId) => {
                 if (entryId.startsWith('tho-') || p.thoughtsState.thoughts.some((t) => t.id === entryId)) {
                   p.setReadingThoughtId(entryId);
@@ -156,7 +178,7 @@ export function VaultViewContent(p: VaultViewContentProps) {
             kind="settings"
             className="mx-auto flex w-full max-w-5xl flex-1 flex-col"
           >
-            <VaultSettingsView studioLink={p.studioLink} />
+            <VaultSettingsView studioLink={p.studioLink} initialTab={p.settingsTab} />
           </ViewTransition>
         ))}
     </AnimatePresence>

@@ -21,6 +21,7 @@
 
   /* Solid matte theme-tinted surfaces (zero backdrop-filter) */
   --bg-canvas: oklch(0.96 0.012 var(--hue-a));
+  --bg-sidebar: oklch(0.942 0.014 var(--hue-a));
   --bg-elevated: oklch(0.93 0.015 var(--hue-a));
   --bg-inset: oklch(0.895 0.018 var(--hue-a));
   --ink: oklch(0.2 0.018 var(--hue-a));
@@ -37,6 +38,7 @@
 :root.dark {
   color-scheme: dark;
   --bg-canvas: oklch(0.145 0.012 var(--hue-a));
+  --bg-sidebar: oklch(0.162 0.013 var(--hue-a));
   --bg-elevated: oklch(0.185 0.014 var(--hue-a));
   --bg-inset: oklch(0.23 0.016 var(--hue-a));
   --ink: oklch(0.92 0.01 var(--hue-a));

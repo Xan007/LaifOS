@@ -7,14 +7,15 @@ import {
 } from '@laifos/core';
 import { useVault } from '../VaultContext';
 
-export function useVaultPlans() {
+export function useVaultPlans(enabled = true) {
   const { agentRevision,status, getRepo } = useVault();
   const [plans, setPlans] = useState<Plan[]>([]);
   const [todos, setTodos] = useState<TodoItem[]>([]);
   const [loadFailed, setLoadFailed] = useState(false);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(enabled);
 
   useEffect(() => {
+    if (!enabled) return;
     if (status !== 'unlocked') {
       setPlans([]);
       setTodos([]);
@@ -40,7 +41,7 @@ export function useVaultPlans() {
     return () => {
       active = false;
     };
-  }, [getRepo,status,agentRevision.plan,agentRevision.todo_item]);
+  }, [enabled, getRepo, status, agentRevision.plan, agentRevision.todo_item]);
 
   const [error, setError] = useState('');
   const writes = useRef(new Map<string, Promise<boolean>>());

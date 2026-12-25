@@ -1,5 +1,6 @@
 import { hover } from '../../lib/motion';
 import { IconButton, Button } from '../../components/ui/Controls';
+import { useWorkspaceHeader } from '../../components/layout/WorkspaceHeaderContext';
 import {
   ArrowUp,
   BookOpen,
@@ -48,6 +49,10 @@ export function ChatView({
     pending,
     patch,
   } = state;
+
+  useWorkspaceHeader({
+    breadcrumbs: [{ id: 'chat', label: t.title || 'Chat' }],
+  });
 
   return (
     <div className="chat">

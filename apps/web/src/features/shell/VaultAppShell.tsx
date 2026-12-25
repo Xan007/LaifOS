@@ -3,14 +3,17 @@ import { matchWritingsForMoment } from '@laifos/core';
 import { useVaultThoughts } from '../vault/hooks/useVaultThoughts';
 import { ThoughtReadModal } from '../journal/thoughts/ThoughtReadModal';
 import { useTodayEntry } from './hooks/useTodayEntry';
-import { AppFrame } from './AppFrame';
+import { UnifiedAppFrame } from '../../components/layout/UnifiedAppFrame';
 import { prepareView } from './viewModules';
 import { AgentRoute } from '../chat/AgentRoute';
 import { useAgentUI } from '../chat/useAgentUI';
+import { QuickAssistantDrawer } from '../chat/QuickAssistantDrawer';
 import { useEntityBridge } from '../entities/EntityBridge';
 import { useEffect, useRef, useState, useCallback, startTransition } from 'react';
 import { useSharedTrainingLink } from '../training/hooks/useSharedTrainingLink';
 import type { SharedTrainingLink } from '../training/types';
+import type { TrainingSidebarSection } from '../training/TrainingSidebar';
+import type { SettingsTab } from '../settings/SettingsLayout';
 import { useBackHandler, useNavigationHistory } from '../../lib/navigation-history';
 import { VaultHeader } from './VaultHeader';
 import { ThemePalette } from '../theme/Palette';
@@ -18,12 +21,14 @@ import { VaultViewContent } from './VaultViewContent';
 import { useVaultChat } from '../vault/hooks/useVaultChat';
 import { useVaultHabits } from '../vault/hooks/useVaultHabits';
 import { useVaultJournal } from '../vault/hooks/useVaultJournal';
+import { useVaultPlans } from '../vault/hooks/useVaultPlans';
 import { useVaultToday } from '../vault/hooks/useVaultToday';
 import { useVault } from '../vault/VaultContext';
 import { VaultNotices } from './VaultNotices';
 import { VaultMediaProvider } from '../vault/VaultMediaContext';
 import { resolveKlipyKey, resolveUnsplashKey } from '../../lib/mediaDefaults';
 import { useSections } from './hooks/useSections';
+import { useVaultSidebarData } from './hooks/useVaultSidebarData';
 import { MobileNav } from './MobileNav';
 import { usePlatform } from '@laifos/platform';
 import { sendPushHeartbeat } from '../reminders/pushClient';
@@ -49,10 +54,7 @@ export function VaultAppShell() {
 
   useEffect(() => {
     const preload = () => {
-      prepareView('journal');
-      prepareView('habits');
-      prepareView('plans');
-      prepareView('settings');
+      prepareView('journal'); prepareView('habits'); prepareView('plans'); prepareView('settings');
     };
     if (typeof window.requestIdleCallback === 'function') {
       const id = window.requestIdleCallback(preload, { timeout: 2500 });
@@ -68,31 +70,28 @@ export function VaultAppShell() {
   const [journalSubView, setJournalSubView] = useState<'entries' | 'thoughts' | 'map'>('entries');
   const [plansSubView, setPlansSubView] = useState<'plans' | 'pending' | 'shopping'>('plans');
   const [habitsSubView, setHabitsSubView] = useState<'trees' | 'training'>('trees');
+  const [trainingSection, setTrainingSection] = useState<TrainingSidebarSection>('routines');
   const [incomingShare, setIncomingShare] = useState<SharedTrainingLink | null>(null);
   const [selectedHabitId, setSelectedHabitId] = useState<string | undefined>(undefined);
+  const [selectedPlanId, setSelectedPlanId] = useState<string | undefined>(undefined);
+  const [newTreeKey, setNewTreeKey] = useState(0);
+  const [newPlanKey, setNewPlanKey] = useState(0);
+  const [newJournalKey, setNewJournalKey] = useState(0);
+  const [settingsTab, setSettingsTab] = useState<SettingsTab | undefined>(undefined);
 
   const handleIncomingShare = useCallback(
     (link: SharedTrainingLink) => {
-      setIncomingShare(link);
-      setSimpleView(false);
-      setHabitsSubView('training');
-      navigationHistory?.pushView('habits:training');
-      setRawView('habits');
+      setIncomingShare(link); setSimpleView(false); setHabitsSubView('training');
+      navigationHistory?.pushView('habits:training'); setRawView('habits');
     },
     [navigationHistory, setRawView],
   );
   useSharedTrainingLink(handleIncomingShare);
 
   const routeKey = (next: ViewId) =>
-    next === 'journal' && journalSubView === 'map'
-      ? 'journal:map'
-      : next === 'journal' && journalSubView === 'thoughts'
-        ? 'journal:thoughts'
-        : next === 'plans' && plansSubView !== 'plans'
-          ? `plans:${plansSubView}`
-          : next === 'habits' && habitsSubView === 'training'
-            ? 'habits:training'
-            : next;
+    next === 'journal' && journalSubView !== 'entries' ? `journal:${journalSubView}`
+      : next === 'plans' && plansSubView !== 'plans' ? `plans:${plansSubView}`
+        : next === 'habits' && habitsSubView === 'training' ? 'habits:training' : next;
 
   const setView = (next: ViewId, restore = false) => {
     navigationHistory?.pushView(routeKey(next));
@@ -109,27 +108,18 @@ export function VaultAppShell() {
       const raw = viewId ?? 'today';
       startTransition(() => {
         setSimpleView(false);
-        if (raw === 'journal:map') {
-          setJournalSubView('map');
-          setRawView('journal', true);
-        } else if (raw === 'journal:thoughts') {
-          setJournalSubView('thoughts');
-          setRawView('journal', true);
+        if (raw === 'journal:map' || raw === 'journal:thoughts') {
+          setJournalSubView(raw === 'journal:map' ? 'map' : 'thoughts'); setRawView('journal', true);
         } else if (raw === 'journal') {
-          setJournalSubView('entries');
-          setRawView('journal', true);
+          setJournalSubView('entries'); setRawView('journal', true);
         } else if (raw === 'plans:pending' || raw === 'plans:shopping') {
-          setPlansSubView(raw === 'plans:shopping' ? 'shopping' : 'pending');
-          setRawView('plans', true);
+          setPlansSubView(raw === 'plans:shopping' ? 'shopping' : 'pending'); setRawView('plans', true);
         } else if (raw === 'plans') {
-          setPlansSubView('plans');
-          setRawView('plans', true);
+          setPlansSubView('plans'); setRawView('plans', true);
         } else if (raw === 'habits:training') {
-          setHabitsSubView('training');
-          setRawView('habits', true);
+          setHabitsSubView('training'); setRawView('habits', true);
         } else if (raw === 'habits') {
-          setHabitsSubView('trees');
-          setRawView('habits', true);
+          setHabitsSubView('trees'); setRawView('habits', true);
         } else {
           setRawView(raw as ViewId, true);
         }
@@ -141,8 +131,9 @@ export function VaultAppShell() {
   useBackHandler(simpleView, () => setSimpleView(false), 'despejar-view');
 
   const navigate = (next: ViewId) => startTransition(() => setView(next));
-  const openSettings = () => {
+  const openSettings = (tab?: SettingsTab) => {
     startTransition(() => {
+      if (tab) setSettingsTab(tab);
       setSimpleView(false);
       setView('settings');
     });
@@ -150,149 +141,109 @@ export function VaultAppShell() {
   const todayBase = useVaultToday(vault.phrases, vault.boundaries);
   const habitsState = useVaultHabits();
   const journalState = useVaultJournal();
+  const plansState = useVaultPlans();
   const thoughtsState = useVaultThoughts(vault.status === 'unlocked' ? vault.getRepo() : null);
   const [readingThoughtId, setReadingThoughtId] = useState<string | null>(null);
   const thoughtRev = vault.agentRevision.thought ?? 0;
-  useEffect(() => {
-    if (thoughtRev > 0) void thoughtsState.reload();
-  }, [thoughtRev]); // eslint-disable-line react-hooks/exhaustive-deps
-  const readingThought = readingThoughtId
-    ? thoughtsState.thoughts.find((item) => item.id === readingThoughtId) ?? null
-    : null;
-  const rescueThought = simpleView
-    ? matchWritingsForMoment({ lowEnergy: true, limit: 1 }, thoughtsState.thoughts)[0]?.thought ?? null
-    : null;
-  const entities = useEntityBridge(view, simpleView, openSettings, journalState.saveState);
+  useEffect(() => { if (thoughtRev > 0) void thoughtsState.reload(); }, [thoughtRev]); // eslint-disable-line react-hooks/exhaustive-deps
+  const readingThought = readingThoughtId ? thoughtsState.thoughts.find((i) => i.id === readingThoughtId) ?? null : null;
+  const rescueThought = simpleView ? matchWritingsForMoment({ lowEnergy: true, limit: 1 }, thoughtsState.thoughts)[0]?.thought ?? null : null;
+  const entities = useEntityBridge(view, simpleView, () => openSettings('entities'), journalState.saveState);
   const [quick, setQuick] = useState(false);
-  const agent = useAgentUI(
-    view,
-    navigate,
-    simpleView,
-    setSimpleView,
-    selectedJournalId,
-    setSelectedJournalId,
-    entities,
-    todayBase.phrase,
-    setQuick,
-    journalState.saveState === 'saving',
-  );
+  const agent = useAgentUI(view, navigate, simpleView, setSimpleView, selectedJournalId, setSelectedJournalId, entities, todayBase.phrase, setQuick, journalState.saveState === 'saving');
   const chatState = useVaultChat(agent.ui);
   const dark = vault.settings.theme === 'dark';
   const activeIsToday = simpleView || view === 'today';
   const todayEntry = useTodayEntry(view, journalState, setSelectedJournalId);
   const handleOpenJournalToday = () => {
-    todayEntry.writeToday();
-    setSimpleView(false);
-    setJournalSubView('entries');
-    navigationHistory?.pushView('journal');
-    setRawView('journal');
+    todayEntry.writeToday(); setSimpleView(false); setJournalSubView('entries');
+    navigationHistory?.pushView('journal'); setRawView('journal');
   };
-  const quickEntry=useRef(handleOpenJournalToday);
-  quickEntry.current=()=>{setQuick(false);handleOpenJournalToday()};
-  useEffect(()=>platform.windowControl.onQuickEntryShortcut(()=>quickEntry.current()),[platform.windowControl]);
-  const activeEntity = entities.activeEntity;
+  const quickEntry = useRef(handleOpenJournalToday);
+  quickEntry.current = () => { setQuick(false); handleOpenJournalToday(); };
+  useEffect(() => platform.windowControl.onQuickEntryShortcut(() => quickEntry.current()), [platform.windowControl]);
   useLocalReminders();
   useAndroidBridge({
-    theme: dark ? 'dark' : 'light',
-    phrase: todayBase.phrase ?? null,
-    entity: activeEntity,
+    theme: dark ? 'dark' : 'light', phrase: todayBase.phrase ?? null, entity: entities.activeEntity,
     onOpenUglyEntry: handleOpenJournalToday,
-    onOpenGentleReturn: () => {
-      setSimpleView(true);
-      setView('today', true);
-    },
+    onOpenGentleReturn: () => { setSimpleView(true); setView('today', true); },
   });
+
+  const sidebar = useVaultSidebarData({
+    view, simpleView, journalSubView, habitsSubView, trainingSection, plansSubView,
+    habits: habitsState.habits, selectedHabitId, plans: plansState.plans, selectedPlanId,
+    sync: vault.sync, showPetsButton: platform.capabilities.desktopPetOverlay, themeOpen,
+    onSelectToday: () => { setSimpleView(false); setView('today'); },
+    onOpenSearch: () => setQuick(true),
+    onSelectJournal: (sub) => { setSimpleView(false); setJournalSubView(sub); navigationHistory?.pushView(sub === 'entries' ? 'journal' : `journal:${sub}`); setRawView('journal'); },
+    onNewJournalEntry: () => { setSimpleView(false); setJournalSubView('entries'); setRawView('journal'); setNewJournalKey((n) => n + 1); },
+    onSelectTrees: (id) => { if (id) setSelectedHabitId(id); setSimpleView(false); setHabitsSubView('trees'); navigationHistory?.pushView('habits'); setRawView('habits'); },
+    onNewTree: () => { setSimpleView(false); setHabitsSubView('trees'); setRawView('habits'); setNewTreeKey((n) => n + 1); },
+    onSelectTraining: (sec) => { setSimpleView(false); setHabitsSubView('training'); setTrainingSection(sec); navigationHistory?.pushView('habits:training'); setRawView('habits'); },
+    onSelectPlans: (sub, id) => { if (id) setSelectedPlanId(id); setSimpleView(false); setPlansSubView(sub); navigationHistory?.pushView(sub === 'plans' ? 'plans' : `plans:${sub}`); setRawView('plans'); },
+    onNewPlan: () => { setSimpleView(false); setPlansSubView('plans'); setRawView('plans'); setNewPlanKey((n) => n + 1); },
+    onToggleSimpleView: () => setSimpleView((v) => !v),
+    onToggleTheme: () => setThemeOpen((o) => !o),
+    onOpenSettings: openSettings,
+  });
+
   return (
     <AgentRoute.Provider value={agent}>
-      <VaultMediaProvider
-        value={{
-          unsplashKey: resolveUnsplashKey(vault.settings.apiKeys.unsplash),
-          klipyKey: resolveKlipyKey(vault.settings.apiKeys.klipy),
-          onOpenSettings: openSettings,
-        }}
-      >
-        <AppFrame moving={moving} outside={<>
-          {!simpleView && <MobileNav view={view} setView={selectTab} />}
-          {entities.stage}
-          <ThemePalette
-            themeOpen={themeOpen}
-            setThemeOpen={setThemeOpen}
-            dark={dark}
-            setDark={(nextDark) => void vault.saveSettings({ theme: nextDark ? 'dark' : 'light' })}
-            moving={moving}
-            setMoving={setMoving}
-            palette={{
-              hueA: vault.settings.palette.primaryHue,
-              hueB: vault.settings.palette.auraHue,
-              intensity: vault.settings.palette.intensity / 100,
-            }}
-            onPaletteChange={(next) =>
-              void vault.saveSettings({
-                palette: {
-                  ...vault.settings.palette,
-                  primaryHue: next.hueA,
-                  auraHue: next.hueB,
-                  intensity: Math.round(next.intensity * 100),
-                },
-              })
-            }
-          />
-        </>}>
-            <VaultHeader {...{setSimpleView,simpleView,setView,view,navigate,quick,setQuick,chatState,
-              openSettings,setSelectedJournalId,setThemeOpen,themeOpen}} />
-            {view !== 'settings' && !simpleView && !quick && !entities.studio && !themeOpen &&
-              journalState.saveState !== 'saving' && !habitsState.writeFailed && <UpdateNotice />}
-            <VaultNotices
-              journalState={journalState}
-              openJournal={() => {
-                setSimpleView(false);
-                setView('journal');
-              }}
+      <VaultMediaProvider value={{ unsplashKey: resolveUnsplashKey(vault.settings.apiKeys.unsplash), klipyKey: resolveKlipyKey(vault.settings.apiKeys.klipy), onOpenSettings: () => openSettings('integrations') }}>
+        <UnifiedAppFrame
+          sidebar={sidebar}
+          moving={moving}
+          mobileHeader={<VaultHeader {...{ setSimpleView, simpleView, setView, view, quick, setQuick, openSettings: () => openSettings('base'), setThemeOpen, themeOpen }} />}
+          notices={
+            <>
+              {view !== 'settings' && !simpleView && !quick && !entities.studio && !themeOpen && journalState.saveState !== 'saving' && !habitsState.writeFailed && <UpdateNotice />}
+              <VaultNotices journalState={journalState} openJournal={() => { setSimpleView(false); setView('journal'); }} />
+            </>
+          }
+          outside={
+            <>
+              {!simpleView && <MobileNav view={view} setView={selectTab} />}
+              {entities.stage}
+              <QuickAssistantDrawer
+                hideTrigger open={quick} setOpen={setQuick} chat={chatState}
+                onExpand={() => { setSimpleView(false); navigate('chat'); }}
+                onOpenSettings={() => openSettings('integrations')}
+                onOpenJournalEntry={(id) => { setSelectedJournalId(id); setSimpleView(false); navigate('journal'); }}
+              />
+              <ThemePalette
+                themeOpen={themeOpen} setThemeOpen={setThemeOpen} dark={dark}
+                setDark={(nextDark) => void vault.saveSettings({ theme: nextDark ? 'dark' : 'light' })}
+                moving={moving} setMoving={setMoving}
+                palette={{ hueA: vault.settings.palette.primaryHue, hueB: vault.settings.palette.auraHue, intensity: vault.settings.palette.intensity / 100 }}
+                onPaletteChange={(next) => void vault.saveSettings({ palette: { ...vault.settings.palette, primaryHue: next.hueA, auraHue: next.hueB, intensity: Math.round(next.intensity * 100) } })}
+              />
+            </>
+          }
+        >
+          <main className="relative flex flex-1 flex-col pt-5 md:pt-7">
+            {(activeIsToday || view === 'habits') && habitsState.writeFailed && <p role="alert">No se pudo guardar el cambio de hábitos. Vuelve a intentarlo.</p>}
+            <VaultViewContent
+              view={view} activeIsToday={activeIsToday} simpleView={simpleView}
+              studioActive={entities.studio} studioLink={entities.link}
+              habitsState={habitsState} journalState={journalState} plansState={plansState}
+              thoughtsState={thoughtsState} chatState={chatState} todayBase={todayBase}
+              todayEntry={todayEntry} rescueThought={rescueThought}
+              selectedHabitId={selectedHabitId} habitsSubView={habitsSubView} setHabitsSubView={setHabitsSubView}
+              trainingSection={trainingSection} setTrainingSection={setTrainingSection}
+              selectedPlanId={selectedPlanId} setSelectedPlanId={setSelectedPlanId}
+              newTreeKey={newTreeKey} newPlanKey={newPlanKey} newJournalKey={newJournalKey}
+              settingsTab={settingsTab} incomingShare={incomingShare} onClearIncomingShare={() => setIncomingShare(null)}
+              selectedJournalId={selectedJournalId} journalSubView={journalSubView} plansSubView={plansSubView}
+              navigationHistory={navigationHistory} setSimpleView={setSimpleView} setView={setView}
+              setQuick={setQuick} setSelectedHabitId={setSelectedHabitId} setSelectedJournalId={setSelectedJournalId}
+              setJournalSubView={setJournalSubView} setPlansSubView={setPlansSubView}
+              setReadingThoughtId={setReadingThoughtId} openSettings={openSettings}
+              handleOpenJournalToday={handleOpenJournalToday}
             />
-            <main className="relative flex flex-1 flex-col pt-6 md:pt-8">
-              {(activeIsToday || view === 'habits') && habitsState.writeFailed && <p role="alert">No se pudo guardar el cambio de hábitos. Vuelve a intentarlo.</p>}
-              <VaultViewContent
-                view={view}
-                activeIsToday={activeIsToday}
-                simpleView={simpleView}
-                studioActive={entities.studio}
-                studioLink={entities.link}
-                habitsState={habitsState}
-                journalState={journalState}
-                thoughtsState={thoughtsState}
-                chatState={chatState}
-                todayBase={todayBase}
-                todayEntry={todayEntry}
-                rescueThought={rescueThought}
-                selectedHabitId={selectedHabitId}
-                habitsSubView={habitsSubView}
-                setHabitsSubView={setHabitsSubView}
-                incomingShare={incomingShare}
-                onClearIncomingShare={() => setIncomingShare(null)}
-                selectedJournalId={selectedJournalId}
-                journalSubView={journalSubView}
-                plansSubView={plansSubView}
-                navigationHistory={navigationHistory}
-                setSimpleView={setSimpleView}
-                setView={setView}
-                setQuick={setQuick}
-                setSelectedHabitId={setSelectedHabitId}
-                setSelectedJournalId={setSelectedJournalId}
-                setJournalSubView={setJournalSubView}
-                setPlansSubView={setPlansSubView}
-                setReadingThoughtId={setReadingThoughtId}
-                openSettings={openSettings}
-                handleOpenJournalToday={handleOpenJournalToday}
-              />
-              {entities.editor}
-              <ThoughtReadModal
-                thought={readingThought}
-                onClose={() => setReadingThoughtId(null)}
-                onMarkHelpful={thoughtsState.markHelpful}
-                onAppendPostscript={thoughtsState.appendPostscript}
-              />
-            </main>
-        </AppFrame>
+            {entities.editor}
+            <ThoughtReadModal thought={readingThought} onClose={() => setReadingThoughtId(null)} onMarkHelpful={thoughtsState.markHelpful} onAppendPostscript={thoughtsState.appendPostscript} />
+          </main>
+        </UnifiedAppFrame>
       </VaultMediaProvider>
     </AgentRoute.Provider>
   );

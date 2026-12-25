@@ -18,6 +18,7 @@ export function VaultJournalView({
   onSelectEntryId,
   subView,
   onSubViewChange,
+  createEntryRequestKey,
   onContinueInChat,
   onOpenSettings,
 }: {
@@ -27,6 +28,7 @@ export function VaultJournalView({
   onSelectEntryId: (id: string | null) => void;
   subView?: 'entries' | 'thoughts' | 'map';
   onSubViewChange?: (next: 'entries' | 'thoughts' | 'map') => void;
+  createEntryRequestKey?: number;
   onContinueInChat: (entry: JournalEntry, initialDraft?: string) => void;
   onOpenSettings: () => void;
 }) {
@@ -73,6 +75,7 @@ export function VaultJournalView({
       onOpenSettings={onOpenSettings}
       subView={subView}
       onSubViewChange={onSubViewChange}
+      createEntryRequestKey={createEntryRequestKey}
       dark={settings.theme === 'dark'}
       customTriggerTags={customTriggerTags}
       onCreateTriggerTag={handleCreateTriggerTag}

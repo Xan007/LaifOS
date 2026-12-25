@@ -13,11 +13,13 @@ import { useToday } from '../schedule/useToday';
 import { dayKey, type Habit, type RecordAction, MAX_PINNED_IN_HOY } from '../habits/habits';
 import { HabitTreeQuickModal, type QuickLeafAdded } from './HabitTreeQuickModal';
 import { PinnedHabits } from './PinnedHabits';
+import { useWorkspaceHeader } from '../../components/layout/WorkspaceHeaderContext';
 import { TODAY_PHRASE, SELF_LIMIT, OTHERS_LIMIT } from './mocks/today';
 
 interface TodayViewProps {
   habits: Habit[];
   simpleView: boolean;
+  onExitSimpleView?: () => void;
   onLogPositive: (habitId: string, action?: RecordAction) => void;
   onLogNegative: (habitId: string) => void;
   onOpenJournal: () => void;
@@ -41,7 +43,7 @@ function formatTodayLabel(date: Date): string {
 }
 
 export function TodayView({
-  habits, simpleView, onLogPositive, onLogNegative, onOpenJournal, onOpenHabits,
+  habits, simpleView, onExitSimpleView, onLogPositive, onLogNegative, onOpenJournal, onOpenHabits,
   phrase, selfLimit, othersLimit, isVaultMode = false, rescueThought, onOpenThought,
 }: TodayViewProps) {
   const today = useToday();
@@ -80,8 +82,36 @@ export function TodayView({
       setAddedLeaf({ date: dayKey(), kind: action === 'minimal' ? 'minimal' : 'full' });
     }
   };
+
+  useWorkspaceHeader({
+    breadcrumbs: [{ id: 'today', label: simpleView ? 'Hoy (Despejado)' : 'Hoy' }],
+    actions: (
+      <>
+        {simpleView && onExitSimpleView && (
+          <MotionButton
+            type="button"
+            onClick={onExitSimpleView}
+            className="inline-flex h-8 cursor-pointer items-center rounded-full bg-[var(--bg-inset)] px-3 text-xs font-medium text-[var(--ink)]"
+          >
+            Vista completa
+          </MotionButton>
+        )}
+        <MotionButton
+          type="button"
+          whileHover={hover.action}
+          transition={springs.snappy}
+          onClick={onOpenJournal}
+          className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full bg-[var(--accent)] px-3.5 text-xs font-medium text-[var(--accent-ink)] hover:opacity-92"
+        >
+          <PenLine className="hover-write size-3.5" />
+          Escribir hoy
+        </MotionButton>
+      </>
+    ),
+  });
+
   return (
-    <div className="workspace-page">
+    <div className="workspace-page mx-auto max-w-3xl">
       <header className="workspace-header">
         <h1 className="workspace-title">
           <time dateTime={today}>{formatTodayLabel(date)}</time>
@@ -91,7 +121,7 @@ export function TodayView({
           whileHover={hover.action}
           transition={springs.snappy}
           onClick={onOpenJournal}
-          className="workspace-action rounded-full bg-[var(--accent)] text-[var(--accent-ink)] hover:opacity-92"
+          className="workspace-action rounded-full bg-[var(--accent)] text-[var(--accent-ink)] hover:opacity-92 md:!hidden"
         >
           <PenLine className="hover-write size-4" />
           Escribir hoy

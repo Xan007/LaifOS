@@ -17,7 +17,7 @@ export function JournalWorkspaceHeader({
   onNewEntry: () => void;
 }) {
   return (
-    <header className="workspace-header">
+    <header className="workspace-header md:hidden">
       <div className="workspace-tabs">
         {(
           [

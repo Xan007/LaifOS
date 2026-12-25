@@ -12,9 +12,10 @@ import {
 } from '@laifos/core';
 import { Button, IconButton } from '../../components/ui/Controls';
 import { Popover } from '../../components/ui/Popover';
-import { useFocusWorkspace } from '../../components/layout/FocusWorkspaceLayout';
+import { useWorkspaceShell } from '../../components/layout/WorkspaceHeaderContext';
 import { AnatomicalBodyMap } from './AnatomicalBodyMap';
 import { MuscleFeelDesktopBar } from './MuscleFeelSheet';
+import { TrainingRoutineStrip } from './TrainingRoutineStrip';
 import type { TrainingStore } from './types';
 
 export function TrainingHomeSection({
@@ -27,6 +28,9 @@ export function TrainingHomeSection({
   onClearDesktopMuscle,
   onOpenEquipment,
   onOpenSwap,
+  onSelectTemplate,
+  onHoverTemplate,
+  onOpenMobileSheet,
   onStartWorkout,
   onEditTemplate,
   onNewTemplate,
@@ -45,6 +49,9 @@ export function TrainingHomeSection({
   onClearDesktopMuscle: () => void;
   onOpenEquipment: () => void;
   onOpenSwap: () => void;
+  onSelectTemplate?: (id: string) => void;
+  onHoverTemplate?: (id: string | null) => void;
+  onOpenMobileSheet?: () => void;
   onStartWorkout: (tpl: WorkoutTemplate) => void;
   onEditTemplate: (tpl: WorkoutTemplate) => void;
   onNewTemplate: () => void;
@@ -54,7 +61,7 @@ export function TrainingHomeSection({
   onOpenHistory: () => void;
   onOpenTimerSetup: () => void;
 }) {
-  const { isDesktop, openMobile } = useFocusWorkspace();
+  const { isDesktop } = useWorkspaceShell();
   const [menuOpen, setMenuOpen] = useState(false);
   const { nextSession, muscleMap, settings, updateSettings } = store;
 
@@ -72,7 +79,20 @@ export function TrainingHomeSection({
   const overrideCount = Object.keys(todayOverrides).length;
 
   return (
-    <div className="space-y-5 md:space-y-7">
+    <div className="space-y-5 md:space-y-6">
+      {/* Desktop routine chips strip + rotation toggle (only when >= 1 routines) */}
+      {isDesktop && onSelectTemplate && (
+        <TrainingRoutineStrip
+          templates={store.templates}
+          selectedId={selectedTemplate?.id}
+          nextTemplateId={nextSession.template?.id}
+          schedulingMode={settings.schedulingMode}
+          onSelect={onSelectTemplate}
+          onHover={onHoverTemplate}
+          onModeChange={(schedulingMode) => updateSettings({ schedulingMode })}
+        />
+      )}
+
       {/* Block 1: Clean routine header */}
       {selectedTemplate ? (
         <div className="space-y-2.5 border-b border-[var(--line)] pb-4">
@@ -86,7 +106,7 @@ export function TrainingHomeSection({
                 ) : (
                   <button
                     type="button"
-                    onClick={openMobile}
+                    onClick={onOpenMobileSheet}
                     aria-haspopup="dialog"
                     className="inline-flex max-w-full cursor-pointer items-center gap-1.5 text-left text-2xl font-semibold tracking-[-0.025em] text-[var(--ink)]"
                   >
@@ -226,7 +246,7 @@ export function TrainingHomeSection({
           {isDesktop ? (
             <p className="text-sm text-[var(--ink-soft)]">Crea tu primera rutina para empezar.</p>
           ) : (
-            <button type="button" onClick={openMobile} className="inline-flex cursor-pointer items-center gap-1 text-xl font-semibold text-[var(--ink)]">
+            <button type="button" onClick={onOpenMobileSheet} className="inline-flex cursor-pointer items-center gap-1 text-xl font-semibold text-[var(--ink)]">
               Entreno <ChevronDown size={18} className="text-[var(--ink-soft)]" />
             </button>
           )}

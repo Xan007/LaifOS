@@ -16,7 +16,8 @@ import { useShopping } from './hooks/useShopping';
 import { useExchange } from './hooks/useExchange';
 import { CurrencyContext } from './currency';
 import { type Vault } from './types';
-import { Budget } from './Budget';
+import { Budget, ShoppingHeaderActions } from './Budget';
+import { useWorkspaceHeader } from '../../components/layout/WorkspaceHeaderContext';
 import { Switcher } from './Controls';
 import { Groups } from './Groups';
 import { ShoppingList } from './ShoppingList';
@@ -69,6 +70,20 @@ export function Shopping({ vault }: { vault?: Vault }) {
   const fx = useExchange(prefs.currency, panel === 'Moneda');
   const { money } = fx;
   const showInitialSkeleton = useDelayedLoading(!data && !error, { showDelayMs: 150, minDisplayMs: 180 });
+  const pendingCount = parcels.reduce((n, p) => n + p.payload.items.length, 0);
+  const activeOffers = groupPromos(offers, today()).filter((p) => p.active).length;
+  const handleToggleStore = (v: boolean) => {
+    toggle(v);
+    if (v) { setSelecting(false); setSelectedIds([]); }
+  };
+  useWorkspaceHeader(!cookingGroup ? {
+    breadcrumbs: [{ id: 'plans-root', label: 'Planes' }, { id: 'shopping', label: store ? 'Compras (En tienda)' : 'Compras' }],
+    actions: data ? (
+      <div className="market-header-actions">
+        <ShoppingHeaderActions store={store} toggle={handleToggleStore} open={openPanel} count={pendingCount} offers={activeOffers} />
+      </div>
+    ) : null,
+  } : null);
   if (!data) {
     if (error) return <p role="alert">{error}</p>;
     return showInitialSkeleton ? <Skeleton kind="shopping" immediate label="Abriendo compras…" /> : null;
@@ -132,20 +147,7 @@ export function Shopping({ vault }: { vault?: Vault }) {
   return (
     <CurrencyContext.Provider value={fx}>
       <section className="market market-page">
-        <Budget
-          {...controls}
-          store={store}
-          toggle={(v) => {
-            toggle(v);
-            if (v) {
-              setSelecting(false);
-              setSelectedIds([]);
-            }
-          }}
-          open={openPanel}
-          count={parcels.reduce((n, p) => n + p.payload.items.length, 0)}
-          offers={promos.filter((p) => p.active).length}
-        />
+        <Budget {...controls} store={store} toggle={handleToggleStore} open={openPanel} count={pendingCount} offers={activeOffers} />
         {!store && (
           <div className="compras-tabs">
             <Switcher
