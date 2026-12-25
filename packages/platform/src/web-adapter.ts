@@ -1,4 +1,5 @@
 import { buildCapabilities } from './detect.ts';
+import { createWebScreenWake } from './web-wake-lock.ts';
 import type { PlatformAdapter } from './types.ts';
 
 export function createWebAdapter(win?: unknown): PlatformAdapter {
@@ -67,5 +68,6 @@ export function createWebAdapter(win?: unknown): PlatformAdapter {
         // Safe no-op on web.
       },
     },
+    screenWake: createWebScreenWake(),
   };
 }

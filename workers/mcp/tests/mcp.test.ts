@@ -311,7 +311,7 @@ describe("LaifOS Gemini MCP Worker", () => {
     expect(init.json.result?.protocolVersion).toBe("2025-11-25");
 
     const listedTools = await callMcp("tools/list");
-    expect((listedTools.json.result?.tools as unknown[]).length).toBe(26);
+    expect((listedTools.json.result?.tools as unknown[]).length).toBe(28);
 
     const createPlan = await callMcp("tools/call", {
       name: "laifos_plan_upsert",

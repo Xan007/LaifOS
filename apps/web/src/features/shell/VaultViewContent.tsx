@@ -13,6 +13,7 @@ import type { useVaultThoughts } from '../vault/hooks/useVaultThoughts';
 import type { useVaultChat } from '../vault/hooks/useVaultChat';
 import type { useVaultToday } from '../vault/hooks/useVaultToday';
 import type { useTodayEntry } from './hooks/useTodayEntry';
+import type { SharedTrainingLink } from '../training/types';
 
 export interface VaultViewContentProps {
   view: ViewId;
@@ -28,6 +29,10 @@ export interface VaultViewContentProps {
   todayEntry: ReturnType<typeof useTodayEntry>;
   rescueThought: Thought | null;
   selectedHabitId: string | undefined;
+  habitsSubView: 'trees' | 'training';
+  setHabitsSubView: (next: 'trees' | 'training') => void;
+  incomingShare: SharedTrainingLink | null;
+  onClearIncomingShare: () => void;
   selectedJournalId: string | null;
   journalSubView: 'entries' | 'thoughts' | 'map';
   plansSubView: 'plans' | 'pending';
@@ -74,6 +79,13 @@ export function VaultViewContent(p: VaultViewContentProps) {
             <HabitsView
               habits={p.habitsState.habits}
               initialHabitId={p.selectedHabitId}
+              subView={p.habitsSubView}
+              onSubViewChange={(next) => {
+                p.setHabitsSubView(next);
+                p.navigationHistory?.pushView(next === 'training' ? 'habits:training' : 'habits');
+              }}
+              incomingShare={p.incomingShare}
+              onClearIncomingShare={p.onClearIncomingShare}
               onAddHabit={p.habitsState.handleAddHabit}
               onUpdateHabit={p.habitsState.handleUpdateHabit}
               onDeleteHabit={p.habitsState.handleDeleteHabit}

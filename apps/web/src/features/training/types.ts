@@ -1,0 +1,59 @@
+import type {
+  AiChatRequest,
+  AiChatResponse,
+  CalisthenicsExercise,
+  MuscleFeelLog,
+  MuscleFeelStatus,
+  MuscleGroup,
+  MuscleReadinessMap,
+  NextSessionRecommendation,
+  SavedWorkoutTimer,
+  TrainingMediaPlatform,
+  TrainingSettings,
+  TrainingWikiNote,
+  WorkoutSession,
+  WorkoutTemplate,
+} from '@laifos/core';
+
+export type TrainingSectionTab = 'home' | 'library' | 'wiki';
+
+export interface SharedTrainingLink {
+  url: string;
+  platform: TrainingMediaPlatform;
+  title?: string;
+  rawText: string;
+}
+
+export interface TrainingAiContext {
+  hasConfiguredModel: boolean;
+  modelSummary: string;
+  runChat: (request: AiChatRequest) => Promise<AiChatResponse>;
+}
+
+export interface TrainingStore {
+  loading: boolean;
+  loadFailed: boolean;
+  writeFailed: boolean;
+  exercises: CalisthenicsExercise[];
+  templates: WorkoutTemplate[];
+  sessions: WorkoutSession[];
+  feelLogs: MuscleFeelLog[];
+  wikiNotes: TrainingWikiNote[];
+  timers: SavedWorkoutTimer[];
+  settings: TrainingSettings;
+  muscleMap: MuscleReadinessMap;
+  nextSession: NextSessionRecommendation;
+  saveExercise: (exercise: CalisthenicsExercise) => void;
+  deleteExercise: (id: string) => void;
+  saveTemplate: (template: WorkoutTemplate) => void;
+  deleteTemplate: (id: string) => void;
+  reorderTemplates: (orderedIds: string[]) => void;
+  saveSession: (session: WorkoutSession) => void;
+  logMuscleFeel: (muscle: MuscleGroup, status: MuscleFeelStatus, note?: string) => void;
+  saveWikiNote: (note: TrainingWikiNote) => void;
+  deleteWikiNote: (id: string) => void;
+  saveTimer: (timer: SavedWorkoutTimer) => void;
+  deleteTimer: (id: string) => void;
+  updateSettings: (patch: Partial<Omit<TrainingSettings, 'id'>>) => void;
+  loadOptionalStarterLibrary: () => void;
+}

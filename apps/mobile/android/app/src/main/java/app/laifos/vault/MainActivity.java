@@ -14,6 +14,7 @@ import com.getcapacitor.BridgeActivity;
 public class MainActivity extends BridgeActivity {
     @Override
     protected void onNewIntent(Intent intent) {
+        ShareReceiverPlugin.handleIntent(intent);
         super.onNewIntent(intent);
         // Capacitor has forwarded the event. Do not replay an old link after recreation.
         setIntent(new Intent(Intent.ACTION_MAIN));
@@ -21,9 +22,12 @@ public class MainActivity extends BridgeActivity {
 
     @Override
     public void onCreate(Bundle savedInstanceState) {
+        ShareReceiverPlugin.handleIntent(getIntent());
         registerPlugin(LaifosWidgetPlugin.class);
         registerPlugin(SystemBarsPlugin.class);
         registerPlugin(UpdatesPlugin.class);
+        registerPlugin(ShareReceiverPlugin.class);
+        registerPlugin(KeepAwakePlugin.class);
         super.onCreate(savedInstanceState);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
         if (bridge == null) return;

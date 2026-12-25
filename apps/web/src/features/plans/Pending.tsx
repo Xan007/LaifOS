@@ -13,6 +13,7 @@ import {
   CalendarDays,
   Check,
   CheckCircle2,
+  ChevronDown,
   Cloud,
   Focus,
   Layers,
@@ -21,7 +22,7 @@ import {
 } from 'lucide-react';
 import { Button, Chip, IconButton, Input } from '../../components/ui/Controls';
 import { BottomSheet } from '../../components/ui/BottomSheet';
-import { FocusWorkspaceLayout } from '../../components/layout/FocusWorkspaceLayout';
+import { FocusWorkspaceLayout, useFocusWorkspace } from '../../components/layout/FocusWorkspaceLayout';
 import { SPRING_TACTILE } from '../../lib/motion';
 import { Clock } from './Clock';
 import { BucketPicker, PendingRow } from './PendingRow';
@@ -106,6 +107,21 @@ function TaskFocus({ state }: { state: PendingState }) {
   );
 }
 
+function PendingTitleSwitcher({ label }: { label: string }) {
+  const { openMobile } = useFocusWorkspace();
+  return (
+    <button
+      type="button"
+      onClick={openMobile}
+      aria-haspopup="dialog"
+      className="mb-3 inline-flex min-h-10 cursor-pointer items-center gap-1.5 text-xl font-semibold tracking-tight text-[var(--ink)] md:hidden"
+    >
+      <span>{label}</span>
+      <ChevronDown size={18} className="shrink-0 text-[var(--ink-soft)]" />
+    </button>
+  );
+}
+
 export function Pending({ state }: { state: PendingState }) {
   const { view, visible, notice } = state;
   const help = (view === 'today' || view === 'all') && state.candidates.length > 1;
@@ -116,7 +132,8 @@ export function Pending({ state }: { state: PendingState }) {
         storageKey="pending"
         panelLabel="Vistas"
         panelAriaLabel="Vistas de pendientes"
-        activeTitle={horizons[view]}
+        mobilePattern="title-switcher"
+        mobileSheetTitle="Vistas"
         panel={({ closeMobile }) => (
           <nav aria-label="Vistas de pendientes" className="todo-filters">
             {filters.map((key) => {
@@ -171,6 +188,7 @@ export function Pending({ state }: { state: PendingState }) {
         <div className="min-w-0">
           {state.active ? <TaskFocus state={state} /> : (
             <>
+              <PendingTitleSwitcher label={horizons[view]} />
               {view !== 'done' && <Capture state={state} />}
               <ul key={view} aria-label={horizons[view]}>
                 <AnimatePresence initial={false} custom={notice?.message === "Pendiente hecho" ? notice.undo?.id : undefined}>

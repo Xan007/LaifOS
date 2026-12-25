@@ -5,9 +5,11 @@ import type {
 } from './android-adapter.ts';
 import type { LocalReminderSchedule, PlatformNotificationsService } from './types.ts';
 const REMINDER_CHANNEL_ID = 'laifos-gentle-reminders';
+const TIMER_CHANNEL_ID = 'laifos-training-timer';
 const DAILY_NOTIFICATION_ID = 4101;
 const INACTIVITY_NOTIFICATION_ID = 4102;
 const TEST_NOTIFICATION_ID = 4103;
+const TIMER_NOTIFICATION_ID = 4104;
 export function computeInactivityTriggerDate(now: Date, inactivityDays: number, preferredHour: number): Date {
   const safeDays = Math.max(1, Math.min(30, Math.floor(inactivityDays)));
   const safeHour = Math.max(0, Math.min(23, Math.floor(preferredHour)));
@@ -116,5 +118,31 @@ export function androidReminders(deps: AndroidBridgeDeps): PlatformNotifications
     scheduleLocalReminder: (value, prompt) => enqueue(() => service.scheduleLocalReminder(value, prompt)),
     cancelLocalReminder: () => enqueue(() => service.cancelLocalReminder()),
     sendLocalTest: service.sendLocalTest,
+    async scheduleTimerAlert(fireAtMs: number, title: string, body: string) {
+      if (fireAtMs <= deps.now().getTime() + 1000) return;
+      const notifications = await deps.loadNotifications();
+      const status = await notifications.checkPermissions();
+      if (status.display !== 'granted') return;
+      await notifications.createChannel({
+        id: TIMER_CHANNEL_ID,
+        name: 'Avisos de entreno',
+        description: 'Aviso al terminar un descanso o temporizador con pantalla apagada.',
+        importance: 3,
+      });
+      await notifications.cancel({ notifications: [{ id: TIMER_NOTIFICATION_ID }] });
+      await notifications.schedule({
+        notifications: [{
+          id: TIMER_NOTIFICATION_ID,
+          title: title.slice(0, 80) || 'LaifOS',
+          body: body.slice(0, 120) || 'Listo para la siguiente fase.',
+          channelId: TIMER_CHANNEL_ID,
+          schedule: { at: new Date(fireAtMs), allowWhileIdle: true },
+        }],
+      });
+    },
+    async cancelTimerAlert() {
+      const notifications = await deps.loadNotifications();
+      await notifications.cancel({ notifications: [{ id: TIMER_NOTIFICATION_ID }] });
+    },
   };
 }

@@ -21,6 +21,13 @@ import {
   userSettingsSchema,
   chatThreadSchema,
   chatMessageSchema,
+  calisthenicsExerciseSchema,
+  workoutTemplateSchema,
+  workoutSessionSchema,
+  muscleFeelLogSchema,
+  trainingWikiNoteSchema,
+  trainingSettingsSchema,
+  savedWorkoutTimerSchema,
 } from "../schemas/index.ts";
 import { buildRecordAad } from "../storage/encrypted-repo.ts";
 
@@ -43,6 +50,13 @@ const schemas = {
   user_settings: userSettingsSchema,
   chat_thread: chatThreadSchema,
   chat_message: chatMessageSchema,
+  training_exercise: calisthenicsExerciseSchema,
+  training_template: workoutTemplateSchema,
+  training_session: workoutSessionSchema,
+  muscle_feel_log: muscleFeelLogSchema,
+  training_wiki: trainingWikiNoteSchema,
+  training_settings: trainingSettingsSchema,
+  training_timer: savedWorkoutTimerSchema,
 };
 
 export async function validateRecord(key: CryptoKey, record: EncryptedRecord) {

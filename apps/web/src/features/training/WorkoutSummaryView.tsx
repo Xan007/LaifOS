@@ -1,0 +1,124 @@
+import { useState } from 'react';
+import { Leaf } from 'lucide-react';
+import type {
+  BodyFeelAfter,
+  MuscleReadinessMap,
+  WorkoutSession,
+} from '@laifos/core';
+import { Button } from '../../components/ui/Controls';
+import { AnatomicalBodyMap } from './AnatomicalBodyMap';
+import { playLeafPlant, triggerHaptic } from '../../lib/sound-haptics';
+
+const FEEL_AFTER_OPTIONS: Array<{ id: BodyFeelAfter; label: string }> = [
+  { id: 'energized', label: 'Con energía' },
+  { id: 'good', label: 'Bien' },
+  { id: 'tired', label: 'Cansado' },
+  { id: 'drained', label: 'Exigido' },
+];
+
+export function WorkoutSummaryView({
+  session,
+  muscleMap,
+  bodyModel = 'male',
+  linkedHabitLabel,
+  onSaveFeel,
+  onPlantHabitLeaf,
+  onDone,
+}: {
+  session: WorkoutSession;
+  muscleMap: MuscleReadinessMap;
+  bodyModel?: 'male' | 'female';
+  linkedHabitLabel?: string;
+  onSaveFeel: (feel: BodyFeelAfter, note?: string) => void;
+  onPlantHabitLeaf?: () => void;
+  onDone: () => void;
+}) {
+  const [feel, setFeel] = useState<BodyFeelAfter | undefined>(session.bodyFeelAfter);
+  const [note, setNote] = useState(session.note ?? '');
+  const [leafPlanted, setLeafPlanted] = useState(false);
+
+  const completedSets = session.entries.reduce(
+    (sum, entry) => sum + entry.sets.filter((s) => s.completed).length,
+    0,
+  );
+  const durationMin = Math.max(
+    1,
+    Math.round((Date.parse(session.finishedAt) - Date.parse(session.startedAt)) / 60_000),
+  );
+
+  const handleFinish = () => {
+    if (feel) onSaveFeel(feel, note.trim() || undefined);
+    onDone();
+  };
+
+  return (
+    <div className="training-scope mx-auto w-full max-w-2xl space-y-8 py-4">
+      <div className="space-y-2 text-center">
+        <h2 className="text-2xl font-semibold tracking-tight text-[var(--ink)]">Sesión guardada</h2>
+        <p className="text-sm text-[var(--ink-soft)]">
+          {session.templateName}, {completedSets} {completedSets === 1 ? 'serie' : 'series'}, {durationMin} min
+        </p>
+      </div>
+
+      <AnatomicalBodyMap muscleMap={muscleMap} bodyModel={bodyModel} compact />
+
+      <div className="space-y-3 border-t border-[var(--line)] pt-5">
+        <p className="text-sm font-medium text-[var(--ink)]">¿Cómo te dejó el cuerpo esta sesión?</p>
+        <div className="flex flex-wrap gap-2">
+          {FEEL_AFTER_OPTIONS.map((opt) => {
+            const active = feel === opt.id;
+            return (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => setFeel(opt.id)}
+                aria-pressed={active}
+                className={`min-h-10 cursor-pointer rounded-full px-4 text-sm transition-colors ${
+                  active
+                    ? 'bg-[var(--ink)] font-medium text-[var(--bg-canvas)]'
+                    : 'bg-[var(--bg-inset)] text-[var(--ink-soft)] hover:text-[var(--ink)]'
+                }`}
+              >
+                {opt.label}
+              </button>
+            );
+          })}
+        </div>
+        <input
+          type="text"
+          value={note}
+          onChange={(e) => setNote(e.target.value)}
+          placeholder="¿Algún músculo con molestia o nota para la próxima? (opcional)"
+          className="w-full rounded-xl border border-[var(--line)] bg-[var(--bg-inset)] px-3 py-2.5 text-sm text-[var(--ink)] placeholder:text-[var(--ink-faint)]"
+        />
+      </div>
+
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        {linkedHabitLabel && onPlantHabitLeaf && (
+          <Button
+            type="button"
+            disabled={leafPlanted}
+            onClick={() => {
+              onPlantHabitLeaf();
+              setLeafPlanted(true);
+              playLeafPlant('full');
+              triggerHaptic('medium');
+            }}
+            className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-[var(--bg-inset)] px-4 text-sm text-[var(--ink)] hover:bg-[var(--bg-elevated)]"
+          >
+            <Leaf size={15} className="text-[var(--accent)]" />
+            {leafPlanted ? `Hoja plantada en ${linkedHabitLabel}` : `Plantar hoja en ${linkedHabitLabel}`}
+          </Button>
+        )}
+        <Button
+          type="button"
+          variant="primary"
+          onClick={handleFinish}
+          className="min-h-11 rounded-full px-6 text-sm font-medium sm:ml-auto"
+        >
+          Volver a Entreno
+        </Button>
+      </div>
+    </div>
+  );
+}

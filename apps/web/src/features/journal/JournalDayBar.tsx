@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ChevronDown, ChevronLeft, ChevronRight, PanelLeftClose, PanelLeftOpen, X } from 'lucide-react';
+import { ArrowLeft, ChevronDown, ChevronLeft, ChevronRight, PanelLeftClose, PanelLeftOpen, X } from 'lucide-react';
 import { Button, Chip, IconButton } from '../../components/ui/Controls';
 import { Modal } from '../../components/ui/Modal';
 import type { JournalEntry } from './types';
@@ -38,9 +38,9 @@ export function JournalDayBar({ entries, current, select, onSaveDate, sidebar, t
   };
   return (
     <div className="relative mx-auto mb-3 flex min-h-11 w-full max-w-2xl items-center justify-between gap-1">
-      <IconButton aria-label="Abrir historial" onClick={back}
-        className="inline-flex min-h-11 min-w-11 cursor-pointer items-center gap-1.5 rounded-full px-2 text-xs font-medium text-[var(--ink-soft)] hover:bg-[var(--bg-inset)] hover:text-[var(--ink)] md:hidden">
-        <PanelLeftOpen size={16} /><span className="hidden min-[370px]:inline">Historial</span>
+      <IconButton aria-label="Volver al historial" onClick={back}
+        className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-full px-2 text-xs font-medium text-[var(--ink-soft)] hover:bg-[var(--bg-inset)] hover:text-[var(--ink)] md:hidden">
+        <ArrowLeft size={16} /><span>Historial</span>
       </IconButton>
       <IconButton onClick={toggleSidebar} aria-label={sidebar ? 'Ocultar historial' : 'Mostrar historial'}
         className="hidden min-h-11 cursor-pointer items-center gap-2 rounded-full px-2.5 text-xs font-medium text-[var(--ink-soft)] hover:bg-[var(--bg-inset)] hover:text-[var(--ink)] md:inline-flex">

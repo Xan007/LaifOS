@@ -14,6 +14,15 @@ import { shoppingListSchema, shoppingGroupSchema, priceBookSchema } from "./shop
 import { planSchema, todoBucketSchema, todoItemSchema } from "./plans.ts";
 import { boundarySchema, phraseSchema, userSettingsSchema } from "./anchor.ts";
 import { chatMessageSchema, chatThreadSchema } from "./chat.ts";
+import {
+  calisthenicsExerciseSchema,
+  muscleFeelLogSchema,
+  savedWorkoutTimerSchema,
+  trainingSettingsSchema,
+  trainingWikiNoteSchema,
+  workoutSessionSchema,
+  workoutTemplateSchema,
+} from "./training.ts";
 
 export const ENTITY_TYPES = [
   "vault_secrets",
@@ -34,6 +43,13 @@ export const ENTITY_TYPES = [
   "chat_thread",
   "chat_message",
   "entity",
+  "training_exercise",
+  "training_template",
+  "training_session",
+  "muscle_feel_log",
+  "training_wiki",
+  "training_settings",
+  "training_timer",
 ] as const;
 
 export const entityTypeSchema = z.enum(ENTITY_TYPES);
@@ -156,6 +172,13 @@ export const vaultBackupPayloadSchema = z.object({
     chatMessages: z.array(chatMessageSchema),
     entities: z.array(EntityProfile).default([]),
     blobs: z.array(z.object({ id: z.string(), data: z.string().regex(/^[A-Za-z0-9_-]+$/) })).default([]),
+    trainingExercises: z.array(calisthenicsExerciseSchema).optional(),
+    trainingTemplates: z.array(workoutTemplateSchema).optional(),
+    trainingSessions: z.array(workoutSessionSchema).optional(),
+    muscleFeelLogs: z.array(muscleFeelLogSchema).optional(),
+    trainingWikiNotes: z.array(trainingWikiNoteSchema).optional(),
+    trainingSettings: trainingSettingsSchema.nullable().optional(),
+    trainingTimers: z.array(savedWorkoutTimerSchema).optional(),
   }),
 });
 

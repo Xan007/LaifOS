@@ -23,6 +23,13 @@ import {
   shoppingListSchema,
   thoughtSchema,
   todoItemSchema,
+  calisthenicsExerciseSchema,
+  muscleFeelLogSchema,
+  savedWorkoutTimerSchema,
+  trainingSettingsSchema,
+  trainingWikiNoteSchema,
+  workoutSessionSchema,
+  workoutTemplateSchema,
   userSettingsSchema,
   vaultSecretsSchema,
   type VaultBackupPayload,
@@ -109,5 +116,28 @@ export async function stageBackupCollections(
   for (const item of collections.chatThreads) await repo.put("chat_thread", chatThreadSchema, item, opt(item));
   for (const item of collections.chatMessages) {
     await repo.put("chat_message", chatMessageSchema, item, { deletedAt: item.deletedAt ?? null, updatedAt: item.createdAt });
+  }
+  for (const item of collections.trainingExercises ?? []) {
+    await repo.put("training_exercise", calisthenicsExerciseSchema, item, opt(item));
+  }
+  for (const item of collections.trainingTemplates ?? []) {
+    await repo.put("training_template", workoutTemplateSchema, item, opt(item));
+  }
+  for (const item of collections.trainingSessions ?? []) {
+    await repo.put("training_session", workoutSessionSchema, item, opt(item));
+  }
+  for (const item of collections.muscleFeelLogs ?? []) {
+    await repo.put("muscle_feel_log", muscleFeelLogSchema, item, opt(item));
+  }
+  for (const item of collections.trainingWikiNotes ?? []) {
+    await repo.put("training_wiki", trainingWikiNoteSchema, item, opt(item));
+  }
+  if (collections.trainingSettings) {
+    await repo.put("training_settings", trainingSettingsSchema, collections.trainingSettings, {
+      updatedAt: collections.trainingSettings.updatedAt,
+    });
+  }
+  for (const item of collections.trainingTimers ?? []) {
+    await repo.put("training_timer", savedWorkoutTimerSchema, item, opt(item));
   }
 }

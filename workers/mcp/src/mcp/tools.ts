@@ -3,6 +3,7 @@ import { CORE_OVERVIEW_AND_TODO_TOOLS } from "./tools-core.ts";
 import { HABIT_AND_JOURNAL_TOOLS } from "./tools-habits-journal.ts";
 import { PLAN_AND_THOUGHT_TOOLS } from "./tools-plans-thoughts.ts";
 import { SHOPPING_AND_BASE_TOOLS } from "./tools-shopping-base.ts";
+import { TRAINING_TOOLS } from "./tools-training.ts";
 
 export interface McpToolDef {
   readonly name: string;
@@ -13,10 +14,11 @@ export interface McpToolDef {
   readonly execute: (repo: McpVaultRepo, args: unknown) => Promise<unknown>;
 }
 
-/** Complete LaifOS MCP toolset (25 tools across all non-secret collections). */
+/** Complete LaifOS MCP toolset (28 tools across all non-secret collections). */
 export const CORE_MCP_TOOLS: readonly McpToolDef[] = [
   ...CORE_OVERVIEW_AND_TODO_TOOLS,
   ...HABIT_AND_JOURNAL_TOOLS,
   ...PLAN_AND_THOUGHT_TOOLS,
   ...SHOPPING_AND_BASE_TOOLS,
+  ...TRAINING_TOOLS,
 ];

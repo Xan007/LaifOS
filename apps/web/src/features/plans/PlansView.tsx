@@ -181,7 +181,9 @@ export function PlansView({
                     <FocusWorkspaceLayout
                       storageKey="plans"
                       panelLabel="Mis planes"
-                      activeTitle={list.length ? draft.title : undefined}
+                      mobilePattern="stack"
+                      mobileBackLabel="Planes"
+                      mobileShowDetail={list.length === 0 ? true : undefined}
                       panel={({ closeMobile }) => (
                         <nav aria-label="Mis planes" className="flex flex-col gap-2.5 p-0.5">
                           {list.map((p) => (

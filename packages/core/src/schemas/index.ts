@@ -7,4 +7,5 @@ export * from "./shopping.ts";
 export * from "./schedule.ts";
 export * from "./anchor.ts";
 export * from "./chat.ts";
+export * from "./training.ts";
 export * from "./vault.ts";

@@ -12,7 +12,7 @@ import { AnimatePresence, motion, useIsPresent, useReducedMotion } from 'motion/
 import { MessageCircle, Minimize2, Palette, Settings } from 'lucide-react';
 import { Skeleton } from '../../components/ui/Skeleton';
 import { HabitsView } from '../habits/HabitsView';
-import type { HabitRootAiContext } from '../habits/rootIdeas';
+import { DEMO_HABIT_ROOT_AI } from './devDemoAi';
 import { TodayView } from '../today/TodayView';
 import { ChatView } from '../chat/ChatView';
 import { useChat } from '../chat/hooks/useChat';
@@ -22,6 +22,10 @@ import { LabPlansView } from '../plans/LabPlansView';
 import type { JournalChatContext } from '../journal/journal';
 import { useHabits } from './hooks/useHabits';
 import { SettingsView } from '../settings/SettingsView';
+import { DEMO_TRAINING_AI, useLabTraining } from '../training/hooks/useLabTraining';
+import { useSharedTrainingLink } from '../training/hooks/useSharedTrainingLink';
+import type { SharedTrainingLink } from '../training/types';
+import { useCallback } from 'react';
 
 
 const enterTransition = { duration: 0.14, ease: [0.22, 1, 0.36, 1] as const };
@@ -46,57 +50,6 @@ function ViewTransition({ ref, className, children }: React.ComponentProps<'sect
   );
 }
 
-const DEMO_HABIT_ROOT_AI: HabitRootAiContext = {
-  hasConfiguredModel: true,
-  fullAuto: false,
-  modelSummary: 'Simulación local',
-  runChat: async (request) => {
-    await new Promise<void>((resolve) => window.setTimeout(resolve, 350));
-    request.signal?.throwIfAborted();
-    const isStartBridge = Boolean(request.systemPrompt?.includes('"mode":"action"'));
-    const isPhase2 = Boolean(request.systemPrompt?.includes('EXACTAMENTE 2 ideas'));
-    const body = request.messages[0]?.role === 'user' ? request.messages[0].content : '';
-    const answerMatch = /Respuesta del usuario:\s*(.+)/i.exec(body)?.[1]?.trim() ?? '';
-    const output = isStartBridge
-      ? {
-          mode: 'action',
-          microStep: 'Levántate un momento, llena un vaso pequeño y da tres sorbos sin volver al PC todavía.',
-          durationMinutes: 3,
-          anchorLine: 'Tres minutos ahora para llegar con más energía y despejar la cabeza.',
-        }
-      : isPhase2
-      ? {
-          ideas: [
-            {
-              title: 'Ajuste de entorno',
-              experimentText: answerMatch
-                ? `Preparar lo mínimo desde antes para que «${answerMatch.slice(0, 40)}» pese menos.`
-                : 'Dejar el primer paso visible y listo en mi espacio.',
-              whyFitsContext: 'Reduce la fricción justo en el contexto que describiste.',
-            },
-            {
-              title: 'Versión más suave',
-              experimentText: 'Hacer solo 3 minutos cuando note la resistencia y darlo por válido.',
-              whyFitsContext: 'Baja la exigencia en días pesados sin romper el hábito.',
-            },
-          ],
-          suggestedContextNote: answerMatch ? answerMatch.slice(0, 120) : undefined,
-        }
-      : {
-          question: '¿Qué parte del espacio, horario o energía te suele frenar justo antes de empezar?',
-          focusAngle: 'environment',
-          quickHints: ['Poco espacio', 'Llego sin energía', 'De noche me cuesta'],
-        };
-    return {
-      content: JSON.stringify(output),
-      provider: 'openai',
-      model: 'demo',
-      attempts: [],
-      fallbackUsed: false,
-    };
-  },
-};
-
 export function DevUI() {
   const [dark, setDark] = useState(true);
   const { view, setView, selectTab } = useSections();
@@ -104,6 +57,16 @@ export function DevUI() {
   const [moving, setMoving] = useState(false);
   const [themeOpen, setThemeOpen] = useState(false);
   const [selectedHabitId, setSelectedHabitId] = useState<string | undefined>(undefined);
+  const [habitsSubView, setHabitsSubView] = useState<'trees' | 'training'>('trees');
+  const [incomingShare, setIncomingShare] = useState<SharedTrainingLink | null>(null);
+  const labTraining = useLabTraining();
+  const onLabShare = useCallback((link: SharedTrainingLink) => {
+    setIncomingShare(link);
+    setSimpleView(false);
+    setHabitsSubView('training');
+    setView('habits');
+  }, [setView]);
+  useSharedTrainingLink(onLabShare);
   // Let a newer tab press interrupt an expensive editor or list mount.
   const navigate = (next: ViewId) => startTransition(() => setView(next));
   const lab = useLabEntities(view === 'settings' && !simpleView, () => {
@@ -245,6 +208,20 @@ export function DevUI() {
                       habits={habits}
                       initialHabitId={selectedHabitId}
                       ai={DEMO_HABIT_ROOT_AI}
+                      subView={habitsSubView}
+                      onSubViewChange={setHabitsSubView}
+                      trainingStore={labTraining}
+                      trainingAi={DEMO_TRAINING_AI}
+                      incomingShare={incomingShare}
+                      onClearIncomingShare={() => setIncomingShare(null)}
+                      onSimulateShare={() =>
+                        setIncomingShare({
+                          url: 'https://www.instagram.com/reel/C5xDemo123/',
+                          platform: 'instagram',
+                          title: 'Progresión escapular',
+                          rawText: 'https://www.instagram.com/reel/C5xDemo123/',
+                        })
+                      }
                       onAddHabit={handleAddHabit}
                       onUpdateHabit={handleUpdateHabit}
                       onDeleteHabit={handleDeleteHabit}

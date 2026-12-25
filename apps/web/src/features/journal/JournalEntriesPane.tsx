@@ -102,10 +102,11 @@ export function JournalEntriesPane({
       storageKey="journal"
       panelLabel="Historial"
       panelAriaLabel="Historial del diario"
+      mobilePattern="stack"
+      mobileShowDetail={mobileScreen === 'editor'}
+      onMobileShowDetailChange={(detail) => setMobileScreen(detail ? 'editor' : 'history')}
       open={sidebarOpen}
       onOpenChange={setSidebarOpen}
-      mobileOpen={!isDesktop && mobileScreen === 'history'}
-      onMobileOpenChange={(open) => setMobileScreen(open ? 'history' : 'editor')}
       hideBar
       centerWhenFocused={false}
       className="journal"

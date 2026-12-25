@@ -1,0 +1,71 @@
+.training-scope {
+  --tr-silhouette-base: color-mix(in oklch, var(--ink-soft) 14%, var(--bg-canvas));
+  --tr-muscle-stroke: color-mix(in oklch, var(--bg-canvas) 82%, var(--ink) 18%);
+  --tr-muscle-fresh: oklch(0.265 0.012 var(--hue-a, 240));
+  --tr-muscle-recovering: oklch(0.72 0.11 74);
+  --tr-muscle-fatigued: oklch(0.62 0.13 34);
+  --tr-muscle-pain: oklch(0.55 0.15 20);
+  --tr-muscle-primary: var(--accent);
+  --tr-muscle-secondary: color-mix(in oklch, var(--accent) 52%, var(--tr-muscle-fresh));
+}
+
+:root:not(.dark) .training-scope {
+  --tr-silhouette-base: color-mix(in oklch, var(--ink-soft) 16%, var(--bg-canvas));
+  --tr-muscle-stroke: color-mix(in oklch, var(--bg-canvas) 75%, var(--ink) 25%);
+  --tr-muscle-fresh: oklch(0.84 0.014 var(--hue-a, 240));
+  --tr-muscle-recovering: oklch(0.74 0.11 74);
+  --tr-muscle-fatigued: oklch(0.63 0.135 34);
+  --tr-muscle-pain: oklch(0.54 0.15 20);
+  --tr-muscle-primary: var(--accent);
+  --tr-muscle-secondary: color-mix(in oklch, var(--accent) 48%, var(--tr-muscle-fresh));
+}
+
+.training-body-svg svg {
+  width: 100%;
+  height: auto;
+  max-height: 365px;
+  display: block;
+  margin-inline: auto;
+}
+
+@media (min-width: 768px) {
+  .training-body-svg svg {
+    max-height: 410px;
+  }
+}
+
+.training-body-svg path {
+  cursor: pointer;
+  transition: fill 160ms ease-out, opacity 160ms ease-out;
+}
+
+.training-body-svg path[id='head'],
+.training-body-svg path[id='hair'],
+.training-body-svg path[id='hands'],
+.training-body-svg path[id='feet'],
+.training-body-svg path[id='knees'],
+.training-body-svg path[id='ankles'],
+.training-body-svg path[id='neck'] {
+  cursor: default;
+}
+
+.training-body-svg[data-hover-active='true'] path[data-muscle='true'] {
+  opacity: 0.56;
+}
+
+.training-body-svg[data-hover-active='true'] path[data-hovered='true'] {
+  opacity: 1 !important;
+}
+
+.training-body-svg path:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.training-body-compact svg {
+  max-height: 250px;
+}
+
+.training-body-mini svg {
+  max-height: 210px;
+}

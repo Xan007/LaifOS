@@ -12,3 +12,4 @@ export * from "./compare-episodes.ts";
 export * from "./thought-rescuer.ts";
 export * from "./habit-root-coach.ts";
 export * from "./habit-start-bridge.ts";
+export * from "./training-coach.ts";

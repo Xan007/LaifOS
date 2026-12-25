@@ -18,6 +18,15 @@ export default defineConfig({
         description: 'Diario y espacio personal cifrado E2EE.',
         display: 'standalone',
         start_url: '/',
+        share_target: {
+          action: '/',
+          method: 'GET',
+          params: {
+            title: 'sharedTitle',
+            text: 'sharedText',
+            url: 'sharedUrl',
+          },
+        },
         theme_color: '#18191e',
         background_color: '#18191e',
         icons: [

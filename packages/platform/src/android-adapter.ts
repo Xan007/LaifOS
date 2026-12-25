@@ -1,10 +1,12 @@
 import { buildCapabilities } from './detect.ts';
-import type { HomeWidgetPayload, PlatformAdapter, PlatformAppAction } from './types.ts';
+import type { HomeWidgetPayload, PlatformAdapter, PlatformAppAction, SharedTextPayload } from './types.ts';
 
 import { androidOAuth } from './android-oauth.ts';
 export { ANDROID_OAUTH_REDIRECT_URI, parseOAuthCallbackUrl } from './android-oauth.ts';
 import { androidReminders } from './android-reminders.ts';
 export { computeInactivityTriggerDate } from './android-reminders.ts';
+import { subscribeAndroidSharedText, type AndroidShareBridge } from './android-share.ts';
+export type { AndroidShareBridge } from './android-share.ts';
 import { sanitizeHomeWidgetPayload } from './android-widget.ts';
 export { sanitizeHomeWidgetPayload } from './android-widget.ts';
 const HEX_COLOR_RE = /^#[0-9a-fA-F]{6}$/;
@@ -73,6 +75,7 @@ export interface LaifosWidgetBridge {
   clearWidget(): Promise<void>;
 }
 
+export interface AndroidKeepAwakeBridge { keepAwake(): Promise<void>; allowSleep(): Promise<void>; }
 export interface AndroidBridgeDeps {
   loadApp: () => Promise<AndroidAppBridge>;
   loadBrowser: () => Promise<AndroidBrowserBridge>;
@@ -81,6 +84,8 @@ export interface AndroidBridgeDeps {
   loadStatusBar: () => Promise<AndroidStatusBarBridge>;
   loadKeyboard: () => Promise<AndroidKeyboardBridge>;
   loadWidgetPlugin: () => Promise<LaifosWidgetBridge>;
+  loadSharePlugin?: () => Promise<AndroidShareBridge>;
+  loadKeepAwake?: () => Promise<AndroidKeepAwakeBridge>;
   now: () => Date;
 }
 
@@ -109,6 +114,14 @@ const defaultDeps: AndroidBridgeDeps = {
   loadWidgetPlugin: async () => {
     const { registerPlugin } = await import('@capacitor/core');
     return pluginValue(registerPlugin<LaifosWidgetBridge>('LaifosWidget'));
+  },
+  loadSharePlugin: async () => {
+    const { registerPlugin } = await import('@capacitor/core');
+    return pluginValue(registerPlugin<AndroidShareBridge>('ShareReceiver'));
+  },
+  loadKeepAwake: async () => {
+    const { registerPlugin } = await import('@capacitor/core');
+    return pluginValue(registerPlugin<AndroidKeepAwakeBridge>('LaifosKeepAwake'));
   },
   now: () => new Date(),
 };
@@ -165,33 +178,15 @@ export function createAndroidAdapter(overrides?: Partial<AndroidBridgeDeps>): Pl
     notifications: androidReminders(deps),
     oauth: androidOAuth(deps),
     windowControl: {
-      async minimizeToTray() {
-        // Safe no-op on Android.
-      },
-      async setMinimizeOnClose() {
-        // Safe no-op on Android.
-      },
-      async toggleDesktopPetOverlay() {
-        // Safe no-op on Android.
-      },
-      onQuickEntryShortcut() {
-        return () => undefined;
-      },
-      async syncDesktopPetVisual() {
-        // Safe no-op on Android.
-      },
-      async sendDesktopPetReaction() {
-        // Safe no-op on Android.
-      },
-      async clearDesktopPetSession() {
-        // Safe no-op on Android.
-      },
-      onDesktopPetVisual() {
-        return () => undefined;
-      },
-      onDesktopPetReaction() {
-        return () => undefined;
-      },
+      async minimizeToTray() { /* Safe no-op on Android. */ },
+      async setMinimizeOnClose() { /* Safe no-op on Android. */ },
+      async toggleDesktopPetOverlay() { /* Safe no-op on Android. */ },
+      onQuickEntryShortcut() { return () => undefined; },
+      async syncDesktopPetVisual() { /* Safe no-op on Android. */ },
+      async sendDesktopPetReaction() { /* Safe no-op on Android. */ },
+      async clearDesktopPetSession() { /* Safe no-op on Android. */ },
+      onDesktopPetVisual() { return () => undefined; },
+      onDesktopPetReaction() { return () => undefined; },
       onNativeBack(handler: () => boolean) {
         let disposed = false;
         let handle: ListenerHandle | null = null;
@@ -251,6 +246,9 @@ export function createAndroidAdapter(overrides?: Partial<AndroidBridgeDeps>): Pl
           void notifHandle?.remove().catch(() => undefined);
         };
       },
+      onSharedText(listener: (payload: SharedTextPayload) => void) {
+        return subscribeAndroidSharedText(deps.loadSharePlugin, listener);
+      },
       async syncSystemBars(theme: 'dark' | 'light', backgroundHex: string) {
         if (deps.loadBars) {
           try {
@@ -284,9 +282,11 @@ export function createAndroidAdapter(overrides?: Partial<AndroidBridgeDeps>): Pl
         const clean = sanitizeHomeWidgetPayload(payload);
         await widgetUpdate((widget) => widget.syncWidget(clean));
       },
-      async clearHomeWidget() {
-        await widgetUpdate((widget) => widget.clearWidget());
-      },
+      async clearHomeWidget() { await widgetUpdate((widget) => widget.clearWidget()); },
+    },
+    screenWake: {
+      async keepAwake() { await (await deps.loadKeepAwake?.())?.keepAwake().catch(() => undefined); },
+      async allowSleep() { await (await deps.loadKeepAwake?.())?.allowSleep().catch(() => undefined); },
     },
   };
 }

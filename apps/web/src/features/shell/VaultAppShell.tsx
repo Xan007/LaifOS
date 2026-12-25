@@ -8,7 +8,9 @@ import { prepareView } from './viewModules';
 import { AgentRoute } from '../chat/AgentRoute';
 import { useAgentUI } from '../chat/useAgentUI';
 import { useEntityBridge } from '../entities/EntityBridge';
-import { startTransition, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, useCallback, startTransition } from 'react';
+import { useSharedTrainingLink } from '../training/hooks/useSharedTrainingLink';
+import type { SharedTrainingLink } from '../training/types';
 import { useBackHandler, useNavigationHistory } from '../../lib/navigation-history';
 import { VaultHeader } from './VaultHeader';
 import { ThemePalette } from '../theme/Palette';
@@ -65,7 +67,21 @@ export function VaultAppShell() {
   const [selectedJournalId, setSelectedJournalId] = useState<string | null>(null);
   const [journalSubView, setJournalSubView] = useState<'entries' | 'thoughts' | 'map'>('entries');
   const [plansSubView, setPlansSubView] = useState<'plans' | 'pending'>('plans');
+  const [habitsSubView, setHabitsSubView] = useState<'trees' | 'training'>('trees');
+  const [incomingShare, setIncomingShare] = useState<SharedTrainingLink | null>(null);
   const [selectedHabitId, setSelectedHabitId] = useState<string | undefined>(undefined);
+
+  const handleIncomingShare = useCallback(
+    (link: SharedTrainingLink) => {
+      setIncomingShare(link);
+      setSimpleView(false);
+      setHabitsSubView('training');
+      navigationHistory?.pushView('habits:training');
+      setRawView('habits');
+    },
+    [navigationHistory, setRawView],
+  );
+  useSharedTrainingLink(handleIncomingShare);
 
   const routeKey = (next: ViewId) =>
     next === 'journal' && journalSubView === 'map'
@@ -74,7 +90,9 @@ export function VaultAppShell() {
         ? 'journal:thoughts'
         : next === 'plans' && plansSubView === 'pending'
           ? 'plans:pending'
-          : next;
+          : next === 'habits' && habitsSubView === 'training'
+            ? 'habits:training'
+            : next;
 
   const setView = (next: ViewId, restore = false) => {
     navigationHistory?.pushView(routeKey(next));
@@ -106,6 +124,12 @@ export function VaultAppShell() {
         } else if (raw === 'plans') {
           setPlansSubView('plans');
           setRawView('plans', true);
+        } else if (raw === 'habits:training') {
+          setHabitsSubView('training');
+          setRawView('habits', true);
+        } else if (raw === 'habits') {
+          setHabitsSubView('trees');
+          setRawView('habits', true);
         } else {
           setRawView(raw as ViewId, true);
         }
@@ -241,6 +265,10 @@ export function VaultAppShell() {
                 todayEntry={todayEntry}
                 rescueThought={rescueThought}
                 selectedHabitId={selectedHabitId}
+                habitsSubView={habitsSubView}
+                setHabitsSubView={setHabitsSubView}
+                incomingShare={incomingShare}
+                onClearIncomingShare={() => setIncomingShare(null)}
                 selectedJournalId={selectedJournalId}
                 journalSubView={journalSubView}
                 plansSubView={plansSubView}

@@ -5,6 +5,12 @@ export type LocalReminderMode = 'inactivity' | 'daily' | 'both';
 
 export type PlatformAppAction = 'ugly-entry' | 'gentle-return';
 
+export interface SharedTextPayload {
+  readonly text: string;
+  readonly url?: string;
+  readonly title?: string;
+}
+
 export interface HomeWidgetPayload {
   readonly phrase?: string | null;
   readonly entityName?: string | null;
@@ -149,6 +155,13 @@ export interface PlatformNotificationsService {
   scheduleLocalReminder(schedule: LocalReminderSchedule, requestPermission?: boolean): Promise<void>;
   cancelLocalReminder(): Promise<void>;
   sendLocalTest(message: string): Promise<void>;
+  scheduleTimerAlert?(fireAtMs: number, title: string, body: string): Promise<void>;
+  cancelTimerAlert?(): Promise<void>;
+}
+
+export interface PlatformScreenWakeService {
+  keepAwake(): Promise<void>;
+  allowSleep(): Promise<void>;
 }
 
 export interface PlatformOAuthService {
@@ -179,6 +192,7 @@ export interface PlatformWindowControl {
   onDesktopPetReaction(listener: (event: DesktopPetReactionEvent) => void): () => void;
   onNativeBack(handler: () => boolean): () => void;
   onAppAction(listener: (action: PlatformAppAction) => void): () => void;
+  onSharedText?(listener: (payload: SharedTextPayload) => void): () => void;
   syncSystemBars(theme: 'dark' | 'light', backgroundHex: string): Promise<void>;
 }
 
@@ -193,4 +207,5 @@ export interface PlatformAdapter {
   readonly oauth: PlatformOAuthService;
   readonly windowControl: PlatformWindowControl;
   readonly homeWidget: PlatformHomeWidgetService;
+  readonly screenWake?: PlatformScreenWakeService;
 }

@@ -59,7 +59,7 @@ describe('LeafActions 2-button flow & badge-free Canopy', () => {
 });
 
 describe('FocusWorkspaceLayout', () => {
-  it('renders Enfoque toggle when open and centers content with panel label when collapsed', () => {
+  it('renders discreet panel icon toggle when open and centers content when collapsed', () => {
     const openHtml = renderToStaticMarkup(
       <FocusWorkspaceLayout
         storageKey="test-open"
@@ -70,7 +70,7 @@ describe('FocusWorkspaceLayout', () => {
         <div>Contenido principal</div>
       </FocusWorkspaceLayout>,
     );
-    expect(openHtml).toContain('Enfoque');
+    expect(openHtml).toContain('Ocultar panel');
     expect(openHtml).toContain('Lista lateral');
     expect(openHtml).toContain('Contenido principal');
 
@@ -84,7 +84,7 @@ describe('FocusWorkspaceLayout', () => {
         <div>Contenido principal</div>
       </FocusWorkspaceLayout>,
     );
-    expect(focusedHtml).toContain('Mis árboles');
+    expect(focusedHtml).toContain('Mostrar panel');
     expect(focusedHtml).toContain('max-w-2xl');
   });
 });

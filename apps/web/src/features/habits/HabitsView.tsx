@@ -1,20 +1,34 @@
-import { useContext, useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, MotionConfig, motion } from 'motion/react';
 import { ChevronDown, Leaf, Pencil, Pin, Play, Plus } from 'lucide-react';
 import { AgentRoute } from '../chat/AgentRoute';
 import { defaults, arrive, SPRING_TACTILE } from '../../lib/motion';
 import { Button } from '../../components/ui/Controls';
 import { FocusWorkspaceLayout } from '../../components/layout/FocusWorkspaceLayout';
+import { dayKey } from './dates';
 import { MAX_PINNED_IN_HOY, type Habit, type HabitDraft, type RecordAction } from './habits';
 import { HabitEditor } from './HabitEditor';
 import { HabitRow } from './HabitRow';
+import { HabitsEmptyState, HabitsSubTabs } from './HabitsSubTabs';
 import { color, leafFor } from './leaves';
 import type { HabitRootAiContext } from './rootIdeas';
+import type { SharedTrainingLink, TrainingAiContext, TrainingStore } from '../training/types';
+
+const LazyTrainingView = lazy(() =>
+  import('../training/TrainingView').then((m) => ({ default: m.TrainingView })),
+);
 
 export interface HabitsViewProps {
   habits: Habit[];
   initialHabitId?: string;
   ai?: HabitRootAiContext;
+  subView?: 'trees' | 'training';
+  onSubViewChange?: (next: 'trees' | 'training') => void;
+  trainingStore?: TrainingStore;
+  trainingAi?: TrainingAiContext;
+  incomingShare?: SharedTrainingLink | null;
+  onClearIncomingShare?: () => void;
+  onSimulateShare?: () => void;
   onAddHabit: (draft: HabitDraft) => string | undefined;
   onUpdateHabit: (id: string, patch: Partial<Habit>) => void;
   onDeleteHabit: (id: string) => void;
@@ -23,8 +37,19 @@ export interface HabitsViewProps {
 
 const limitHint = 'Ya hay tres en Hoy. Quita un pin para hacer espacio.';
 
-export function HabitsView({ habits, initialHabitId, ai, onAddHabit, onUpdateHabit, onDeleteHabit, onRecord }: HabitsViewProps) {
+export function HabitsView(p: HabitsViewProps) {
+  const { habits, initialHabitId, ai, subView = 'trees', onSubViewChange, trainingStore, trainingAi, incomingShare, onClearIncomingShare, onSimulateShare, onAddHabit, onUpdateHabit, onDeleteHabit, onRecord } = p;
   const [selected, select] = useState<string | undefined>(initialHabitId);
+  const [localSubView, setLocalSubView] = useState<'trees' | 'training'>(subView);
+  const [focusWorkout, setFocusWorkout] = useState(false);
+  useEffect(() => {
+    setLocalSubView(subView);
+  }, [subView]);
+  const activeSubView = onSubViewChange ? subView : localSubView;
+  const setSubView = (next: 'trees' | 'training') => {
+    if (onSubViewChange) onSubViewChange(next);
+    else setLocalSubView(next);
+  };
   useEffect(() => {
     if (initialHabitId) select(initialHabitId);
   }, [initialHabitId]);
@@ -34,6 +59,12 @@ export function HabitsView({ habits, initialHabitId, ai, onAddHabit, onUpdateHab
   const { route, current } = useContext(AgentRoute);
   const active = habits.filter(h => !h.paused);
   const tree = active.find(h => h.id === selected) ?? active[0];
+  const linkedHabit = useMemo(() => {
+    const preferredId = trainingStore?.settings.linkedHabitId;
+    const match = (preferredId ? active.find((h) => h.id === preferredId) : undefined)
+      ?? active.find((h) => /calisten|entren|ejercicio|gym|fuerza/i.test(h.label));
+    return match ? { id: match.id, label: match.label, onPlantLeaf: () => onRecord(match.id, dayKey(), 'pos') } : undefined;
+  }, [active, onRecord, trainingStore?.settings.linkedHabitId]);
   useEffect(() => {
     if (route.habitId) select(route.habitId);
   }, [route]);
@@ -89,10 +120,25 @@ export function HabitsView({ habits, initialHabitId, ai, onAddHabit, onUpdateHab
   return (
     <MotionConfig reducedMotion="user" transition={defaults}>
       <div className="workspace-page [&_button]:cursor-pointer">
+        {trainingStore && !focusWorkout && <HabitsSubTabs active={activeSubView} onChange={setSubView} />}
+        {trainingStore && activeSubView === 'training' ? (
+          <Suspense fallback={<p className="py-10 text-center text-sm text-[var(--ink-faint)]">Cargando Entreno...</p>}>
+            <LazyTrainingView
+              store={trainingStore}
+              ai={trainingAi}
+              linkedHabit={linkedHabit}
+              incomingShare={incomingShare}
+              onClearIncomingShare={onClearIncomingShare}
+              onFocusSessionChange={setFocusWorkout}
+              onSimulateShare={onSimulateShare}
+            />
+          </Suspense>
+        ) : (
         <FocusWorkspaceLayout
           storageKey="habits"
           panelLabel="Mis árboles"
-          activeTitle={tree?.label}
+          mobilePattern="title-switcher"
+          mobileSheetTitle="Mis árboles"
           panel={({ closeMobile }) => (
             <div className="min-w-0 space-y-2">
               <header className="workspace-header">
@@ -204,12 +250,10 @@ export function HabitsView({ habits, initialHabitId, ai, onAddHabit, onUpdateHab
               update={(patch) => onUpdateHabit(tree.id, patch)}
             />
           ) : (
-            <section className="py-16 text-center">
-              <Leaf className="mx-auto mb-4 text-[var(--accent)]" size={32} />
-              <p>{paused.length ? 'Tus árboles están en pausa.' : 'Planta tu primer árbol para registrar un hábito.'}</p>
-            </section>
+            <HabitsEmptyState pausedCount={paused.length} onPlantNew={() => setEditor('new')} />
           )}
         </FocusWorkspaceLayout>
+        )}
         <div
           role="status"
           className="pointer-events-none fixed inset-x-4 bottom-28 z-40 flex justify-center md:bottom-8"

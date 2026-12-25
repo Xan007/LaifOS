@@ -1,4 +1,5 @@
 import { buildCapabilities } from './detect.ts';
+import { createWebScreenWake } from './web-wake-lock.ts';
 import type {
   DesktopPetReactionEvent,
   DesktopPetVisualPayload,
@@ -149,5 +150,6 @@ export function createDesktopAdapter(): PlatformAdapter {
         // Safe no-op on desktop.
       },
     },
+    screenWake: createWebScreenWake(),
   };
 }

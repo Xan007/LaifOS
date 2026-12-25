@@ -12,6 +12,7 @@ type ModalProps = OverlayProps & {
   label: string;
   compact?: boolean;
   size?: 'sm' | 'md' | 'lg';
+  flexLayout?: boolean;
   portalTarget?: HTMLElement | null;
 };
 const widths = { sm: 'sm:max-w-sm', md: 'sm:max-w-md', lg: 'sm:max-w-lg [scrollbar-width:none]' };
@@ -21,6 +22,7 @@ export function Modal({
   children,
   compact = false,
   size = 'md',
+  flexLayout = false,
   label,
   portalTarget,
 }: ModalProps) {
@@ -37,7 +39,7 @@ export function Modal({
             exit={{ opacity: 0, pointerEvents: 'none' }}
             transition={timing.quick}
             onClick={onClose}
-            className="fixed inset-0 z-50 bg-black/48"
+            className="fixed inset-0 z-[70] bg-black/48"
           />
           <FocusScope onClose={onClose}>
             <motion.div
@@ -46,7 +48,11 @@ export function Modal({
               data-journal-dialog={size === 'lg' ? undefined : ''}
               aria-label={label}
               {...panel}
-              className={`fixed inset-x-0 bottom-0 z-[60] ${compact ? 'max-h-[82dvh]' : 'max-h-[85dvh]'} ${widths[size]} overflow-y-auto overscroll-contain rounded-t-[1.5rem] border border-[var(--line)] bg-[var(--bg-elevated)] px-4 py-4 pb-[calc(1rem+env(safe-area-inset-bottom,0px))] sm:inset-x-auto sm:bottom-auto sm:left-1/2 sm:top-1/2 sm:w-full sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-[var(--radius-outer)] sm:p-6`}
+              className={`fixed inset-x-0 bottom-0 z-[80] ${
+                flexLayout
+                  ? 'flex max-h-[88dvh] flex-col overflow-hidden p-0 sm:max-h-[86dvh]'
+                  : `${compact ? 'max-h-[82dvh]' : 'max-h-[85dvh]'} overflow-y-auto overscroll-contain px-4 py-4 pb-[calc(1rem+env(safe-area-inset-bottom,0px))] sm:p-6`
+              } ${widths[size]} rounded-t-[1.5rem] border border-[var(--line)] bg-[var(--bg-elevated)] sm:inset-x-auto sm:bottom-auto sm:left-1/2 sm:top-1/2 sm:w-full sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-[var(--radius-outer)]`}
             >
               {children}
             </motion.div>

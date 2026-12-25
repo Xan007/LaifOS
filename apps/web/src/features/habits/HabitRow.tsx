@@ -1,6 +1,7 @@
 import { lazy, Suspense, useState } from 'react';
 import { ChevronDown, ChevronLeft, ChevronRight, Clock, Pencil, Pin, X } from 'lucide-react';
 import { Button, IconButton } from '../../components/ui/Controls';
+import { useFocusWorkspace } from '../../components/layout/FocusWorkspaceLayout';
 import { describe } from '../schedule/calendar';
 import { habitDates, habitTiming } from './habitDates';
 import { dayKey, type Habit, type RecordAction } from './habits';
@@ -27,6 +28,7 @@ interface Props {
 const icon = 'grid size-11 shrink-0 place-items-center rounded-full text-[var(--ink-soft)] hover:bg-[var(--bg-inset)]';
 
 export function HabitRow({ habit, ai, onEdit, onPin, record, update }: Props) {
+  const { isDesktop, openMobile } = useFocusWorkspace();
   const [picked, setPicked] = useState<string>();
   const [selectedRootId, setSelectedRootId] = useState<string>();
   const [weekOffset, setWeekOffset] = useState(0);
@@ -64,7 +66,19 @@ export function HabitRow({ habit, ai, onEdit, onPin, record, update }: Props) {
   return (
     <article className="min-w-0 wrap-anywhere">
       <header className="mb-3 flex min-h-11 items-center gap-4">
-        <h2 className="min-w-0 flex-1 text-xl font-semibold tracking-tight">{habit.label}</h2>
+        {isDesktop ? (
+          <h2 className="min-w-0 flex-1 text-xl font-semibold tracking-tight">{habit.label}</h2>
+        ) : (
+          <button
+            type="button"
+            onClick={openMobile}
+            aria-haspopup="dialog"
+            className="inline-flex min-h-11 min-w-0 flex-1 cursor-pointer items-center gap-1.5 text-left text-xl font-semibold tracking-tight text-[var(--ink)]"
+          >
+            <span className="truncate">{habit.label}</span>
+            <ChevronDown size={18} className="shrink-0 text-[var(--ink-soft)]" />
+          </button>
+        )}
         <div className="flex gap-2">
           <IconButton className={icon} aria-pressed={habit.pinnedInHoy} onClick={onPin}
             aria-label={habit.pinnedInHoy ? 'Quitar de Hoy' : 'Mostrar en Hoy'}>
