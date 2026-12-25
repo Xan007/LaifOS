@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { AnimatePresence } from 'motion/react';
 import { ChevronDown, MoreHorizontal, Play, Plus, Timer } from 'lucide-react';
 import {
   TRAINING_EQUIPMENT_LABELS_ES,
@@ -13,8 +12,8 @@ import {
 import { Button, IconButton } from '../../components/ui/Controls';
 import { Popover } from '../../components/ui/Popover';
 import { useWorkspaceShell } from '../../components/layout/WorkspaceHeaderContext';
-import { AnatomicalBodyMap } from './AnatomicalBodyMap';
-import { MuscleFeelDesktopBar } from './MuscleFeelSheet';
+import { AnatomicalBodyMap, type MuscleClickAnchor } from './AnatomicalBodyMap';
+import { MuscleFeelPopover, type DesktopMuscleSelection } from './MuscleFeelPopover';
 import { TrainingRoutineStrip } from './TrainingRoutineStrip';
 import type { TrainingStore } from './types';
 
@@ -24,7 +23,7 @@ export function TrainingHomeSection({
   previewMuscles,
   todayEquipment,
   todayOverrides,
-  desktopMuscle,
+  desktopSelection,
   onClearDesktopMuscle,
   onOpenEquipment,
   onOpenSwap,
@@ -45,7 +44,7 @@ export function TrainingHomeSection({
   previewMuscles: readonly MuscleGroup[];
   todayEquipment: TodayEquipmentSelection;
   todayOverrides: Readonly<Record<number, string>>;
-  desktopMuscle: MuscleGroup | null;
+  desktopSelection: DesktopMuscleSelection | null;
   onClearDesktopMuscle: () => void;
   onOpenEquipment: () => void;
   onOpenSwap: () => void;
@@ -55,7 +54,7 @@ export function TrainingHomeSection({
   onStartWorkout: (tpl: WorkoutTemplate) => void;
   onEditTemplate: (tpl: WorkoutTemplate) => void;
   onNewTemplate: () => void;
-  onSelectMuscle: (muscle: MuscleGroup) => void;
+  onSelectMuscle: (muscle: MuscleGroup, anchor?: MuscleClickAnchor) => void;
   onSaveMuscleFeel: (muscle: MuscleGroup, status: MuscleFeelStatus, note?: string) => void;
   onOpenAdaptAi: (tpl: WorkoutTemplate) => void;
   onOpenHistory: () => void;
@@ -261,27 +260,24 @@ export function TrainingHomeSection({
         </div>
       )}
 
-      {/* Desktop contextual muscle bar above body map (always above the fold) */}
-      {isDesktop && (
-        <AnimatePresence>
-          {desktopMuscle && (
-            <MuscleFeelDesktopBar
-              muscle={desktopMuscle}
-              readiness={muscleMap[desktopMuscle]}
-              onSave={onSaveMuscleFeel}
-              onClose={onClearDesktopMuscle}
-            />
-          )}
-        </AnimatePresence>
-      )}
-
-      {/* Block 2: Alive anatomical body map */}
+      {/* Block 2: Alive anatomical body map (0px layout shift on click) */}
       <AnatomicalBodyMap
         muscleMap={muscleMap}
         previewMuscles={previewMuscles}
+        activeMuscle={isDesktop ? (desktopSelection?.muscle ?? null) : null}
         bodyModel={settings.bodyModel}
         onSelectMuscle={onSelectMuscle}
       />
+
+      {/* Desktop cursor-anchored contextual popover (portal, zero layout shift) */}
+      {isDesktop && (
+        <MuscleFeelPopover
+          selection={desktopSelection}
+          readiness={desktopSelection ? muscleMap[desktopSelection.muscle] : null}
+          onSave={onSaveMuscleFeel}
+          onClose={onClearDesktopMuscle}
+        />
+      )}
     </div>
   );
 }

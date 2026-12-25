@@ -65,17 +65,24 @@ const BodySilhouette = memo(function BodySilhouette({
   );
 });
 
+export interface MuscleClickAnchor {
+  x: number;
+  y: number;
+}
+
 export interface AnatomicalBodyMapProps {
   muscleMap: MuscleReadinessMap;
   previewMuscles?: readonly MuscleGroup[];
+  activeMuscle?: MuscleGroup | null;
   bodyModel?: 'male' | 'female';
   compact?: boolean;
-  onSelectMuscle?: (muscle: MuscleGroup) => void;
+  onSelectMuscle?: (muscle: MuscleGroup, anchor?: MuscleClickAnchor) => void;
 }
 
 export function AnatomicalBodyMap({
   muscleMap,
   previewMuscles = [],
+  activeMuscle = null,
   bodyModel = 'male',
   compact = false,
   onSelectMuscle,
@@ -85,6 +92,7 @@ export function AnatomicalBodyMap({
   const wrapRef = useRef<HTMLDivElement | null>(null);
   const tooltipRef = useRef<HTMLDivElement | null>(null);
   const hoveredRef = useRef<MuscleGroup | null>(null);
+  const lastClickAnchorRef = useRef<MuscleClickAnchor | undefined>(undefined);
   const reduced = useReducedMotion();
 
   const previewSet = useMemo(() => new Set<MuscleGroup>(previewMuscles), [previewMuscles]);
@@ -95,25 +103,29 @@ export function AnatomicalBodyMap({
       color: 'var(--tr-silhouette-base)',
     }));
     const muscles = MUSCLE_GROUPS.map<ExtendedBodyPart>((slug) => {
+      const isActive = activeMuscle === slug;
       const isHovered = hovered === slug;
       const isPreview = previewSet.has(slug);
       const baseColor = colorForState(muscleMap[slug].state);
       return {
         slug: slug as Slug,
-        color: isHovered
-          ? `color-mix(in oklch, var(--accent) 78%, ${baseColor})`
-          : isPreview
-            ? `color-mix(in oklch, var(--accent) 68%, ${baseColor})`
-            : baseColor,
+        color: isActive
+          ? `color-mix(in oklch, var(--accent) 82%, ${baseColor})`
+          : isHovered
+            ? `color-mix(in oklch, var(--accent) 78%, ${baseColor})`
+            : isPreview
+              ? `color-mix(in oklch, var(--accent) 68%, ${baseColor})`
+              : baseColor,
+        ...(isActive ? { styles: { stroke: 'var(--accent)', strokeWidth: 1.45 } } : {}),
       };
     });
     return [...silhouette, ...muscles];
-  }, [muscleMap, hovered, previewSet]);
+  }, [muscleMap, activeMuscle, hovered, previewSet]);
 
   const handlePress = useCallback(
     (part: ExtendedBodyPart) => {
       if (!onSelectMuscle || !part.slug || !VALID_MUSCLES.has(part.slug)) return;
-      onSelectMuscle(part.slug as MuscleGroup);
+      onSelectMuscle(part.slug as MuscleGroup, lastClickAnchorRef.current);
     },
     [onSelectMuscle],
   );
@@ -154,13 +166,16 @@ export function AnatomicalBodyMap({
     }
   };
 
-  const hoveredInfo = hovered ? muscleMap[hovered] : null;
+  const hoveredInfo = hovered && hovered !== activeMuscle ? muscleMap[hovered] : null;
   const desktopScale = compact ? 0.96 : 1.24;
   const mobileScale = compact ? 0.96 : 1.18;
 
   return (
     <div
       ref={wrapRef}
+      onPointerDown={(event) => {
+        lastClickAnchorRef.current = { x: event.clientX, y: event.clientY };
+      }}
       onPointerMove={handlePointerMove}
       onPointerLeave={handlePointerLeave}
       className="relative space-y-4 md:space-y-5"

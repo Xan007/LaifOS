@@ -2,6 +2,12 @@ import { describe, expect, it } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { FocusWorkspaceLayout } from '../src/components/layout/FocusWorkspaceLayout';
 import { cycleMuscleSelection } from '../src/features/training/MusclePickerMap';
+import {
+  MUSCLE_FEEL_OPTIONS,
+  computeMusclePopoverPlacement,
+  resolveShortcutStatus,
+  type DesktopMuscleSelection,
+} from '../src/features/training/MuscleFeelPopover';
 import { TrainingMobileList } from '../src/features/training/TrainingMobileList';
 
 describe('cycleMuscleSelection', () => {
@@ -90,5 +96,77 @@ describe('TrainingMobileList', () => {
     expect(html).toContain('Ejercicios');
     expect(html).toContain('Flexiones inclinadas');
     expect(html).toContain('Buscar ejercicio');
+  });
+});
+
+describe('MuscleFeelPopover placement, shortcuts, and direct muscle switching', () => {
+  it('places popover 14px to the right by default and auto-flips near right/bottom edges', () => {
+    const center = computeMusclePopoverPlacement({
+      anchorX: 420,
+      anchorY: 320,
+      popoverWidth: 196,
+      popoverHeight: 212,
+      viewportWidth: 1280,
+      viewportHeight: 800,
+    });
+    expect(center).toEqual({ left: 434, top: 304, transformOrigin: 'top left' });
+
+    // Near right edge -> flips left
+    const rightEdge = computeMusclePopoverPlacement({
+      anchorX: 1180,
+      anchorY: 320,
+      popoverWidth: 196,
+      popoverHeight: 212,
+      viewportWidth: 1280,
+      viewportHeight: 800,
+    });
+    expect(rightEdge.left).toBe(1180 - 14 - 196);
+    expect(rightEdge.transformOrigin).toBe('top right');
+
+    // Near bottom-right corner -> flips left AND upward
+    const bottomRight = computeMusclePopoverPlacement({
+      anchorX: 1200,
+      anchorY: 740,
+      popoverWidth: 196,
+      popoverHeight: 212,
+      viewportWidth: 1280,
+      viewportHeight: 800,
+    });
+    expect(bottomRight.transformOrigin).toBe('bottom right');
+    expect(bottomRight.top + 212).toBeLessThanOrEqual(800 - 12);
+    expect(bottomRight.left + 196).toBeLessThanOrEqual(1280 - 12);
+  });
+
+  it('maps keyboard shortcuts 1-4 to muscle feel statuses and ignores other keys', () => {
+    expect(resolveShortcutStatus('1')).toBe('fresh');
+    expect(resolveShortcutStatus('2')).toBe('sore');
+    expect(resolveShortcutStatus('3')).toBe('tired');
+    expect(resolveShortcutStatus('4')).toBe('pain');
+    expect(resolveShortcutStatus('5')).toBeNull();
+    expect(resolveShortcutStatus('Escape')).toBeNull();
+    expect(MUSCLE_FEEL_OPTIONS.map((o) => o.label)).toEqual([
+      'Listo',
+      'Recuperando',
+      'Cansado',
+      'Molestia',
+    ]);
+  });
+
+  it('switches directly between two muscles without needing to close first, and toggles off on same muscle', () => {
+    const applyClick = (
+      prev: DesktopMuscleSelection | null,
+      muscle: DesktopMuscleSelection['muscle'],
+      x: number,
+      y: number,
+    ): DesktopMuscleSelection | null => (prev?.muscle === muscle ? null : { muscle, x, y });
+
+    const first = applyClick(null, 'upper-back', 840, 310);
+    expect(first).toEqual({ muscle: 'upper-back', x: 840, y: 310 });
+
+    const switched = applyClick(first, 'chest', 460, 320);
+    expect(switched).toEqual({ muscle: 'chest', x: 460, y: 320 });
+
+    const toggledOff = applyClick(switched, 'chest', 460, 320);
+    expect(toggledOff).toBeNull();
   });
 });

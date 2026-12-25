@@ -18,6 +18,7 @@ import { ActiveWorkoutView } from './ActiveWorkoutView';
 import { ExerciseDetailView } from './ExerciseDetailView';
 import { useTodayEquipment } from './hooks/useTodayEquipment';
 import type { TrainingAiMode } from './TrainingAiSheet';
+import type { DesktopMuscleSelection } from './MuscleFeelPopover';
 import { TrainingHomeSection } from './TrainingHomeSection';
 import { TrainingMobileList } from './TrainingMobileList';
 import { TrainingOverlays } from './TrainingOverlays';
@@ -62,7 +63,7 @@ export function TrainingView({
   const [activeTemplate, setActiveTemplate] = useState<WorkoutTemplate | null>(null);
   const [finishedSession, setFinishedSession] = useState<WorkoutSession | null>(null);
   const [muscleSheet, setMuscleSheet] = useState<MuscleGroup | null>(null);
-  const [desktopMuscle, setDesktopMuscle] = useState<MuscleGroup | null>(null);
+  const [desktopSelection, setDesktopSelection] = useState<DesktopMuscleSelection | null>(null);
   const [editingExercise, setEditingExercise] = useState<CalisthenicsExercise | 'new' | null>(null);
   const [editingTemplate, setEditingTemplate] = useState<WorkoutTemplate | 'new' | null>(null);
   const [historyOpen, setHistoryOpen] = useState(false);
@@ -86,6 +87,7 @@ export function TrainingView({
 
   const inFocus = Boolean(activeTemplate || finishedSession || activeTimer);
   useImmersiveMode(inFocus, 'training-focus');
+  useEffect(() => { if (!isDesktop || section !== 'routines' || inFocus) setDesktopSelection(null); }, [inFocus, isDesktop, section]);
   useEffect(() => {
     onFocusSessionChange?.(inFocus);
     return () => onFocusSessionChange?.(false);
@@ -188,7 +190,7 @@ export function TrainingView({
         <TrainingHomeSection
           store={store} selectedTemplate={selectedTemplate} previewMuscles={previewMuscles}
           todayEquipment={todayEquipment} todayOverrides={currentOverrides}
-          desktopMuscle={desktopMuscle} onClearDesktopMuscle={() => setDesktopMuscle(null)}
+          desktopSelection={desktopSelection} onClearDesktopMuscle={() => setDesktopSelection(null)}
           onOpenEquipment={() => setEquipmentOpen(true)} onOpenSwap={() => setSwapOpen(true)}
           onSelectTemplate={(id) => { setHoveredTplId(null); setSelectedTplId(id); }}
           onHoverTemplate={setHoveredTplId} onOpenMobileSheet={() => setMobileSheetOpen(true)}
@@ -200,7 +202,21 @@ export function TrainingView({
           }}
           onEditTemplate={(tpl) => { setPrefill(null); setEditingTemplate(tpl); }}
           onNewTemplate={() => { setPrefill(null); setEditingTemplate('new'); }}
-          onSelectMuscle={(m) => (isDesktop ? setDesktopMuscle((prev) => (prev === m ? null : m)) : setMuscleSheet(m))}
+          onSelectMuscle={(m, anchor) => {
+            if (!isDesktop) {
+              setMuscleSheet(m);
+              return;
+            }
+            setDesktopSelection((prev) =>
+              prev?.muscle === m
+                ? null
+                : {
+                    muscle: m,
+                    x: anchor?.x ?? Math.round(window.innerWidth / 2),
+                    y: anchor?.y ?? Math.round(window.innerHeight / 2),
+                  },
+            );
+          }}
           onSaveMuscleFeel={store.logMuscleFeel} onOpenAdaptAi={(tpl) => setAiSheet({ mode: 'adapt', tpl })}
           onOpenHistory={() => setHistoryOpen(true)} onOpenTimerSetup={() => setTimerSetupOpen(true)}
         />
