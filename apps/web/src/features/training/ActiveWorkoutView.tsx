@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, ArrowRight, ChevronDown, Sun, Volume2, VolumeX } from 'lucide-react';
+import { ArrowLeft, ArrowRight, ChevronDown } from 'lucide-react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import type { CalisthenicsExercise, SetEffort, WorkoutEntryLog, WorkoutSession, WorkoutTemplate } from '@laifos/core';
 import { Button } from '../../components/ui/Controls';
@@ -9,8 +9,9 @@ import {
   cueCountdown, cuePrepStart, cueRestStart, cueWorkStart,
   loadWorkoutAudioMode, nextWorkoutAudioMode, saveWorkoutAudioMode, type WorkoutAudioMode,
 } from '../../lib/workout-audio';
-import { beats, SPRING_TACTILE } from '../../lib/motion';
+import { beats } from '../../lib/motion';
 import { ActiveExerciseSets, type ActiveHoldState } from './ActiveExerciseSets';
+import { ActiveWorkoutHeader } from './ActiveWorkoutHeader';
 import { useSmartWakeLock } from './hooks/useSmartWakeLock';
 import { RestTimerPill } from './RestTimerPill';
 import { VideoReferenceCard } from './VideoReferenceCard';
@@ -169,6 +170,19 @@ export function ActiveWorkoutView({
     }
   };
 
+  const addSet = () => {
+    setItems((prev) =>
+      prev.map((it, i) => {
+        if (i !== focusIdx) return it;
+        const last = it.sets[it.sets.length - 1];
+        return {
+          ...it,
+          sets: [...it.sets, { repsOrSec: last?.repsOrSec ?? it.targetRepsOrSec, completed: false, effort: 'good' as SetEffort }],
+        };
+      }),
+    );
+  };
+
   const handleFinish = () => {
     if (completedCount === 0) { onCancel(); return; }
     const now = new Date().toISOString();
@@ -187,25 +201,20 @@ export function ActiveWorkoutView({
 
   return (
     <div className="training-scope mx-auto flex min-h-[calc(100svh-8rem)] w-full max-w-2xl flex-col gap-5 py-2 pb-24 md:pb-6">
-      <div className="space-y-3">
-        <div className="flex items-center justify-between gap-2">
-          <button type="button" onClick={handleExitAttempt} className="inline-flex min-h-9 cursor-pointer items-center gap-1 whitespace-nowrap rounded-full px-2 text-xs text-[var(--ink-soft)] hover:text-[var(--ink)]">
-            <ArrowLeft size={14} /> Salir
-          </button>
-          <span className="text-xs font-medium text-[var(--ink-soft)]">{items.length ? `${focusIdx + 1} de ${items.length}` : template.name}</span>
-          <div className="flex items-center gap-1.5">
-            <button type="button" onClick={() => { const n = nextWorkoutAudioMode(audioMode); setAudioMode(n); saveWorkoutAudioMode(n); }} className="inline-flex min-h-8 cursor-pointer items-center gap-1 rounded-full bg-[var(--bg-inset)] px-2.5 text-[11px] text-[var(--ink-soft)]" title={audioLabel}>
-              {audioMode === 'muted' ? <VolumeX size={13} /> : <Volume2 size={13} />}
-            </button>
-            <button type="button" aria-pressed={manualWake} onClick={() => setManualWake((v) => !v)} title="Pantalla fija" className={`grid size-8 cursor-pointer place-items-center rounded-full ${manualWake ? 'bg-[var(--accent)] text-[var(--accent-ink)]' : 'bg-[var(--bg-inset)] text-[var(--ink-soft)]'}`}>
-              <Sun size={13} />
-            </button>
-          </div>
-        </div>
-        <div className="h-1 w-full overflow-hidden rounded-full bg-[var(--bg-inset)]">
-          <motion.div className="h-full origin-left rounded-full bg-[var(--accent)]" initial={false} animate={{ scaleX: progress }} transition={reduced ? { duration: 0 } : SPRING_TACTILE} />
-        </div>
-      </div>
+      <ActiveWorkoutHeader
+        title={items.length ? `${focusIdx + 1} de ${items.length}` : template.name}
+        progress={progress}
+        audioMode={audioMode}
+        audioLabel={audioLabel}
+        manualWake={manualWake}
+        onExit={handleExitAttempt}
+        onToggleAudio={() => {
+          const n = nextWorkoutAudioMode(audioMode);
+          setAudioMode(n);
+          saveWorkoutAudioMode(n);
+        }}
+        onToggleWake={() => setManualWake((v) => !v)}
+      />
 
       {confirmExit && (
         <div className="flex items-center justify-between gap-2 rounded-2xl bg-[var(--bg-elevated)] px-4 py-3 text-xs">
@@ -217,28 +226,14 @@ export function ActiveWorkoutView({
         </div>
       )}
 
-      <AnimatePresence>
-        {restLeftSec !== null && (
-          <RestTimerPill
-            remaining={restLeftSec}
-            total={restTotalSec}
-            onAdjust={(delta) => {
-              setRestEndAtMs((prev) => (prev ? Math.max(Date.now(), prev + delta * 1000) : null));
-              setRestTotalSec((t) => Math.max(15, t + delta));
-            }}
-            onSkip={() => setRestEndAtMs(null)}
-          />
-        )}
-      </AnimatePresence>
-
       {currentItem && (
-        <motion.div key={focusIdx} initial={reduced ? { opacity: 0 } : { opacity: 0, x: direction * 24 }} animate={{ opacity: 1, x: 0 }} transition={beats.slide} className="flex-1 space-y-6 pt-1">
+        <motion.div key={focusIdx} initial={reduced ? { opacity: 0 } : { opacity: 0, x: direction * 20 }} animate={{ opacity: 1, x: 0 }} transition={beats.slide} className="flex-1 space-y-5 pt-1">
           <div className="space-y-2">
             <h2 className="text-2xl font-semibold tracking-tight text-[var(--ink)]">{currentEx?.name ?? 'Ejercicio'}</h2>
             {(currentEx?.cue || currentItem.note) && <p className="text-sm leading-relaxed text-[var(--ink-soft)]">{currentEx?.cue || currentItem.note}</p>}
-            <div className="flex flex-wrap items-center gap-2 pt-1">
-              {easierEx && <button type="button" onClick={() => swapExercise(easierEx)} className="cursor-pointer rounded-full bg-[var(--bg-inset)] px-3 py-1.5 text-xs text-[var(--ink-soft)] hover:text-[var(--ink)]">Más fácil: {easierEx.name}</button>}
-              {harderEx && <button type="button" onClick={() => swapExercise(harderEx)} className="cursor-pointer rounded-full bg-[var(--bg-inset)] px-3 py-1.5 text-xs text-[var(--ink-soft)] hover:text-[var(--ink)]">Más difícil: {harderEx.name}</button>}
+            <div className="flex flex-wrap items-center gap-2 pt-0.5">
+              {easierEx && <button type="button" onClick={() => swapExercise(easierEx)} className="tr-press cursor-pointer rounded-full bg-[var(--bg-inset)] px-3 py-1.5 text-xs text-[var(--ink-soft)] hover:text-[var(--ink)]">Más fácil: {easierEx.name}</button>}
+              {harderEx && <button type="button" onClick={() => swapExercise(harderEx)} className="tr-press cursor-pointer rounded-full bg-[var(--bg-inset)] px-3 py-1.5 text-xs text-[var(--ink-soft)] hover:text-[var(--ink)]">Más difícil: {harderEx.name}</button>}
               {(currentEx?.notes || (currentEx?.mediaLinks.length ?? 0) > 0) && (
                 <button type="button" onClick={() => setShowGuide((v) => !v)} className="inline-flex cursor-pointer items-center gap-1 rounded-full px-2.5 py-1.5 text-xs text-[var(--accent)]">
                   Referencia <ChevronDown size={13} className={showGuide ? 'rotate-180 transition-transform' : 'transition-transform'} />
@@ -253,26 +248,34 @@ export function ActiveWorkoutView({
             </div>
           )}
           <ActiveExerciseSets
-            exerciseId={currentItem.exerciseId}
-            exercise={currentEx}
-            targetRepsOrSec={currentItem.targetRepsOrSec}
-            sets={currentItem.sets}
-            sessions={sessions}
-            holdState={holdState}
+            exerciseId={currentItem.exerciseId} exercise={currentEx} targetRepsOrSec={currentItem.targetRepsOrSec}
+            sets={currentItem.sets} sessions={sessions} holdState={holdState}
             onToggleHold={() => {
               if (holdInfo) { setHoldInfo(null); return; }
-              lastCueRef.current = '';
-              cuePrepStart(audioMode);
-              setNowMs(Date.now());
+              lastCueRef.current = ''; cuePrepStart(audioMode); setNowMs(Date.now());
               setHoldInfo({ phase: 'prep', startedAtMs: Date.now(), durationSec: PREP_SEC });
             }}
-            onUpdateSet={updateSet}
-            onToggleSetDone={toggleSetDone}
+            onUpdateSet={updateSet} onToggleSetDone={toggleSetDone} onAddSet={addSet}
           />
         </motion.div>
       )}
 
-      <div className="flex items-center justify-between border-t border-[var(--line)] pt-4">
+      <div className="space-y-3">
+        <AnimatePresence>
+          {restLeftSec !== null && (
+            <RestTimerPill
+              remaining={restLeftSec}
+              total={restTotalSec}
+              onAdjust={(delta) => {
+                setRestEndAtMs((prev) => (prev ? Math.max(Date.now(), prev + delta * 1000) : null));
+                setRestTotalSec((t) => Math.max(15, t + delta));
+              }}
+              onSkip={() => setRestEndAtMs(null)}
+            />
+          )}
+        </AnimatePresence>
+
+        <div className="flex items-center justify-between border-t border-[var(--line)] pt-3.5">
         <button type="button" disabled={focusIdx <= 0} onClick={() => goTo(Math.max(0, focusIdx - 1))} className="inline-flex min-h-10 cursor-pointer items-center gap-1 whitespace-nowrap rounded-full px-3 text-sm text-[var(--ink-soft)] disabled:opacity-40">
           <ArrowLeft size={15} /> Anterior
         </button>
@@ -285,6 +288,7 @@ export function ActiveWorkoutView({
             Terminar sesión
           </Button>
         )}
+      </div>
       </div>
     </div>
   );

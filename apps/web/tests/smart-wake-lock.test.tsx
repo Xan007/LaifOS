@@ -46,7 +46,7 @@ describe('Smart Keep-Awake & Timer Plus UI', () => {
     );
     expect(ringHtml).toContain('TRABAJO');
     expect(ringHtml).toContain('00:15');
-    expect(ringHtml).toContain('Ronda 3 de 8');
+    expect(ringHtml).toContain('3 / 8');
     expect(ringHtml).toContain('Flexiones');
 
     const pillHtml = renderToStaticMarkup(

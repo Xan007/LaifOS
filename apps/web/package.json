@@ -16,6 +16,7 @@
     "@laifos/crypto": "*",
     "@laifos/entities": "*",
     "@laifos/platform": "*",
+    "@number-flow/react": "^0.6.2",
     "@tiptap/extension-color": "^3.35.3",
     "@tiptap/extension-highlight": "^3.35.3",
     "@tiptap/extension-image": "^3.35.3",

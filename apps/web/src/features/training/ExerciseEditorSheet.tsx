@@ -160,15 +160,15 @@ export function ExerciseEditorSheet({
         <textarea
           value={notes}
           onChange={(e) => setNotes(e.target.value)}
-          rows={3}
-          placeholder="Tu nota o pista corta para recordar cómo se hace..."
-          className="w-full rounded-xl border border-[var(--line)] bg-[var(--bg-inset)] px-3 py-2.5 text-sm leading-relaxed text-[var(--ink)] placeholder:text-[var(--ink-faint)]"
+          rows={2}
+          placeholder="Nota breve (opcional)"
+          className="w-full resize-none rounded-xl border border-[var(--line)] bg-[var(--bg-inset)] px-3 py-2.5 text-sm leading-relaxed text-[var(--ink)] placeholder:text-[var(--ink-faint)]"
         />
 
         <MediaLinksField links={mediaLinks} onChange={setMediaLinks} />
 
         {/* Collapsed progressive disclosure */}
-        <details className="border-t border-[var(--line)] pt-3">
+        <details className="tr-disclosure border-t border-[var(--line)] pt-3">
           <summary className="cursor-pointer text-xs font-medium text-[var(--ink-soft)] hover:text-[var(--ink)]">
             + Más detalles
           </summary>

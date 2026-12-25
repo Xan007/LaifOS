@@ -101,8 +101,8 @@ export function TrainingHomeSection({
                 )}
               </div>
 
-              <div className="flex flex-nowrap items-center gap-x-2 text-xs text-[var(--ink-faint)]">
-                <span className="shrink-0 whitespace-nowrap">
+              <div className="flex flex-nowrap items-center gap-2 text-xs text-[var(--ink-faint)]">
+                <span className="shrink-0 whitespace-nowrap tabular-nums">
                   {selectedTemplate.exercises.length}{' '}
                   {selectedTemplate.exercises.length === 1 ? 'ejercicio' : 'ejercicios'}
                 </span>
@@ -110,10 +110,10 @@ export function TrainingHomeSection({
                   type="button"
                   onClick={onOpenEquipment}
                   aria-haspopup="dialog"
-                  className={`inline-flex shrink-0 cursor-pointer items-center gap-1 whitespace-nowrap rounded-full px-2 py-0.5 text-xs transition-colors ${
+                  className={`tr-press inline-flex shrink-0 cursor-pointer items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-1 text-xs transition-colors ${
                     todayEquipment !== null
-                      ? 'bg-[var(--bg-inset)] font-medium text-[var(--ink)]'
-                      : 'text-[var(--ink-soft)] hover:bg-[var(--bg-inset)] hover:text-[var(--ink)]'
+                      ? 'bg-[var(--accent)] font-medium text-[var(--accent-ink)]'
+                      : 'bg-[var(--bg-inset)] text-[var(--ink-soft)] hover:text-[var(--ink)]'
                   }`}
                 >
                   <span>{formatTodayEquipmentLabel(todayEquipment)}</span>
@@ -123,6 +123,16 @@ export function TrainingHomeSection({
             </div>
 
             <div className="relative flex shrink-0 items-center gap-1.5">
+              <IconButton
+                type="button"
+                aria-label="Abrir Timer"
+                title="Timer"
+                onClick={onOpenTimerSetup}
+                className="grid size-10 place-items-center rounded-full bg-[var(--bg-inset)] text-[var(--ink)] sm:hidden"
+              >
+                <Timer size={16} />
+              </IconButton>
+
               <Button
                 type="button"
                 variant="quiet"
@@ -231,15 +241,7 @@ export function TrainingHomeSection({
         </div>
       )}
 
-      {/* Block 2: Alive anatomical body map */}
-      <AnatomicalBodyMap
-        muscleMap={muscleMap}
-        previewMuscles={previewMuscles}
-        bodyModel={settings.bodyModel}
-        onSelectMuscle={onSelectMuscle}
-      />
-
-      {/* Desktop contextual muscle bar below torso */}
+      {/* Desktop contextual muscle bar above body map (always above the fold) */}
       {isDesktop && (
         <AnimatePresence>
           {desktopMuscle && (
@@ -252,6 +254,14 @@ export function TrainingHomeSection({
           )}
         </AnimatePresence>
       )}
+
+      {/* Block 2: Alive anatomical body map */}
+      <AnatomicalBodyMap
+        muscleMap={muscleMap}
+        previewMuscles={previewMuscles}
+        bodyModel={settings.bodyModel}
+        onSelectMuscle={onSelectMuscle}
+      />
     </div>
   );
 }

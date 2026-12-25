@@ -1,4 +1,6 @@
+import NumberFlow from '@number-flow/react';
 import { Minus, Plus } from 'lucide-react';
+import { triggerHaptic } from '../../lib/sound-haptics';
 
 export function TimerStepperRow({
   label,
@@ -24,20 +26,25 @@ export function TimerStepperRow({
         <button
           type="button"
           aria-label={`Restar ${label}`}
-          onClick={() => onChange(Math.max(min, value - step))}
-          className="grid size-10 cursor-pointer place-items-center rounded-full bg-[var(--bg-inset)] text-[var(--ink)] hover:bg-[var(--bg-canvas)]"
+          onClick={() => {
+            triggerHaptic('selection');
+            onChange(Math.max(min, value - step));
+          }}
+          className="tr-press grid size-10 cursor-pointer place-items-center rounded-full bg-[var(--bg-inset)] text-[var(--ink)] hover:bg-[var(--bg-canvas)]"
         >
           <Minus size={15} />
         </button>
         <span className="min-w-14 text-center text-base font-semibold tabular-nums text-[var(--ink)]">
-          {value}
-          {unit}
+          <NumberFlow value={value} suffix={unit} />
         </span>
         <button
           type="button"
           aria-label={`Sumar ${label}`}
-          onClick={() => onChange(Math.min(max, value + step))}
-          className="grid size-10 cursor-pointer place-items-center rounded-full bg-[var(--bg-inset)] text-[var(--ink)] hover:bg-[var(--bg-canvas)]"
+          onClick={() => {
+            triggerHaptic('selection');
+            onChange(Math.min(max, value + step));
+          }}
+          className="tr-press grid size-10 cursor-pointer place-items-center rounded-full bg-[var(--bg-inset)] text-[var(--ink)] hover:bg-[var(--bg-canvas)]"
         >
           <Plus size={15} />
         </button>

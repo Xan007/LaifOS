@@ -136,11 +136,11 @@ export function MuscleFeelDesktopBar({
   return (
     <motion.div
       key={muscle}
-      initial={reduced ? { opacity: 0 } : { opacity: 0, y: 6 }}
+      initial={reduced ? { opacity: 0 } : { opacity: 0, y: -6 }}
       animate={{ opacity: 1, y: 0 }}
-      exit={reduced ? { opacity: 0 } : { opacity: 0, y: 4 }}
+      exit={reduced ? { opacity: 0 } : { opacity: 0, y: -4 }}
       transition={reduced ? timing.quick : SPRING_TACTILE}
-      className="mx-auto mt-4 w-full max-w-xl border-t border-[var(--line)] pt-4"
+      className="mx-auto w-full max-w-xl border-b border-[var(--line)] pb-4"
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0">

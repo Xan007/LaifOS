@@ -104,13 +104,9 @@ export function MusclePickerMap({
       onPointerLeave={() => setHovered(null)}
       className="space-y-2.5"
     >
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="text-[11px] text-[var(--ink-faint)]">
-          {hovered
-            ? MUSCLE_LABELS_ES[hovered]
-            : readOnly
-              ? 'Mapa muscular'
-              : '1 toque: primario, 2: secundario'}
+      <div className="flex items-center justify-between gap-2">
+        <span className="min-h-4 text-xs font-medium text-[var(--ink-soft)]">
+          {hovered ? MUSCLE_LABELS_ES[hovered] : ''}
         </span>
 
         <div className="flex items-center gap-3">
@@ -143,18 +139,22 @@ export function MusclePickerMap({
         />
       </div>
 
-      <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-[var(--ink-soft)]">
-        <span className="inline-flex items-center gap-1.5">
-          <span className="size-2 rounded-full bg-[var(--tr-muscle-primary)]" aria-hidden="true" />
-          Primarios: {primaryMuscles.length ? primaryMuscles.map((m) => MUSCLE_LABELS_ES[m]).join(', ') : 'ninguno'}
-        </span>
-        {secondaryMuscles.length > 0 && (
-          <span className="inline-flex items-center gap-1.5">
-            <span className="size-2 rounded-full bg-[var(--tr-muscle-secondary)]" aria-hidden="true" />
-            Secundarios: {secondaryMuscles.map((m) => MUSCLE_LABELS_ES[m]).join(', ')}
-          </span>
-        )}
-      </div>
+      {(primaryMuscles.length > 0 || secondaryMuscles.length > 0) && (
+        <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-[var(--ink-soft)]">
+          {primaryMuscles.length > 0 && (
+            <span className="inline-flex items-center gap-1.5">
+              <span className="size-2 rounded-full bg-[var(--tr-muscle-primary)]" aria-hidden="true" />
+              {primaryMuscles.map((m) => MUSCLE_LABELS_ES[m]).join(', ')}
+            </span>
+          )}
+          {secondaryMuscles.length > 0 && (
+            <span className="inline-flex items-center gap-1.5">
+              <span className="size-2 rounded-full bg-[var(--tr-muscle-secondary)]" aria-hidden="true" />
+              {secondaryMuscles.map((m) => MUSCLE_LABELS_ES[m]).join(', ')}
+            </span>
+          )}
+        </div>
+      )}
     </div>
   );
 }

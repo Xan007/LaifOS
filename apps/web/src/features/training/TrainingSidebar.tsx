@@ -94,14 +94,13 @@ export function TrainingSidebar({
 
       {showSection === 'routines' && (
         <div className="flex min-h-0 flex-1 flex-col gap-2">
-          <div className="flex items-center justify-between px-1">
-            <span className="text-[11px] font-medium text-[var(--ink-faint)]">Tus rutinas</span>
+          <div className="flex items-center justify-end px-1">
             <button
               type="button"
               onClick={() => { closeMobile(); onNewTemplate(); }}
-              className="inline-flex cursor-pointer items-center gap-1 whitespace-nowrap rounded-full px-2 py-1 text-xs font-medium text-[var(--ink-soft)] hover:bg-[var(--bg-inset)] hover:text-[var(--ink)]"
+              className="tr-press inline-flex cursor-pointer items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-medium text-[var(--ink-soft)] hover:bg-[var(--bg-inset)] hover:text-[var(--ink)]"
             >
-              <Plus size={13} /> Nueva
+              <Plus size={13} /> Nueva rutina
             </button>
           </div>
 
@@ -169,41 +168,38 @@ export function TrainingSidebar({
           )}
 
           <div className="mt-auto space-y-2 border-t border-[var(--line)] pt-3">
-            <div className="flex items-center justify-between px-1">
-              <span className="text-[11px] text-[var(--ink-faint)]">Orden</span>
-              <div className="relative flex rounded-full bg-[var(--bg-inset)] p-0.5 text-[11px]">
-                {(['rotation', 'free'] as const).map((m) => {
-                  const active = schedulingMode === m;
-                  return (
-                    <button
-                      key={m}
-                      type="button"
-                      onClick={() => onModeChange(m)}
-                      className={`relative z-10 cursor-pointer rounded-full px-2.5 py-1 transition-colors ${
-                        active ? 'font-medium text-[var(--ink)]' : 'text-[var(--ink-faint)]'
-                      }`}
-                    >
-                      {active && (
-                        <motion.span
-                          layoutId="training-mode-pill"
-                          transition={SPRING_TACTILE}
-                          className="absolute inset-0 -z-10 rounded-full bg-[var(--bg-elevated)]"
-                        />
-                      )}
-                      {m === 'rotation' ? 'Rotación' : 'Libre'}
-                    </button>
-                  );
-                })}
-              </div>
+            <div className="relative flex w-full rounded-full bg-[var(--bg-inset)] p-0.5 text-xs">
+              {(['rotation', 'free'] as const).map((m) => {
+                const active = schedulingMode === m;
+                return (
+                  <button
+                    key={m}
+                    type="button"
+                    onClick={() => onModeChange(m)}
+                    className={`relative z-10 flex-1 cursor-pointer rounded-full py-1.5 text-center transition-colors ${
+                      active ? 'font-medium text-[var(--ink)]' : 'text-[var(--ink-faint)]'
+                    }`}
+                  >
+                    {active && (
+                      <motion.span
+                        layoutId="training-mode-pill"
+                        transition={SPRING_TACTILE}
+                        className="absolute inset-0 -z-10 rounded-full bg-[var(--bg-elevated)]"
+                      />
+                    )}
+                    {m === 'rotation' ? 'Rotación' : 'Libre'}
+                  </button>
+                );
+              })}
             </div>
             {onSimulateShare && (
               <Button
                 type="button"
                 variant="quiet"
                 onClick={() => { closeMobile(); onSimulateShare(); }}
-                className="w-full justify-center py-1.5 text-[11px] text-[var(--ink-faint)]"
+                className="w-full justify-center py-1 text-[11px] text-[var(--ink-faint)] opacity-70 hover:opacity-100"
               >
-                Simular enlace compartido
+                Probar enlace compartido
               </Button>
             )}
           </div>

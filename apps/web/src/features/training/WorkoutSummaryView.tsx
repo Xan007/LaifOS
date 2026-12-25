@@ -52,18 +52,17 @@ export function WorkoutSummaryView({
   };
 
   return (
-    <div className="training-scope mx-auto w-full max-w-2xl space-y-8 py-4">
-      <div className="space-y-2 text-center">
+    <div className="training-scope mx-auto w-full max-w-2xl space-y-5 py-2 pb-24 sm:pb-6">
+      <div className="space-y-1 text-center">
         <h2 className="text-2xl font-semibold tracking-tight text-[var(--ink)]">Sesión guardada</h2>
-        <p className="text-sm text-[var(--ink-soft)]">
+        <p className="text-sm tabular-nums text-[var(--ink-soft)]">
           {session.templateName}, {completedSets} {completedSets === 1 ? 'serie' : 'series'}, {durationMin} min
         </p>
       </div>
 
       <AnatomicalBodyMap muscleMap={muscleMap} bodyModel={bodyModel} compact />
 
-      <div className="space-y-3 border-t border-[var(--line)] pt-5">
-        <p className="text-sm font-medium text-[var(--ink)]">¿Cómo te dejó el cuerpo esta sesión?</p>
+      <div className="space-y-3 border-t border-[var(--line)] pt-4">
         <div className="flex flex-wrap gap-2">
           {FEEL_AFTER_OPTIONS.map((opt) => {
             const active = feel === opt.id;
@@ -71,11 +70,14 @@ export function WorkoutSummaryView({
               <button
                 key={opt.id}
                 type="button"
-                onClick={() => setFeel(opt.id)}
+                onClick={() => {
+                  triggerHaptic('selection');
+                  setFeel(opt.id);
+                }}
                 aria-pressed={active}
-                className={`min-h-10 cursor-pointer rounded-full px-4 text-sm transition-colors ${
+                className={`tr-press min-h-9 cursor-pointer rounded-full px-3.5 text-xs font-medium transition-colors ${
                   active
-                    ? 'bg-[var(--ink)] font-medium text-[var(--bg-canvas)]'
+                    ? 'bg-[var(--ink)] text-[var(--bg-canvas)]'
                     : 'bg-[var(--bg-inset)] text-[var(--ink-soft)] hover:text-[var(--ink)]'
                 }`}
               >
@@ -88,12 +90,12 @@ export function WorkoutSummaryView({
           type="text"
           value={note}
           onChange={(e) => setNote(e.target.value)}
-          placeholder="¿Algún músculo con molestia o nota para la próxima? (opcional)"
-          className="w-full rounded-xl border border-[var(--line)] bg-[var(--bg-inset)] px-3 py-2.5 text-sm text-[var(--ink)] placeholder:text-[var(--ink-faint)]"
+          placeholder="Nota breve (opcional)"
+          className="w-full rounded-xl border border-[var(--line)] bg-[var(--bg-inset)] px-3 py-2 text-sm text-[var(--ink)] placeholder:text-[var(--ink-faint)]"
         />
       </div>
 
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
         {linkedHabitLabel && onPlantHabitLeaf && (
           <Button
             type="button"

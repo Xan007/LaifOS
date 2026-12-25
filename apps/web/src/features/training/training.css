@@ -1,10 +1,10 @@
 .training-scope {
-  --tr-silhouette-base: color-mix(in oklch, var(--ink-soft) 14%, var(--bg-canvas));
-  --tr-muscle-stroke: color-mix(in oklch, var(--bg-canvas) 82%, var(--ink) 18%);
-  --tr-muscle-fresh: oklch(0.265 0.012 var(--hue-a, 240));
-  --tr-muscle-recovering: oklch(0.72 0.11 74);
-  --tr-muscle-fatigued: oklch(0.62 0.13 34);
-  --tr-muscle-pain: oklch(0.55 0.15 20);
+  --tr-silhouette-base: color-mix(in oklch, var(--ink-soft) 18%, var(--bg-canvas));
+  --tr-muscle-stroke: color-mix(in oklch, var(--bg-canvas) 78%, var(--ink) 22%);
+  --tr-muscle-fresh: oklch(0.325 0.014 var(--hue-a, 240));
+  --tr-muscle-recovering: oklch(0.73 0.115 74);
+  --tr-muscle-fatigued: oklch(0.63 0.135 34);
+  --tr-muscle-pain: oklch(0.56 0.155 20);
   --tr-muscle-primary: var(--accent);
   --tr-muscle-secondary: color-mix(in oklch, var(--accent) 52%, var(--tr-muscle-fresh));
 }
@@ -12,8 +12,8 @@
 :root:not(.dark) .training-scope {
   --tr-silhouette-base: color-mix(in oklch, var(--ink-soft) 16%, var(--bg-canvas));
   --tr-muscle-stroke: color-mix(in oklch, var(--bg-canvas) 75%, var(--ink) 25%);
-  --tr-muscle-fresh: oklch(0.84 0.014 var(--hue-a, 240));
-  --tr-muscle-recovering: oklch(0.74 0.11 74);
+  --tr-muscle-fresh: oklch(0.83 0.015 var(--hue-a, 240));
+  --tr-muscle-recovering: oklch(0.74 0.115 74);
   --tr-muscle-fatigued: oklch(0.63 0.135 34);
   --tr-muscle-pain: oklch(0.54 0.15 20);
   --tr-muscle-primary: var(--accent);
@@ -23,14 +23,14 @@
 .training-body-svg svg {
   width: 100%;
   height: auto;
-  max-height: 365px;
+  max-height: 372px;
   display: block;
   margin-inline: auto;
 }
 
 @media (min-width: 768px) {
   .training-body-svg svg {
-    max-height: 410px;
+    max-height: 404px;
   }
 }
 
@@ -49,12 +49,14 @@
   cursor: default;
 }
 
-.training-body-svg[data-hover-active='true'] path[data-muscle='true'] {
-  opacity: 0.56;
-}
+@media (hover: hover) and (pointer: fine) {
+  .training-body-svg[data-hover-active='true'] path[data-muscle='true'] {
+    opacity: 0.52;
+  }
 
-.training-body-svg[data-hover-active='true'] path[data-hovered='true'] {
-  opacity: 1 !important;
+  .training-body-svg[data-hover-active='true'] path[data-hovered='true'] {
+    opacity: 1 !important;
+  }
 }
 
 .training-body-svg path:focus-visible {
@@ -63,9 +65,34 @@
 }
 
 .training-body-compact svg {
-  max-height: 250px;
+  max-height: 228px;
 }
 
 .training-body-mini svg {
-  max-height: 210px;
+  max-height: 196px;
+}
+
+.tr-press {
+  transition: transform 140ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+.tr-press:active {
+  transform: scale(0.97);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tr-press {
+    transition: none;
+  }
+  .tr-press:active {
+    transform: none;
+  }
+}
+
+details.tr-disclosure > summary {
+  list-style: none;
+}
+
+details.tr-disclosure > summary::-webkit-details-marker {
+  display: none;
 }

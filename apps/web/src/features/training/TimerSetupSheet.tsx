@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
+import NumberFlow, { NumberFlowGroup } from '@number-flow/react';
 import { motion } from 'motion/react';
-import { Trash2 } from 'lucide-react';
-import { TimerStepperRow as StepperRow } from './TimerStepperRow';
+import { Play, Trash2 } from 'lucide-react';
 import {
   TIMER_MODES,
   TIMER_MODE_LABELS_ES,
@@ -12,13 +12,10 @@ import {
   type TimerPresetConfig,
 } from '@laifos/core';
 import { Button, Input } from '../../components/ui/Controls';
-import { RollingNumber } from '../../components/ui/RollingNumber';
 import { SPRING_TACTILE } from '../../lib/motion';
+import { triggerHaptic } from '../../lib/sound-haptics';
+import { TimerStepperRow as StepperRow } from './TimerStepperRow';
 import { TrainingSheet } from './TrainingSheet';
-
-function formatTotal(sec: number): string {
-  return `${String(Math.floor(sec / 60)).padStart(2, '0')}:${String(sec % 60).padStart(2, '0')}`;
-}
 
 export function TimerSetupSheet({
   savedTimers,
@@ -39,16 +36,13 @@ export function TimerSetupSheet({
   const [savingOpen, setSavingOpen] = useState(false);
 
   const totalSec = useMemo(() => computeTotalTimerSeconds(config), [config]);
+  const totalMins = Math.floor(totalSec / 60);
+  const totalRemSec = totalSec % 60;
 
   const setMode = (mode: TimerMode) => {
+    triggerHaptic('selection');
     setConfig(defaultPresetForMode(mode));
     setLabelsDraft('');
-  };
-
-  const applySaved = (saved: SavedWorkoutTimer) => {
-    setConfig(saved.config);
-    setName(saved.name);
-    setLabelsDraft(saved.config.roundLabels.join(', '));
   };
 
   const buildFinalConfig = (): TimerPresetConfig => {
@@ -74,8 +68,8 @@ export function TimerSetupSheet({
   };
 
   return (
-    <TrainingSheet title="Timer Plus" close={onClose} size="md">
-      <div className="training-scope space-y-5">
+    <TrainingSheet title="Timer" close={onClose} size="md">
+      <div className="training-scope space-y-4">
         {savedTimers.length > 0 && (
           <div className="flex flex-wrap gap-1.5">
             {savedTimers.map((saved) => (
@@ -85,16 +79,20 @@ export function TimerSetupSheet({
               >
                 <button
                   type="button"
-                  onClick={() => applySaved(saved)}
-                  className="cursor-pointer font-medium text-[var(--ink)] hover:text-[var(--accent)]"
+                  onClick={() => {
+                    onStart(saved.config, saved.name);
+                    onClose();
+                  }}
+                  className="tr-press inline-flex cursor-pointer items-center gap-1.5 font-medium text-[var(--ink)] hover:text-[var(--accent)]"
                 >
+                  <Play size={11} className="text-[var(--accent)]" />
                   {saved.name}
                 </button>
                 <button
                   type="button"
                   aria-label={`Eliminar ${saved.name}`}
                   onClick={() => onDeleteTimer(saved.id)}
-                  className="grid size-5 cursor-pointer place-items-center rounded-full text-[var(--ink-faint)] hover:text-[var(--tr-muscle-pain)]"
+                  className="grid size-6 cursor-pointer place-items-center rounded-full text-[var(--ink-faint)] hover:text-[var(--tr-muscle-pain)]"
                 >
                   <Trash2 size={11} />
                 </button>
@@ -103,8 +101,8 @@ export function TimerSetupSheet({
           </div>
         )}
 
-        {/* 1-tap mode presets */}
-        <div className="relative flex flex-wrap gap-1 rounded-full bg-[var(--bg-inset)] p-1 text-xs">
+        {/* 1-tap mode presets (5-column grid, zero text overflow on 360px+) */}
+        <div className="relative grid grid-cols-5 rounded-full bg-[var(--bg-inset)] p-1 text-[11px] sm:text-xs">
           {TIMER_MODES.map((mode) => {
             const active = config.mode === mode;
             return (
@@ -113,7 +111,7 @@ export function TimerSetupSheet({
                 type="button"
                 onClick={() => setMode(mode)}
                 aria-pressed={active}
-                className={`relative z-10 flex-1 cursor-pointer whitespace-nowrap rounded-full px-2.5 py-1.5 font-medium transition-colors ${
+                className={`relative z-10 cursor-pointer truncate rounded-full px-1 py-1.5 text-center font-medium transition-colors ${
                   active ? 'text-[var(--ink)]' : 'text-[var(--ink-faint)] hover:text-[var(--ink-soft)]'
                 }`}
               >
@@ -143,7 +141,7 @@ export function TimerSetupSheet({
           )}
           {(config.mode === 'intervals' || config.mode === 'tabata' || config.mode === 'emom') && (
             <StepperRow
-              label={config.mode === 'emom' ? 'Cada intervalo' : 'Trabajo'}
+              label={config.mode === 'emom' ? 'Intervalo' : 'Trabajo'}
               value={config.workSeconds}
               step={config.mode === 'emom' ? 15 : 5}
               min={5}
@@ -183,16 +181,16 @@ export function TimerSetupSheet({
             />
           )}
           {config.mode === 'stopwatch' && (
-            <p className="py-4 text-center text-sm text-[var(--ink-soft)]">
-              Cuenta hacia arriba con botón de parciales.
+            <p className="py-5 text-center text-sm text-[var(--ink-soft)]">
+              Cronómetro con parciales
             </p>
           )}
         </div>
 
         {(config.mode === 'intervals' || config.mode === 'tabata' || config.mode === 'emom') && (
-          <details>
+          <details className="tr-disclosure">
             <summary className="cursor-pointer text-xs text-[var(--ink-soft)] hover:text-[var(--ink)]">
-              + Ciclos y nombres de rondas
+              + Ciclos y nombres
             </summary>
             <div className="mt-2 space-y-2">
               <StepperRow
@@ -217,7 +215,7 @@ export function TimerSetupSheet({
                 type="text"
                 value={labelsDraft}
                 onChange={(e) => setLabelsDraft(e.target.value)}
-                placeholder="Ej. Flexiones, Sentadillas, Plancha"
+                placeholder="Flexiones, Sentadillas, Plancha"
                 className="w-full rounded-xl bg-[var(--bg-inset)] px-3 py-2 text-xs text-[var(--ink)] placeholder:text-[var(--ink-faint)]"
               />
             </div>
@@ -230,7 +228,7 @@ export function TimerSetupSheet({
               type="text"
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder="Nombre para guardar (ej. Tabata Core)"
+              placeholder="Nombre (ej. Tabata Core)"
               className="min-w-0 flex-1 rounded-xl bg-[var(--bg-inset)] px-3 py-2 text-sm text-[var(--ink)]"
             />
             <Button type="button" variant="primary" onClick={handleSave} className="whitespace-nowrap px-4">
@@ -243,7 +241,13 @@ export function TimerSetupSheet({
           <div className="flex items-baseline gap-1.5 text-sm text-[var(--ink-soft)]">
             <span>{config.mode === 'stopwatch' ? 'Libre' : 'Total'}</span>
             {config.mode !== 'stopwatch' && (
-              <RollingNumber value={formatTotal(totalSec)} className="text-lg font-semibold text-[var(--ink)]" />
+              <NumberFlowGroup>
+                <span className="inline-flex items-baseline text-lg font-semibold tabular-nums text-[var(--ink)]">
+                  <NumberFlow value={totalMins} format={{ minimumIntegerDigits: 2 }} />
+                  <span>:</span>
+                  <NumberFlow value={totalRemSec} format={{ minimumIntegerDigits: 2 }} />
+                </span>
+              </NumberFlowGroup>
             )}
           </div>
           <div className="flex items-center gap-2">

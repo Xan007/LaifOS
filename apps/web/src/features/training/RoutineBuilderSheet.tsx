@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { motion } from 'motion/react';
-import { ArrowDown, ArrowUp, Plus, Search, Trash2 } from 'lucide-react';
+import { Plus, Search } from 'lucide-react';
 import type {
   CalisthenicsExercise,
   TrainingMediaLink,
@@ -10,7 +10,9 @@ import type {
 import { TrainingSheet } from './TrainingSheet';
 import { Button, Input } from '../../components/ui/Controls';
 import { SPRING_TACTILE } from '../../lib/motion';
+import { triggerHaptic } from '../../lib/sound-haptics';
 import { MediaLinksField } from './MediaLinksField';
+import { RoutineExerciseRow } from './RoutineExerciseRow';
 
 export function RoutineBuilderSheet({
   template,
@@ -46,15 +48,17 @@ export function RoutineBuilderSheet({
 
   const matches = useMemo(() => {
     const q = query.trim().toLowerCase();
+    if (!q && items.length > 0) return [];
     const list = q ? exercises.filter((e) => e.name.toLowerCase().includes(q)) : exercises;
-    return list.slice(0, 6);
-  }, [exercises, query]);
+    return list.slice(0, q ? 6 : 4);
+  }, [exercises, query, items.length]);
 
   const exactExists = query.trim()
     ? exercises.some((e) => e.name.toLowerCase() === query.trim().toLowerCase())
     : true;
 
   const appendExercise = (ex: CalisthenicsExercise) => {
+    triggerHaptic('selection');
     setItems((prev) => [
       ...prev,
       {
@@ -74,6 +78,7 @@ export function RoutineBuilderSheet({
   const moveItem = (idx: number, dir: -1 | 1) => {
     const nextIdx = idx + dir;
     if (nextIdx < 0 || nextIdx >= items.length) return;
+    triggerHaptic('selection');
     setItems((prev) => {
       const copy = [...prev];
       const [moved] = copy.splice(idx, 1);
@@ -118,7 +123,7 @@ export function RoutineBuilderSheet({
               }}
               className="cursor-pointer text-xs text-[var(--tr-muscle-pain)] hover:underline"
             >
-              Eliminar rutina
+              Eliminar
             </button>
           ) : (
             <span />
@@ -134,25 +139,56 @@ export function RoutineBuilderSheet({
         </div>
       }
     >
-      <div className="space-y-5">
+      <div className="training-scope space-y-4">
         <Input
           type="text"
           value={name}
           onChange={(e) => setName(e.target.value)}
-          placeholder="Nombre de la rutina"
+          placeholder="Nombre"
           className="w-full border-b border-[var(--line)] bg-transparent px-0 py-2 text-lg font-medium text-[var(--ink)] placeholder:text-[var(--ink-faint)] focus-visible:outline-none"
         />
 
         <div className="relative flex w-fit rounded-full bg-[var(--bg-inset)] p-0.5 text-xs">
-          {([['sets', 'Por series'], ['circuit', 'Por tiempo (circuito)']] as const).map(([id, label]) => (
-            <button key={id} type="button" onClick={() => setExecutionStyle(id)} className={`relative z-10 cursor-pointer rounded-full px-3.5 py-1.5 font-medium transition-colors ${executionStyle === id ? 'text-[var(--ink)]' : 'text-[var(--ink-faint)]'}`}>
-              {executionStyle === id && <motion.span layoutId="routine-style-pill" transition={SPRING_TACTILE} className="absolute inset-0 -z-10 rounded-full bg-[var(--bg-elevated)]" />}
+          {([['sets', 'Por series'], ['circuit', 'Circuito']] as const).map(([id, label]) => (
+            <button
+              key={id}
+              type="button"
+              onClick={() => setExecutionStyle(id)}
+              className={`relative z-10 cursor-pointer rounded-full px-3.5 py-1.5 font-medium transition-colors ${
+                executionStyle === id ? 'text-[var(--ink)]' : 'text-[var(--ink-faint)]'
+              }`}
+            >
+              {executionStyle === id && (
+                <motion.span
+                  layoutId="routine-style-pill"
+                  transition={SPRING_TACTILE}
+                  className="absolute inset-0 -z-10 rounded-full bg-[var(--bg-elevated)]"
+                />
+              )}
               {label}
             </button>
           ))}
         </div>
 
-        {/* Instant search to add exercises (zero native select) */}
+        {/* Added exercises first: 2-line readable layout (zero truncated names) */}
+        {items.length > 0 && (
+          <ul className="divide-y divide-[var(--line)] border-y border-[var(--line)]">
+            {items.map((item, idx) => (
+              <RoutineExerciseRow
+                key={`${item.exerciseId}-${idx}`}
+                item={item}
+                exercise={exById.get(item.exerciseId)}
+                index={idx}
+                total={items.length}
+                onUpdate={(patch) => updateItem(idx, patch)}
+                onMove={(dir) => moveItem(idx, dir)}
+                onRemove={() => setItems((prev) => prev.filter((_, i) => i !== idx))}
+              />
+            ))}
+          </ul>
+        )}
+
+        {/* Instant search to add exercises */}
         <div className="space-y-2">
           <div className="relative">
             <Search size={14} className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-[var(--ink-faint)]" />
@@ -160,124 +196,58 @@ export function RoutineBuilderSheet({
               type="search"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Buscar o crear ejercicio para añadir..."
+              placeholder="Añadir ejercicio..."
               className="min-h-10 w-full rounded-xl bg-[var(--bg-inset)] pr-3 pl-9 text-sm text-[var(--ink)] placeholder:text-[var(--ink-faint)]"
             />
           </div>
 
-          <div className="flex flex-wrap gap-1.5">
-            {matches.map((ex) => (
-              <button
-                key={ex.id}
-                type="button"
-                onClick={() => appendExercise(ex)}
-                className="inline-flex cursor-pointer items-center gap-1 rounded-full bg-[var(--bg-inset)] px-3 py-1.5 text-xs text-[var(--ink-soft)] transition-colors hover:text-[var(--ink)]"
-              >
-                <Plus size={12} /> {ex.name}
-              </button>
-            ))}
-            {query.trim() && !exactExists && (
-              <button
-                type="button"
-                onClick={() => appendExercise(onQuickCreateExercise(query.trim()))}
-                className="inline-flex cursor-pointer items-center gap-1 rounded-full bg-[var(--accent)] px-3 py-1.5 text-xs font-medium text-[var(--accent-ink)]"
-              >
-                <Plus size={12} /> Crear y añadir "{query.trim()}"
-              </button>
-            )}
-          </div>
+          {(matches.length > 0 || (query.trim() && !exactExists)) && (
+            <div className="flex flex-wrap gap-1.5">
+              {matches.map((ex) => (
+                <button
+                  key={ex.id}
+                  type="button"
+                  onClick={() => appendExercise(ex)}
+                  className="tr-press inline-flex cursor-pointer items-center gap-1 rounded-full bg-[var(--bg-inset)] px-3 py-1.5 text-xs text-[var(--ink-soft)] transition-colors hover:text-[var(--ink)]"
+                >
+                  <Plus size={12} /> {ex.name}
+                </button>
+              ))}
+              {query.trim() && !exactExists && (
+                <button
+                  type="button"
+                  onClick={() => appendExercise(onQuickCreateExercise(query.trim()))}
+                  className="tr-press inline-flex cursor-pointer items-center gap-1 rounded-full bg-[var(--accent)] px-3 py-1.5 text-xs font-medium text-[var(--accent-ink)]"
+                >
+                  <Plus size={12} /> Crear "{query.trim()}"
+                </button>
+              )}
+            </div>
+          )}
         </div>
 
-        {/* Added exercises with inline 3 × 8 controls */}
-        {items.length > 0 && (
-          <ul className="divide-y divide-[var(--line)] border-t border-[var(--line)]">
-            {items.map((item, idx) => {
-              const ex = exById.get(item.exerciseId);
-              const isHold = ex?.mode === 'hold';
-              return (
-                <motion.li
-                  layout="position"
-                  transition={SPRING_TACTILE}
-                  key={`${item.exerciseId}-${idx}`}
-                  className="flex flex-wrap items-center justify-between gap-2 py-2.5"
-                >
-                  <span className="min-w-0 flex-1 truncate text-sm font-medium text-[var(--ink)]">
-                    {ex?.name ?? 'Ejercicio'}
-                  </span>
-                  <div className="flex items-center gap-1.5 text-xs">
-                    <input
-                      type="number"
-                      aria-label="Series"
-                      min={1}
-                      max={20}
-                      value={item.targetSets}
-                      onChange={(e) => updateItem(idx, { targetSets: Math.max(1, Number(e.target.value) || 1) })}
-                      className="w-11 rounded-lg bg-[var(--bg-inset)] px-1.5 py-1 text-center text-sm tabular-nums text-[var(--ink)]"
-                    />
-                    <span className="text-[var(--ink-faint)]">×</span>
-                    <input
-                      type="number"
-                      aria-label={isHold ? 'Segundos' : 'Repeticiones'}
-                      min={1}
-                      max={600}
-                      value={item.targetRepsOrSec}
-                      onChange={(e) => updateItem(idx, { targetRepsOrSec: Math.max(1, Number(e.target.value) || 1) })}
-                      className="w-12 rounded-lg bg-[var(--bg-inset)] px-1.5 py-1 text-center text-sm tabular-nums text-[var(--ink)]"
-                    />
-                    <span className="w-4 text-[10px] text-[var(--ink-faint)]">{isHold ? 's' : ''}</span>
-                    <button
-                      type="button"
-                      aria-label="Subir"
-                      onClick={() => moveItem(idx, -1)}
-                      className="cursor-pointer rounded-full p-1 text-[var(--ink-faint)] hover:text-[var(--ink)]"
-                    >
-                      <ArrowUp size={13} />
-                    </button>
-                    <button
-                      type="button"
-                      aria-label="Bajar"
-                      onClick={() => moveItem(idx, 1)}
-                      className="cursor-pointer rounded-full p-1 text-[var(--ink-faint)] hover:text-[var(--ink)]"
-                    >
-                      <ArrowDown size={13} />
-                    </button>
-                    <button
-                      type="button"
-                      aria-label="Quitar"
-                      onClick={() => setItems((prev) => prev.filter((_, i) => i !== idx))}
-                      className="cursor-pointer rounded-full p-1 text-[var(--ink-faint)] hover:text-[var(--tr-muscle-pain)]"
-                    >
-                      <Trash2 size={13} />
-                    </button>
-                  </div>
-                </motion.li>
-              );
-            })}
-          </ul>
-        )}
-
         {/* Progressive disclosure footer */}
-        <div className="space-y-3 border-t border-[var(--line)] pt-3">
-          <details open={mediaLinks.length > 0}>
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-[var(--line)] pt-3">
+          <details className="tr-disclosure w-full" open={mediaLinks.length > 0}>
             <summary className="cursor-pointer text-xs text-[var(--ink-soft)] hover:text-[var(--ink)]">
-              + Agregar video de rutina (IG, TikTok, YT)
+              + Video de rutina
             </summary>
-            <div className="pt-3">
-              <MediaLinksField links={mediaLinks} onChange={setMediaLinks} label="Videos de la rutina" />
+            <div className="pt-2.5">
+              <MediaLinksField links={mediaLinks} onChange={setMediaLinks} label="Videos" />
             </div>
           </details>
 
-          <details open={Boolean(notes)}>
+          <details className="tr-disclosure w-full" open={Boolean(notes)}>
             <summary className="cursor-pointer text-xs text-[var(--ink-soft)] hover:text-[var(--ink)]">
-              + Notas o calentamiento
+              + Notas
             </summary>
             <div className="pt-2">
               <textarea
                 value={notes}
                 onChange={(e) => setNotes(e.target.value)}
                 rows={2}
-                placeholder="Qué recordar antes o durante esta rutina"
-                className="w-full rounded-xl border border-[var(--line)] bg-[var(--bg-inset)] px-3 py-2 text-sm text-[var(--ink)] placeholder:text-[var(--ink-faint)]"
+                placeholder="Calentamiento o recordatorio breve"
+                className="w-full resize-none rounded-xl border border-[var(--line)] bg-[var(--bg-inset)] px-3 py-2 text-sm text-[var(--ink)] placeholder:text-[var(--ink-faint)]"
               />
             </div>
           </details>

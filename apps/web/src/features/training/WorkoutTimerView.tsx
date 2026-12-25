@@ -5,8 +5,8 @@ import {
   resolveTimerSnapshot, resumeTimer, stepTimerPhase,
   type TimerPresetConfig, type TimerState,
 } from '@laifos/core';
+import NumberFlow from '@number-flow/react';
 import { Button } from '../../components/ui/Controls';
-import { RollingNumber } from '../../components/ui/RollingNumber';
 import { useBackHandler } from '../../lib/navigation-history';
 import {
   cueCountdown, cueEmomWarning, cuePrepStart, cueRestStart, cueSessionDone, cueWorkStart,
@@ -145,14 +145,14 @@ export function WorkoutTimerView({
 
   return (
     <div
-      className={`training-scope mx-auto flex min-h-[calc(100svh-5rem)] w-full max-w-xl flex-col justify-between gap-6 rounded-3xl px-4 py-4 transition-colors duration-300 ${phaseBg}`}
+      className={`training-scope mx-auto flex min-h-[calc(100svh-5rem)] w-full max-w-xl flex-col justify-between gap-6 py-2 transition-colors duration-300 ${phaseBg}`}
     >
       {/* Minimal header */}
       <header className="flex items-center justify-between gap-2">
         <button
           type="button"
           onClick={handleExitAttempt}
-          className="inline-flex min-h-9 cursor-pointer items-center gap-1 whitespace-nowrap rounded-full px-2 text-xs text-[var(--ink-soft)] hover:text-[var(--ink)]"
+          className="tr-press inline-flex min-h-9 cursor-pointer items-center gap-1 whitespace-nowrap rounded-full px-2 text-xs text-[var(--ink-soft)] hover:text-[var(--ink)]"
         >
           <ArrowLeft size={14} /> Salir
         </button>
@@ -161,23 +161,25 @@ export function WorkoutTimerView({
           <button
             type="button"
             onClick={toggleAudio}
-            className="inline-flex min-h-8 cursor-pointer items-center gap-1.5 rounded-full bg-[var(--bg-inset)] px-2.5 text-[11px] font-medium text-[var(--ink-soft)] hover:text-[var(--ink)]"
+            aria-label={audioLabel}
+            className="tr-press inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-full bg-[var(--bg-inset)] px-3 text-[11px] font-medium text-[var(--ink-soft)] hover:text-[var(--ink)]"
           >
-            {audioMode === 'muted' ? <VolumeX size={13} /> : <Volume2 size={13} />}
-            {audioLabel}
+            {audioMode === 'muted' ? <VolumeX size={14} /> : <Volume2 size={14} />}
+            <span>{audioLabel}</span>
           </button>
           <button
             type="button"
             onClick={() => setManualWake((v) => !v)}
             aria-pressed={manualWake}
+            aria-label="Pantalla fija"
             title="Pantalla fija"
-            className={`inline-flex min-h-8 cursor-pointer items-center gap-1 rounded-full px-2.5 text-[11px] font-medium transition-colors ${
+            className={`tr-press grid size-9 cursor-pointer place-items-center rounded-full text-[11px] font-medium transition-colors sm:flex sm:w-auto sm:gap-1 sm:px-3 ${
               manualWake
                 ? 'bg-[var(--accent)] text-[var(--accent-ink)]'
                 : 'bg-[var(--bg-inset)] text-[var(--ink-soft)] hover:text-[var(--ink)]'
             }`}
           >
-            <Sun size={13} />
+            <Sun size={14} />
             <span className="hidden sm:inline">Pantalla fija</span>
           </button>
         </div>
@@ -190,6 +192,8 @@ export function WorkoutTimerView({
           displayMs={config.mode === 'stopwatch' ? snap.elapsedMs : snap.remainingMs}
           progress={snap.progress}
           countdownTick={snap.countdownTick}
+          paused={snap.status !== 'running'}
+          onTapToggle={togglePause}
         />
 
         {snap.nextPhase && (
@@ -198,7 +202,9 @@ export function WorkoutTimerView({
 
         {config.mode === 'amrap' && (
           <div className="flex flex-col items-center gap-2 pt-2">
-            <RollingNumber value={String(snap.amrapRounds)} className="text-3xl font-semibold text-[var(--ink)]" />
+            <span className="text-3xl font-semibold tabular-nums text-[var(--ink)]">
+              <NumberFlow value={snap.amrapRounds} />
+            </span>
             <Button
               type="button"
               variant="primary"

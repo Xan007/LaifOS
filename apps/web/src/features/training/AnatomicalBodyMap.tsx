@@ -225,16 +225,16 @@ export function AnatomicalBodyMap({
       <div className={`training-body-svg ${compact ? 'training-body-compact' : ''} md:hidden`}>
         <motion.div
           key={side}
-          initial={reduced ? { opacity: 0 } : { opacity: 0, x: side === 'front' ? -10 : 10 }}
+          initial={reduced ? { opacity: 0 } : { opacity: 0, x: side === 'front' ? -14 : 14 }}
           animate={{ opacity: 1, x: 0 }}
-          transition={timing.quick}
+          transition={reduced ? timing.quick : SPRING_TACTILE}
           className="flex justify-center"
         >
           <Body
             data={bodyData}
             side={side}
             gender={bodyModel}
-            scale={compact ? 1.0 : 1.15}
+            scale={compact ? 0.96 : 1.18}
             defaultFill="var(--tr-silhouette-base)"
             defaultStroke="var(--tr-muscle-stroke)"
             defaultStrokeWidth={0.9}
