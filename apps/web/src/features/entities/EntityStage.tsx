@@ -3,7 +3,7 @@ import { PetTalk } from './PetTalk';
 import { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { RuntimeEngine, type PetWorld, sizes, type EntityProfile } from '@laifos/entities';
-import { SPRING_TACTILE } from '../../lib/motion';
+import { SPRING_TACTILE, timing } from '../../lib/motion';
 import { PetMenu } from './PetMenu';
 import { useLayoutEffect } from 'react';
 import type { DrawingStore } from './project';
@@ -231,9 +231,9 @@ export function EntityStage({
             ref={popup}
             className="pet-menu"
             style={menu}
-            initial={reduced ? { opacity: 0 } : { opacity: 0, scale: 0.92 }}
+            initial={reduced ? { opacity: 0 } : { opacity: 0, scale: 0.95 }}
             animate={{ opacity: 1, scale: 1 }}
-            exit={reduced ? { opacity: 0 } : { opacity: 0, scale: 0.92 }}
+            exit={reduced ? { opacity: 0 } : { opacity: 0, scale: 0.95, transition: timing.leave }}
             transition={SPRING_TACTILE}
           >
             <PetMenu

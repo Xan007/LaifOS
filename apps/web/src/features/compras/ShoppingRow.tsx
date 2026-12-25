@@ -2,6 +2,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import { ArrowLeftRight, Check } from 'lucide-react';
 import type { PriceBookEntry, ShoppingItem, ShoppingPreferences } from '@laifos/core';
 import { SPRING_GENTLE, timing } from '../../lib/motion';
+import { playCheckSoft, triggerHaptic } from '../../lib/sound-haptics';
 import { TactileCheck } from '../../components/ui/TactileCheck';
 import { Button } from './Controls';
 import { InlinePrice } from './InlinePrice';
@@ -58,7 +59,13 @@ export function ShoppingRow({
         className="mark"
         aria-label={selecting ? 'Seleccionar ' + x.name : x.name}
         aria-pressed={checked}
-        onClick={onToggleMark}
+        onClick={() => {
+          if (!checked) {
+            playCheckSoft();
+            triggerHaptic('light');
+          }
+          onToggleMark();
+        }}
       >
         <TactileCheck checked={checked} size={18} />
       </Button>

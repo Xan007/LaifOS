@@ -7,6 +7,7 @@ import {
   type ShoppingGroup,
 } from '@laifos/core';
 import { Button } from '../Controls';
+import { playCheckSoft, triggerHaptic } from '../../../lib/sound-haptics';
 
 function shortTitle(step: RecipeStep): string {
   if (step.title?.trim()) return step.title.trim();
@@ -101,7 +102,15 @@ export function CookStep({
           <ChevronLeft size={18} />
           Anterior
         </Button>
-        <Button variant="primary" className="cook-btn-nav" onClick={onNext}>
+        <Button
+          variant="primary"
+          className="cook-btn-nav"
+          onClick={() => {
+            playCheckSoft();
+            triggerHaptic('light');
+            onNext();
+          }}
+        >
           {isLast ? 'Terminar' : 'Siguiente paso'}
           {!isLast && <ChevronRight size={18} />}
         </Button>

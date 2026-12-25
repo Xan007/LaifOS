@@ -21,7 +21,7 @@ export function useSheetMotion(close: () => void, breakpoint = 640) {
   );
   const controls = useDragControls();
   const reduced = useReducedMotion();
-  const hidden = desktop ? { opacity: 0, scale: 0.96 } : { opacity: 0, y: 64 };
+  const hidden = desktop ? { opacity: 0, scale: 0.95 } : { opacity: 0, y: 64 };
   return {
     desktop,
     panel: {
@@ -30,7 +30,7 @@ export function useSheetMotion(close: () => void, breakpoint = 640) {
       exit: {
         ...hidden,
         ...(!desktop && { y: 240 }),
-        transition: timing.quick,
+        transition: timing.leave,
         pointerEvents: 'none' as const,
       },
       transition: desktop ? timing.quick : { ...springs.sheet, opacity: timing.quick },

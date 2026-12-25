@@ -471,7 +471,7 @@ button:where(:not(.pl-grip)) {
     transition: transform var(--motion-quick), opacity var(--motion-quick);
   }
   :where(button:not([data-motion-control], .pet)):enabled:active {
-    transform: scale(.98);
+    transform: scale(.97);
   }
   [data-field]:enabled:active { transform: scale(.995); }
 }
@@ -511,9 +511,13 @@ button:where(:not(.pl-grip)) {
   padding: 0;
   color: var(--ink-soft);
 }
-.workspace-tabs button[aria-pressed='true'],
-.workspace-header .workspace-tabs button:is(:hover, [aria-pressed='true']) {
+.workspace-tabs button[aria-pressed='true'] {
   color: var(--ink);
+}
+@media (hover: hover) and (pointer: fine) {
+  .workspace-header .workspace-tabs button:hover {
+    color: var(--ink);
+  }
 }
 .workspace-tabs button > .workspace-underline {
   position: absolute;

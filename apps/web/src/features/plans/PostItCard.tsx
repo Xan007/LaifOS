@@ -1,13 +1,14 @@
 import { Bloom, DrawCheck } from '../../components/ui/Completion';
 import { canRestart, planLabel, planTiming } from './planDates';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { AddLine } from './AddLine';
 import { SegmentedControl, IconButton, Button, Chip } from '../../components/ui/Controls';
 import { Substeps } from './Substeps';
 import { beats, hover } from '../../lib/motion';
 import { motion } from 'motion/react';
 import { Paintbrush, ChevronDown, Pencil, Settings2, RotateCcw, Repeat2, Focus } from 'lucide-react';
-import { quick, step, stage, type Step } from './model';
+import { quick, step, stage, type Plan, type Step } from './model';
 import { Mark } from './Tools';
 import { Editor } from './Editor';
 import { usePaperLight } from './hooks/usePaperLight';
@@ -36,6 +37,19 @@ export function PostItCard({ state }: { state: ReturnType<typeof usePlans> }) {
     valid,
   } = state;
   const [adding, setAdding] = useState<string>();
+  const [undoToast, setUndoToast] = useState<{ label: string; previous: Plan } | null>(null);
+
+  useEffect(() => {
+    if (!undoToast) return;
+    const id = window.setTimeout(() => setUndoToast(null), 4500);
+    return () => window.clearTimeout(id);
+  }, [undoToast]);
+
+  const commitWithUndo = (nextPlan: Plan, label: string) => {
+    const previous = plan;
+    update(nextPlan);
+    setUndoToast({ label, previous });
+  };
   function row(t: Step) {
     const hasChildren = !!t.substeps?.length;
     const expanded = !collapsed[t.id];
@@ -103,18 +117,22 @@ export function PostItCard({ state }: { state: ReturnType<typeof usePlans> }) {
             <AddLine
               label="Sub-paso"
               autoFocus
+              onCancel={() => setAdding(undefined)}
               add={(label) =>
-                update({
-                  ...plan,
-                  stages: plan.stages.map((s) => ({
-                    ...s,
-                    steps: s.steps.map((a) =>
-                      a === t
-                        ? { ...a, substeps: [...(a.substeps ?? []), { ...step(label), done: false }] }
-                        : a,
-                    ),
-                  })),
-                })
+                commitWithUndo(
+                  {
+                    ...plan,
+                    stages: plan.stages.map((s) => ({
+                      ...s,
+                      steps: s.steps.map((a) =>
+                        a === t
+                          ? { ...a, substeps: [...(a.substeps ?? []), { ...step(label), done: false }] }
+                          : a,
+                      ),
+                    })),
+                  },
+                  'Sub-paso añadido',
+                )
               }
             />
           </div>
@@ -217,14 +235,17 @@ export function PostItCard({ state }: { state: ReturnType<typeof usePlans> }) {
             <AddLine
               key={plan.id}
               add={(label) =>
-                update({
-                  ...plan,
-                  stages: plan.stages.length
-                    ? plan.stages.map((s, i) =>
-                        i === plan.stages.length - 1 ? { ...s, steps: [...s.steps, step(label)] } : s,
-                      )
-                    : [stage('Pasos', label)],
-                })
+                commitWithUndo(
+                  {
+                    ...plan,
+                    stages: plan.stages.length
+                      ? plan.stages.map((s, i) =>
+                          i === plan.stages.length - 1 ? { ...s, steps: [...s.steps, step(label)] } : s,
+                        )
+                      : [stage('Pasos', label)],
+                  },
+                  'Paso añadido',
+                )
               }
             />
             {next ? (
@@ -250,6 +271,27 @@ export function PostItCard({ state }: { state: ReturnType<typeof usePlans> }) {
           </>
         )}
       </motion.article>
+      {undoToast &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <motion.div
+            role="status"
+            className="todo-notice"
+            initial={{ y: 8, opacity: 0 }}
+            animate={{ y: 0, opacity: 1 }}
+          >
+            <span>{undoToast.label}</span>
+            <Button
+              onClick={() => {
+                update(undoToast.previous);
+                setUndoToast(null);
+              }}
+            >
+              Deshacer
+            </Button>
+          </motion.div>,
+          document.body,
+        )}
     </div>
   );
 }

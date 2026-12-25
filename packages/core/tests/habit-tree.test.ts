@@ -40,3 +40,17 @@ it("reports only committed habit marks and never sends log content", async () =>
   expect(marks).toEqual(["positive", "negative"]);
   repo.close();
 });
+
+it("persists optional slotId on habit logs while staying 100% backward compatible", () => {
+  const withSlot = habitLogSchema.parse({
+    ...legacy,
+    id: "planted-1",
+    date: "2026-12-24",
+    leafType: "full",
+    slotId: "fl1",
+  });
+  expect(withSlot.slotId).toBe("fl1");
+
+  const withoutSlot = habitLogSchema.parse(legacy);
+  expect(withoutSlot.slotId).toBeUndefined();
+});

@@ -31,9 +31,28 @@ export function HabitRow({ habit, ai, onEdit, onPin, record, update }: Props) {
   const [selectedRootId, setSelectedRootId] = useState<string>();
   const [weekOffset, setWeekOffset] = useState(0);
   const [bridgeOpen, setBridgeOpen] = useState(false);
+  const [plantingRequest, setPlantingRequest] = useState<{
+    date: string;
+    kind: 'full' | 'minimal';
+    token: number;
+  } | null>(null);
+  const [rootPulseKey, setRootPulseKey] = useState(0);
   const today = dayKey();
   const timing = habitTiming(habit);
   const success = habit.successDefinition || habit.positiveLabel;
+
+  const handleLeafAction = (date: string, action: RecordAction) => {
+    const existingLeaf = leafFor(habit.log[date]);
+    if (!existingLeaf && (action === 'pos' || action === 'minimal')) {
+      setPlantingRequest({
+        date,
+        kind: action === 'minimal' ? 'minimal' : 'full',
+        token: Date.now(),
+      });
+      return;
+    }
+    record(date, action);
+  };
 
   const weekStartOffset = weekOffset * 7 - 6;
   const visibleDays = Array.from({ length: 7 }, (_, i) => dayKey(weekStartOffset + i));
@@ -58,18 +77,26 @@ export function HabitRow({ habit, ai, onEdit, onPin, record, update }: Props) {
         habit={habit}
         selectedDate={picked}
         onSelectLeaf={(date) => setPicked((prev) => (prev === date ? undefined : date))}
+        onRemoveLeaf={(date) => record(date, 'undo')}
         selectedRootId={selectedRootId}
         onSelectRoot={(id) => {
           setSelectedRootId((prev) => (prev === id ? undefined : id));
           document.getElementById(`root-${id}`)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
         }}
+        rootPulseKey={rootPulseKey}
+        plantingRequest={plantingRequest}
+        onPlantCommit={(date, kind, slotId) => {
+          setPlantingRequest(null);
+          record(date, { leaf: kind, slotId });
+        }}
+        onPlantCancel={() => setPlantingRequest(null)}
       />
       {picked && picked !== today && (
         <div className="mt-4 flex flex-wrap items-center justify-center gap-2 border-y border-[var(--line)] py-3 text-xs">
           <span className="font-medium text-[var(--ink)]">
             {new Date(picked).toLocaleDateString('es', { weekday: 'short', day: 'numeric', month: 'long' })}
           </span>
-          <LeafActions habit={habit} date={picked} record={action => record(picked, action)}/>
+          <LeafActions habit={habit} date={picked} record={action => handleLeafAction(picked, action)}/>
           <IconButton
             aria-label="Cerrar día seleccionado"
             onClick={() => setPicked(undefined)}
@@ -80,7 +107,7 @@ export function HabitRow({ habit, ai, onEdit, onPin, record, update }: Props) {
         </div>
       )}
       <div className="mt-5 flex flex-wrap justify-center gap-2">
-        <LeafActions habit={habit} record={action => record(today, action)}/>
+        <LeafActions habit={habit} record={action => handleLeafAction(today, action)}/>
       </div>
       {!leafFor(habit.log[today]) && (success || habit.minimalDefinition) &&
         <div className="mt-2 flex flex-wrap justify-center gap-x-5 gap-y-1 text-xs text-[var(--ink-soft)]">
@@ -121,6 +148,10 @@ export function HabitRow({ habit, ai, onEdit, onPin, record, update }: Props) {
         onSelectRoot={setSelectedRootId}
         onSaveContextNote={(contextNote) => update({ contextNote })}
         save={(roots, friction) => {
+          const prevWorking = new Set((habit.roots ?? []).filter((r) => r.status === 'working').map((r) => r.id));
+          if (roots.some((r) => r.status === 'working' && !prevWorking.has(r.id))) {
+            setRootPulseKey((n) => n + 1);
+          }
           update({ roots });
           if (friction) record(today, { friction });
         }}

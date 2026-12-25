@@ -20,8 +20,15 @@ export interface Habit extends Pick<CoreHabit,
   /** Paused habits are hidden from Hoy and grouped under Pausados */
   paused: boolean;
   log: Record<string, Mark[]>;
+  /** Optional branch slotId chosen by the user per calendar dateKey. */
+  leafSlots?: Record<string, string>;
 }
 
 export type Mark = 'pos' | 'neg' | 'minimal';
-export type RecordAction = Mark | 'undo' | 'undoNegative' | { friction: string };
-export type HabitDraft = Omit<Habit, 'id' | 'paused' | 'log'>;
+export type RecordAction =
+  | Mark
+  | 'undo'
+  | 'undoNegative'
+  | { friction: string }
+  | { leaf: 'full' | 'minimal'; slotId?: string };
+export type HabitDraft = Omit<Habit, 'id' | 'paused' | 'log' | 'leafSlots'>;

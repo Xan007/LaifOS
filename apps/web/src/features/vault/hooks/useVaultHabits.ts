@@ -17,6 +17,7 @@ function buildLogId(habitId: string, date: string): string {
 
 function toUiHabit(core: CoreHabit, logs: readonly CoreHabitLog[]): Habit {
   const logMap: Record<string, Mark[]> = {};
+  const leafSlots: Record<string, string> = {};
   for (const entry of logs) {
     if (entry.habitId !== core.id) continue;
     const marks: Mark[] = [];
@@ -24,6 +25,7 @@ function toUiHabit(core: CoreHabit, logs: readonly CoreHabitLog[]): Habit {
     for (let i = 0; i < entry.negativeCount; i += 1) marks.push('neg');
     const key = local(entry.date).toDateString();
     if (marks.length) logMap[key] = [...(logMap[key] ?? []), ...marks];
+    if (entry.slotId && entry.positiveCount > 0) leafSlots[key] = entry.slotId;
   }
   return {
     id: core.id,
@@ -46,6 +48,7 @@ function toUiHabit(core: CoreHabit, logs: readonly CoreHabitLog[]): Habit {
     pinnedInHoy: core.pinnedToToday,
     paused: core.paused,
     log: logMap,
+    leafSlots: Object.keys(leafSlots).length ? leafSlots : undefined,
   };
 }
 
@@ -112,10 +115,19 @@ export function useHabitStore(getRepo?: () => EncryptedRepo, revision: Record<st
       const localDate = civil(new Date(date));
       if (!repo) return;
       const entries = coreLogs.filter(l => l.habitId === id && l.date === localDate);
-      const positive = action === 'pos' || action === 'minimal';
-      const targetLeaf = action === 'minimal' ? 'minimal' : 'full';
+      const isLeafObject = typeof action === 'object' && 'leaf' in action;
+      const positive = action === 'pos' || action === 'minimal' || isLeafObject;
+      const targetLeaf = isLeafObject ? action.leaf : action === 'minimal' ? 'minimal' : 'full';
+      const targetSlotId = isLeafObject ? action.slotId : undefined;
       const existingLeaf = entries.find(dailyLeaf);
-      if (positive && existingLeaf && dailyLeaf(existingLeaf) === targetLeaf) return;
+      if (
+        positive &&
+        existingLeaf &&
+        dailyLeaf(existingLeaf) === targetLeaf &&
+        (!targetSlotId || existingLeaf.slotId === targetSlotId)
+      ) {
+        return;
+      }
       const existing = (positive ? existingLeaf : undefined)
         ?? entries.find(l => action === 'undoNegative' ? l.negativeCount : l.positiveCount)
         ?? entries[0];
@@ -126,12 +138,18 @@ export function useHabitStore(getRepo?: () => EncryptedRepo, revision: Record<st
       if (positive) {
         nextLog.positiveCount = Math.max(1, nextLog.positiveCount);
         nextLog.leafType = targetLeaf;
+        if (targetSlotId) nextLog.slotId = targetSlotId;
       } else if (action === 'neg') nextLog.negativeCount++;
       else if (action === 'undoNegative') nextLog.negativeCount = Math.max(0, nextLog.negativeCount - 1);
       else if (action === 'undo') {
         nextLog.positiveCount = Math.max(0, nextLog.positiveCount - 1);
-        if (!nextLog.positiveCount) delete nextLog.leafType;
-      } else nextLog.frictionNote = action.friction;
+        if (!nextLog.positiveCount) {
+          delete nextLog.leafType;
+          delete nextLog.slotId;
+        }
+      } else if (typeof action === 'object' && 'friction' in action) {
+        nextLog.frictionNote = action.friction;
+      }
       setCoreLogs(prev => [...prev.filter(l => l.id !== nextLog.id), nextLog]);
       enqueue(() => repo.put('habit_log', habitLogSchema, nextLog, { updatedAt: now }));
     },

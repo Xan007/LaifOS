@@ -44,11 +44,11 @@
   background: var(--accent);
   color: var(--accent-ink);
 }
-.pl-desk nav {
+.pl-desk nav:not(.todo-filters) {
   display: flex;
   flex-direction: column;
-  gap: 20px;
-  padding: 5px;
+  gap: 14px;
+  padding: 2px;
 }
 .pl-paper, .pl-sample {
   --paper-light: 0.9;
@@ -89,41 +89,46 @@
   background: var(--line);
   pointer-events: none;
 }
+button.pl-mini,
 .pl button.pl-mini {
+  display: flex;
+  width: 100%;
   background: var(--sheet);
-  align-items: start;
+  align-items: flex-start;
+  justify-content: flex-start;
   flex-direction: column;
   text-align: left;
-  gap: 10px;
-  padding: 17px 16px 21px;
-  min-height: 128px;
-  rotate: -1.4deg;
-}
-.pl button.pl-mini:nth-child(even) {
-  rotate: 1deg;
+  gap: 8px;
+  padding: 14px 16px 16px;
+  min-height: 92px;
+  border-radius: 18px;
+  rotate: 0deg;
 }
 .pl-mini[aria-pressed='true'] {
   outline: 1.5px solid var(--soft);
-  outline-offset: 3px;
+  outline-offset: 2px;
 }
+button.pl-mini:focus-visible,
 .pl button.pl-mini:focus-visible {
-  outline: 3px solid var(--accent);
-  outline-offset: 3px;
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
 }
 
 .pl-mini strong,
 .pl-note h1 {
   font-family: var(--font-hand), var(--font-sans);
   font-weight: 500;
-  font-size: 23px;
-  line-height: 1.16;
+  font-size: 22px;
+  line-height: 1.18;
+  color: var(--ink);
 }
 .pl-note h1 {
   font-size: 34px;
   padding-block: 4px;
 }
+.pl-mini small,
 .pl small {
-  display: flex;
+  display: inline-flex;
   gap: 6px;
   align-items: center;
   color: var(--soft, var(--ink-soft));
@@ -310,21 +315,20 @@
   .pl-desk {
     display: block;
   }
-  .pl-desk nav {
-    flex-direction: row;
-    overflow: auto;
-    scrollbar-width: none;
-    padding: 7px 6px 9px;
-    gap: 15px;
+  .pl-desk nav:not(.todo-filters) {
+    flex-direction: column;
+    padding: 2px;
+    gap: 12px;
   }
+  button.pl-mini,
   .pl button.pl-mini {
-    flex: 1 0 45%;
-    min-height: 88px;
-    padding: 9px 12px;
-    gap: 5px;
+    flex: none;
+    min-height: 84px;
+    padding: 12px 14px 14px;
+    gap: 6px;
   }
   .pl-mini strong {
-    font-size: 19px;
+    font-size: 20px;
   }
   .pl-mini .pl-box {
     width: 15px;

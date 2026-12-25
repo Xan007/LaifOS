@@ -2,16 +2,40 @@ import { useBackHandler } from '../../lib/navigation-history';
 import { DrawCheck } from '../../components/ui/Completion';
 import { TaskSchedule } from './TaskSchedule';
 import { describe } from '../schedule/calendar';
-import { useRef, useState } from 'react';
+import { Fragment, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'motion/react';
-import { ArrowLeft, ArrowUp, Check, Focus, Plus, AlignLeft } from 'lucide-react';
+import {
+  AlignLeft,
+  ArrowLeft,
+  ArrowUp,
+  CalendarClock,
+  CalendarDays,
+  Check,
+  CheckCircle2,
+  Cloud,
+  Focus,
+  Layers,
+  Plus,
+  Sun,
+} from 'lucide-react';
 import { Button, Chip, IconButton, Input } from '../../components/ui/Controls';
 import { BottomSheet } from '../../components/ui/BottomSheet';
+import { FocusWorkspaceLayout } from '../../components/layout/FocusWorkspaceLayout';
+import { SPRING_TACTILE } from '../../lib/motion';
 import { Clock } from './Clock';
 import { BucketPicker, PendingRow } from './PendingRow';
 import { filters, horizons, type PendingState } from './hooks/usePending';
 import './pending.css';
+
+const filterIcons = {
+  today: Sun,
+  week: CalendarDays,
+  upcoming: CalendarClock,
+  someday: Cloud,
+  all: Layers,
+  done: CheckCircle2,
+} as const;
 
 const empty = {
   upcoming: 'Aquí aparecerán los pendientes con fecha futura.',
@@ -88,32 +112,82 @@ export function Pending({ state }: { state: PendingState }) {
   useBackHandler(Boolean(state.active), () => state.focus(undefined), 'pending-focus');
   return (
     <>
-      <nav aria-label="Vistas de pendientes" className="todo-filters">
-        {filters.map(key => (
-          <Chip key={key} aria-label={horizons[key]} aria-pressed={view === key} onClick={() => state.filter(key)}>
-            {horizons[key]} <span>{state.counts(key)}</span>
-          </Chip>
-        ))}
-      </nav>
-      <div className="min-w-0">
-        {state.active ? <TaskFocus state={state} /> : (
-          <>
-            {view !== 'done' && <Capture state={state} />}
-            <ul key={view} aria-label={horizons[view]}>
-              <AnimatePresence initial={false} custom={notice?.message === "Pendiente hecho" ? notice.undo?.id : undefined}>
-                {visible.map(item => <PendingRow key={item.id} item={item} state={state} />)}
-              </AnimatePresence>
-            </ul>
-            {!visible.length && <p className="py-12 text-center text-sm text-[var(--ink-soft)]">{empty[view]}</p>}
-            {help && (
-              <footer className="todo-help">
-                Si no sabes por dónde empezar
-                <Button onClick={state.pick}><Focus size={16} /> Enfocar uno</Button>
-              </footer>
-            )}
-          </>
+      <FocusWorkspaceLayout
+        storageKey="pending"
+        panelLabel="Vistas"
+        panelAriaLabel="Vistas de pendientes"
+        activeTitle={horizons[view]}
+        panel={({ closeMobile }) => (
+          <nav aria-label="Vistas de pendientes" className="todo-filters">
+            {filters.map((key) => {
+              const active = view === key;
+              const Icon = filterIcons[key];
+              const count = state.counts(key);
+              return (
+                <Fragment key={key}>
+                  {key === 'done' && <div className="todo-filters-sep" aria-hidden="true" />}
+                  <Chip
+                    aria-label={horizons[key]}
+                    aria-pressed={active}
+                    onClick={() => {
+                      state.filter(key);
+                      closeMobile();
+                    }}
+                    className={`relative flex min-h-11 w-full items-center justify-between gap-2.5 rounded-xl px-3 text-left text-sm transition-colors ${
+                      active
+                        ? 'font-medium text-[var(--ink)]'
+                        : 'text-[var(--ink-soft)] hover:bg-[var(--bg-elevated)] hover:text-[var(--ink)]'
+                    }`}
+                  >
+                    {active && (
+                      <motion.span
+                        layoutId="pending-filter-active"
+                        transition={SPRING_TACTILE}
+                        aria-hidden="true"
+                        className="pointer-events-none absolute inset-0 rounded-xl bg-[var(--bg-inset)]"
+                      />
+                    )}
+                    <span className="relative z-10 inline-flex min-w-0 items-center gap-2.5">
+                      <Icon
+                        size={16}
+                        className={active ? 'shrink-0 text-[var(--accent)]' : 'shrink-0 text-[var(--ink-faint)]'}
+                      />
+                      <span className="truncate">{horizons[key]}</span>
+                    </span>
+                    <span
+                      className={`relative z-10 text-xs tabular-nums ${
+                        active ? 'text-[var(--ink-soft)]' : 'text-[var(--ink-faint)]'
+                      }`}
+                    >
+                      {count > 0 ? count : ''}
+                    </span>
+                  </Chip>
+                </Fragment>
+              );
+            })}
+          </nav>
         )}
-      </div>
+      >
+        <div className="min-w-0">
+          {state.active ? <TaskFocus state={state} /> : (
+            <>
+              {view !== 'done' && <Capture state={state} />}
+              <ul key={view} aria-label={horizons[view]}>
+                <AnimatePresence initial={false} custom={notice?.message === "Pendiente hecho" ? notice.undo?.id : undefined}>
+                  {visible.map(item => <PendingRow key={item.id} item={item} state={state} />)}
+                </AnimatePresence>
+              </ul>
+              {!visible.length && <p className="py-12 text-center text-sm text-[var(--ink-soft)]">{empty[view]}</p>}
+              {help && (
+                <footer className="todo-help">
+                  Si no sabes por dónde empezar
+                  <Button onClick={state.pick}><Focus size={16} /> Enfocar uno</Button>
+                </footer>
+              )}
+            </>
+          )}
+        </div>
+      </FocusWorkspaceLayout>
       {notice && createPortal(
         <motion.div role="status" className="todo-notice" initial={{ y: 8, opacity: 0 }} animate={{ y: 0, opacity: 1 }}>
           {notice.message === 'Pendiente hecho' && <DrawCheck key={notice.undo?.id}/>}

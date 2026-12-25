@@ -1,6 +1,21 @@
 import { springs, press, hover, timing } from '../../lib/motion';
-import type { ComponentProps } from 'react';
+import { useSyncExternalStore, type ComponentProps } from 'react';
 import { motion, useReducedMotion, type HTMLMotionProps } from 'motion/react';
+
+const finePointerQuery = '(hover: hover) and (pointer: fine)';
+const subscribeFinePointer = (cb: () => void) => {
+  if (typeof window === 'undefined' || !window.matchMedia) return () => undefined;
+  const mql = window.matchMedia(finePointerQuery);
+  mql.addEventListener('change', cb);
+  return () => mql.removeEventListener('change', cb);
+};
+const getFinePointer = () =>
+  typeof window !== 'undefined' && Boolean(window.matchMedia?.(finePointerQuery).matches);
+
+function useFinePointer() {
+  return useSyncExternalStore(subscribeFinePointer, getFinePointer, () => true);
+}
+
 const variants = {
   close:
     'flex h-8 w-8 cursor-pointer items-center justify-center rounded-full text-[var(--ink-soft)] transition-colors hover:bg-[var(--bg-inset)] hover:text-[var(--ink)]',
@@ -25,11 +40,12 @@ export function Button({
   ...props
 }: ButtonProps) {
   const reduced = useReducedMotion();
+  const finePointer = useFinePointer();
   const classes = variant ? [variants[variant], className].filter(Boolean).join(' ') : className;
   return (
     <motion.button
       data-motion-control=""
-      whileHover={props.disabled ? undefined : reduced ? { opacity: 0.9 } : whileHover}
+      whileHover={props.disabled || !finePointer ? undefined : reduced ? { opacity: 0.9 } : whileHover}
       whileTap={props.disabled ? undefined : reduced ? { opacity: 0.76 } : whileTap}
       transition={reduced ? timing.quick : springs.snappy}
       type={type}

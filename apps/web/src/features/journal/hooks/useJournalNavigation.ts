@@ -3,12 +3,12 @@ import type { HistoryViewMode, JournalEntry } from '../types';
 
 function useIsDesktop(): boolean {
   const [isDesktop, setIsDesktop] = useState(() =>
-    typeof window !== 'undefined' ? window.matchMedia('(min-width: 1024px)').matches : true,
+    typeof window !== 'undefined' ? window.matchMedia('(min-width: 768px)').matches : true,
   );
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
-    const mq = window.matchMedia('(min-width: 1024px)');
+    const mq = window.matchMedia('(min-width: 768px)');
     const onChange = (event: MediaQueryListEvent) => setIsDesktop(event.matches);
     setIsDesktop(mq.matches);
     mq.addEventListener('change', onChange);
@@ -21,7 +21,7 @@ function useIsDesktop(): boolean {
 export function useJournalNavigation(
   setSelectedId: (id: string) => void,
   selectedId?: string,
-  initialScreen: 'history' | 'editor' = 'history',
+  initialScreen: 'history' | 'editor' = 'editor',
 ) {
   const isDesktop = useIsDesktop();
   const [mobileScreen, setMobileScreen] = useState(initialScreen);

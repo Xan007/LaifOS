@@ -13,6 +13,7 @@ import { IntegrationsSection } from './IntegrationsSection';
 import { MyBaseSection } from './MyBaseSection';
 import { RemindersSection } from './RemindersSection';
 import { SecuritySection } from './SecuritySection';
+import { SoundPreferenceRow } from './SoundPreferenceRow';
 import { SyncSettingsSection } from './SyncSettingsSection';
 
 export function VaultSettingsView({ studioLink }: { studioLink?: React.ReactNode }) {
@@ -64,6 +65,7 @@ export function VaultSettingsView({ studioLink }: { studioLink?: React.ReactNode
         />
       )}
       {tab === 'entities' && studioLink}
+      {tab === 'base' && <SoundPreferenceRow />}
       {tab === 'base' && platform.capabilities.homeWidget && <HomeWidgetSection />}
       {tab === 'base' && <NativeAccess />}
       {tab === 'base' ? (

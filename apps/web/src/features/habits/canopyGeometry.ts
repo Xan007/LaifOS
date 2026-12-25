@@ -25,72 +25,128 @@ export function bud(date: string) {
   };
 }
 
+export const ROOT_BOUNDS = {
+  soilY: 244,
+  minY: 250,
+  maxY: 314,
+  minX: 30,
+  maxX: 330,
+  clipBottomY: 318,
+} as const;
+
+export const MAX_RENDERED_ROOT_NODES = 36;
+
 export interface DrawnRoot {
   root: HabitRoot;
+  tier: 'primary' | 'secondary' | 'node';
   d: string;
   tipX: number;
   tipY: number;
   width: number;
+  opacity: number;
 }
 
-// Deterministic organic root layout under the ground line so each friction & experiment grows downward.
+const PRIMARY_ANCHORS = [
+  { startX: 170, dx: -58, dy: 42 },
+  { startX: 190, dx: 58, dy: 40 },
+  { startX: 178, dx: -20, dy: 54 },
+  { startX: 184, dx: 24, dy: 52 },
+  { startX: 162, dx: -102, dy: 34 },
+  { startX: 198, dx: 102, dy: 36 },
+  { startX: 166, dx: -82, dy: 56 },
+  { startX: 194, dx: 82, dy: 55 },
+] as const;
+
+const clampX = (x: number) => Math.max(ROOT_BOUNDS.minX, Math.min(ROOT_BOUNDS.maxX, x));
+const clampY = (y: number) => Math.max(ROOT_BOUNDS.minY, Math.min(ROOT_BOUNDS.maxY, y));
+
+/**
+ * Scalable 3-tier organic root layout strictly bounded inside ROOT_BOUNDS:
+ * - Roots 1-8: primary underground branches
+ * - Roots 9-24: finer secondary offshoots
+ * - Roots 25+: subtle organic nodes distributed on existing branches (capped at <= 36 SVG elements)
+ */
 export function buildRootGeometry(roots: readonly HabitRoot[]): DrawnRoot[] {
   if (!roots.length) return [];
-  const byId = new Map(roots.map((r) => [r.id, r]));
-  const drawn = new Map<string, DrawnRoot>();
-  const anchors = [
-    { startX: 170, dx: -52, dy: 42 },
-    { startX: 190, dx: 54, dy: 40 },
-    { startX: 180, dx: -16, dy: 56 },
-    { startX: 183, dx: 22, dy: 52 },
-    { startX: 162, dx: -92, dy: 34 },
-    { startX: 198, dx: 92, dy: 36 },
-  ];
-  let topIndex = 0;
-  const childCount = new Map<string, number>();
+  const drawn: DrawnRoot[] = [];
+  const byId = new Map<string, DrawnRoot>();
 
-  for (const root of roots) {
-    const parent =
-      root.parentId && root.parentId !== root.id && byId.has(root.parentId)
-        ? drawn.get(root.parentId)
-        : undefined;
+  // Keep working/recent roots prioritized when > MAX_RENDERED_ROOT_NODES exist.
+  const visibleRoots =
+    roots.length <= MAX_RENDERED_ROOT_NODES
+      ? roots
+      : [
+          ...roots.slice(0, 24),
+          ...roots.slice(24).slice(-(MAX_RENDERED_ROOT_NODES - 24)),
+        ];
 
-    if (!parent) {
-      const slot = anchors[topIndex % anchors.length];
-      const depthLayer = Math.floor(topIndex / anchors.length);
-      topIndex += 1;
-      const side = slot.dx >= 0 ? 1 : -1;
-      const spread = slot.dx + side * depthLayer * 14;
-      const drop = slot.dy + depthLayer * 10;
-      const endX = Math.max(36, Math.min(324, slot.startX + spread));
-      const endY = Math.min(322, 244 + drop);
-      const ctrlX = slot.startX + spread * 0.45;
-      const ctrlY = 244 + drop * 0.42;
-      drawn.set(root.id, {
+  for (let idx = 0; idx < visibleRoots.length; idx += 1) {
+    const root = visibleRoots[idx];
+
+    if (idx < 8) {
+      const slot = PRIMARY_ANCHORS[idx];
+      const endX = clampX(slot.startX + slot.dx);
+      const endY = clampY(ROOT_BOUNDS.soilY + slot.dy);
+      const ctrlX = clampX(slot.startX + slot.dx * 0.48);
+      const ctrlY = clampY(ROOT_BOUNDS.soilY + slot.dy * 0.44);
+      const item: DrawnRoot = {
         root,
-        d: `M${slot.startX} 244 Q${ctrlX} ${ctrlY} ${endX} ${endY}`,
+        tier: 'primary',
+        d: `M${slot.startX} ${ROOT_BOUNDS.soilY} Q${ctrlX} ${ctrlY} ${endX} ${endY}`,
         tipX: endX,
         tipY: endY,
-        width: 2.6,
-      });
-    } else {
-      const siblingIdx = childCount.get(parent.root.id) ?? 0;
-      childCount.set(parent.root.id, siblingIdx + 1);
-      const side = (parent.tipX >= 180 ? 1 : -1) * (siblingIdx % 2 === 0 ? 1 : -1);
-      const dx = side * (22 + (siblingIdx % 3) * 10);
-      const dy = 20 + (siblingIdx % 2) * 8;
-      const endX = Math.max(34, Math.min(326, parent.tipX + dx));
-      const endY = Math.min(326, parent.tipY + dy);
-      const ctrlX = parent.tipX + dx * 0.3;
-      const ctrlY = parent.tipY + dy * 0.72;
-      drawn.set(root.id, {
-        root,
-        d: `M${parent.tipX} ${parent.tipY} Q${ctrlX} ${ctrlY} ${endX} ${endY}`,
-        tipX: endX,
-        tipY: endY,
-        width: 1.7,
-      });
+        width: 2.35,
+        opacity: 0.86,
+      };
+      drawn.push(item);
+      byId.set(root.id, item);
+      continue;
     }
+
+    if (idx < 24) {
+      const parent =
+        (root.parentId && byId.get(root.parentId)) || drawn[(idx - 8) % 8];
+      const subIdx = idx - 8;
+      const side = (subIdx % 2 === 0 ? -1 : 1) * (parent.tipX >= 180 ? 1 : -1);
+      const dx = side * (18 + (subIdx % 3) * 11);
+      const dy = 12 + (subIdx % 3) * 6;
+      const startX = clampX(parent.tipX - side * 4);
+      const startY = clampY(Math.min(parent.tipY, ROOT_BOUNDS.maxY - 12));
+      const endX = clampX(startX + dx);
+      const endY = clampY(startY + dy);
+      const ctrlX = clampX(startX + dx * 0.35);
+      const ctrlY = clampY(startY + dy * 0.72);
+      const item: DrawnRoot = {
+        root,
+        tier: 'secondary',
+        d: `M${startX} ${startY} Q${ctrlX} ${ctrlY} ${endX} ${endY}`,
+        tipX: endX,
+        tipY: endY,
+        width: 1.45,
+        opacity: 0.62,
+      };
+      drawn.push(item);
+      byId.set(root.id, item);
+      continue;
+    }
+
+    // Tier 3 (25..36): subtle organic nodes along existing branches.
+    const host = drawn[(idx * 5) % Math.min(drawn.length, 24)];
+    const theta = idx * 2.39996;
+    const tipX = clampX(host.tipX + Math.cos(theta) * 10);
+    const tipY = clampY(host.tipY + Math.sin(theta) * 6);
+    const item: DrawnRoot = {
+      root,
+      tier: 'node',
+      d: '',
+      tipX,
+      tipY,
+      width: 0,
+      opacity: 0.56,
+    };
+    drawn.push(item);
+    byId.set(root.id, item);
   }
-  return [...drawn.values()];
+
+  return drawn;
 }

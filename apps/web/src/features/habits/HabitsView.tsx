@@ -2,8 +2,9 @@ import { useContext, useEffect, useRef, useState } from 'react';
 import { AnimatePresence, MotionConfig, motion } from 'motion/react';
 import { ChevronDown, Leaf, Pencil, Pin, Play, Plus } from 'lucide-react';
 import { AgentRoute } from '../chat/AgentRoute';
-import { defaults, arrive } from '../../lib/motion';
+import { defaults, arrive, SPRING_TACTILE } from '../../lib/motion';
 import { Button } from '../../components/ui/Controls';
+import { FocusWorkspaceLayout } from '../../components/layout/FocusWorkspaceLayout';
 import { MAX_PINNED_IN_HOY, type Habit, type HabitDraft, type RecordAction } from './habits';
 import { HabitEditor } from './HabitEditor';
 import { HabitRow } from './HabitRow';
@@ -87,74 +88,128 @@ export function HabitsView({ habits, initialHabitId, ai, onAddHabit, onUpdateHab
 
   return (
     <MotionConfig reducedMotion="user" transition={defaults}>
-      <div className="workspace-split workspace-page [&_button]:cursor-pointer">
-        <aside className="contents lg:block lg:min-w-0">
-          <div className="min-w-0">
-            <header className="workspace-header">
-              <h1 className="workspace-title">Mis árboles</h1>
-              <Button variant="primary" className="workspace-action" onClick={() => setEditor('new')}>
-                <Plus size={15}/> Plantar árbol
-              </Button>
-            </header>
-            <ul ref={list} className="flex gap-2 overflow-x-auto [scrollbar-width:none] lg:block lg:space-y-1">
-              {active.map(habit => {
-                const count = Object.values(habit.log).filter(leafFor).length;
-                return <li key={habit.id} className="max-w-56 shrink-0 lg:max-w-none">
-                  <Button aria-pressed={tree?.id === habit.id} onClick={() => select(habit.id)}
-                    className="flex min-h-16 w-full items-center gap-3 rounded-2xl px-3 py-2 text-left hover:bg-[var(--bg-elevated)] aria-pressed:bg-[var(--bg-inset)]">
-                    <Leaf size={18} className="shrink-0" color={color(habit,'full')} fill={count ? color(habit,'full') : 'none'}/>
-                    <span className="min-w-0 flex-1 font-medium wrap-anywhere">
-                      {habit.label}
-                      <span className="mt-1 block text-xs font-normal text-[var(--ink-soft)]">{count} {count === 1 ? 'hoja' : 'hojas'}</span>
-                    </span>
-                    {habit.pinnedInHoy && <Pin size={13} aria-label="Fijado en Hoy" className="shrink-0 text-[var(--ink-soft)]"/>}
+      <div className="workspace-page [&_button]:cursor-pointer">
+        <FocusWorkspaceLayout
+          storageKey="habits"
+          panelLabel="Mis árboles"
+          activeTitle={tree?.label}
+          panel={({ closeMobile }) => (
+            <div className="min-w-0 space-y-2">
+              <header className="workspace-header">
+                <h1 className="workspace-title hidden md:block">Mis árboles</h1>
+                <Button
+                  variant="primary"
+                  className="workspace-action w-full md:w-auto"
+                  onClick={() => {
+                    closeMobile();
+                    setEditor('new');
+                  }}
+                >
+                  <Plus size={15} /> Plantar árbol
+                </Button>
+              </header>
+              <ul ref={list} className="space-y-1">
+                {active.map((habit) => {
+                  const count = Object.values(habit.log).filter(leafFor).length;
+                  const isActive = tree?.id === habit.id;
+                  return (
+                    <li key={habit.id}>
+                      <Button
+                        aria-pressed={isActive}
+                        onClick={() => {
+                          select(habit.id);
+                          closeMobile();
+                        }}
+                        className="relative flex min-h-14 w-full items-center gap-3 rounded-2xl px-3 py-2 text-left hover:bg-[var(--bg-elevated)]"
+                      >
+                        {isActive && (
+                          <motion.span
+                            layoutId="habit-active-indicator"
+                            transition={SPRING_TACTILE}
+                            aria-hidden="true"
+                            className="pointer-events-none absolute inset-0 rounded-2xl bg-[var(--bg-inset)]"
+                          />
+                        )}
+                        <Leaf
+                          size={18}
+                          className="relative z-10 shrink-0"
+                          color={color(habit, 'full')}
+                          fill={count ? color(habit, 'full') : 'none'}
+                        />
+                        <span className="relative z-10 min-w-0 flex-1 font-medium wrap-anywhere">
+                          {habit.label}
+                          <span className="mt-0.5 block text-xs font-normal text-[var(--ink-soft)]">
+                            {count} {count === 1 ? 'hoja' : 'hojas'}
+                          </span>
+                        </span>
+                        {habit.pinnedInHoy && (
+                          <Pin size={13} aria-label="Fijado en Hoy" className="relative z-10 shrink-0 text-[var(--ink-soft)]" />
+                        )}
+                      </Button>
+                    </li>
+                  );
+                })}
+              </ul>
+              {!!paused.length && (
+                <motion.section layout="position" className="pt-2 text-[var(--ink-soft)]">
+                  <Button
+                    aria-expanded={expanded}
+                    onClick={() => setExpanded(!expanded)}
+                    className="flex h-11 w-full items-center justify-between rounded-xl px-2 text-xs"
+                  >
+                    Pausados ({paused.length}) <ChevronDown size={16} className={expanded ? 'rotate-180' : ''} />
                   </Button>
-                </li>;
-              })}
-            </ul>
-          </div>
-          {!!paused.length && (
-            <motion.section layout="position" className="order-last pt-2 text-[var(--ink-soft)]">
-              <Button
-                aria-expanded={expanded}
-                onClick={() => setExpanded(!expanded)}
-                className="flex h-11 w-full items-center justify-between rounded-xl text-xs"
-              >
-                Pausados ({paused.length}) <ChevronDown size={16} className={expanded ? 'rotate-180' : ''} />
-              </Button>
-              <AnimatePresence>
-                {expanded && (
-                  <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-                    {paused.map((h) => (
-                      <div key={h.id} className="flex items-center gap-2">
-                        <Button
-                          onClick={() => setEditor(h)}
-                          className="flex min-h-11 flex-1 items-center gap-2 rounded-xl text-left wrap-anywhere"
-                        >
-                          {h.label}
-                          <Pencil size={14} />
-                        </Button>
-                        <Button
-                          onClick={() => togglePause(h)}
-                          className="flex h-11 items-center gap-2 rounded-xl px-2 text-xs text-[var(--accent)]"
-                        >
-                          <Play size={14} /> Reactivar
-                        </Button>
-                      </div>
-                    ))}
-                  </motion.div>
-                )}
-              </AnimatePresence>
-            </motion.section>
+                  <AnimatePresence>
+                    {expanded && (
+                      <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+                        {paused.map((h) => (
+                          <div key={h.id} className="flex items-center gap-2">
+                            <Button
+                              onClick={() => {
+                                closeMobile();
+                                setEditor(h);
+                              }}
+                              className="flex min-h-11 flex-1 items-center gap-2 rounded-xl px-2 text-left wrap-anywhere"
+                            >
+                              {h.label}
+                              <Pencil size={14} />
+                            </Button>
+                            <Button
+                              onClick={() => {
+                                togglePause(h);
+                                closeMobile();
+                              }}
+                              className="flex h-11 items-center gap-2 rounded-xl px-2 text-xs text-[var(--accent)]"
+                            >
+                              <Play size={14} /> Reactivar
+                            </Button>
+                          </div>
+                        ))}
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
+                </motion.section>
+              )}
+            </div>
           )}
-        </aside>
-        {tree ? <HabitRow key={tree.id} habit={tree} ai={ai} onEdit={() => setEditor(tree)}
-          onPin={() => togglePin(tree)} record={(day, action) => onRecord(tree.id, day, action)}
-          update={patch => onUpdateHabit(tree.id, patch)}/> :
-          <section className="py-16 text-center">
-            <Leaf className="mx-auto mb-4 text-[var(--accent)]" size={32}/>
-            <p>{paused.length ? 'Tus árboles están en pausa.' : 'Planta tu primer árbol para registrar un hábito.'}</p>
-          </section>}
+        >
+          {tree ? (
+            <HabitRow
+              key={tree.id}
+              habit={tree}
+              ai={ai}
+              onEdit={() => setEditor(tree)}
+              onPin={() => togglePin(tree)}
+              record={(day, action) => onRecord(tree.id, day, action)}
+              update={(patch) => onUpdateHabit(tree.id, patch)}
+            />
+          ) : (
+            <section className="py-16 text-center">
+              <Leaf className="mx-auto mb-4 text-[var(--accent)]" size={32} />
+              <p>{paused.length ? 'Tus árboles están en pausa.' : 'Planta tu primer árbol para registrar un hábito.'}</p>
+            </section>
+          )}
+        </FocusWorkspaceLayout>
         <div
           role="status"
           className="pointer-events-none fixed inset-x-4 bottom-28 z-40 flex justify-center md:bottom-8"

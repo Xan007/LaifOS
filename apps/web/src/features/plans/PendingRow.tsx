@@ -1,5 +1,6 @@
 import { Bloom, DrawCheck } from '../../components/ui/Completion';
 import { beats, timing, springs } from '../../lib/motion';
+import { playCheckSoft, triggerHaptic } from '../../lib/sound-haptics';
 import { TaskSchedule } from './TaskSchedule';
 import { describe } from '../schedule/calendar';
 import { Menu } from '@base-ui/react/menu';
@@ -100,6 +101,10 @@ export function PendingRow({ item, state }: RowProps) {
               aria-label={(item.done ? 'Restaurar ' : 'Completar ') + item.text}
               disabled={saving}
               onClick={async () => {
+                if (!item.done) {
+                  playCheckSoft();
+                  triggerHaptic('light');
+                }
                 setSaving(true);
                 try { await state.complete(item); }
                 finally { setSaving(false); }

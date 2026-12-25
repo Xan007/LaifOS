@@ -1,5 +1,5 @@
 import { useBackHandler } from '../../lib/navigation-history';
-import { useSheetMotion, setTriggerOrigin } from './hooks/useSheetMotion';
+import { useSheetMotion } from './hooks/useSheetMotion';
 import { timing } from '../../lib/motion';
 import type { ReactNode } from 'react';
 import { createPortal } from 'react-dom';
@@ -24,7 +24,7 @@ export function Modal({
   label,
   portalTarget,
 }: ModalProps) {
-  const { desktop, panel } = useSheetMotion(onClose);
+  const { panel } = useSheetMotion(onClose);
   useBackHandler(open, onClose, `modal:${label}`);
   if (typeof document === 'undefined') return null;
   return createPortal(
@@ -46,7 +46,6 @@ export function Modal({
               data-journal-dialog={size === 'lg' ? undefined : ''}
               aria-label={label}
               {...panel}
-              ref={desktop ? setTriggerOrigin : undefined}
               className={`fixed inset-x-0 bottom-0 z-[60] ${compact ? 'max-h-[82dvh]' : 'max-h-[85dvh]'} ${widths[size]} overflow-y-auto overscroll-contain rounded-t-[1.5rem] border border-[var(--line)] bg-[var(--bg-elevated)] px-4 py-4 pb-[calc(1rem+env(safe-area-inset-bottom,0px))] sm:inset-x-auto sm:bottom-auto sm:left-1/2 sm:top-1/2 sm:w-full sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-[var(--radius-outer)] sm:p-6`}
             >
               {children}

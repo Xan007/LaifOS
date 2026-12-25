@@ -1,5 +1,6 @@
 import { Leaf, Minus, Plus, Undo2 } from 'lucide-react';
 import { Button, IconButton } from '../../components/ui/Controls';
+import { playCheckSoft, triggerHaptic } from '../../lib/sound-haptics';
 import { dayKey, type Habit, type RecordAction } from '../habits/habits';
 import { color, leafFor } from '../habits/leaves';
 
@@ -84,6 +85,8 @@ export function PinnedHabits({
                     <IconButton
                       type="button"
                       onClick={() => {
+                        playCheckSoft();
+                        triggerHaptic('light');
                         onLogPositive(habit.id, 'pos');
                         onInspectHabit(habit, 'full');
                       }}
@@ -96,6 +99,8 @@ export function PinnedHabits({
                     <IconButton
                       type="button"
                       onClick={() => {
+                        playCheckSoft();
+                        triggerHaptic('light');
                         onLogPositive(habit.id, 'minimal');
                         onInspectHabit(habit, 'minimal');
                       }}

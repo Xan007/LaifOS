@@ -1,0 +1,77 @@
+/* 2.5D Living Tree compositor-only animations (transform & opacity only). */
+
+@keyframes tree-halo-breathe {
+  0%, 100% { transform: scale(1); opacity: var(--halo-op, 0.2); }
+  50% { transform: scale(1.06); opacity: calc(var(--halo-op, 0.2) + 0.06); }
+}
+
+@keyframes tree-branch-sway {
+  0%, 100% { transform: rotate(calc(var(--sway-deg, 1.1deg) * -1)); }
+  50% { transform: rotate(var(--sway-deg, 1.1deg)); }
+}
+
+@keyframes tree-mote-float {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(0.9); opacity: 0.18; }
+  50% { transform: translate3d(var(--mx, 6px), var(--my, -10px), 0) scale(1.15); opacity: 0.52; }
+}
+
+@keyframes tree-bud-pulse {
+  0%, 100% { transform: scale(0.92); opacity: 0.45; }
+  50% { transform: scale(1.22); opacity: 0.92; }
+}
+
+@keyframes tree-leaf-float {
+  0%, 100% { transform: translateY(0px) rotate(-2deg); }
+  50% { transform: translateY(-4px) rotate(2deg); }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .tree-halo {
+    transform-origin: 180px 128px;
+    animation: tree-halo-breathe 7.5s ease-in-out infinite;
+  }
+
+  .tree-sway {
+    animation: tree-branch-sway var(--sway-dur, 6s) ease-in-out var(--sway-delay, 0s) infinite;
+  }
+
+  .tree-mote {
+    animation: tree-mote-float var(--mote-dur, 7s) ease-in-out var(--mote-delay, 0s) infinite;
+  }
+
+  .tree-bud-halo {
+    animation: tree-bud-pulse 1.9s ease-in-out infinite;
+  }
+
+  .tree-dock-leaf {
+    animation: tree-leaf-float 2.8s ease-in-out infinite;
+  }
+
+  .tree-root[data-paused="true"] .tree-halo,
+  .tree-root[data-paused="true"] .tree-sway,
+  .tree-root[data-paused="true"] .tree-mote,
+  .tree-root[data-paused="true"] .tree-bud-halo,
+  .tree-root[data-paused="true"] .tree-dock-leaf {
+    animation-play-state: paused;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tree-halo,
+  .tree-sway,
+  .tree-mote,
+  .tree-bud-halo,
+  .tree-dock-leaf {
+    animation: none !important;
+  }
+}
+
+.tree-bud-hit {
+  cursor: pointer;
+}
+
+.tree-dock-handle {
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
