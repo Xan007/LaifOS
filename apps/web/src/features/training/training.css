@@ -1,7 +1,7 @@
 .training-scope {
   --tr-silhouette-base: color-mix(in oklch, var(--ink-soft) 18%, var(--bg-canvas));
   --tr-muscle-stroke: color-mix(in oklch, var(--bg-canvas) 78%, var(--ink) 22%);
-  --tr-muscle-fresh: oklch(0.325 0.014 var(--hue-a, 240));
+  --tr-muscle-fresh: oklch(0.325 calc(0.018 * var(--chroma-a, 0.52)) var(--hue-a, 255));
   --tr-muscle-recovering: oklch(0.73 0.115 74);
   --tr-muscle-fatigued: oklch(0.63 0.135 34);
   --tr-muscle-pain: oklch(0.56 0.155 20);
@@ -12,7 +12,7 @@
 :root:not(.dark) .training-scope {
   --tr-silhouette-base: color-mix(in oklch, var(--ink-soft) 16%, var(--bg-canvas));
   --tr-muscle-stroke: color-mix(in oklch, var(--bg-canvas) 75%, var(--ink) 25%);
-  --tr-muscle-fresh: oklch(0.83 0.015 var(--hue-a, 240));
+  --tr-muscle-fresh: oklch(0.83 calc(0.02 * var(--chroma-a, 0.52)) var(--hue-a, 255));
   --tr-muscle-recovering: oklch(0.74 0.115 74);
   --tr-muscle-fatigued: oklch(0.63 0.135 34);
   --tr-muscle-pain: oklch(0.54 0.15 20);
@@ -36,7 +36,15 @@
 
 .training-body-svg path {
   cursor: pointer;
-  transition: fill 160ms ease-out, opacity 160ms ease-out;
+}
+
+.training-body-svg path:not([id='head']):not([id='hair']):not([id='hands']):not([id='feet']):not([id='knees']):not([id='ankles']):not([id='neck']):not([id='tibialis']):not([id='adductors']) {
+  transition: fill 110ms ease-out;
+}
+
+/* Disable SVG fill transitions during live OKLCH color dragging so 120+ paths never queue CPU repaints */
+:root[data-color-dragging='true'] .training-body-svg path {
+  transition: none !important;
 }
 
 .training-body-svg path[id='head'],
@@ -47,16 +55,6 @@
 .training-body-svg path[id='ankles'],
 .training-body-svg path[id='neck'] {
   cursor: default;
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .training-body-svg[data-hover-active='true'] path[data-muscle='true'] {
-    opacity: 0.52;
-  }
-
-  .training-body-svg[data-hover-active='true'] path[data-hovered='true'] {
-    opacity: 1 !important;
-  }
 }
 
 .training-body-svg path:focus-visible {

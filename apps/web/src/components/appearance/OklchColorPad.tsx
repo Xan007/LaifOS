@@ -5,6 +5,7 @@ import {
   formatOklchSwatch,
   isDefaultColors,
   previewOklchColorToDom,
+  setColorDraggingDom,
   type OklchColorCoord,
   type OklchColorRole,
 } from '../../lib/appearance';
@@ -67,7 +68,16 @@ export function OklchColorPad({
   const padRef = useRef<HTMLDivElement>(null);
   const activePointerId = useRef<number | null>(null);
   const latestRef = useRef<OklchColorCoord | null>(null);
+  const rafRef = useRef<number | null>(null);
   const reduced = useReducedMotion();
+
+  useEffect(
+    () => () => {
+      if (rafRef.current !== null) cancelAnimationFrame(rafRef.current);
+      setColorDraggingDom(false);
+    },
+    [],
+  );
 
   const stored = role === 'accent' ? accentColor : primary;
   const live = dragCoord ?? stored;
@@ -84,8 +94,14 @@ export function OklchColorPad({
     if (!el) return;
     const next = pointToOklchCoord(clientX, clientY, el.getBoundingClientRect());
     latestRef.current = next;
-    setDragCoord(next);
-    previewOklchColorToDom(role, next);
+    if (rafRef.current !== null) return;
+    rafRef.current = requestAnimationFrame(() => {
+      rafRef.current = null;
+      const latest = latestRef.current;
+      if (!latest) return;
+      setDragCoord(latest);
+      previewOklchColorToDom(role, latest);
+    });
   };
 
   const onPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -93,6 +109,7 @@ export function OklchColorPad({
     e.currentTarget.setPointerCapture(e.pointerId);
     activePointerId.current = e.pointerId;
     setIsTouchDrag(e.pointerType === 'touch');
+    setColorDraggingDom(true);
     triggerHaptic('selection');
     updateFromPoint(e.clientX, e.clientY);
   };
@@ -107,11 +124,19 @@ export function OklchColorPad({
     if (activePointerId.current !== e.pointerId) return;
     e.stopPropagation();
     activePointerId.current = null;
+    if (rafRef.current !== null) {
+      cancelAnimationFrame(rafRef.current);
+      rafRef.current = null;
+    }
     setIsTouchDrag(false);
+    setColorDraggingDom(false);
     const committed = latestRef.current;
     latestRef.current = null;
     setDragCoord(null);
-    if (committed) onCommit(role, committed);
+    if (committed) {
+      previewOklchColorToDom(role, committed);
+      onCommit(role, committed);
+    }
   };
 
   const onKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {

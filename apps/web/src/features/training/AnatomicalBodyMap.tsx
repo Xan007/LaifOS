@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useMemo, useRef, useState } from 'react';
 import Body, { type ExtendedBodyPart, type Slug } from 'react-muscle-highlighter';
-import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
+import { motion, useReducedMotion } from 'motion/react';
 import {
   MUSCLE_GROUPS,
   MUSCLE_LABELS_ES,
@@ -37,21 +37,33 @@ function stateLabelEs(state: MuscleReadinessState): string {
   return 'Listo';
 }
 
-function useMuscleHoverSync(containerRef: React.RefObject<HTMLDivElement | null>, hovered: MuscleGroup | null) {
-  useEffect(() => {
-    const el = containerRef.current;
-    if (!el) return;
-    const paths = el.querySelectorAll('path');
-    for (const p of paths) {
-      const slug = p.getAttribute('id') ?? '';
-      if (VALID_MUSCLES.has(slug)) {
-        p.setAttribute('data-muscle', 'true');
-        if (hovered && slug === hovered) p.setAttribute('data-hovered', 'true');
-        else p.removeAttribute('data-hovered');
-      }
-    }
-  }, [containerRef, hovered]);
-}
+const BodySilhouette = memo(function BodySilhouette({
+  data,
+  side,
+  gender,
+  scale,
+  onPress,
+}: {
+  data: ExtendedBodyPart[];
+  side: 'front' | 'back';
+  gender: 'male' | 'female';
+  scale: number;
+  onPress: (part: ExtendedBodyPart) => void;
+}) {
+  return (
+    <Body
+      data={data}
+      side={side}
+      gender={gender}
+      scale={scale}
+      defaultFill="var(--tr-silhouette-base)"
+      defaultStroke="var(--tr-muscle-stroke)"
+      defaultStrokeWidth={0.9}
+      border="none"
+      onBodyPartPress={onPress}
+    />
+  );
+});
 
 export interface AnatomicalBodyMapProps {
   muscleMap: MuscleReadinessMap;
@@ -70,12 +82,12 @@ export function AnatomicalBodyMap({
 }: AnatomicalBodyMapProps) {
   const [side, setSide] = useState<'front' | 'back'>('front');
   const [hovered, setHovered] = useState<MuscleGroup | null>(null);
-  const [pointer, setPointer] = useState<{ x: number; y: number } | null>(null);
   const wrapRef = useRef<HTMLDivElement | null>(null);
+  const tooltipRef = useRef<HTMLDivElement | null>(null);
+  const hoveredRef = useRef<MuscleGroup | null>(null);
   const reduced = useReducedMotion();
 
   const previewSet = useMemo(() => new Set<MuscleGroup>(previewMuscles), [previewMuscles]);
-  useMuscleHoverSync(wrapRef, hovered);
 
   const bodyData = useMemo<ExtendedBodyPart[]>(() => {
     const silhouette = SILHOUETTE_SLUGS.map<ExtendedBodyPart>((slug) => ({
@@ -98,9 +110,23 @@ export function AnatomicalBodyMap({
     return [...silhouette, ...muscles];
   }, [muscleMap, hovered, previewSet]);
 
-  const handlePress = (part: ExtendedBodyPart) => {
-    if (!onSelectMuscle || !part.slug || !VALID_MUSCLES.has(part.slug)) return;
-    onSelectMuscle(part.slug as MuscleGroup);
+  const handlePress = useCallback(
+    (part: ExtendedBodyPart) => {
+      if (!onSelectMuscle || !part.slug || !VALID_MUSCLES.has(part.slug)) return;
+      onSelectMuscle(part.slug as MuscleGroup);
+    },
+    [onSelectMuscle],
+  );
+
+  // Move tooltip via GPU transform directly on DOM ref — ZERO React re-renders per mouse pixel!
+  const positionTooltip = (clientX: number, clientY: number) => {
+    const wrap = wrapRef.current;
+    const tip = tooltipRef.current;
+    if (!wrap || !tip) return;
+    const rect = wrap.getBoundingClientRect();
+    const x = Math.max(12, Math.min(clientX - rect.left + 14, rect.width - 210));
+    const y = Math.max(0, clientY - rect.top - 44);
+    tip.style.transform = `translate3d(${Math.round(x)}px, ${Math.round(y)}px, 0)`;
   };
 
   const handlePointerMove = (event: React.PointerEvent<HTMLDivElement>) => {
@@ -109,28 +135,34 @@ export function AnatomicalBodyMap({
     const path = target?.closest('path');
     const slug = path?.getAttribute('id') ?? '';
     if (VALID_MUSCLES.has(slug)) {
-      const rect = wrapRef.current?.getBoundingClientRect();
-      setHovered(slug as MuscleGroup);
-      if (rect) {
-        setPointer({ x: event.clientX - rect.left, y: event.clientY - rect.top });
+      const next = slug as MuscleGroup;
+      if (hoveredRef.current !== next) {
+        hoveredRef.current = next;
+        setHovered(next);
       }
-    } else if (hovered !== null) {
+      positionTooltip(event.clientX, event.clientY);
+    } else if (hoveredRef.current !== null) {
+      hoveredRef.current = null;
+      setHovered(null);
+    }
+  };
+
+  const handlePointerLeave = () => {
+    if (hoveredRef.current !== null) {
+      hoveredRef.current = null;
       setHovered(null);
     }
   };
 
   const hoveredInfo = hovered ? muscleMap[hovered] : null;
-  const hasPreview = previewMuscles.length > 0;
+  const desktopScale = compact ? 0.96 : 1.24;
+  const mobileScale = compact ? 0.96 : 1.18;
 
   return (
     <div
       ref={wrapRef}
-      data-hover-active={hovered ? 'true' : hasPreview ? 'false' : 'false'}
       onPointerMove={handlePointerMove}
-      onPointerLeave={() => {
-        setHovered(null);
-        setPointer(null);
-      }}
+      onPointerLeave={handlePointerLeave}
       className="relative space-y-4 md:space-y-5"
     >
       {/* Mobile Front / Back switcher */}
@@ -160,21 +192,16 @@ export function AnatomicalBodyMap({
         })}
       </div>
 
-      {/* Desktop floating hover tooltip */}
-      <AnimatePresence>
-        {hoveredInfo && pointer && (
-          <motion.div
-            key={hoveredInfo.muscle}
-            initial={reduced ? { opacity: 0 } : { opacity: 0, scale: 0.94, y: 4 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={reduced ? { opacity: 0 } : { opacity: 0, scale: 0.95 }}
-            transition={reduced ? timing.quick : SPRING_TACTILE}
-            style={{
-              left: Math.max(16, Math.min(pointer.x + 14, (wrapRef.current?.clientWidth ?? 400) - 210)),
-              top: Math.max(0, pointer.y - 44),
-            }}
-            className="pointer-events-none absolute z-20 hidden rounded-xl border border-[var(--line)] bg-[var(--bg-elevated)] px-3 py-1.5 text-xs text-[var(--ink)] md:block"
-          >
+      {/* Desktop floating hover tooltip — GPU translate3d via ref, zero re-renders per pixel */}
+      <div
+        ref={tooltipRef}
+        aria-hidden={!hoveredInfo}
+        className={`pointer-events-none absolute top-0 left-0 z-20 hidden rounded-xl border border-[var(--line)] bg-[var(--bg-elevated)] px-3 py-1.5 text-xs text-[var(--ink)] transition-opacity duration-100 md:block ${
+          hoveredInfo ? 'opacity-100' : 'opacity-0'
+        }`}
+      >
+        {hoveredInfo && (
+          <>
             <span className="font-semibold">{MUSCLE_LABELS_ES[hoveredInfo.muscle]}</span>
             <span className="ml-2 text-[var(--ink-soft)]">{stateLabelEs(hoveredInfo.state)}</span>
             {hoveredInfo.source === 'workout' && hoveredInfo.lastWorkedAt && (
@@ -182,41 +209,20 @@ export function AnatomicalBodyMap({
                 {hoveredInfo.detailEs.replace(/^[^—]+—\s*/, '')}
               </span>
             )}
-          </motion.div>
+          </>
         )}
-      </AnimatePresence>
+      </div>
 
       {/* Desktop side-by-side */}
       <div
-        data-hover-active={hovered ? 'true' : 'false'}
         className={`training-body-svg ${compact ? 'training-body-compact' : ''} hidden md:grid md:grid-cols-2 md:gap-2`}
       >
         <div className="flex flex-col items-center">
-          <Body
-            data={bodyData}
-            side="front"
-            gender={bodyModel}
-            scale={compact ? 0.96 : 1.24}
-            defaultFill="var(--tr-silhouette-base)"
-            defaultStroke="var(--tr-muscle-stroke)"
-            defaultStrokeWidth={0.9}
-            border="none"
-            onBodyPartPress={handlePress}
-          />
+          <BodySilhouette data={bodyData} side="front" gender={bodyModel} scale={desktopScale} onPress={handlePress} />
           <span className="mt-2 text-[11px] tracking-wide text-[var(--ink-faint)]">Frente</span>
         </div>
         <div className="flex flex-col items-center">
-          <Body
-            data={bodyData}
-            side="back"
-            gender={bodyModel}
-            scale={compact ? 0.96 : 1.24}
-            defaultFill="var(--tr-silhouette-base)"
-            defaultStroke="var(--tr-muscle-stroke)"
-            defaultStrokeWidth={0.9}
-            border="none"
-            onBodyPartPress={handlePress}
-          />
+          <BodySilhouette data={bodyData} side="back" gender={bodyModel} scale={desktopScale} onPress={handlePress} />
           <span className="mt-2 text-[11px] tracking-wide text-[var(--ink-faint)]">Espalda</span>
         </div>
       </div>
@@ -230,17 +236,7 @@ export function AnatomicalBodyMap({
           transition={reduced ? timing.quick : SPRING_TACTILE}
           className="flex justify-center"
         >
-          <Body
-            data={bodyData}
-            side={side}
-            gender={bodyModel}
-            scale={compact ? 0.96 : 1.18}
-            defaultFill="var(--tr-silhouette-base)"
-            defaultStroke="var(--tr-muscle-stroke)"
-            defaultStrokeWidth={0.9}
-            border="none"
-            onBodyPartPress={handlePress}
-          />
+          <BodySilhouette data={bodyData} side={side} gender={bodyModel} scale={mobileScale} onPress={handlePress} />
         </motion.div>
       </div>
 

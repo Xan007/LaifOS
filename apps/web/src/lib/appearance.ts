@@ -187,6 +187,12 @@ export function writeStoredAppearance(config: AppearanceConfig): void {
   }
 }
 
+export function setColorDraggingDom(dragging: boolean): void {
+  if (typeof document === 'undefined') return;
+  if (dragging) document.documentElement.dataset.colorDragging = 'true';
+  else delete document.documentElement.dataset.colorDragging;
+}
+
 export function previewOklchColorToDom(role: OklchColorRole, coord: OklchColorCoord): void {
   if (typeof document === 'undefined') return;
   const c = clampCoord(coord);
