@@ -13,7 +13,7 @@ export function SettingsView({ entities }: { entities: ReactNode }) {
           <div className="space-y-1">
             <h2 className="text-base font-semibold tracking-tight text-[var(--ink)]">Apariencia</h2>
             <p className="text-xs text-[var(--ink-soft)]">
-              Estilos curados, tipografías locales y fondos ambientales en vivo.
+              Tema, dos colores OKLCH libres y tipografía local en vivo.
             </p>
           </div>
           <AppearanceStudioPanel embedded />

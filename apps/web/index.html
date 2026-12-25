@@ -18,11 +18,14 @@
           var isDark = mode === 'dark' || (mode === 'system' && matchMedia('(prefers-color-scheme: dark)').matches);
           var r = document.documentElement;
           r.classList.toggle('dark', isDark);
-          r.dataset.style = cfg.style || 'obsidian';
-          r.dataset.accent = cfg.accent || 'mauve';
           r.dataset.font = cfg.typography || 'clean';
           r.dataset.scale = cfg.readingScale || 'normal';
-          r.dataset.bg = cfg.background || 'mist';
+          var p = cfg.primary || { hue: 255, chroma: 0.52 };
+          var a = cfg.accentColor || { hue: 295, chroma: 0.72 };
+          r.style.setProperty('--hue-a', String(p.hue));
+          r.style.setProperty('--chroma-a', String(p.chroma));
+          r.style.setProperty('--hue-b', String(a.hue));
+          r.style.setProperty('--chroma-b', String(a.chroma));
         } catch (e) {}
       })();
     </script>

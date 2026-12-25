@@ -1,6 +1,6 @@
-/* LaifOS Appearance System — OKLCH Surfaces, Accents, Typography Pairings & GPU Ambient Backgrounds */
+/* LaifOS 2-Color Continuous OKLCH Appearance System + Local Typography Pairings */
 
-/* Smooth 180ms theme transition when changing styles live (respects reduced motion) */
+/* Smooth 180ms transition on discrete mode/reset changes (never active during 60fps pointer drags) */
 @media (prefers-reduced-motion: no-preference) {
   html.appearance-transitioning,
   html.appearance-transitioning body,
@@ -15,182 +15,100 @@
 }
 
 /* ==========================================================================
-   1. Curated OKLCH Surface Palettes (Light & Dark)
+   1. Two-Color Free OKLCH System (Ambiente = A, Acento = B)
+   WCAG AA calibrated across all hues [0..360] and chromas [0..1]
    ========================================================================== */
+:root {
+  color-scheme: light;
+  --hue-a: 255;
+  --chroma-a: 0.52;
+  --hue-b: 295;
+  --chroma-b: 0.72;
 
-/* Obsidiana (default balanced) */
-:root,
-:root[data-style='obsidian'] {
-  --bg-canvas: oklch(0.968 0.006 85);
-  --bg-sidebar: oklch(0.946 0.008 85);
-  --bg-elevated: oklch(0.932 0.01 85);
-  --bg-inset: oklch(0.896 0.012 85);
-  --ink: oklch(0.2 0.012 265);
-  --ink-soft: oklch(0.42 0.012 265);
-  --ink-faint: oklch(0.48 0.01 265);
-  --line: oklch(0.2 0.012 265 / 0.1);
-  --ambient-a: oklch(0.84 0.05 335);
-  --ambient-b: oklch(0.86 0.045 270);
-  --ambient-c: oklch(0.88 0.035 45);
+  /* Solid matte surfaces tinted continuously by Color 1 (Ambiente) */
+  --bg-canvas: oklch(0.962 calc(0.022 * var(--chroma-a)) var(--hue-a));
+  --bg-sidebar: oklch(0.942 calc(0.024 * var(--chroma-a)) var(--hue-a));
+  --bg-elevated: oklch(0.926 calc(0.026 * var(--chroma-a)) var(--hue-a));
+  --bg-inset: oklch(0.892 calc(0.028 * var(--chroma-a)) var(--hue-a));
+  --ink: oklch(0.2 calc(0.02 * var(--chroma-a)) var(--hue-a));
+  --ink-soft: oklch(0.42 calc(0.02 * var(--chroma-a)) var(--hue-a));
+  --ink-faint: oklch(0.49 calc(0.018 * var(--chroma-a)) var(--hue-a));
+  --line: oklch(0.2 calc(0.02 * var(--chroma-a)) var(--hue-a) / 0.1);
+
+  /* Interactive accent driven continuously by Color 2 (Acento) */
+  --accent: oklch(0.46 calc(0.155 * var(--chroma-b)) var(--hue-b));
+  --accent-ink: oklch(0.98 calc(0.008 * var(--chroma-a)) var(--hue-a));
+  --focus-ring: oklch(0.5 calc(0.14 * var(--chroma-b)) var(--hue-b) / 0.45);
 }
 
-:root.dark,
-:root.dark[data-style='obsidian'] {
-  --bg-canvas: oklch(0.142 0.008 265);
-  --bg-sidebar: oklch(0.162 0.009 265);
-  --bg-elevated: oklch(0.188 0.01 265);
-  --bg-inset: oklch(0.232 0.012 265);
-  --ink: oklch(0.93 0.008 265);
-  --ink-soft: oklch(0.73 0.01 265);
-  --ink-faint: oklch(0.64 0.01 265);
-  --line: oklch(0.93 0.008 265 / 0.1);
-  --ambient-a: oklch(0.46 0.085 338);
-  --ambient-b: oklch(0.42 0.075 268);
-  --ambient-c: oklch(0.38 0.055 295);
+:root.dark {
+  color-scheme: dark;
+  --bg-canvas: oklch(0.145 calc(0.022 * var(--chroma-a)) var(--hue-a));
+  --bg-sidebar: oklch(0.162 calc(0.024 * var(--chroma-a)) var(--hue-a));
+  --bg-elevated: oklch(0.188 calc(0.026 * var(--chroma-a)) var(--hue-a));
+  --bg-inset: oklch(0.234 calc(0.028 * var(--chroma-a)) var(--hue-a));
+  --ink: oklch(0.93 calc(0.012 * var(--chroma-a)) var(--hue-a));
+  --ink-soft: oklch(0.73 calc(0.016 * var(--chroma-a)) var(--hue-a));
+  --ink-faint: oklch(0.64 calc(0.014 * var(--chroma-a)) var(--hue-a));
+  --line: oklch(0.93 calc(0.012 * var(--chroma-a)) var(--hue-a) / 0.1);
+
+  --accent: oklch(0.76 calc(0.135 * var(--chroma-b)) var(--hue-b));
+  --accent-ink: oklch(0.15 calc(0.014 * var(--chroma-a)) var(--hue-a));
+  --focus-ring: oklch(0.76 calc(0.135 * var(--chroma-b)) var(--hue-b) / 0.44);
 }
 
-/* Editorial (literary notebook: bone cream / warm graphite ink) */
-:root[data-style='editorial'] {
-  --bg-canvas: oklch(0.958 0.018 82);
-  --bg-sidebar: oklch(0.936 0.02 82);
-  --bg-elevated: oklch(0.918 0.022 82);
-  --bg-inset: oklch(0.882 0.024 82);
-  --ink: oklch(0.21 0.02 62);
-  --ink-soft: oklch(0.43 0.02 62);
-  --ink-faint: oklch(0.5 0.018 62);
-  --line: oklch(0.21 0.02 62 / 0.11);
-  --ambient-a: oklch(0.84 0.06 44);
-  --ambient-b: oklch(0.86 0.045 78);
-  --ambient-c: oklch(0.88 0.035 28);
+::selection {
+  background-color: oklch(0.76 calc(0.12 * var(--chroma-b)) var(--hue-b) / 0.26);
+  color: var(--ink);
 }
 
-:root.dark[data-style='editorial'] {
-  --bg-canvas: oklch(0.152 0.012 62);
-  --bg-sidebar: oklch(0.172 0.014 62);
-  --bg-elevated: oklch(0.198 0.015 62);
-  --bg-inset: oklch(0.242 0.018 62);
-  --ink: oklch(0.93 0.012 72);
-  --ink-soft: oklch(0.73 0.015 68);
-  --ink-faint: oklch(0.64 0.014 64);
-  --line: oklch(0.93 0.012 72 / 0.11);
-  --ambient-a: oklch(0.46 0.095 44);
-  --ambient-b: oklch(0.4 0.065 72);
-  --ambient-c: oklch(0.36 0.055 30);
+/* Calm static matte atmosphere derived directly from the 2 OKLCH colors */
+.aura-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  opacity: calc(0.32 * var(--chroma-a) + 0.14 * var(--chroma-b));
+  background-image:
+    radial-gradient(
+      62vw 54vh at 10% -8%,
+      oklch(0.8 calc(0.11 * var(--chroma-a)) var(--hue-a) / 0.65),
+      transparent 68%
+    ),
+    radial-gradient(
+      54vw 48vh at 92% 6%,
+      oklch(0.78 calc(0.12 * var(--chroma-b)) var(--hue-b) / 0.5),
+      transparent 66%
+    ),
+    radial-gradient(
+      68vw 44vh at 50% 108%,
+      oklch(0.82 calc(0.08 * var(--chroma-a)) calc((var(--hue-a) + var(--hue-b)) / 2) / 0.36),
+      transparent 70%
+    );
 }
 
-/* Bosque (organic calm: sage stone / deep forest night) */
-:root[data-style='forest'] {
-  --bg-canvas: oklch(0.956 0.014 148);
-  --bg-sidebar: oklch(0.934 0.016 148);
-  --bg-elevated: oklch(0.916 0.018 148);
-  --bg-inset: oklch(0.88 0.02 148);
-  --ink: oklch(0.2 0.02 158);
-  --ink-soft: oklch(0.41 0.02 158);
-  --ink-faint: oklch(0.48 0.018 158);
-  --line: oklch(0.2 0.02 158 / 0.11);
-  --ambient-a: oklch(0.83 0.07 154);
-  --ambient-b: oklch(0.85 0.055 184);
-  --ambient-c: oklch(0.87 0.045 128);
-}
-
-:root.dark[data-style='forest'] {
-  --bg-canvas: oklch(0.145 0.018 158);
-  --bg-sidebar: oklch(0.165 0.02 158);
-  --bg-elevated: oklch(0.192 0.022 158);
-  --bg-inset: oklch(0.236 0.024 158);
-  --ink: oklch(0.93 0.012 152);
-  --ink-soft: oklch(0.73 0.016 154);
-  --ink-faint: oklch(0.64 0.015 156);
-  --line: oklch(0.93 0.012 152 / 0.11);
-  --ambient-a: oklch(0.46 0.095 154);
-  --ambient-b: oklch(0.42 0.075 184);
-  --ambient-c: oklch(0.38 0.065 130);
-}
-
-/* Café (warm restful evening: warm linen / dark espresso) */
-:root[data-style='coffee'] {
-  --bg-canvas: oklch(0.952 0.02 72);
-  --bg-sidebar: oklch(0.928 0.022 72);
-  --bg-elevated: oklch(0.91 0.024 72);
-  --bg-inset: oklch(0.874 0.026 72);
-  --ink: oklch(0.21 0.022 48);
-  --ink-soft: oklch(0.43 0.022 50);
-  --ink-faint: oklch(0.5 0.02 52);
-  --line: oklch(0.21 0.022 48 / 0.11);
-  --ambient-a: oklch(0.84 0.065 66);
-  --ambient-b: oklch(0.85 0.055 44);
-  --ambient-c: oklch(0.87 0.04 85);
-}
-
-:root.dark[data-style='coffee'] {
-  --bg-canvas: oklch(0.15 0.016 48);
-  --bg-sidebar: oklch(0.172 0.018 48);
-  --bg-elevated: oklch(0.198 0.02 48);
-  --bg-inset: oklch(0.244 0.022 48);
-  --ink: oklch(0.93 0.014 66);
-  --ink-soft: oklch(0.74 0.018 62);
-  --ink-faint: oklch(0.65 0.016 58);
-  --line: oklch(0.93 0.014 66 / 0.11);
-  --ambient-a: oklch(0.48 0.085 62);
-  --ambient-b: oklch(0.42 0.075 40);
-  --ambient-c: oklch(0.38 0.06 78);
-}
-
-/* Estudio (precise Linear/technical focus: neutral ice / cool slate) */
-:root[data-style='studio'] {
-  --bg-canvas: oklch(0.964 0.008 242);
-  --bg-sidebar: oklch(0.942 0.01 242);
-  --bg-elevated: oklch(0.926 0.012 242);
-  --bg-inset: oklch(0.892 0.014 242);
-  --ink: oklch(0.2 0.016 252);
-  --ink-soft: oklch(0.42 0.016 252);
-  --ink-faint: oklch(0.49 0.014 252);
-  --line: oklch(0.2 0.016 252 / 0.1);
-  --ambient-a: oklch(0.84 0.065 262);
-  --ambient-b: oklch(0.86 0.05 224);
-  --ambient-c: oklch(0.88 0.035 282);
-}
-
-:root.dark[data-style='studio'] {
-  --bg-canvas: oklch(0.145 0.014 252);
-  --bg-sidebar: oklch(0.165 0.016 252);
-  --bg-elevated: oklch(0.192 0.018 252);
-  --bg-inset: oklch(0.238 0.02 252);
-  --ink: oklch(0.93 0.01 252);
-  --ink-soft: oklch(0.73 0.014 252);
-  --ink-faint: oklch(0.64 0.012 252);
-  --line: oklch(0.93 0.01 252 / 0.1);
-  --ambient-a: oklch(0.46 0.1 262);
-  --ambient-b: oklch(0.42 0.075 224);
-  --ambient-c: oklch(0.38 0.065 282);
+:root.dark .aura-layer {
+  opacity: calc(0.36 * var(--chroma-a) + 0.14 * var(--chroma-b));
+  background-image:
+    radial-gradient(
+      65vw 56vh at 8% -10%,
+      oklch(0.42 calc(0.12 * var(--chroma-a)) var(--hue-a) / 0.6),
+      transparent 68%
+    ),
+    radial-gradient(
+      56vw 50vh at 92% 8%,
+      oklch(0.38 calc(0.13 * var(--chroma-b)) var(--hue-b) / 0.48),
+      transparent 66%
+    ),
+    radial-gradient(
+      68vw 44vh at 48% 108%,
+      oklch(0.32 calc(0.09 * var(--chroma-a)) calc((var(--hue-a) + var(--hue-b)) / 2) / 0.42),
+      transparent 70%
+    );
 }
 
 /* ==========================================================================
-   2. Curated Matte OKLCH Accents (WCAG AA Checked)
-   ========================================================================== */
-:root[data-accent='mauve'] { --accent: oklch(0.47 0.11 340); --accent-ink: oklch(0.98 0.006 340); --focus-ring: oklch(0.5 0.11 340 / 0.45); }
-:root.dark[data-accent='mauve'] { --accent: oklch(0.75 0.095 340); --accent-ink: oklch(0.15 0.014 340); --focus-ring: oklch(0.75 0.095 340 / 0.44); }
-
-:root[data-accent='terracotta'] { --accent: oklch(0.49 0.13 38); --accent-ink: oklch(0.98 0.008 42); --focus-ring: oklch(0.52 0.12 38 / 0.45); }
-:root.dark[data-accent='terracotta'] { --accent: oklch(0.74 0.115 44); --accent-ink: oklch(0.16 0.016 42); --focus-ring: oklch(0.74 0.115 44 / 0.44); }
-
-:root[data-accent='sage'] { --accent: oklch(0.45 0.105 154); --accent-ink: oklch(0.98 0.008 154); --focus-ring: oklch(0.48 0.1 154 / 0.45); }
-:root.dark[data-accent='sage'] { --accent: oklch(0.76 0.1 154); --accent-ink: oklch(0.15 0.018 154); --focus-ring: oklch(0.76 0.1 154 / 0.44); }
-
-:root[data-accent='caramel'] { --accent: oklch(0.48 0.105 58); --accent-ink: oklch(0.98 0.008 64); --focus-ring: oklch(0.52 0.1 58 / 0.45); }
-:root.dark[data-accent='caramel'] { --accent: oklch(0.77 0.095 66); --accent-ink: oklch(0.15 0.016 58); --focus-ring: oklch(0.77 0.095 66 / 0.44); }
-
-:root[data-accent='indigo'] { --accent: oklch(0.46 0.135 262); --accent-ink: oklch(0.98 0.006 262); --focus-ring: oklch(0.5 0.13 262 / 0.45); }
-:root.dark[data-accent='indigo'] { --accent: oklch(0.74 0.115 262); --accent-ink: oklch(0.15 0.016 262); --focus-ring: oklch(0.74 0.115 262 / 0.44); }
-
-:root[data-accent='amber'] { --accent: oklch(0.5 0.12 76); --accent-ink: oklch(0.98 0.008 76); --focus-ring: oklch(0.52 0.11 76 / 0.45); }
-:root.dark[data-accent='amber'] { --accent: oklch(0.79 0.11 82); --accent-ink: oklch(0.15 0.016 76); --focus-ring: oklch(0.79 0.11 82 / 0.44); }
-
-:root[data-accent='slate'] { --accent: oklch(0.44 0.065 224); --accent-ink: oklch(0.98 0.005 224); --focus-ring: oklch(0.48 0.065 224 / 0.45); }
-:root.dark[data-accent='slate'] { --accent: oklch(0.75 0.055 224); --accent-ink: oklch(0.15 0.014 224); --focus-ring: oklch(0.75 0.055 224 / 0.44); }
-
-/* ==========================================================================
-   3. Real Local Typography Pairings & Reading Scale
+   2. Local Typography Pairings (@fontsource) & Reading Scale
    ========================================================================== */
 :root {
   --font-ui: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, sans-serif;
@@ -252,7 +170,7 @@ body {
   letter-spacing: -0.01em;
 }
 
-/* Reading Scale (S | M | L) — adjusts reading rhythm without breaking 360px layouts */
+/* Reading Scale (S | M | L) — configured in Ajustes -> Apariencia */
 :root[data-scale='compact'] {
   --reading-size: 0.90625rem;
   --reading-leading: 1.54;
@@ -273,137 +191,4 @@ body {
 article p {
   font-size: var(--reading-size);
   line-height: var(--reading-leading);
-}
-
-/* ==========================================================================
-   4. GPU-Only Ambient Backgrounds (OLED / Android Safe)
-   ========================================================================== */
-.ambient-bg {
-  position: fixed;
-  inset: 0;
-  z-index: 0;
-  pointer-events: none;
-  overflow: hidden;
-  contain: strict;
-}
-
-.ambient-orb {
-  position: absolute;
-  border-radius: 9999px;
-  transform: translate3d(0, 0, 0);
-}
-
-.ambient-orb--a {
-  top: -18vh;
-  left: -12vw;
-  width: 68vw;
-  height: 62vh;
-  background: radial-gradient(circle at center, var(--ambient-a), transparent 68%);
-  opacity: 0.14;
-}
-
-.ambient-orb--b {
-  top: 4vh;
-  right: -14vw;
-  width: 60vw;
-  height: 58vh;
-  background: radial-gradient(circle at center, var(--ambient-b), transparent 66%);
-  opacity: 0.12;
-}
-
-.ambient-orb--c {
-  bottom: -22vh;
-  left: 18vw;
-  width: 66vw;
-  height: 54vh;
-  background: radial-gradient(circle at center, var(--ambient-c), transparent 70%);
-  opacity: 0.1;
-}
-
-:root.dark .ambient-orb--a { opacity: 0.14; }
-:root.dark .ambient-orb--b { opacity: 0.12; }
-:root.dark .ambient-orb--c { opacity: 0.09; }
-
-:root:not(.dark) .ambient-orb--a { opacity: 0.12; }
-:root:not(.dark) .ambient-orb--b { opacity: 0.1; }
-:root:not(.dark) .ambient-orb--c { opacity: 0.08; }
-
-.ambient-mist {
-  position: absolute;
-  inset: -12vh -10vw auto -10vw;
-  height: 62vh;
-  background:
-    radial-gradient(64vw 48vh at 22% 18%, var(--ambient-a), transparent 72%),
-    radial-gradient(54vw 44vh at 80% 10%, var(--ambient-b), transparent 70%);
-  opacity: 0.14;
-  transform: translate3d(0, 0, 0);
-}
-
-:root:not(.dark) .ambient-mist { opacity: 0.12; }
-
-.ambient-paper {
-  position: absolute;
-  inset: 0;
-  opacity: 0.032;
-  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 220 220' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='p'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23p)'/%3E%3C/svg%3E");
-  background-repeat: repeat;
-  background-size: 220px 220px;
-}
-
-:root.dark .ambient-paper { opacity: 0.028; }
-
-.ambient-dots {
-  position: absolute;
-  inset: 0;
-  background-image: radial-gradient(circle, var(--ink) 0.9px, transparent 0.9px);
-  background-size: 22px 22px;
-  opacity: 0.085;
-}
-
-:root:not(.dark) .ambient-dots { opacity: 0.1; }
-
-@keyframes ambient-orb-a {
-  0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
-  50% { transform: translate3d(6vw, 4vh, 0) scale(1.08); }
-}
-
-@keyframes ambient-orb-b {
-  0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
-  50% { transform: translate3d(-5vw, 5vh, 0) scale(1.06); }
-}
-
-@keyframes ambient-orb-c {
-  0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
-  50% { transform: translate3d(4vw, -4vh, 0) scale(1.07); }
-}
-
-@keyframes ambient-mist-breathe {
-  0%, 100% { transform: translate3d(0, 0, 0) scale(1); opacity: 0.12; }
-  50% { transform: translate3d(0, 2.2vh, 0) scale(1.03); opacity: 0.16; }
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .ambient-bg[data-animate='true'][data-paused='false'] .ambient-orb--a {
-    will-change: transform;
-    animation: ambient-orb-a 26s ease-in-out infinite;
-  }
-  .ambient-bg[data-animate='true'][data-paused='false'] .ambient-orb--b {
-    will-change: transform;
-    animation: ambient-orb-b 31s ease-in-out infinite;
-  }
-  .ambient-bg[data-animate='true'][data-paused='false'] .ambient-orb--c {
-    will-change: transform;
-    animation: ambient-orb-c 34s ease-in-out infinite;
-  }
-  .ambient-bg[data-animate='true'][data-paused='false'] .ambient-mist {
-    will-change: transform, opacity;
-    animation: ambient-mist-breathe 24s ease-in-out infinite;
-  }
-  body:has(:is(input, textarea, [contenteditable='true']):focus, canvas:active) .ambient-bg * {
-    animation-play-state: paused;
-  }
-}
-
-.ambient-bg[data-paused='true'] * {
-  animation-play-state: paused !important;
 }

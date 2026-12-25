@@ -27,14 +27,22 @@ export const boundarySchema = z.object({
 
 export const themeModeSchema = z.enum(["dark", "light"]);
 
+export const oklchColorCoordSchema = z.object({
+  hue: z.number().min(0).max(360),
+  chroma: z.number().min(0).max(1),
+});
+
 export const appearanceSettingsSchema = z.object({
   mode: z.enum(["light", "dark", "system"]).default("dark"),
-  style: z.enum(["obsidian", "editorial", "forest", "coffee", "studio"]).default("obsidian"),
-  accent: z.enum(["mauve", "terracotta", "sage", "caramel", "indigo", "amber", "slate"]).default("mauve"),
+  primary: oklchColorCoordSchema.optional(),
+  accentColor: oklchColorCoordSchema.optional(),
   typography: z.enum(["clean", "editorial", "soft", "precise"]).default("clean"),
   readingScale: z.enum(["compact", "normal", "large"]).default("normal"),
-  background: z.enum(["matte", "aurora", "mist", "paper", "dots"]).default("mist"),
-  backgroundMotion: z.boolean().default(true),
+  // Legacy optional fields accepted silently for seamless migration
+  style: z.string().max(40).optional(),
+  accent: z.string().max(40).optional(),
+  background: z.string().max(40).optional(),
+  backgroundMotion: z.boolean().optional(),
 });
 
 export const paletteSettingsSchema = z.object({

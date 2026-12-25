@@ -1,46 +1,119 @@
 import { useSyncExternalStore } from 'react';
 import type { AppearanceSettings, PaletteSettings, ThemeMode } from '@laifos/core';
-import {
-  APPEARANCE_ACCENTS,
-  APPEARANCE_BACKGROUNDS,
-  APPEARANCE_FONTS,
-  APPEARANCE_SCALES,
-  APPEARANCE_STYLES,
-  DEFAULT_APPEARANCE,
-  THEME_META_COLORS,
-  type AppearanceConfig,
-  type AppearanceMode,
-  type AppearanceStyleId,
-} from './appearancePresets';
 
-export * from './appearancePresets';
+export type AppearanceMode = 'light' | 'dark' | 'system';
+export type AppearanceFontId = 'clean' | 'editorial' | 'soft' | 'precise';
+export type AppearanceScaleId = 'compact' | 'normal' | 'large';
+export type OklchColorRole = 'accent' | 'primary';
+
+export interface OklchColorCoord {
+  hue: number;
+  chroma: number;
+}
+
+export interface AppearanceConfig {
+  mode: AppearanceMode;
+  /** Color 1: Ambiente (tints matte surfaces, ink, and ambient atmosphere) */
+  primary: OklchColorCoord;
+  /** Color 2: Acento (interactive actions, focus rings, selection, and harmony) */
+  accentColor: OklchColorCoord;
+  typography: AppearanceFontId;
+  readingScale: AppearanceScaleId;
+}
 
 export const APPEARANCE_STORAGE_KEY = 'laifos:appearance:v1';
 
-const STYLE_IDS = new Set<string>(APPEARANCE_STYLES.map((s) => s.id));
-const ACCENT_IDS = new Set<string>(APPEARANCE_ACCENTS.map((a) => a.id));
+export const APPEARANCE_FONTS: readonly { id: AppearanceFontId; label: string; sampleFamily: string }[] = [
+  { id: 'clean', label: 'Limpia', sampleFamily: '"Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif' },
+  { id: 'editorial', label: 'Editorial', sampleFamily: '"Newsreader", ui-serif, Georgia, serif' },
+  { id: 'soft', label: 'Suave', sampleFamily: '"DM Sans", ui-sans-serif, system-ui, sans-serif' },
+  { id: 'precise', label: 'Precisa', sampleFamily: '"JetBrains Mono", ui-monospace, monospace' },
+] as const;
+
+export const APPEARANCE_SCALES: readonly { id: AppearanceScaleId; short: string; label: string }[] = [
+  { id: 'compact', short: 'S', label: 'Compacto' },
+  { id: 'normal', short: 'M', label: 'Normal' },
+  { id: 'large', short: 'L', label: 'Amplio' },
+] as const;
+
+export const DEFAULT_APPEARANCE: AppearanceConfig = {
+  mode: 'dark',
+  primary: { hue: 255, chroma: 0.52 },
+  accentColor: { hue: 295, chroma: 0.72 },
+  typography: 'clean',
+  readingScale: 'normal',
+};
+
+const MODE_IDS = new Set<string>(['light', 'dark', 'system']);
 const FONT_IDS = new Set<string>(APPEARANCE_FONTS.map((f) => f.id));
 const SCALE_IDS = new Set<string>(APPEARANCE_SCALES.map((s) => s.id));
-const BG_IDS = new Set<string>(APPEARANCE_BACKGROUNDS.map((b) => b.id));
-const MODE_IDS = new Set<string>(['light', 'dark', 'system']);
 
-function inferLegacyStyle(palette?: Partial<PaletteSettings>): AppearanceStyleId {
-  const hue = palette?.primaryHue;
-  if (typeof hue !== 'number') return DEFAULT_APPEARANCE.style;
-  if (hue >= 120 && hue <= 190) return 'forest';
-  if (hue >= 25 && hue <= 75) return 'editorial';
-  if (hue >= 210 && hue <= 260) return 'studio';
-  return 'obsidian';
+const LEGACY_STYLES: Record<string, { primary: OklchColorCoord; accentColor: OklchColorCoord }> = {
+  obsidian: { primary: { hue: 265, chroma: 0.42 }, accentColor: { hue: 340, chroma: 0.72 } },
+  editorial: { primary: { hue: 68, chroma: 0.62 }, accentColor: { hue: 40, chroma: 0.82 } },
+  forest: { primary: { hue: 158, chroma: 0.72 }, accentColor: { hue: 154, chroma: 0.74 } },
+  coffee: { primary: { hue: 50, chroma: 0.68 }, accentColor: { hue: 64, chroma: 0.72 } },
+  studio: { primary: { hue: 252, chroma: 0.58 }, accentColor: { hue: 262, chroma: 0.84 } },
+};
+
+const LEGACY_ACCENTS: Record<string, number> = {
+  mauve: 340, terracotta: 40, sage: 154, caramel: 64, indigo: 262, amber: 82, slate: 224,
+};
+
+export function clampCoord(coord: OklchColorCoord): OklchColorCoord {
+  const hue = Number.isFinite(coord.hue) ? ((coord.hue % 360) + 360) % 360 : 0;
+  const chroma = Number.isFinite(coord.chroma) ? Math.min(1, Math.max(0, coord.chroma)) : 0.5;
+  return { hue: Math.round(hue), chroma: Math.round(chroma * 100) / 100 };
 }
 
+export function isDefaultColors(config: Pick<AppearanceConfig, 'primary' | 'accentColor'>): boolean {
+  return (
+    config.primary.hue === DEFAULT_APPEARANCE.primary.hue &&
+    Math.abs(config.primary.chroma - DEFAULT_APPEARANCE.primary.chroma) < 0.015 &&
+    config.accentColor.hue === DEFAULT_APPEARANCE.accentColor.hue &&
+    Math.abs(config.accentColor.chroma - DEFAULT_APPEARANCE.accentColor.chroma) < 0.015
+  );
+}
+
+export function formatOklchSwatch(role: OklchColorRole, coord: OklchColorCoord, isDark: boolean): string {
+  const c = clampCoord(coord);
+  const l = role === 'accent' ? (isDark ? 0.75 : 0.48) : isDark ? 0.34 : 0.86;
+  const ch = (role === 'accent' ? (isDark ? 0.14 : 0.155) : isDark ? 0.085 : 0.068) * c.chroma;
+  return `oklch(${l} ${ch.toFixed(4)} ${c.hue})`;
+}
+
+type LegacyRawAppearance = Partial<AppearanceConfig> & { style?: string; accent?: string };
+
 export function normalizeAppearance(
-  raw?: Partial<AppearanceConfig> | null,
+  raw?: LegacyRawAppearance | null,
   legacy?: { theme?: ThemeMode; palette?: Partial<PaletteSettings> },
 ): AppearanceConfig {
-  const inferredStyle = inferLegacyStyle(legacy?.palette);
-  const presetFallback = APPEARANCE_STYLES.find((s) => s.id === inferredStyle) ?? APPEARANCE_STYLES[0];
-  const style = raw?.style && STYLE_IDS.has(raw.style) ? raw.style : inferredStyle;
-  const matchedPreset = APPEARANCE_STYLES.find((s) => s.id === style) ?? presetFallback;
+  const styleFallback = raw?.style ? LEGACY_STYLES[raw.style] : undefined;
+  const legacyAccentHue = raw?.accent ? LEGACY_ACCENTS[raw.accent] : undefined;
+
+  const primaryRaw: OklchColorCoord = raw?.primary
+    ? raw.primary
+    : styleFallback
+      ? styleFallback.primary
+      : typeof legacy?.palette?.primaryHue === 'number'
+        ? {
+            hue: legacy.palette.primaryHue,
+            chroma:
+              typeof legacy.palette.intensity === 'number'
+                ? Math.min(1, Math.max(0, legacy.palette.intensity / 75))
+                : DEFAULT_APPEARANCE.primary.chroma,
+          }
+        : DEFAULT_APPEARANCE.primary;
+
+  const accentRaw: OklchColorCoord = raw?.accentColor
+    ? raw.accentColor
+    : typeof legacyAccentHue === 'number'
+      ? { hue: legacyAccentHue, chroma: 0.76 }
+      : styleFallback
+        ? styleFallback.accentColor
+        : typeof legacy?.palette?.auraHue === 'number'
+          ? { hue: legacy.palette.auraHue, chroma: DEFAULT_APPEARANCE.accentColor.chroma }
+          : DEFAULT_APPEARANCE.accentColor;
 
   const mode: AppearanceMode =
     raw?.mode && MODE_IDS.has(raw.mode)
@@ -51,32 +124,16 @@ export function normalizeAppearance(
 
   return {
     mode,
-    style,
-    accent: raw?.accent && ACCENT_IDS.has(raw.accent) ? raw.accent : matchedPreset.accent,
-    typography: raw?.typography && FONT_IDS.has(raw.typography) ? raw.typography : matchedPreset.typography,
+    primary: clampCoord(primaryRaw),
+    accentColor: clampCoord(accentRaw),
+    typography: raw?.typography && FONT_IDS.has(raw.typography) ? raw.typography : DEFAULT_APPEARANCE.typography,
     readingScale:
       raw?.readingScale && SCALE_IDS.has(raw.readingScale) ? raw.readingScale : DEFAULT_APPEARANCE.readingScale,
-    background: raw?.background && BG_IDS.has(raw.background) ? raw.background : matchedPreset.background,
-    backgroundMotion:
-      typeof raw?.backgroundMotion === 'boolean' ? raw.backgroundMotion : DEFAULT_APPEARANCE.backgroundMotion,
   };
 }
 
-export function applyStylePreset(current: AppearanceConfig, styleId: AppearanceStyleId): AppearanceConfig {
-  const preset = APPEARANCE_STYLES.find((s) => s.id === styleId);
-  if (!preset) return current;
-  return {
-    ...current,
-    style: preset.id,
-    accent: preset.accent,
-    typography: preset.typography,
-    background: preset.background,
-  };
-}
-
-export function patchAppearance(current: AppearanceConfig, patch: Partial<AppearanceConfig>): AppearanceConfig {
-  return normalizeAppearance({ ...current, ...patch });
-}
+export const patchAppearance = (current: AppearanceConfig, patch: Partial<AppearanceConfig>): AppearanceConfig =>
+  normalizeAppearance({ ...current, ...patch });
 
 export function resolveIsDark(mode: AppearanceMode, systemPrefersDark?: boolean): boolean {
   if (mode === 'dark') return true;
@@ -93,17 +150,21 @@ export function toLegacyVaultFields(config: AppearanceConfig): {
   palette: PaletteSettings;
   appearance: AppearanceSettings;
 } {
-  const style = APPEARANCE_STYLES.find((s) => s.id === config.style) ?? APPEARANCE_STYLES[0];
-  const accent = APPEARANCE_ACCENTS.find((a) => a.id === config.accent) ?? APPEARANCE_ACCENTS[0];
   return {
     theme: resolveIsDark(config.mode) ? 'dark' : 'light',
     palette: {
-      preset: config.style,
-      primaryHue: style.hueA,
-      auraHue: accent.hueB,
-      intensity: config.background === 'matte' ? 0 : 42,
+      preset: 'custom',
+      primaryHue: config.primary.hue,
+      auraHue: config.accentColor.hue,
+      intensity: Math.round(config.primary.chroma * 75),
     },
-    appearance: { ...config },
+    appearance: {
+      mode: config.mode,
+      primary: config.primary,
+      accentColor: config.accentColor,
+      typography: config.typography,
+      readingScale: config.readingScale,
+    },
   };
 }
 
@@ -111,8 +172,7 @@ export function readStoredAppearance(): AppearanceConfig {
   if (typeof window === 'undefined') return DEFAULT_APPEARANCE;
   try {
     const raw = window.localStorage.getItem(APPEARANCE_STORAGE_KEY);
-    if (!raw) return DEFAULT_APPEARANCE;
-    return normalizeAppearance(JSON.parse(raw) as Partial<AppearanceConfig>);
+    return raw ? normalizeAppearance(JSON.parse(raw) as LegacyRawAppearance) : DEFAULT_APPEARANCE;
   } catch {
     return DEFAULT_APPEARANCE;
   }
@@ -127,35 +187,34 @@ export function writeStoredAppearance(config: AppearanceConfig): void {
   }
 }
 
+export function previewOklchColorToDom(role: OklchColorRole, coord: OklchColorCoord): void {
+  if (typeof document === 'undefined') return;
+  const c = clampCoord(coord);
+  const root = document.documentElement;
+  root.style.setProperty(role === 'primary' ? '--hue-a' : '--hue-b', String(c.hue));
+  root.style.setProperty(role === 'primary' ? '--chroma-a' : '--chroma-b', String(c.chroma));
+}
+
 let transitionTimer: number | undefined;
 
 export function applyAppearanceToDom(config: AppearanceConfig, animate = false): boolean {
   const isDark = resolveIsDark(config.mode);
   if (typeof document === 'undefined') return isDark;
-
   const root = document.documentElement;
-  const style = APPEARANCE_STYLES.find((s) => s.id === config.style) ?? APPEARANCE_STYLES[0];
-  const accent = APPEARANCE_ACCENTS.find((a) => a.id === config.accent) ?? APPEARANCE_ACCENTS[0];
-
   if (animate && typeof window !== 'undefined') {
     root.classList.add('appearance-transitioning');
     window.clearTimeout(transitionTimer);
-    transitionTimer = window.setTimeout(() => root.classList.remove('appearance-transitioning'), 200);
+    transitionTimer = window.setTimeout(() => root.classList.remove('appearance-transitioning'), 180);
   }
-
   root.classList.toggle('dark', isDark);
-  root.dataset.style = config.style;
-  root.dataset.accent = config.accent;
   root.dataset.font = config.typography;
   root.dataset.scale = config.readingScale;
-  root.dataset.bg = config.background;
-  root.style.setProperty('--hue-a', String(style.hueA));
-  root.style.setProperty('--hue-b', String(accent.hueB));
-  root.style.setProperty('--grad-intensity', config.background === 'matte' ? '0' : '0.42');
-
+  root.style.setProperty('--hue-a', String(config.primary.hue));
+  root.style.setProperty('--chroma-a', String(config.primary.chroma));
+  root.style.setProperty('--hue-b', String(config.accentColor.hue));
+  root.style.setProperty('--chroma-b', String(config.accentColor.chroma));
   const meta = document.querySelector('meta[name="theme-color"]');
-  if (meta) meta.setAttribute('content', THEME_META_COLORS[config.style][isDark ? 'dark' : 'light']);
-
+  if (meta) meta.setAttribute('content', isDark ? '#17181d' : '#f5f4f0');
   return isDark;
 }
 
@@ -164,7 +223,6 @@ let currentState: AppearanceConfig = readStoredAppearance();
 let currentIsDark: boolean = resolveIsDark(currentState.mode);
 const listeners = new Set<Listener>();
 let initialized = false;
-
 const notify = () => listeners.forEach((fn) => fn());
 
 export function initAppearance(): void {
@@ -172,10 +230,8 @@ export function initAppearance(): void {
   initialized = true;
   currentState = readStoredAppearance();
   currentIsDark = applyAppearanceToDom(currentState, false);
-
   if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
-    const mql = window.matchMedia('(prefers-color-scheme: dark)');
-    mql.addEventListener?.('change', () => {
+    window.matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', () => {
       if (currentState.mode === 'system') {
         currentIsDark = applyAppearanceToDom(currentState, true);
         notify();
@@ -184,31 +240,19 @@ export function initAppearance(): void {
   }
 }
 
-export function getAppearanceSnapshot(): AppearanceConfig {
-  return currentState;
-}
-
-export function getResolvedDarkSnapshot(): boolean {
-  return currentIsDark;
-}
+export const getAppearanceSnapshot = (): AppearanceConfig => currentState;
+export const getResolvedDarkSnapshot = (): boolean => currentIsDark;
 
 export function setAppearanceConfig(next: AppearanceConfig, animate = true): void {
-  const normalized = normalizeAppearance(next);
-  currentState = normalized;
-  writeStoredAppearance(normalized);
-  currentIsDark = applyAppearanceToDom(normalized, animate);
+  currentState = normalizeAppearance(next);
+  writeStoredAppearance(currentState);
+  currentIsDark = applyAppearanceToDom(currentState, animate);
   notify();
 }
 
-export function updateAppearance(patch: Partial<AppearanceConfig>): AppearanceConfig {
+export function updateAppearance(patch: Partial<AppearanceConfig>, animate = true): AppearanceConfig {
   const next = patchAppearance(currentState, patch);
-  setAppearanceConfig(next, true);
-  return next;
-}
-
-export function selectAppearanceStyle(styleId: AppearanceStyleId): AppearanceConfig {
-  const next = applyStylePreset(currentState, styleId);
-  setAppearanceConfig(next, true);
+  setAppearanceConfig(next, animate);
   return next;
 }
 
@@ -218,15 +262,17 @@ export function hydrateAppearanceFromVault(
 ): void {
   if (!appearance && !legacy?.theme && !legacy?.palette) return;
   const next = normalizeAppearance(appearance ?? null, legacy);
-  const same =
+  if (
     next.mode === currentState.mode &&
-    next.style === currentState.style &&
-    next.accent === currentState.accent &&
+    next.primary.hue === currentState.primary.hue &&
+    next.primary.chroma === currentState.primary.chroma &&
+    next.accentColor.hue === currentState.accentColor.hue &&
+    next.accentColor.chroma === currentState.accentColor.chroma &&
     next.typography === currentState.typography &&
-    next.readingScale === currentState.readingScale &&
-    next.background === currentState.background &&
-    next.backgroundMotion === currentState.backgroundMotion;
-  if (same) return;
+    next.readingScale === currentState.readingScale
+  ) {
+    return;
+  }
   currentState = next;
   writeStoredAppearance(next);
   currentIsDark = applyAppearanceToDom(next, false);
@@ -241,5 +287,5 @@ const subscribe = (listener: Listener) => {
 export function useAppearance() {
   const config = useSyncExternalStore(subscribe, getAppearanceSnapshot, () => DEFAULT_APPEARANCE);
   const isDark = useSyncExternalStore(subscribe, getResolvedDarkSnapshot, () => true);
-  return { config, isDark, update: updateAppearance, selectStyle: selectAppearanceStyle, setConfig: setAppearanceConfig };
+  return { config, isDark, update: updateAppearance, setConfig: setAppearanceConfig };
 }

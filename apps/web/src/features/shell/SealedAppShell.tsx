@@ -1,7 +1,6 @@
 import { startTransition, useMemo, useState, type FormEvent } from 'react';
 import { BookOpen, CheckSquare, Home, Lock, PenLine, Plus } from 'lucide-react';
 import { Button, IconButton } from '../../components/ui/Controls';
-import { AmbientBackground } from '../../components/layout/AmbientBackground';
 import type { TiptapChangePayload } from '../journal/VaultTiptapBody';
 import { useVault } from '../vault/VaultContext';
 import { buildDefaultEmotions, buildDefaultTemplates } from '../vault/vaultSeeds';
@@ -95,7 +94,7 @@ export function SealedAppShell() {
 
   return (
     <div className="relative min-h-svh overflow-x-clip">
-      <AmbientBackground motionOverride={false} />
+      <div className="aura-layer" aria-hidden="true" />
 
       <div className="relative z-10 flex min-h-svh w-full">
         {/* Unified left sidebar on desktop (>= 768px) */}

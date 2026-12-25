@@ -9,18 +9,16 @@ import type { AppearanceConfig } from '../../lib/appearance';
 import { SPRING_TACTILE, springs, timing } from '../../lib/motion';
 import { useBackHandler } from '../../lib/navigation-history';
 import { triggerHaptic } from '../../lib/sound-haptics';
-import { AppearanceStudioPanel, type AppearanceUtilityActions } from './AppearanceStudioPanel';
+import { AppearanceStudioPanel } from './AppearanceStudioPanel';
 
 export function AppearanceStudio({
   open,
   onClose,
   onChange,
-  utilities,
 }: {
   open: boolean;
   onClose: () => void;
   onChange?: (next: AppearanceConfig) => void;
-  utilities?: AppearanceUtilityActions;
 }) {
   const isDesktop = useIsDesktop();
   const reduced = useReducedMotion();
@@ -59,13 +57,13 @@ export function AppearanceStudio({
                 key="appearance-popover"
                 role="dialog"
                 aria-modal="true"
-                aria-label="Estudio de Apariencia"
+                aria-label="Apariencia"
                 style={{ transformOrigin: 'bottom left' }}
                 initial={reduced ? { opacity: 0 } : { opacity: 0, scale: 0.95, y: 6 }}
                 animate={{ opacity: 1, scale: 1, y: 0 }}
                 exit={reduced ? { opacity: 0 } : { opacity: 0, scale: 0.96, y: 4 }}
                 transition={reduced ? { duration: 0.08 } : SPRING_TACTILE}
-                className="fixed bottom-16 left-4 z-[85] max-h-[calc(100dvh-5rem)] w-[356px] overflow-y-auto overscroll-contain rounded-[18px] border border-[var(--line)] bg-[var(--bg-elevated)] p-4 text-[var(--ink)] shadow-[0_18px_48px_oklch(0_0_0/0.26)]"
+                className="fixed bottom-16 left-4 z-[85] max-h-[calc(100dvh-5rem)] w-[320px] overflow-y-auto overscroll-contain rounded-[18px] border border-[var(--line)] bg-[var(--bg-elevated)] p-4 text-[var(--ink)] shadow-[0_18px_48px_oklch(0_0_0/0.26)]"
               >
                 <div className="mb-3 flex items-center justify-between gap-2">
                   <span className="text-[13px] font-semibold tracking-[-0.01em] text-[var(--ink)]">
@@ -73,25 +71,21 @@ export function AppearanceStudio({
                   </span>
                   <IconButton
                     type="button"
-                    variant="compact"
-                    aria-label="Cerrar estudio de apariencia"
+                    aria-label="Cerrar apariencia"
                     onClick={onClose}
+                    className="grid size-8 place-items-center rounded-full text-[var(--ink-soft)] hover:bg-[var(--bg-inset)] hover:text-[var(--ink)]"
                   >
                     <X size={15} />
                   </IconButton>
                 </div>
-                <AppearanceStudioPanel
-                  onChange={onChange}
-                  utilities={utilities}
-                  onClose={onClose}
-                />
+                <AppearanceStudioPanel onChange={onChange} />
               </motion.aside>
             ) : (
               <motion.aside
                 key="appearance-sheet"
                 role="dialog"
                 aria-modal="true"
-                aria-label="Estudio de Apariencia"
+                aria-label="Apariencia"
                 initial={reduced ? { opacity: 0 } : { y: '100%' }}
                 animate={{ y: 0, opacity: 1 }}
                 exit={reduced ? { opacity: 0 } : { y: '100%', transition: timing.leave }}
@@ -122,20 +116,16 @@ export function AppearanceStudio({
                     </span>
                     <IconButton
                       type="button"
-                      variant="compact"
-                      aria-label="Cerrar estudio de apariencia"
+                      aria-label="Cerrar apariencia"
                       onClick={onClose}
+                      className="grid size-9 place-items-center rounded-full text-[var(--ink-soft)] active:bg-[var(--bg-inset)] active:text-[var(--ink)]"
                     >
                       <X size={16} />
                     </IconButton>
                   </div>
                 </div>
                 <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pt-1 pb-[calc(1.25rem+env(safe-area-inset-bottom,0px))]">
-                  <AppearanceStudioPanel
-                    onChange={onChange}
-                    utilities={utilities}
-                    onClose={onClose}
-                  />
+                  <AppearanceStudioPanel onChange={onChange} />
                 </div>
               </motion.aside>
             )}

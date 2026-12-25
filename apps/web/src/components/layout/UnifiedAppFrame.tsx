@@ -1,6 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { useIsImmersive } from '../../lib/immersive-mode';
-import { AmbientBackground } from './AmbientBackground';
 import { useIsDesktop } from './FocusWorkspaceLayout';
 import { useAppSidebarState } from './useAppSidebarState';
 import {
@@ -17,14 +16,12 @@ export function UnifiedAppFrame({
   sidebar,
   mobileHeader,
   notices,
-  moving,
   outside,
   children,
 }: {
   sidebar: AppSidebarData;
   mobileHeader?: ReactNode;
   notices?: ReactNode;
-  moving?: boolean;
   outside?: ReactNode;
   children: ReactNode;
 }) {
@@ -49,7 +46,7 @@ export function UnifiedAppFrame({
   return (
     <WorkspaceShellContext.Provider value={shellValue}>
       <div className="relative min-h-svh overflow-x-clip">
-        <AmbientBackground immersive={immersive} motionOverride={moving} />
+        <div className="aura-layer" aria-hidden="true" />
 
         <div className="relative z-10 flex min-h-svh w-full">
           <AppSidebar

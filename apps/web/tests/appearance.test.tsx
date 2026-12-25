@@ -1,32 +1,44 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { appearanceSettingsSchema } from '@laifos/core';
 import {
   APPEARANCE_STORAGE_KEY,
   DEFAULT_APPEARANCE,
-  applyStylePreset,
+  applyAppearanceToDom,
+  isDefaultColors,
   normalizeAppearance,
   patchAppearance,
+  previewOklchColorToDom,
   readStoredAppearance,
   resolveIsDark,
   toLegacyVaultFields,
   writeStoredAppearance,
 } from '../src/lib/appearance';
 import {
-  AmbientBackground,
-  resolveAmbientMotionState,
-} from '../src/components/layout/AmbientBackground';
+  OklchColorPad,
+  pointToOklchCoord,
+  stepOklchCoordByKey,
+} from '../src/components/appearance/OklchColorPad';
+import { FontSelectDropdown } from '../src/components/appearance/FontSelectDropdown';
 import { AppearanceStudioPanel } from '../src/features/theme/AppearanceStudioPanel';
 
-describe('Appearance system, presets, migration & AmbientBackground', () => {
+describe('2-color OKLCH appearance system, OklchColorPad & FontSelectDropdown', () => {
   const originalWindow = globalThis.window;
+  const originalDocument = globalThis.document;
 
   beforeEach(() => {
     const map = new Map<string, string>();
+    const styles = new Map<string, string>();
+    const dataset: Record<string, string> = {};
+    const classes = new Set<string>();
+
     Object.defineProperty(globalThis, 'window', {
       configurable: true,
       value: {
         addEventListener: vi.fn(),
         removeEventListener: vi.fn(),
+        clearTimeout: vi.fn(),
+        setTimeout: vi.fn(),
         matchMedia: () => ({
           matches: true,
           addEventListener: vi.fn(),
@@ -41,167 +53,193 @@ describe('Appearance system, presets, migration & AmbientBackground', () => {
         },
       },
     });
-  });
 
-  afterEach(() => {
-    Object.defineProperty(globalThis, 'window', {
+    Object.defineProperty(globalThis, 'document', {
       configurable: true,
-      value: originalWindow,
+      value: {
+        documentElement: {
+          dataset,
+          classList: {
+            add: (c: string) => classes.add(c),
+            remove: (c: string) => classes.delete(c),
+            toggle: (c: string, force?: boolean) => {
+              if (force) classes.add(c);
+              else classes.delete(c);
+            },
+            has: (c: string) => classes.has(c),
+          },
+          style: {
+            setProperty: (k: string, v: string) => {
+              styles.set(k, v);
+            },
+            getPropertyValue: (k: string) => styles.get(k) ?? '',
+          },
+        },
+        querySelector: () => null,
+      },
     });
   });
 
-  it('applies a curated style preset updating palette, accent, typography, and background while keeping mode & scale', () => {
-    const start = { ...DEFAULT_APPEARANCE, mode: 'light' as const, readingScale: 'large' as const };
-    const editorial = applyStylePreset(start, 'editorial');
-    expect(editorial).toEqual({
+  afterEach(() => {
+    Object.defineProperty(globalThis, 'window', { configurable: true, value: originalWindow });
+    Object.defineProperty(globalThis, 'document', { configurable: true, value: originalDocument });
+  });
+
+  it('maps 2D pad pointer coordinates accurately with strict [0..1] clamping and keyboard steps', () => {
+    const rect = { left: 100, top: 50, width: 200, height: 100 };
+
+    // Center of pad -> hue 180, chroma 0.5
+    expect(pointToOklchCoord(200, 100, rect)).toEqual({ hue: 180, chroma: 0.5 });
+    // Top-left -> hue 0, chroma 1
+    expect(pointToOklchCoord(100, 50, rect)).toEqual({ hue: 0, chroma: 1 });
+    // Bottom-right clamped beyond bounds -> hue 0 (360 wraps to 0), chroma 0 (pure neutral)
+    expect(pointToOklchCoord(999, 999, rect)).toEqual({ hue: 0, chroma: 0 });
+    // Negative overshoot clamped cleanly
+    expect(pointToOklchCoord(-50, -50, rect)).toEqual({ hue: 0, chroma: 1 });
+
+    // Keyboard arrow stepping
+    expect(stepOklchCoordByKey({ hue: 10, chroma: 0.5 }, 'ArrowRight', false)).toEqual({ hue: 18, chroma: 0.5 });
+    expect(stepOklchCoordByKey({ hue: 2, chroma: 0.5 }, 'ArrowLeft', false)).toEqual({ hue: 354, chroma: 0.5 });
+    expect(stepOklchCoordByKey({ hue: 120, chroma: 0.98 }, 'ArrowUp', false)).toEqual({ hue: 120, chroma: 1 });
+    expect(stepOklchCoordByKey({ hue: 120, chroma: 0.02 }, 'ArrowDown', false)).toEqual({ hue: 120, chroma: 0 });
+    expect(stepOklchCoordByKey({ hue: 120, chroma: 0.5 }, 'ArrowRight', true)).toEqual({ hue: 122, chroma: 0.5 });
+  });
+
+  it('updates live CSS variables per color role without altering the other color and resets cleanly', () => {
+    applyAppearanceToDom(DEFAULT_APPEARANCE, false);
+    const rootStyle = document.documentElement.style;
+    expect(rootStyle.getPropertyValue('--hue-a')).toBe(String(DEFAULT_APPEARANCE.primary.hue));
+    expect(rootStyle.getPropertyValue('--hue-b')).toBe(String(DEFAULT_APPEARANCE.accentColor.hue));
+
+    // Drag Accent (Color 2) live -> only --hue-b / --chroma-b change
+    previewOklchColorToDom('accent', { hue: 145, chroma: 0.85 });
+    expect(rootStyle.getPropertyValue('--hue-b')).toBe('145');
+    expect(rootStyle.getPropertyValue('--chroma-b')).toBe('0.85');
+    expect(rootStyle.getPropertyValue('--hue-a')).toBe(String(DEFAULT_APPEARANCE.primary.hue));
+
+    // Drag Ambiente (Color 1) live -> only --hue-a / --chroma-a change
+    previewOklchColorToDom('primary', { hue: 42, chroma: 0.35 });
+    expect(rootStyle.getPropertyValue('--hue-a')).toBe('42');
+    expect(rootStyle.getPropertyValue('--chroma-a')).toBe('0.35');
+    expect(rootStyle.getPropertyValue('--hue-b')).toBe('145');
+
+    // Reset check
+    const custom = patchAppearance(DEFAULT_APPEARANCE, {
+      primary: { hue: 42, chroma: 0.35 },
+      accentColor: { hue: 145, chroma: 0.85 },
+    });
+    expect(isDefaultColors(custom)).toBe(false);
+    expect(isDefaultColors(DEFAULT_APPEARANCE)).toBe(true);
+  });
+
+  it('changing typography updates data-font while preserving both custom OKLCH colors', () => {
+    const custom = patchAppearance(DEFAULT_APPEARANCE, {
+      primary: { hue: 162, chroma: 0.6 },
+      accentColor: { hue: 35, chroma: 0.88 },
+    });
+    const next = patchAppearance(custom, { typography: 'editorial' });
+    applyAppearanceToDom(next, false);
+
+    expect(next.primary).toEqual({ hue: 162, chroma: 0.6 });
+    expect(next.accentColor).toEqual({ hue: 35, chroma: 0.88 });
+    expect(document.documentElement.dataset.font).toBe('editorial');
+    expect(document.documentElement.style.getPropertyValue('--hue-a')).toBe('162');
+    expect(document.documentElement.style.getPropertyValue('--hue-b')).toBe('35');
+  });
+
+  it('migrates safely from old legacy theme/palette and prior style presets via appearanceSettingsSchema', () => {
+    // Prior preset-based vault config parses cleanly in Zod schema
+    const parsedLegacyStyle = appearanceSettingsSchema.parse({
       mode: 'light',
       style: 'editorial',
       accent: 'terracotta',
       typography: 'editorial',
       readingScale: 'large',
       background: 'paper',
-      backgroundMotion: true,
+      backgroundMotion: false,
     });
+    const migrated = normalizeAppearance(parsedLegacyStyle);
+    expect(migrated.mode).toBe('light');
+    expect(migrated.primary.hue).toBe(68);
+    expect(migrated.accentColor.hue).toBe(40);
+    expect(migrated.typography).toBe('editorial');
+    expect(migrated.readingScale).toBe('large');
 
-    const studio = applyStylePreset(editorial, 'studio');
-    expect(studio.style).toBe('studio');
-    expect(studio.accent).toBe('indigo');
-    expect(studio.typography).toBe('precise');
-    expect(studio.background).toBe('dots');
-    expect(studio.mode).toBe('light');
-    expect(studio.readingScale).toBe('large');
-  });
-
-  it('customizing only typography or background preserves all other preferences', () => {
-    const forest = applyStylePreset(DEFAULT_APPEARANCE, 'forest');
-    const customFont = patchAppearance(forest, { typography: 'editorial' });
-    expect(customFont.style).toBe('forest');
-    expect(customFont.accent).toBe('sage');
-    expect(customFont.background).toBe('aurora');
-    expect(customFont.typography).toBe('editorial');
-
-    const customBg = patchAppearance(customFont, { background: 'dots' });
-    expect(customBg.typography).toBe('editorial');
-    expect(customBg.accent).toBe('sage');
-    expect(customBg.background).toBe('dots');
-  });
-
-  it('safely migrates legacy vault theme + palette preferences and handles corrupt localStorage', () => {
-    const migratedForest = normalizeAppearance(null, {
+    // Even older vault with only theme + palette hues
+    const fromPaletteOnly = normalizeAppearance(null, {
       theme: 'light',
-      palette: { preset: 'Musgo', primaryHue: 155, auraHue: 190, intensity: 40 },
+      palette: { preset: 'Musgo', primaryHue: 155, auraHue: 190, intensity: 45 },
     });
-    expect(migratedForest.mode).toBe('light');
-    expect(migratedForest.style).toBe('forest');
-    expect(migratedForest.accent).toBe('sage');
+    expect(fromPaletteOnly.mode).toBe('light');
+    expect(fromPaletteOnly.primary.hue).toBe(155);
+    expect(fromPaletteOnly.accentColor.hue).toBe(190);
 
-    const migratedWarm = normalizeAppearance(null, {
-      theme: 'dark',
-      palette: { preset: 'Arena', primaryHue: 42, auraHue: 18, intensity: 44 },
-    });
-    expect(migratedWarm.mode).toBe('dark');
-    expect(migratedWarm.style).toBe('editorial');
-
-    // Corrupt storage falls back gracefully
-    window.localStorage.setItem(APPEARANCE_STORAGE_KEY, '{not-valid-json');
+    // Corrupt localStorage fallback + clean roundtrip
+    window.localStorage.setItem(APPEARANCE_STORAGE_KEY, '{corrupt');
     expect(readStoredAppearance()).toEqual(DEFAULT_APPEARANCE);
 
-    // Roundtrip serialization + legacy vault sync fields
-    const saved = applyStylePreset({ ...DEFAULT_APPEARANCE, mode: 'light' }, 'coffee');
+    const saved = patchAppearance(DEFAULT_APPEARANCE, {
+      mode: 'system',
+      primary: { hue: 190, chroma: 0.4 },
+      accentColor: { hue: 320, chroma: 0.8 },
+      typography: 'precise',
+    });
     writeStoredAppearance(saved);
     expect(readStoredAppearance()).toEqual(saved);
 
-    const legacyFields = toLegacyVaultFields(saved);
-    expect(legacyFields.theme).toBe('light');
-    expect(legacyFields.palette.preset).toBe('coffee');
-    expect(legacyFields.appearance).toEqual(saved);
+    const vaultFields = toLegacyVaultFields(saved);
+    expect(vaultFields.palette.primaryHue).toBe(190);
+    expect(vaultFields.palette.auraHue).toBe(320);
+    expect(appearanceSettingsSchema.parse(vaultFields.appearance).primary).toEqual({ hue: 190, chroma: 0.4 });
     expect(resolveIsDark('system', false)).toBe(false);
     expect(resolveIsDark('system', true)).toBe(true);
   });
 
-  it('respects prefers-reduced-motion, immersive mode, background visibility, and matte zero-layer savings', () => {
-    expect(
-      resolveAmbientMotionState({
-        background: 'aurora',
-        backgroundMotion: true,
-        reducedMotion: true,
-        immersive: false,
-        documentHidden: false,
-      }),
-    ).toEqual({ animate: false, paused: true });
+  it('renders quick AppearanceStudioPanel with strictly 3 clean blocks and zero removed sections or native selects', () => {
+    const popoverHtml = renderToStaticMarkup(<AppearanceStudioPanel />);
+    expect(popoverHtml).toContain('Claro');
+    expect(popoverHtml).toContain('Oscuro');
+    expect(popoverHtml).toContain('Sistema');
+    expect(popoverHtml).toContain('Acento');
+    expect(popoverHtml).toContain('Ambiente');
+    expect(popoverHtml).toContain('data-no-swipe="true"');
+    expect(popoverHtml).toContain('data-vaul-no-drag');
+    expect(popoverHtml).toContain('Fuente');
+    expect(popoverHtml).toContain('Limpia');
 
-    expect(
-      resolveAmbientMotionState({
-        background: 'aurora',
-        backgroundMotion: true,
-        reducedMotion: false,
-        immersive: true,
-        documentHidden: false,
-      }),
-    ).toEqual({ animate: true, paused: true });
+    // Pruned sections MUST be absent
+    expect(popoverHtml).not.toContain('<select');
+    expect(popoverHtml).not.toContain('Obsidiana');
+    expect(popoverHtml).not.toContain('Estilos');
+    expect(popoverHtml).not.toContain('Fondo');
+    expect(popoverHtml).not.toContain('Aurora');
+    expect(popoverHtml).not.toContain('Bruma');
+    expect(popoverHtml).not.toContain('Papel');
+    expect(popoverHtml).not.toContain('Puntos');
+    expect(popoverHtml).not.toContain('Despejar vista');
+    expect(popoverHtml).not.toContain('Sincronización');
+    expect(popoverHtml).not.toContain('Tamaño de lectura');
 
-    expect(
-      resolveAmbientMotionState({
-        background: 'mist',
-        backgroundMotion: true,
-        reducedMotion: false,
-        immersive: false,
-        documentHidden: true,
-      }),
-    ).toEqual({ animate: true, paused: true });
+    // Embedded Settings panel keeps reading scale S | M | L
+    const settingsHtml = renderToStaticMarkup(<AppearanceStudioPanel embedded />);
+    expect(settingsHtml).toContain('Tamaño de lectura');
+    expect(settingsHtml).not.toContain('<select');
 
-    expect(
-      resolveAmbientMotionState({
-        background: 'aurora',
-        backgroundMotion: true,
-        reducedMotion: false,
-        immersive: false,
-        documentHidden: false,
-      }),
-    ).toEqual({ animate: true, paused: false });
-
-    expect(renderToStaticMarkup(<AmbientBackground backgroundOverride="matte" />)).toBe('');
-
-    const reducedAuroraHtml = renderToStaticMarkup(
-      <AmbientBackground backgroundOverride="aurora" motionOverride={true} reducedOverride={true} />,
-    );
-    expect(reducedAuroraHtml).toContain('data-bg-kind="aurora"');
-    expect(reducedAuroraHtml).toContain('data-animate="false"');
-    expect(reducedAuroraHtml).toContain('data-paused="true"');
-
-    const dotsHtml = renderToStaticMarkup(<AmbientBackground backgroundOverride="dots" />);
-    expect(dotsHtml).toContain('ambient-dots');
-  });
-
-  it('renders AppearanceStudioPanel with all 5 curated styles, modes, fonts, reading scales, and backgrounds', () => {
-    const html = renderToStaticMarkup(
-      <AppearanceStudioPanel
-        utilities={{
-          simpleView: false,
-          onToggleSimpleView: vi.fn(),
-          showPetsButton: true,
-          onOpenPets: vi.fn(),
-        }}
+    // Direct components render cleanly
+    const padHtml = renderToStaticMarkup(
+      <OklchColorPad
+        primary={{ hue: 20, chroma: 0.6 }}
+        accentColor={{ hue: 295, chroma: 0.72 }}
+        isDark
+        idPrefix="t"
+        onCommit={vi.fn()}
+        onReset={vi.fn()}
       />,
     );
+    expect(padHtml).toContain('Restablecer');
 
-    expect(html).toContain('Claro');
-    expect(html).toContain('Oscuro');
-    expect(html).toContain('Sistema');
-    expect(html).toContain('Obsidiana');
-    expect(html).toContain('Editorial');
-    expect(html).toContain('Bosque');
-    expect(html).toContain('Café');
-    expect(html).toContain('Estudio');
-    expect(html).toContain('Limpia');
-    expect(html).toContain('Suave');
-    expect(html).toContain('Precisa');
-    expect(html).toContain('Mate');
-    expect(html).toContain('Aurora');
-    expect(html).toContain('Bruma');
-    expect(html).toContain('Papel');
-    expect(html).toContain('Puntos');
-    expect(html).toContain('Despejar vista');
-    expect(html).toContain('Mascotas');
+    const fontHtml = renderToStaticMarkup(<FontSelectDropdown value="editorial" onChange={vi.fn()} />);
+    expect(fontHtml).toContain('Editorial');
+    expect(fontHtml).not.toContain('<select');
   });
 });

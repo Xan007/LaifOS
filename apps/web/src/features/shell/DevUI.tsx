@@ -149,14 +149,7 @@ export function DevUI() {
           <>
             {!simpleView && <MobileNav view={view} setView={selectTab} />}
             {!simpleView && lab.stage}
-            <AppearanceStudio
-              open={themeOpen}
-              onClose={() => setThemeOpen(false)}
-              utilities={{
-                simpleView,
-                onToggleSimpleView: () => setSimpleView((v) => !v),
-              }}
-            />
+            <AppearanceStudio open={themeOpen} onClose={() => setThemeOpen(false)} />
           </>
         }
       >

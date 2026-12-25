@@ -227,14 +227,6 @@ export function VaultAppShell() {
                 open={themeOpen}
                 onClose={() => setThemeOpen(false)}
                 onChange={(next) => void vault.saveSettings(toLegacyVaultFields(next))}
-                utilities={{
-                  simpleView,
-                  onToggleSimpleView: () => setSimpleView((v) => !v),
-                  showPetsButton: platform.capabilities.desktopPetOverlay,
-                  onOpenPets: () => openSettings('entities'),
-                  syncLabel: sidebar.syncIndicator?.label,
-                  onOpenSync: () => openSettings('sync'),
-                }}
               />
             </>
           }
