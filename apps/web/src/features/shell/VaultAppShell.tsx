@@ -15,7 +15,6 @@ import type { SharedTrainingLink } from '../training/types';
 import type { TrainingSidebarSection } from '../training/TrainingSidebar';
 import type { SettingsTab } from '../settings/SettingsLayout';
 import { useBackHandler, useNavigationHistory } from '../../lib/navigation-history';
-import { VaultHeader } from './VaultHeader';
 import { ThemePalette } from '../theme/Palette';
 import { VaultViewContent } from './VaultViewContent';
 import { useVaultChat } from '../vault/hooks/useVaultChat';
@@ -193,7 +192,6 @@ export function VaultAppShell() {
         <UnifiedAppFrame
           sidebar={sidebar}
           moving={moving}
-          mobileHeader={<VaultHeader {...{ setSimpleView, simpleView, setView, view, quick, setQuick, openSettings: () => openSettings('base'), setThemeOpen, themeOpen }} />}
           notices={
             <>
               {view !== 'settings' && !simpleView && !quick && !entities.studio && !themeOpen && journalState.saveState !== 'saving' && !habitsState.writeFailed && <UpdateNotice />}

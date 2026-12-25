@@ -11,6 +11,8 @@ import {
   writeStoredJson,
 } from '../src/components/layout/useAppSidebarState';
 import { AppSidebar } from '../src/components/layout/AppSidebar';
+import { AppSidebarContent } from '../src/components/layout/AppSidebarContent';
+import { MobileWorkspaceHeader } from '../src/components/layout/MobileWorkspaceHeader';
 import { WorkspaceTopHeader } from '../src/components/layout/WorkspaceTopHeader';
 import {
   WorkspaceShellContext,
@@ -222,5 +224,37 @@ describe('AppSidebar state, persistence, immersive mode & WorkspaceTopHeader', (
       </WorkspaceShellContext.Provider>,
     );
     expect(immersiveHtml).toBe('');
+  });
+
+  it('renders clean MobileWorkspaceHeader with drawer trigger and hides Ctrl+K hint inside mobile drawer', () => {
+    const data = makeSidebarData({ view: 'habits' });
+    const headerHtml = renderToStaticMarkup(
+      <MobileWorkspaceHeader data={data} immersive={false} onOpenDrawer={vi.fn()} />,
+    );
+    expect(headerHtml).toContain('Abrir menú');
+    expect(headerHtml).toContain('Hábitos');
+    expect(headerHtml).toContain('Buscar o preguntar');
+    expect(headerHtml).not.toContain('Paleta');
+
+    const hiddenImmersive = renderToStaticMarkup(
+      <MobileWorkspaceHeader data={data} immersive={true} onOpenDrawer={vi.fn()} />,
+    );
+    expect(hiddenImmersive).toBe('');
+
+    const mobileDrawerContent = renderToStaticMarkup(
+      <AppSidebarContent
+        data={data}
+        sectionsOpen={{ journal: true, habits: true, plans: true }}
+        onToggleSection={vi.fn()}
+        expanded={{ trees: true, plans: true, training: true }}
+        onToggleExpanded={vi.fn()}
+        onCollapse={vi.fn()}
+        onNavigate={vi.fn()}
+        mode="mobile"
+      />,
+    );
+    expect(mobileDrawerContent).toContain('Cerrar menú');
+    expect(mobileDrawerContent).toContain('Buscar o preguntar');
+    expect(mobileDrawerContent).not.toContain('Ctrl+K');
   });
 });

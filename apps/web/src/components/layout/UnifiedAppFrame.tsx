@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { timing } from '../../lib/motion';
 import { useIsImmersive } from '../../lib/immersive-mode';
 import { useIsDesktop } from './FocusWorkspaceLayout';
@@ -8,6 +8,8 @@ import {
   WorkspaceShellContext,
 } from './WorkspaceHeaderContext';
 import { WorkspaceTopHeader } from './WorkspaceTopHeader';
+import { MobileWorkspaceHeader } from './MobileWorkspaceHeader';
+import { MobileSidebarDrawer } from './MobileSidebarDrawer';
 import { AppSidebar } from './AppSidebar';
 import type { AppSidebarData } from './AppSidebarTypes';
 
@@ -20,7 +22,7 @@ export function UnifiedAppFrame({
   children,
 }: {
   sidebar: AppSidebarData;
-  mobileHeader: ReactNode;
+  mobileHeader?: ReactNode;
   notices?: ReactNode;
   moving?: boolean;
   outside?: ReactNode;
@@ -28,7 +30,13 @@ export function UnifiedAppFrame({
 }) {
   const isDesktop = useIsDesktop();
   const immersive = useIsImmersive();
+  const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
   const state = useAppSidebarState({ isDesktop, immersive });
+
+  useEffect(() => {
+    if (isDesktop || immersive) setMobileDrawerOpen(false);
+  }, [immersive, isDesktop]);
+
   const shellValue = useCreateWorkspaceShellValue({
     isDesktop,
     collapsed: state.collapsed,
@@ -67,18 +75,36 @@ export function UnifiedAppFrame({
           />
 
           <div className="app-frame flex min-h-svh min-w-0 flex-1 flex-col">
-            {/* Mobile compact top bar (< 768px only) */}
-            <div className="px-4 sm:px-6 md:hidden">{mobileHeader}</div>
+            {/* Mobile clean 48px header (< 768px only) */}
+            {mobileHeader ? (
+              <div className="px-4 sm:px-6 md:hidden">{mobileHeader}</div>
+            ) : (
+              <MobileWorkspaceHeader
+                data={sidebar}
+                immersive={immersive}
+                onOpenDrawer={() => setMobileDrawerOpen(true)}
+              />
+            )}
 
             {/* Single unified desktop top bar (>= 768px only, fixed 48px) */}
             <WorkspaceTopHeader />
 
-            <div className="mx-auto flex w-full max-w-5xl flex-1 flex-col px-4 pb-[calc(6rem+env(safe-area-inset-bottom,0px))] sm:px-6 md:px-8 md:pb-12">
+            <div className="mx-auto flex w-full max-w-5xl flex-1 flex-col px-4 pb-[calc(5.5rem+env(safe-area-inset-bottom,0px))] sm:px-6 md:px-8 md:pb-12">
               {notices}
               {children}
             </div>
           </div>
         </div>
+
+        <MobileSidebarDrawer
+          open={mobileDrawerOpen}
+          onClose={() => setMobileDrawerOpen(false)}
+          data={sidebar}
+          sectionsOpen={state.sectionsOpen}
+          onToggleSection={state.toggleSection}
+          expanded={state.expanded}
+          onToggleExpanded={state.toggleExpandedList}
+        />
 
         {outside}
       </div>

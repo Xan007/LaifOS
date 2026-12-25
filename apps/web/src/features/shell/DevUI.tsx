@@ -1,7 +1,6 @@
 import { useLabEntities } from '../entities/LabEntities';
 import { NavigationHistoryProvider } from '../../lib/navigation-history';
 import { timing } from '../../lib/motion';
-import { Button, IconButton } from '../../components/ui/Controls';
 import { UnifiedAppFrame } from '../../components/layout/UnifiedAppFrame';
 import type { AppSidebarData } from '../../components/layout/AppSidebarTypes';
 import { MobileNav } from './MobileNav';
@@ -10,7 +9,6 @@ import { ViewId } from './navigation';
 import { ThemePalette } from '../theme/Palette';
 import { startTransition, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion, useIsPresent, useReducedMotion } from 'motion/react';
-import { MessageCircle, Minimize2, Palette, Settings } from 'lucide-react';
 import { Skeleton } from '../../components/ui/Skeleton';
 import { DevSkeletonShowcase } from './DevSkeletonShowcase';
 import { HabitsView } from '../habits/HabitsView';
@@ -108,7 +106,7 @@ export function DevUI() {
 
   const devControls = (
     <>
-      <a className="hidden text-[11px] text-[var(--ink-faint)] hover:text-[var(--ink)] sm:inline" href="/dev/ui?access=1">Acceso</a>
+      <a className="text-[11px] text-[var(--ink-faint)] hover:text-[var(--ink)]" href="/dev/ui?access=1">Acceso</a>
       <button
         type="button"
         aria-label="Simular carga (Skeletons)"
@@ -143,37 +141,11 @@ export function DevUI() {
     devFooter: devControls,
   };
 
-  const mobileHeader = (
-    <header className="flex h-12 items-center justify-between gap-3 border-b border-[var(--line)] sm:h-14">
-      <div className="flex items-center gap-2.5">
-        <Button type="button" onClick={() => { setSimpleView(false); setView('today'); }} className="cursor-pointer rounded-md text-[15px] font-semibold tracking-[-0.02em] text-[var(--ink)]">
-          LaifOS
-        </Button>
-        {devControls}
-      </div>
-      <div className="flex items-center gap-1.5">
-        <IconButton type="button" aria-label="Abrir chat completo" onClick={() => { setSimpleView(false); navigate('chat'); }} className="grid size-9 place-items-center rounded-full text-[var(--ink-soft)] hover:bg-[var(--bg-inset)]">
-          <MessageCircle size={17} />
-        </IconButton>
-        <IconButton type="button" onClick={() => setSimpleView((v) => !v)} aria-label={simpleView ? 'Vista completa' : 'Despejar vista'} aria-pressed={simpleView} className={`grid size-9 place-items-center rounded-full ${simpleView ? 'bg-[var(--bg-inset)] text-[var(--ink)]' : 'text-[var(--ink-soft)]'}`}>
-          <Minimize2 className="h-4 w-4" />
-        </IconButton>
-        <IconButton type="button" onClick={() => setThemeOpen((o) => !o)} aria-label="Paleta OKLCH y tema" aria-expanded={themeOpen} className={`grid size-9 place-items-center rounded-full ${themeOpen ? 'bg-[var(--bg-inset)] text-[var(--ink)]' : 'text-[var(--ink-soft)]'}`}>
-          <Palette className="h-4 w-4" />
-        </IconButton>
-        <IconButton type="button" onClick={() => { setSimpleView(false); setView('settings'); }} aria-label="Ajustes" aria-current={view === 'settings' && !simpleView ? 'page' : undefined} className={`grid size-9 place-items-center rounded-full ${view === 'settings' && !simpleView ? 'bg-[var(--bg-inset)] text-[var(--ink)]' : 'text-[var(--ink-soft)]'}`}>
-          <Settings className="h-4 w-4" />
-        </IconButton>
-      </div>
-    </header>
-  );
-
   return (
     <NavigationHistoryProvider>
       <UnifiedAppFrame
         sidebar={sidebar}
         moving={moving}
-        mobileHeader={mobileHeader}
         outside={
           <>
             {!simpleView && <MobileNav view={view} setView={selectTab} />}

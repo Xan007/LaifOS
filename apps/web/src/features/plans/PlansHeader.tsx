@@ -1,7 +1,6 @@
-import { motion } from 'motion/react';
-import { Plus } from 'lucide-react';
-import { springs, hover } from '../../lib/motion';
-import { Button, Chip, IconButton } from '../../components/ui/Controls';
+import { Plus, Trash2 } from 'lucide-react';
+import { IconButton } from '../../components/ui/Controls';
+import { SegmentedSubTabs } from '../../components/ui/SegmentedSubTabs';
 
 export type PlansTabId = 'plans' | 'pending' | 'shopping';
 
@@ -27,48 +26,38 @@ export function PlansHeader({
   onCleanDone: () => void;
 }) {
   return (
-    <header className="workspace-header md:hidden">
-      <div className="workspace-tabs" role="tablist" aria-label="Sección de Planes">
-        {TABS.map((tab) => {
-          const active = activeTab === tab.id;
-          return (
-            <Chip
-              key={tab.id}
-              role="tab"
-              aria-selected={active}
-              whileHover={{ opacity: 1 }}
-              disabled={editing}
-              aria-pressed={active}
-              onClick={() => onTabChange(tab.id)}
-            >
-              {tab.label}
-              {active && (
-                <motion.span
-                  className="workspace-underline"
-                  layoutId="pl-underline"
-                  transition={springs.snappy}
-                />
-              )}
-            </Chip>
-          );
-        })}
-      </div>
+    <header className="mb-4 flex items-center gap-2 md:hidden">
+      <SegmentedSubTabs
+        items={TABS}
+        active={activeTab}
+        onChange={onTabChange}
+        layoutId="plans-subtab-pill"
+        ariaLabel="Sección de Planes"
+        disabled={editing}
+      />
       {activeTab === 'plans' ? (
         <IconButton
-          whileHover={hover.action}
-          className="pl-new workspace-action"
+          type="button"
           disabled={editing}
           aria-label="Nuevo plan"
+          title="Nuevo plan"
           onClick={onNewPlan}
+          className="grid !size-11 shrink-0 cursor-pointer place-items-center !rounded-full bg-[var(--accent)] text-[var(--accent-ink)]"
         >
-          <Plus size={15} /> <span className="new-plan-label">Nuevo plan</span>
+          <Plus size={18} />
         </IconButton>
       ) : (
         activeTab === 'pending' &&
         canCleanDone && (
-          <Button className="text-[var(--ink-soft)]" onClick={onCleanDone}>
-            Limpiar hechos
-          </Button>
+          <IconButton
+            type="button"
+            aria-label="Limpiar hechos"
+            title="Limpiar hechos"
+            onClick={onCleanDone}
+            className="grid !size-11 shrink-0 cursor-pointer place-items-center rounded-full bg-[var(--bg-inset)] text-[var(--ink-soft)]"
+          >
+            <Trash2 size={16} />
+          </IconButton>
         )
       )}
     </header>

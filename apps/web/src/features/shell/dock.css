@@ -5,7 +5,7 @@
   }
   .app-frame {
     padding-top: env(safe-area-inset-top, 0px);
-    padding-bottom: calc(7rem + env(safe-area-inset-bottom, 0px));
+    padding-bottom: calc(6rem + env(safe-area-inset-bottom, 0px));
   }
   html[data-keyboard='open'] .app-frame {
     padding-bottom: 8px;
@@ -20,9 +20,9 @@
 .mobile-dock {
   position: fixed;
   z-index: 20;
-  inset-inline: 12px;
-  bottom: max(10px, env(safe-area-inset-bottom, 0px));
-  max-width: 460px;
+  inset-inline: 14px;
+  bottom: max(8px, env(safe-area-inset-bottom, 0px));
+  max-width: 440px;
   margin-inline: auto;
   user-select: none;
   -webkit-user-select: none;
@@ -32,8 +32,8 @@
 .mobile-dock::before {
   content: '';
   position: absolute;
-  inset: -16px -12px calc(-1 * max(10px, env(safe-area-inset-bottom, 0px)));
-  background: linear-gradient(transparent, var(--bg-canvas) 90%);
+  inset: -14px -14px calc(-1 * max(8px, env(safe-area-inset-bottom, 0px)));
+  background: linear-gradient(transparent, var(--bg-canvas) 88%);
   pointer-events: none;
   mask-image: linear-gradient(to right, transparent, black 8%, black 92%, transparent);
 }
@@ -43,9 +43,9 @@
   grid-template-columns: repeat(var(--dock-count),minmax(0,1fr));
   padding: 4px;
   border: 1px solid var(--line);
-  border-radius: 26px;
-  background: var(--bg-elevated);
-  box-shadow: 0 3px 12px oklch(0.1 0.01 var(--hue-a) / 0.08);
+  border-radius: 22px;
+  background: var(--bg-sidebar);
+  box-shadow: 0 4px 16px oklch(0.1 0.01 var(--hue-a) / 0.12);
 }
 .dock-track {
   position: absolute;
@@ -60,18 +60,18 @@
 .dock-indicator span {
   display: block;
   height: 100%;
-  border-radius: 21px;
-  background: color-mix(in oklab, var(--bg-inset) 87%, var(--accent));
+  border-radius: 18px;
+  background: color-mix(in oklab, var(--bg-inset) 88%, var(--accent));
 }
 .dock-item {
   position: relative;
   display: flex;
-  min-height: 52px;
-  border-radius: 21px;
+  min-height: 46px;
+  border-radius: 18px;
   align-items: center;
   flex-direction: column;
   justify-content: center;
-  gap: 3px;
+  gap: 2px;
   color: var(--ink-soft);
   cursor: pointer;
 }

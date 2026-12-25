@@ -1,8 +1,12 @@
-import { motion } from 'motion/react';
 import { Leaf, Plus } from 'lucide-react';
 import { Button } from '../../components/ui/Controls';
+import { SegmentedSubTabs } from '../../components/ui/SegmentedSubTabs';
 import { useWorkspaceShell } from '../../components/layout/WorkspaceHeaderContext';
-import { SPRING_TACTILE } from '../../lib/motion';
+
+const HABITS_TABS = [
+  { id: 'trees', label: 'Árboles' },
+  { id: 'training', label: 'Entreno' },
+] as const;
 
 export function HabitsSubTabs({
   active,
@@ -12,37 +16,14 @@ export function HabitsSubTabs({
   onChange: (next: 'trees' | 'training') => void;
 }) {
   return (
-    <header className="workspace-header mb-4 md:hidden">
-      <div className="workspace-tabs" role="tablist" aria-label="Sección de Hábitos">
-        {([
-          { id: 'trees', label: 'Árboles' },
-          { id: 'training', label: 'Entreno' },
-        ] as const).map((item) => {
-          const isCurrent = active === item.id;
-          return (
-            <button
-              key={item.id}
-              type="button"
-              role="tab"
-              aria-selected={isCurrent}
-              aria-pressed={isCurrent}
-              onClick={() => onChange(item.id)}
-              className={`relative min-h-10 cursor-pointer px-1 text-sm font-medium transition-colors ${
-                isCurrent ? 'text-[var(--ink)]' : 'text-[var(--ink-soft)] hover:text-[var(--ink)]'
-              }`}
-            >
-              {item.label}
-              {isCurrent && (
-                <motion.span
-                  layoutId="habits-subtab-indicator"
-                  transition={SPRING_TACTILE}
-                  className="workspace-underline"
-                />
-              )}
-            </button>
-          );
-        })}
-      </div>
+    <header className="mb-4 flex items-center md:hidden">
+      <SegmentedSubTabs
+        items={HABITS_TABS}
+        active={active}
+        onChange={onChange}
+        layoutId="habits-subtab-pill"
+        ariaLabel="Sección de Hábitos"
+      />
     </header>
   );
 }

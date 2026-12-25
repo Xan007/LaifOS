@@ -1,7 +1,12 @@
-import { motion } from 'motion/react';
 import { Plus } from 'lucide-react';
-import { springs } from '../../lib/motion';
-import { Button } from '../../components/ui/Controls';
+import { IconButton } from '../../components/ui/Controls';
+import { SegmentedSubTabs } from '../../components/ui/SegmentedSubTabs';
+
+const JOURNAL_TABS = [
+  { id: 'entries', label: 'Entradas' },
+  { id: 'thoughts', label: 'Escritos' },
+  { id: 'map', label: 'Mapa' },
+] as const;
 
 export function JournalWorkspaceHeader({
   subView,
@@ -16,42 +21,23 @@ export function JournalWorkspaceHeader({
   onNewThought: () => void;
   onNewEntry: () => void;
 }) {
-  return (
-    <header className="workspace-header md:hidden">
-      <div className="workspace-tabs">
-        {(
-          [
-            { id: 'entries', label: 'Entradas' },
-            { id: 'thoughts', label: 'Escritos' },
-            { id: 'map', label: 'Mapa' },
-          ] as const
-        ).map((tab) => {
-          const active = subView === tab.id;
-          return (
-            <button
-              key={tab.id}
-              type="button"
-              aria-pressed={active}
-              onClick={() => setSubView(tab.id)}
-              className="transition-colors"
-            >
-              <span>{tab.label}</span>
-              {active && (
-                <motion.span
-                  layoutId="journal-subview-underline"
-                  transition={springs.snappy}
-                  className="workspace-underline"
-                />
-              )}
-            </button>
-          );
-        })}
-      </div>
+  const showAdd = !(subView === 'thoughts' && thoughtDetailOpen) && subView !== 'map';
+  const addLabel = subView === 'thoughts' ? 'Nuevo escrito' : 'Nueva entrada';
 
-      {!(subView === 'thoughts' && thoughtDetailOpen) && (
-        <Button
+  return (
+    <header className="mb-4 flex items-center gap-2 md:hidden">
+      <SegmentedSubTabs
+        items={JOURNAL_TABS}
+        active={subView}
+        onChange={setSubView}
+        layoutId="journal-subview-pill"
+        ariaLabel="Sección de Diario"
+      />
+      {showAdd && (
+        <IconButton
           type="button"
-          variant="primary"
+          aria-label={addLabel}
+          title={addLabel}
           onClick={() => {
             if (subView === 'thoughts') {
               onNewThought();
@@ -60,11 +46,10 @@ export function JournalWorkspaceHeader({
               setSubView('entries');
             }
           }}
-          className="workspace-action shrink-0"
+          className="grid !size-11 shrink-0 cursor-pointer place-items-center rounded-full bg-[var(--accent)] text-[var(--accent-ink)]"
         >
-          <Plus size={15} />
-          <span>{subView === 'thoughts' ? 'Nuevo escrito' : 'Nueva'}</span>
-        </Button>
+          <Plus size={18} />
+        </IconButton>
       )}
     </header>
   );

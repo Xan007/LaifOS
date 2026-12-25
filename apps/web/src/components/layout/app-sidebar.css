@@ -85,6 +85,39 @@
   pointer-events: auto;
 }
 
+@media (width < 48rem) {
+  .mobile-sidebar-drawer .sidebar-row {
+    min-height: 2.5rem;
+    height: auto;
+    padding: 0.45rem 0.75rem;
+    border-radius: 0.75rem;
+    font-size: 0.9375rem;
+  }
+  .mobile-sidebar-drawer .sidebar-row--primary {
+    min-height: 2.75rem;
+  }
+  .mobile-sidebar-drawer .sidebar-row--sub {
+    min-height: 2.375rem;
+    padding-left: 1.75rem;
+    font-size: 0.875rem;
+  }
+  .mobile-sidebar-drawer .sidebar-section-trigger {
+    min-height: 2rem;
+    padding: 0.25rem 0.75rem;
+    font-size: 0.75rem;
+  }
+  .mobile-sidebar-drawer .sidebar-row-quick-add {
+    opacity: 0.7;
+    pointer-events: auto;
+    min-height: 2rem;
+    min-width: 2rem;
+  }
+  .mobile-sidebar-drawer button {
+    min-height: unset;
+    min-width: unset;
+  }
+}
+
 .sidebar-section-trigger {
   display: flex;
   width: 100%;
