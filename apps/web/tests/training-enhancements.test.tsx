@@ -81,9 +81,9 @@ describe('Training quiet enhancements UI', () => {
     ];
     const activeBalance = computeWeeklyPatternBalance(sessions, exercises, NOW);
     const html = renderToStaticMarkup(<WeeklyBalanceStrip balance={activeBalance} />);
-    expect(html).toContain('Últimos 7 días');
+    expect(html).toContain('Series en los últimos 7 días');
     expect(html).toContain('Empuje');
-    expect(html).toContain('1 de movilidad');
+    expect(html).toContain('1 sesión de movilidad');
   });
 
   it('renders serene mobility completion summary without fatigue question', () => {

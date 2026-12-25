@@ -20,10 +20,12 @@ export function WeeklyBalanceStrip({ balance }: { balance: WeeklyPatternBalance 
   return (
     <section aria-label="Balance semanal" className="space-y-3 border-t border-[var(--line)] pt-4">
       <div className="flex items-baseline justify-between gap-3">
-        <h3 className="text-xs font-medium text-[var(--ink-soft)]">Últimos 7 días</h3>
+        <h3 className="text-xs font-medium text-[var(--ink-soft)]">Series en los últimos 7 días</h3>
         {balance.mobilitySessions > 0 && (
           <span className="text-xs tabular-nums text-[var(--ink-faint)]">
-            {balance.mobilitySessions} de movilidad
+            {balance.mobilitySessions === 1
+              ? '1 sesión de movilidad'
+              : `${balance.mobilitySessions} sesiones de movilidad`}
           </span>
         )}
       </div>
