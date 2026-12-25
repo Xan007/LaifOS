@@ -1,17 +1,24 @@
 .todo-filters {
   display: flex;
-  flex-direction: column;
-  gap: 2px;
+  flex-direction: row;
+  align-items: center;
+  gap: 4px;
   padding: 0;
+  scrollbar-width: none;
 }
 .todo-filters button,
 .pl .todo-filters button {
-  justify-content: space-between;
+  min-height: 36px;
+  min-width: 0;
   padding-inline: 12px;
+  border-radius: 9999px;
+  font-size: 12.5px;
 }
 .todo-filters-sep {
-  height: 1px;
-  margin: 10px 10px;
+  flex: none;
+  width: 1px;
+  height: 16px;
+  margin-inline: 4px;
   background: var(--line);
 }
 .todo-capture {
