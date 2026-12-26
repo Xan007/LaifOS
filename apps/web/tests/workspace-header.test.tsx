@@ -153,5 +153,32 @@ describe('AppSidebar state, persistence, immersive mode & WorkspaceTopHeader', (
     expect(dockedHistoryHtml).toContain('data-history-placement="left-docked"');
     expect(dockedHistoryHtml).toContain('w-[308px]');
     expect(dockedHistoryHtml).toContain('Entradas pasadas');
+    expect(dockedHistoryHtml).toContain('sticky top-[52px]');
+    expect(dockedHistoryHtml).toContain('self-start');
+  });
+
+  it('keeps the desktop AppSidebar slot itself sticky to the viewport (not trapped inside overflow-hidden)', () => {
+    const html = renderToStaticMarkup(
+      <AppSidebar
+        data={makeSidebarData({ view: 'journal', journalSubView: 'entries' })}
+        collapsed={false}
+        immersive={false}
+        sectionsOpen={{ journal: true, habits: true, plans: true }}
+        onToggleSection={vi.fn()}
+        expanded={{ trees: true, plans: true, training: true }}
+        onToggleExpanded={vi.fn()}
+        onCollapse={vi.fn()}
+        peeking={false}
+        onEdgeEnter={vi.fn()}
+        onEdgeLeave={vi.fn()}
+        onPeekEnter={vi.fn()}
+        onPeekLeave={vi.fn()}
+        closePeek={vi.fn()}
+      />,
+    );
+    const slotMatch = html.match(/<div[^>]*data-sidebar-slot="desktop"[^>]*>/);
+    expect(slotMatch?.[0]).toContain('sticky top-0');
+    expect(slotMatch?.[0]).toContain('h-svh');
+    expect(slotMatch?.[0]).toContain('self-start');
   });
 });

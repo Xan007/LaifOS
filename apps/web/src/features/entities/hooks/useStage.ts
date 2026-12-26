@@ -1,3 +1,4 @@
+import '@fontsource/patrick-hand/latin-400.css';
 import { DesktopWorld } from '../desktopWorld';
 
 import { useRef, useLayoutEffect, type RefObject } from 'react';
@@ -25,10 +26,25 @@ export function useStage(
   world: PetWorld,
 ) {
   const paused = useRef(menu);
+  // Profile changes may arrive while the next bitmap is decoding.
+  // Only discard the last painted frame on unmount, identity change or vault lock.
+  useLayoutEffect(() => {
+    const node = ref.current!;
+    const erase = () => {
+      node.hidden = true;
+      node.querySelector('canvas')!.width = 0;
+      node.querySelector('span')!.textContent = '';
+    };
+    return erase;
+  }, [profile.id, ref]);
   useLayoutEffect(() => {
     paused.current = menu;
   }, [menu]);
   useLayoutEffect(() => {
+    if (repo.signal.aborted) {
+      ref.current!.hidden = true;
+      return;
+    }
     engine.configure(profile);
     engine.claimSpeech = () => world.claim(engine, performance.now());
     const desktop = world instanceof DesktopWorld ? world : null;
@@ -40,11 +56,15 @@ export function useStage(
     const button = ref.current!,
       canvas = button.querySelector('canvas')!,
       line = button.querySelector('span')!;
+    let bubbleHeight = 0, bubbleWidth = 0;
+    const measure = new ResizeObserver(() => {
+      bubbleWidth = line.offsetWidth;
+      bubbleHeight = line.offsetHeight + 10;
+    });
     const hearts = button.querySelector('svg')!;
     const images = new Map<string, Sprite>();
     const reduced = matchMedia('(prefers-reduced-motion: reduce)');
-    let bubbleHeight = 0,
-      bubbleWidth = 0;
+    measure.observe(line);
     let done = false,
       raf = 0,
       time = performance.now(),
@@ -100,6 +120,7 @@ export function useStage(
       layout = 0;
     };
     let suspendedAt = 0;
+    let airborne = false;
     const resume = () => {
       if (desktop?.paused && !suspendedAt) suspendedAt = performance.now();
       if (!desktop?.paused && suspendedAt) {
@@ -131,7 +152,7 @@ export function useStage(
       const refreshLayout = now >= layout;
       if (refreshLayout) {
         layout = now + 180;
-        b = bounds();
+        b = desktop ? { width: innerWidth, height: innerHeight, top: 0, dock: 0 } : bounds();
         dialog = !!document.querySelector('[role=dialog],dialog[open],.pet-menu');
       }
       if (refreshLayout || world.surfaceRevision !== lastSurfaceRev) {
@@ -148,7 +169,7 @@ export function useStage(
       const sprite =
         images.get(pose.clip.spriteBlobId) ?? images.get(idle.spriteBlobId) ?? images.values().next().value;
       if (!sprite) {
-        button.hidden = true;
+        button.hidden = pose.hidden || !button.dataset.state;
         return;
       }
       const { image, clip, margin, frames } = sprite;
@@ -199,18 +220,26 @@ export function useStage(
         ctx.drawImage(image, frame * w, 0, w, h, 0, margin, w, h);
         previous = frame;
       }
-      const text = paused.current ? '' : pose.line;
+      const text = paused.current || dialog || editing ? '' : pose.line;
+      if (pose.landed && airborne && !reduced.matches) {
+        button.dataset.land = button.dataset.land === 'a' ? 'b' : 'a';
+      }
+      airborne = !pose.supported && y + size < b.height - b.dock - 2 && !pose.climbing;
       if (line.textContent !== text) {
         line.textContent = text;
         bubbleWidth = text ? line.offsetWidth : 0;
-        bubbleHeight = text ? line.offsetHeight + 6 : 0;
+        bubbleHeight = text ? line.offsetHeight + 10 : 0;
       }
-      if (!text) hearts.style.top = '-28%';
+      const head = Math.round(size * sprite.headroom);
+      if (!text) hearts.style.top = head - size * 0.32 + 'px';
       if (text) {
         const offset = Math.max(5 - left, Math.min((size - bubbleWidth) / 2, b.width - left - bubbleWidth - 5));
         line.style.left = offset + 'px';
         line.style.bottom = 'auto';
-        const target = y - bubbleHeight < b.top + 4 ? y + size + 6 : y - bubbleHeight;
+        const below = y + head - bubbleHeight < b.top + 4;
+        line.dataset.below = String(below);
+        line.style.setProperty('--tail', Math.max(10, Math.min(bubbleWidth - 16, size / 2 - offset)) + 'px');
+        const target = below ? y + size + 10 : y + head - bubbleHeight;
         line.style.top = Math.max(4, Math.min(b.height - bubbleHeight, target)) - y + 'px';
         hearts.style.top = -(bubbleHeight + size * 0.28) + 'px';
       }
@@ -223,8 +252,12 @@ export function useStage(
       cancelAnimationFrame(raf);
       images.forEach(({ image }) => image.close());
       images.clear();
-      canvas.width = 0;
-      button.hidden = true;
+      measure.disconnect();
+      if (repo.signal.aborted) {
+        canvas.width = 0;
+        button.hidden = true;
+        delete button.dataset.state;
+      }
       line.textContent = '';
       window.removeEventListener('pointermove', track);
       desktop?.pets.delete(profile.id);

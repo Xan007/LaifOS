@@ -93,6 +93,9 @@ export class RuntimeEngine {
     if (trigger) this.speech.say(trigger, this.profile, this.time, silent, this.allowEvent);
   }
   handle(event: AppEvent) {
+    // A desktop theme or profile sync also resends these flags.
+    if (event.type === 'journal:typing' && this.typing === event.payload.active) return;
+    if (event.type === 'ui:despejar' && this.clear === event.payload.active) return;
     this.activity();
     if (this.behavior?.reactions === false && reactsTo(event)) return;
     switch (event.type) {
@@ -201,6 +204,9 @@ export class RuntimeEngine {
   get available() {
     return !this.quiet && !this.held && !this.inactive;
   }
+  get supportId() {
+    return this.body.support?.id;
+  }
   get resting() {
     return this.available && !this.wander.climbing && this.body.grounded && this.until <= this.time;
   }
@@ -211,13 +217,17 @@ export class RuntimeEngine {
     return this.time - this.lastAction;
   }
   get ambientLines() {
-    return this.profile.dialogues.find((d) => d.trigger === 'ambient')?.lines ?? [];
+    const rule = this.profile.dialogues.find((d) => d.trigger === 'ambient');
+    if (rule) return rule.lines;
+    if (!this.desktop) return [];
+    return this.body.support ? ['Qué buena vista.', 'Aquí me quedo un rato.'] : ['¿Subimos?', 'Voy a dar una vuelta.'];
   }
   speak(text: string) {
     if (!this.available) return;
     if (this.behavior?.speechFrequency === 'silent') return;
-    this.speech.show(text, 4200, this.time);
+    if (!this.speech.show(text, 4200, this.time)) return false;
     this.speech.nextLine = this.speech.lineEnd + 9000;
+    return true;
   }
   play(state: 'wave' | 'annoyed' | 'happy' | 'sit', direction = 0, impulse = 0) {
     if (!this.available) return;
@@ -281,6 +291,7 @@ export class RuntimeEngine {
       transform,
       climbing: this.wander.climbing,
       supported: !!this.body.support,
+      landed: this.body.contact > 140 && (this.body.grounded || this.body.y === 1),
       hearts: !reduced && !this.quiet && hearts < 850 ? hearts / 850 : -1,
       x: this.body.x * width,
       y: b.top + this.body.y * height,

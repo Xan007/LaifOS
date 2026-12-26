@@ -10,7 +10,7 @@ fn overlap_ratio(al: i32, ar: i32, bl: i32, br: i32) -> f64 {
     inter / min_len
 }
 
-fn merge_and_nms(mut spans: Vec<RawSpan>, scale: f64, max_edges: usize) -> Vec<RawSpan> {
+fn merge_and_nms(mut spans: Vec<RawSpan>, scale: f64, max_edges: usize, probes: &[PetProbePx]) -> Vec<RawSpan> {
     if spans.is_empty() {
         return spans;
     }
@@ -18,7 +18,9 @@ fn merge_and_nms(mut spans: Vec<RawSpan>, scale: f64, max_edges: usize) -> Vec<R
     let row_tol = (3.0 * scale).round().max(2.0) as i32;
     let mut merged: Vec<RawSpan> = Vec::with_capacity(spans.len());
     for s in spans {
-        if let Some(prev) = merged
+        // Rows are sorted. Earlier rows outside the tolerance can never merge.
+        let first = merged.partition_point(|row| row.top < s.top - row_tol);
+        if let Some(prev) = merged[first..]
             .iter_mut()
             .find(|p| (p.top - s.top).abs() <= row_tol && overlap_ratio(p.left, p.right, s.left, s.right) >= 0.4)
         {
@@ -34,6 +36,10 @@ fn merge_and_nms(mut spans: Vec<RawSpan>, scale: f64, max_edges: usize) -> Vec<R
     merged.sort_by_key(|s| {
         let len = (s.right - s.left) as i64;
         (
+            // Keep an observed support ahead of longer unrelated lines in a dense scene.
+            std::cmp::Reverse(probes.iter().any(|p| p.is_grounded
+                && p.support_y.is_some_and(|y| (y - s.top).abs() <= row_tol)
+                && (s.left..=s.right).contains(&(p.left + (p.right - p.left) / 2)))),
             std::cmp::Reverse(s.from_roi as u8),
             std::cmp::Reverse(len * (s.strength as i64).max(1)),
             s.top,
@@ -101,7 +107,7 @@ pub fn scan_pet_roi(
     h: usize,
     probes: &[PetProbePx],
     scale: f64,
-    excluded_from_capture: bool,
+    masks: &[MaskRect],
     out: &mut Vec<RawSpan>,
 ) {
     out.clear();
@@ -110,8 +116,7 @@ pub fn scan_pet_roi(
     }
     let img = Img { data: bgra, rgb: None, w, h };
     let s = scale.max(1.0);
-    let min_side_anchor = (20.0 * s).round() as i32;
-    let body_pad = (4.0 * s).round() as i32;
+
     let image_offsets = [
         (6.0 * s).round().max(4.0) as usize,
         (14.0 * s).round().max(10.0) as usize,
@@ -120,13 +125,6 @@ pub fn scan_pet_roi(
     let mut local_spans: Vec<RawSpan> = Vec::with_capacity(24);
     for p in probes {
         let feet_y = p.bottom;
-        let single_mask = [MaskRect {
-            left: p.left - body_pad,
-            top: p.top - body_pad,
-            right: p.right + body_pad,
-            bottom: p.bottom + body_pad,
-        }];
-        let active_mask: &[MaskRect] = if excluded_from_capture { &[] } else { &single_mask };
         let x0 = (p.left - (160.0 * s).round() as i32).max(1) as usize;
         let x1 = (p.right + (160.0 * s).round() as i32).min(w as i32 - 1) as usize;
         let y0 = (p.top - (150.0 * s).round() as i32).max(3) as usize;
@@ -134,54 +132,10 @@ pub fn scan_pet_roi(
         let min_w = (20.0 * s).round().max(16.0) as usize;
 
         local_spans.clear();
-        scan_region(&img, x0, x1, y0, y1, 1, min_w, 2, active_mask, image_offsets, true, &mut local_spans);
-        if excluded_from_capture {
-            out.extend_from_slice(&local_spans);
-            continue;
-        }
-
-        let sup_y0 = feet_y - (10.0 * s).round() as i32;
-        let sup_y1 = feet_y + (24.0 * s).round() as i32;
-        let m_left = single_mask[0].left;
-        let m_right = single_mask[0].right;
-        let mut bridged: Vec<RawSpan> = Vec::with_capacity(local_spans.len());
-        let mut used = vec![false; local_spans.len()];
-        for i in 0..local_spans.len() {
-            if used[i] {
-                continue;
-            }
-            let a = local_spans[i];
-            if a.top >= sup_y0 && a.top <= sup_y1 {
-                let (mut left, mut right, mut strength) = (a.left, a.right, a.strength);
-                for j in (i + 1)..local_spans.len() {
-                    if used[j] {
-                        continue;
-                    }
-                    let b = local_spans[j];
-                    if (b.top - a.top).abs() <= 2
-                        && (a.right <= m_left + 4 && b.left >= m_right - 4
-                            || b.right <= m_left + 4 && a.left >= m_right - 4)
-                    {
-                        left = left.min(b.left);
-                        right = right.max(b.right);
-                        strength = strength.max(b.strength);
-                        used[j] = true;
-                    }
-                }
-                let touches_mask = (a.right >= m_left - 4 && a.right <= m_left + 4)
-                    || (a.left >= m_right - 4 && a.left <= m_right + 4);
-                if touches_mask && (a.right - a.left) >= min_side_anchor && right - left == a.right - a.left {
-                    left = left.min(m_left);
-                    right = right.max(m_right);
-                }
-                bridged.push(RawSpan { left, right, top: a.top, strength, from_roi: true });
-            } else {
-                bridged.push(a);
-            }
-        }
-        out.extend(bridged);
+        scan_region(&img, x0, x1, y0, y1, 1, min_w, 2, masks, image_offsets, true, &mut local_spans);
+        out.extend_from_slice(&local_spans);
     }
-    *out = merge_and_nms(std::mem::take(out), scale, 24);
+    *out = merge_and_nms(bridge_across_masks(std::mem::take(out), masks, scale), scale, 24, probes);
 }
 
 pub fn scan_global_fast(ds: &DownsampleBuf, masks: &[MaskRect], scale: f64, out: &mut Vec<RawSpan>) {
@@ -199,7 +153,7 @@ pub fn scan_global_fast(ds: &DownsampleBuf, masks: &[MaskRect], scale: f64, out:
     ];
     scan_region(&img, 1, ds.w - 1, 3, ds.h - 4, 2, min_w, 2, masks, image_offsets, false, out);
     let bridged = bridge_across_masks(std::mem::take(out), masks, scale);
-    *out = merge_and_nms(bridged, scale, MAX_GLOBAL_EDGES);
+    *out = merge_and_nms(bridged, scale, MAX_GLOBAL_EDGES, &[]);
 }
 
 pub fn scan_walls_fast(ds: &DownsampleBuf, scale: f64, out: &mut Vec<RawWall>) {
@@ -211,17 +165,18 @@ pub fn scan_walls_fast(ds: &DownsampleBuf, scale: f64, out: &mut Vec<RawWall>) {
     let mut x = 2usize;
     while x + 2 < ds.w {
         let (mut top, mut run, mut sum) = (0usize, 0usize, 0u32);
-        for y in 2..(ds.h - 2) {
+        // Sample every column to avoid losing walls after a horizontal shift.
+        for y in (2..(ds.h - 2)).step_by(2) {
             let l = ds.rgb[y * ds.w + x - 1];
             let c = ds.rgb[y * ds.w + x];
-            let d = color_dist(c, l);
-            let left_flat = color_dist(l, ds.rgb[y * ds.w + x - 2]) <= 5;
-            if d >= 8 && left_flat {
+            // Most adjacent pixels in desktop UI are identical.
+            let d = if c == l { 0 } else { color_dist(c, l) };
+            if d >= 8 && color_dist(l, ds.rgb[y * ds.w + x - 2]) <= 5 {
                 if run == 0 {
                     top = y;
                 }
-                run += 1;
-                sum += d;
+                run += 2;
+                sum += d * 2;
             } else {
                 if run >= min_h {
                     out.push(RawWall { x: (x * 2) as i32, top: (top * 2) as i32, bottom: (y * 2) as i32, strength: sum / run as u32 });
@@ -233,7 +188,7 @@ pub fn scan_walls_fast(ds: &DownsampleBuf, scale: f64, out: &mut Vec<RawWall>) {
         if run >= min_h {
             out.push(RawWall { x: (x * 2) as i32, top: (top * 2) as i32, bottom: ((ds.h - 2) * 2) as i32, strength: sum / run as u32 });
         }
-        x += 2;
+        x += 1;
     }
     out.sort_by_key(|w| std::cmp::Reverse((w.bottom - w.top) as i64 * (w.strength as i64).max(1)));
     let mut kept: Vec<RawWall> = Vec::with_capacity(MAX_GLOBAL_WALLS);
@@ -255,7 +210,7 @@ pub fn combine_tiers(roi: &[RawSpan], global: &[RawSpan], scale: f64) -> Vec<(i3
     let mut all = Vec::with_capacity(roi.len() + global.len());
     all.extend_from_slice(roi);
     all.extend_from_slice(global);
-    merge_and_nms(all, scale, MAX_GLOBAL_EDGES + 12)
+    merge_and_nms(all, scale, MAX_GLOBAL_EDGES + 12, &[])
         .into_iter()
         .map(|s| (s.left, s.right, s.top))
         .collect()

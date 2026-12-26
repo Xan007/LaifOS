@@ -28,7 +28,6 @@ export class PetWorld {
   private encounter?: Encounter;
   private nextMeeting = 0;
   private nextSpeech = 0;
-  private checked = false;
   private eventAfter = 0;
   allowEvent(now: number) {
     if (now < this.eventAfter) return false;
@@ -42,8 +41,10 @@ export class PetWorld {
   constructor(private random = () => Math.random()) {}
   remove(engine: RuntimeEngine) {
     this.actors.delete(engine);
+    if (this.speaker === engine) this.speaker = undefined;
     if (!this.actors.size) {
-      this.checked = false;
+      this.reserved = 0;
+      this.speaker = undefined;
       this.last = '';
     }
     if (this.encounter && [this.encounter.left.engine, this.encounter.right.engine].includes(engine))
@@ -103,8 +104,15 @@ export class PetWorld {
     const gap = b.center - a.center - (a.size + b.size) * 0.39;
     const speed = Math.max(-145, Math.min(280, gap * 1.7 + (fight ? (phase % 2 ? -80 : 80) : 0)));
     const mood = fight ? 'annoyed' : 'happy';
-    a.engine.play(mood, 1, speed || 1);
-    b.engine.play(mood, -1, -speed || -1);
+    if (fight || phase === 0) {
+      a.engine.play(mood, 1, speed || 1);
+      b.engine.play(mood, -1, -speed || -1);
+    } else {
+      // Take turns copying the other's hop, then settle side by side.
+      const turn = phase % 2 === 1;
+      a.engine.play(turn ? 'happy' : 'wave', 1, turn ? speed || 1 : 0);
+      b.engine.play(turn ? 'wave' : 'happy', -1, turn ? 0 : -speed || -1);
+    }
     scene.phase++;
   }
   private spread(width: number, floor: number, reduced: boolean) {
@@ -149,6 +157,7 @@ export class PetWorld {
       actor = { engine, center: 0, feet: 0, size, paused };
       this.actors.set(engine, actor);
     }
+    actor.size = size;
     actor.center = x + size / 2;
     actor.feet = y + size;
     actor.paused = paused;
@@ -158,33 +167,35 @@ export class PetWorld {
       this.lastSpacing = now;
       this.spread(width, floor, reduced);
     }
-    if (!this.behavior.social && this.encounter) this.end();
+    if ((!this.behavior.social || reduced || !canTalk) && this.encounter) this.end();
     if (this.encounter) {
       if (now - this.encounter.start < 250) return;
       this.scene();
       return;
     }
     const idle = engine.idleFor;
-    if (idle < 5000) this.checked = false;
     if (!canTalk || paused) return;
     const considerSpeech =
-      !this.checked && now >= this.eventAfter && now >= this.nextSpeech && idle > 75000 && idle < 145000;
+      this.behavior.speechFrequency !== 'silent' && now >= this.reserved &&
+      now >= this.eventAfter && now >= this.nextSpeech && idle >= (engine.desktop ? 12000 : 75000);
     if (!considerSpeech && (reduced || now < this.nextMeeting || this.actors.size < 2)) return;
     const group = Array.from(this.actors.values());
     if (group.some((p) => p.paused)) return;
     if (considerSpeech) {
-      const candidates = group.filter(
-        (p) => p.engine.resting && p.engine.ambientLines.length && p.engine.idleFor > 75000,
-      );
+      this.nextSpeech = now + 2500;
+      const candidates = group.filter((p) => p.engine.resting &&
+        p.engine.idleFor >= (p.engine.desktop ? 12000 : 75000) && p.engine.ambientLines.length);
       if (candidates.length) {
-        this.checked = true;
-        if (this.random() < 0.4) {
-          const speaker = candidates[Math.floor(this.random() * candidates.length)].engine;
-          const lines = speaker.ambientLines.filter((line) => line !== this.last);
-          this.last = lines[Math.floor(this.random() * lines.length)] ?? speaker.ambientLines[0];
-          speaker.speak(this.last);
-          this.nextSpeech = now + this.interval * 2;
+        const others = candidates.filter((p) => p.engine !== this.speaker);
+        const pool = others.length ? others : candidates;
+        const speaker = pool[Math.floor(this.random() * pool.length)].engine;
+        const lines = speaker.ambientLines.filter((line) => line !== this.last);
+        const line = lines[Math.floor(this.random() * lines.length)] ?? speaker.ambientLines[0];
+        if (speaker.speak(line)) {
+          this.last = line;
+          this.nextSpeech = now + this.interval * (1 + this.random() * 0.5);
           this.eventAfter = now + this.interval;
+          return;
         }
       }
     }
@@ -198,11 +209,16 @@ export class PetWorld {
           p.engine.resting &&
           p.engine.mode === 'wander' &&
           Math.abs(a.feet - p.feet) < 8 &&
-          Math.abs(a.center - p.center) < (a.size + p.size) * 0.68,
+          a.engine.supportId === p.engine.supportId &&
+          Math.abs(a.center - p.center) < (a.size + p.size) * 1.15,
       );
       if (b) {
         this.nextMeeting = now + 12000;
         if (this.random() < (this.behavior.preset === 'maximum' ? 0.9 : 0.4)) {
+          if (a.engine.desktop && b.engine.desktop && this.behavior.jumps && this.random() < 0.65) {
+            this.meet(a, b, false);
+            return;
+          }
           a.engine.greet('wave', a.center < b.center ? 1 : -1);
           b.engine.greet('happy', a.center < b.center ? -1 : 1);
           this.nextMeeting = now + (this.behavior.preset === 'maximum' ? 15000 : 45000 + this.random() * 45000);

@@ -175,6 +175,7 @@ impl EdgeWorker {
         let mut wake = false;
         if let Ok(mut r) = self.req.0.lock() {
             wake = r.enabled != enabled
+                || r.excluded_from_capture != excluded_from_capture
                 || r.w != w
                 || r.h != h
                 || r.x != x

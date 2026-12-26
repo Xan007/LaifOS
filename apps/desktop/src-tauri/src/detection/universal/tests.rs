@@ -111,7 +111,7 @@ fn detects_1px_outline_input_in_roi_and_global() {
         is_grounded: true,
     };
     let mut roi = Vec::new();
-    scan_pet_roi(&buf, w, h, &[probe], 1.0, false, &mut roi);
+    scan_pet_roi(&buf, w, h, &[probe], 1.0, &[probe.mask(1.)], &mut roi);
     assert!(
         roi.iter().any(|s| (s.top - 140).abs() <= 2 && s.left <= 260 && s.right >= 350),
         "ROI 1:1 failed to bridge 1px outline under pet: {roi:?}"
@@ -167,7 +167,7 @@ fn foot_lock_roi_bridges_50px_self_occlusion() {
         is_grounded: true,
     };
     let mut roi = Vec::new();
-    scan_pet_roi(&buf, w, h, &[probe], 1.0, false, &mut roi);
+    scan_pet_roi(&buf, w, h, &[probe], 1.0, &[probe.mask(1.)], &mut roi);
     assert!(
         roi.iter().any(|s| (s.top - 160).abs() <= 2 && s.left <= 250 && s.right >= 360),
         "expected bridged shelf across pet body, got {roi:?}"
@@ -223,4 +223,72 @@ fn benchmark_1080p_global_scan() {
     if !cfg!(debug_assertions) {
         assert!(ms <= 6.0, "release scan exceeded 6ms budget: {ms:.2} ms");
     }
+}
+
+#[test]
+fn a_single_anchor_cannot_create_a_bridge() {
+    let (w, h) = (640, 320);
+    let mut buf = fill_bgra(w, h, [20; 3]);
+    for y in 160..240 {
+        for x in 120..277 {
+            set_px(&mut buf, w, x, y, [64; 3]);
+        }
+    }
+    let pet = PetProbePx { left: 280, top: 100, right: 340, bottom: 160,
+        support_y: Some(160), is_grounded: true };
+    let mut roi = Vec::new();
+    scan_pet_roi(&buf, w, h, &[pet], 1., &[pet.mask(1.)], &mut roi);
+    assert!(roi.iter().any(|s| (s.top - 160).abs() <= 2));
+    assert!(roi.iter().all(|s| s.right < 300));
+}
+
+#[test]
+fn wall_survives_a_two_pixel_horizontal_shift() {
+    let mut ds = DownsampleBuf::default();
+    for left in [120, 122] {
+        let mut pixels = fill_bgra(320, 240, [20; 3]);
+        for y in 40..200 {
+            for x in left..260 {
+                set_px(&mut pixels, 320, x, y, [60; 3]);
+            }
+        }
+        ds.fill_from_bgra(&pixels, 320, 240);
+        let mut walls = Vec::new();
+        scan_walls_fast(&ds, 1., &mut walls);
+        assert!(walls.iter().any(|wall| wall.x == left as i32));
+    }
+}
+
+#[test]
+fn thin_border_survives_both_scanline_parities() {
+    let mut ds = DownsampleBuf::default();
+    for y in [120, 121] {
+        let mut pixels = fill_bgra(480, 240, [20; 3]);
+        for x in 60..420 {
+            set_px(&mut pixels, 480, x, y, [88; 3]);
+        }
+        ds.fill_from_bgra(&pixels, 480, 240);
+        let mut edges = Vec::new();
+        scan_global_fast(&ds, &[], 1., &mut edges);
+        assert!(edges.iter().any(|edge| (edge.top - y as i32).abs() <= 2));
+    }
+}
+
+#[test]
+fn a_short_observed_support_beats_unrelated_long_rows_in_a_busy_roi() {
+    let mut pixels = fill_bgra(480, 360, [20; 3]);
+    for y in (20..300).step_by(9) {
+        for x in 80..400 {
+            set_px(&mut pixels, 480, x, y, [200; 3]);
+        }
+    }
+    for x in 210..270 {
+        set_px(&mut pixels, 480, x, 205, [60; 3]);
+    }
+    let probe = PetProbePx { left: 210, top: 145, right: 270, bottom: 205,
+        support_y: Some(205), is_grounded: true };
+    let mut spans = Vec::new();
+    scan_pet_roi(&pixels, 480, 360, &[probe], 1., &[], &mut spans);
+    assert!(spans.len() <= 24);
+    assert!(spans.iter().any(|s| (s.top - 205).abs() <= 2 && s.left <= 240 && s.right >= 240));
 }

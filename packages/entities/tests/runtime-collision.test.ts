@@ -157,3 +157,12 @@ it('keeps comfort through autosave and respects quiet modes', () => {
   engine.handle({ type: 'ui:despejar', payload: { active: true } });
   expect(engine.tick(10, pc)).toMatchObject({ hidden: true, line: '' });
 });
+
+it('keeps a high-speed narrow landing instead of bouncing past the far edge', () => {
+  const e = new RuntimeEngine({ ...profile, movementMode: 'perch' });
+  e.drag(0.5, 0.4);
+  e.release(300, 800);
+  const narrow = { ...pc, platforms: [{ id: 9, left: 645, right: 680, top: 480 }] };
+  for (let i = 0; i < 60; i++) e.tick(16, narrow);
+  expect(e.tick(0, narrow)).toMatchObject({ supported: true, y: 408 });
+});

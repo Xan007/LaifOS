@@ -101,7 +101,7 @@ export function SealedAppShell() {
 
       <div className="relative z-10 flex min-h-svh w-full">
         {/* Unified left sidebar on desktop (>= 768px) */}
-        <aside aria-label="Navegación en modo sellado" className="app-sidebar-shell sticky top-0 hidden h-svh shrink-0 flex-col md:flex">
+        <aside aria-label="Navegación en modo sellado" className="app-sidebar-shell sticky top-0 hidden h-svh shrink-0 self-start flex-col md:flex">
           <SidebarMotionProvider mode="sealed">
             <div className="flex h-12 shrink-0 items-center justify-between px-4">
               <button type="button" onClick={() => navigate('today')} className="cursor-pointer text-[15px] font-semibold tracking-[-0.02em] text-[var(--ink)]">

@@ -76,9 +76,12 @@ export class Wander {
         : level === 'balanced'
           ? 60 + 40 * this.delay
           : 30 + 25 * this.delay;
+    const nearWall = this.elapsed >= wait * 0.35 && b.platforms?.some((p) =>
+      p.axis === 'y' && (p.bottom ?? p.top) >= floor - size && p.top <= floor - size * 1.65 &&
+      Math.abs(p.left - this.body.x * width - size / 2) <= size);
     if (
       !this.ascent &&
-      (this.requested || (this.jumps && this.elapsed >= wait && idleFor >= 6000)) &&
+      (this.requested || (this.jumps && (nearWall || this.elapsed >= wait) && idleFor >= 6000)) &&
       this.body.grounded
     ) {
       this.requested = false;
@@ -122,7 +125,8 @@ export class Wander {
           : b.platforms?.find((p) => p.id === step.to && p.axis !== 'y');
         const support = this.body.support;
         const diff = step.launchX - center;
-        if (!target || (support?.id ?? FLOOR_ID) !== step.from ||
+        if (!target || step.launchX < size / 2 || step.launchX > b.width - size / 2 ||
+            (support?.id ?? FLOOR_ID) !== step.from ||
             (support && (step.launchX < support.left || step.launchX > support.right))) {
           this.plan = undefined;
           this.nextHop = now + 500;

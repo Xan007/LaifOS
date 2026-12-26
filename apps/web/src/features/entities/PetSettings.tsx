@@ -118,7 +118,7 @@ export function PetSettings({
             {row('blocks', 'Saltar sobre elementos de otras apps')}
             <p>Solo se consultan tipos y dimensiones de los elementos.</p>
             {row('visualEdges', 'Detectar bordes visuales en pantalla')}
-            <p>Procesa píxeles solo en RAM local y los descarta al instante.</p>
+            <p>Usa la última imagen de la pantalla en memoria para encontrar apoyos. Se borra al pausar o apagar la detección.</p>
             {row('debugPlatforms', 'Mostrar líneas de plataformas (depuración)')}
             {row('presence', 'Dormir en el sitio cuando dejas el PC (no oculta)')}
             {row('reminder', 'Recordar un descanso cada hora')}

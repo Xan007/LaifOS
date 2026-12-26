@@ -28,7 +28,7 @@ export function OpeningFrame({ sealed = false }: { sealed?: boolean }) {
         <aside
           inert
           aria-hidden="true"
-          className="hidden h-svh w-[244px] shrink-0 border-r border-[var(--line)] bg-[var(--bg-sidebar)] md:flex md:flex-col"
+          className="sticky top-0 hidden h-svh w-[244px] shrink-0 self-start border-r border-[var(--line)] bg-[var(--bg-sidebar)] md:flex md:flex-col"
         >
           <div className="flex h-12 items-center px-4">
             <span className="text-[15px] font-semibold tracking-[-0.02em] text-[var(--ink)]">LaifOS</span>

@@ -18,6 +18,16 @@ pub struct PetProbePx {
     pub is_grounded: bool,
 }
 
+impl PetProbePx {
+    pub fn mask(&self, scale: f64) -> crate::visual_edges::MaskRect {
+        let pad = (4. * scale).round() as i32;
+        crate::visual_edges::MaskRect {
+            left: self.left - pad, top: self.top - pad,
+            right: self.right + pad, bottom: self.bottom + pad,
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct RawSpan {
     pub left: i32,
@@ -66,15 +76,17 @@ impl DownsampleBuf {
         for dy in 0..dh {
             let r0 = dy * 2 * stride;
             let row0 = &bgra[r0..r0 + dw * 8];
+            let row1 = &bgra[r0 + stride..r0 + stride + dw * 8];
             let dst = &mut self.rgb[dy * dw..(dy + 1) * dw];
             for dx in 0..dw {
                 let p0 = dx * 8;
                 let p1 = p0 + 4;
-                dst[dx] = [
-                    ((row0[p0 + 2] as u16 + row0[p1 + 2] as u16) >> 1) as u8,
-                    ((row0[p0 + 1] as u16 + row0[p1 + 1] as u16) >> 1) as u8,
-                    ((row0[p0] as u16 + row0[p1] as u16) >> 1) as u8,
-                ];
+                // Include both scanlines. Dropping the odd one erases 1px rules on scroll.
+                let channel = |i: usize| {
+                    ((row0[p0 + i] as u16 + row0[p1 + i] as u16
+                        + row1[p0 + i] as u16 + row1[p1 + i] as u16) >> 2) as u8
+                };
+                dst[dx] = [channel(2), channel(1), channel(0)];
             }
         }
         true

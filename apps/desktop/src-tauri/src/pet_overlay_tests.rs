@@ -51,6 +51,9 @@ fn capture_and_dpi() {
 fn auto_pause_hysteresis() {
     let mut s = 0;
     assert!(next_visibility(true, true, Some(true), &mut s) && s == 1);
-    assert!(!next_visibility(true, true, Some(true), &mut s) && s == 2);
+    assert!(!next_visibility(true, true, Some(true), &mut s) && s == 0);
+    assert!(!next_visibility(true, false, Some(false), &mut s));
+    assert!(!next_visibility(true, true, Some(false), &mut s));
+    assert!(!next_visibility(true, false, Some(false), &mut s));
     assert!(next_visibility(true, false, Some(false), &mut s) && s == 0);
 }

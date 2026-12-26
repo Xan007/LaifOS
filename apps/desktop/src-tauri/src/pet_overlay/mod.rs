@@ -58,16 +58,16 @@ pub fn start(pet: WebviewWindow, opts: Options) -> Result<(), String> {
 
 #[cfg(windows)]
 fn next_visibility(auto_pause: bool, busy: bool, current: Option<bool>, streak: &mut u8) -> bool {
-    if !auto_pause || !busy {
+    let desired = !auto_pause || !busy;
+    let visible = current.unwrap_or(true);
+    if !auto_pause || desired == visible {
         *streak = 0;
-        return true;
+        return desired;
     }
     *streak = streak.saturating_add(1);
-    if *streak >= 2 {
-        false
-    } else {
-        current.unwrap_or(true)
-    }
+    if *streak < 2 { return visible; }
+    *streak = 0;
+    desired
 }
 
 #[cfg(windows)]
@@ -136,6 +136,8 @@ fn run(
                 } else {
                     scanner = crate::uia_surfaces::Scanner::default();
                     edge_worker.clear();
+                    shelf.clear();
+                    let _ = pet.emit_to("desktop-pet", "pet:surfaces", &shelf);
                     let _ = pet.hide();
                     if !ignored && pet.set_ignore_cursor_events(true).is_ok() {
                         ignored = true;
@@ -150,12 +152,12 @@ fn run(
             }
         }
         if visible == Some(true) {
-            let (capture, phys_masks) = hits
+            let (capture, mut phys_masks) = hits
                 .lock()
                 .map(|h| {
                     let cap = h.pointer_capture_lock
                         || native::cursor().is_some_and(|(x, y)| h.accepts(area.logical(x, y)));
-                    let pad = (16.0 * area.scale).round() as i32;
+                    let pad = (3.0 * area.scale).round() as i32;
                     let masks = if excluded_from_capture {
                         Vec::new()
                     } else {
@@ -188,6 +190,17 @@ fn run(
                 let phys_probes = probes
                     .lock()
                     .map(|ps| {
+                        if !excluded_from_capture {
+                            let pad = (6.0 * area.scale).round() as i32;
+                            phys_masks.extend(ps.iter().filter_map(|p| p.bubble).map(|r| {
+                                crate::visual_edges::MaskRect {
+                                    left: area.x + (r.x * area.scale).round() as i32 - pad,
+                                    top: area.y + (r.y * area.scale).round() as i32 - pad,
+                                    right: area.x + ((r.x + r.width) * area.scale).round() as i32 + pad,
+                                    bottom: area.y + ((r.y + r.height) * area.scale).round() as i32 + pad,
+                                }
+                            }));
+                        }
                         ps.iter()
                             .map(|p| crate::detection::universal::PetProbePx {
                                 left: area.x + (p.x * area.scale).round() as i32,
@@ -238,7 +251,7 @@ fn run(
                 }
             }
         }
-        let delay = if visible == Some(true) { 32 } else { 1500 };
+        let delay = if visible == Some(true) { 32 } else { 800 };
         if !matches!(
             rx.recv_timeout(Duration::from_millis(delay)),
             Err(mpsc::RecvTimeoutError::Timeout)

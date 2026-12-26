@@ -197,6 +197,9 @@ export function useDesktopPet(
             if (!data) {
               data = sprite(repo, c);
               cache.current.set(key, data);
+              void data.catch(() => {
+                if (cache.current.get(key) === data) cache.current.delete(key);
+              });
             }
             return data;
           }),
@@ -212,11 +215,18 @@ export function useDesktopPet(
         theme: theme(),
       });
     };
-    void send().catch(() => {
-      if (live && !repo.signal.aborted) setEnabled(false);
-    });
+    let retry = 0;
+    const sync = (remaining: number) => {
+      void send().catch(() => {
+        if (!live || repo.signal.aborted) return;
+        if (!remaining) setEnabled(false);
+        else retry = window.setTimeout(() => sync(remaining - 1), 350);
+      });
+    };
+    sync(2);
     return () => {
       live = false;
+      clearTimeout(retry);
     };
   }, [show, ready, repo, control, profiles, opts, palette, clear]);
   useEffect(() => {

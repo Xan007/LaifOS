@@ -19,7 +19,11 @@
     display: grid;
     gap: 3px;
     position: sticky;
-    top: 92px;
+    top: 76px;
+    align-self: start;
+    max-height: calc(100svh - 96px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
   }
   & nav button,
   & .settings-picker {

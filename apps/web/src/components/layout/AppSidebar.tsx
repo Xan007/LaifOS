@@ -65,12 +65,12 @@ export function AppSidebar({
         style={{ width: collapsed ? 0 : 244 }}
         data-sidebar-slot="desktop"
         data-collapsed={collapsed}
-        className="relative z-30 hidden shrink-0 overflow-hidden md:block"
+        className="sticky top-0 z-30 hidden h-svh shrink-0 self-start overflow-hidden md:block"
       >
         <aside
           aria-label="Navegación principal"
           inert={collapsed}
-          className="app-sidebar-shell sticky top-0 h-svh w-[244px] min-w-[244px] shrink-0"
+          className="app-sidebar-shell h-full w-[244px] min-w-[244px] shrink-0"
         >
           <motion.div
             initial={false}

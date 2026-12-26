@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import type { EntityProfile, PetWorld, RuntimeEngine } from '@laifos/entities';
+import { displayLine, type EntityProfile, type PetWorld, type RuntimeEngine } from '@laifos/entities';
 import { Modal } from '../../components/ui/Modal';
 import { Button } from '../../components/ui/Controls';
 import { useVaultAi, formatAiError } from '../vault/useVaultAi';
@@ -96,7 +96,7 @@ export function PetTalk({ profile, engine, world, remote, close, saveLines }: Pr
         signal: request.signal,
       });
       if (request.signal.aborted) return;
-      const reply = response.content.trim();
+      const reply = response.content.trim().split(/\r?\n/).map(displayLine).join('\n').trim();
       if (!reply) throw Error();
       if (mode === 'ideas') {
         const ideas = suggestions(reply, lines);
@@ -106,7 +106,7 @@ export function PetTalk({ profile, engine, world, remote, close, saveLines }: Pr
         }
         offer(ideas);
       } else {
-        const answer = reply.slice(0, 120);
+        const answer = Array.from(reply).slice(0, 120).join('');
         remember([...history, turnMessages.at(-1)!, { role: 'assistant', content: answer }].slice(-6) as Turn[]);
         engine?.speak(answer);
         write('');

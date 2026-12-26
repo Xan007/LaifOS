@@ -213,7 +213,12 @@ export function EntityStage({
         >
           <path d="M18 21l-9-4m14-3L16 6M30 10l-2-7M62 21l9-4m-14-3l7-8M50 10l2-7" />
         </svg>
-        <span className="pet-line" />
+        <svg className="pet-dust" aria-hidden="true" viewBox="0 0 80 16" fill="none"
+          stroke="currentColor" strokeLinecap="round" strokeWidth="2">
+          <path d="M23 12Q15 5 10 9M16 5l-2-2M58 12q6-6 12-4M65 4l2-2" />
+          <circle cx="6" cy="5" r="1.3" /><circle cx="74" cy="11" r="1" />
+        </svg>
+        <span className="pet-line" dir="auto" />
       </button>
       {talk && saveLines && (
         <PetTalk

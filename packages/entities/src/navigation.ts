@@ -41,7 +41,8 @@ function floorNode(b: Bounds): Platform {
 function walkableSurfaces(b: Bounds, size: number): Platform[] {
   const floor = floorNode(b);
   const items = (b.platforms ?? []).filter(
-    (p) => p.axis !== 'y' && p.top >= b.top + size && p.top < b.height - b.dock && p.right - p.left >= 16,
+    (p) => p.axis !== 'y' && p.top >= b.top + size && p.top < b.height - b.dock && p.right - p.left >= 16 &&
+      p.right >= size / 2 && p.left <= b.width - size / 2,
   );
   return [...items, floor].sort((a, b) => a.top - b.top);
 }
@@ -62,10 +63,11 @@ function buildNeighbors(
     const margin = Math.min(size * 0.32, (to.right - to.left) / 2);
     // Pick a launch point on `from` closest to `to` to minimize horizontal gap.
     const idealTargetX = Math.max(to.left + margin, Math.min(to.right - margin, fromX));
-    const launchX = Math.max(
-      from.left + Math.min(size * 0.25, (from.right - from.left) / 2),
-      Math.min(from.right - Math.min(size * 0.25, (from.right - from.left) / 2), idealTargetX),
-    );
+    // The body center cannot walk into the outer half-sprite at either screen edge.
+    const inset = Math.min(size * 0.25, (from.right - from.left) / 2);
+    const launchX = Math.max(size / 2, Math.min(b.width - size / 2,
+      Math.max(from.left + inset, Math.min(from.right - inset, idealTargetX))));
+    if (launchX < from.left || launchX > from.right) continue;
     const targetX = Math.max(to.left + margin, Math.min(to.right - margin, launchX));
     const walkDist = Math.abs(launchX - fromX);
     const rise = from.top - to.top;

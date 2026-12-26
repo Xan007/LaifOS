@@ -76,10 +76,7 @@ fn clears_stale_edges_after_three_capture_failures() {
     assert_eq!(scanner.update_mapped(vec![(100, 500, 200)], 1.0, &[], false).len(), 1);
     scanner.capturer.consecutive_failures = 3;
     assert!(scanner.capturer.is_stale());
-    if scanner.capturer.is_stale() {
-        scanner.tracked.clear();
-        scanner.stable.clear();
-    }
+    scanner.confirm_static_frame();
     assert!(scanner.stable.is_empty());
 }
 
@@ -144,5 +141,22 @@ fn sticky_support_survives_one_miss_and_drops_on_second() {
     assert_eq!(scanner.stable.len(), 1);
     assert_eq!(scanner.stable[0].id, id);
     scanner.update_mapped_sticky(vec![], 1.0, &[probe], false);
+    assert!(scanner.stable.is_empty());
+}
+
+#[test]
+fn failure_is_not_confirmation_and_static_desktop_expires_missing_support() {
+    let mut scanner = EdgeScanner::default();
+    scanner.update_mapped(vec![(20, 250, 200)], 1., &[], false);
+    scanner.capturer.consecutive_failures = 1;
+    scanner.confirm_static_frame();
+    assert!(scanner.stable.is_empty());
+    scanner.capturer.consecutive_failures = 0;
+    scanner.confirm_static_frame();
+    let probe = PetProbePx { left: 100, right: 160, top: 140, bottom: 200,
+        support_y: Some(200), is_grounded: true };
+    scanner.update_mapped_sticky(vec![], 1., &[probe], false);
+    assert_eq!(scanner.stable.len(), 1);
+    scanner.confirm_static_frame();
     assert!(scanner.stable.is_empty());
 }

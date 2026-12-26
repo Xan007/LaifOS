@@ -59,7 +59,7 @@ pub struct Surface {
     pub confidence: Option<f32>,
 }
 
-#[derive(Deserialize, Clone, Copy)]
+#[derive(Deserialize, Clone, Copy, Debug)]
 pub struct HitRect {
     pub x: f64,
     pub y: f64,
@@ -78,6 +78,8 @@ pub struct PetProbe {
     pub support_y: Option<f64>,
     #[serde(default)]
     pub is_grounded: bool,
+    #[serde(default)]
+    pub bubble: Option<HitRect>,
 }
 
 #[derive(Default, Deserialize)]

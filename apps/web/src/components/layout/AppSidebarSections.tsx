@@ -59,7 +59,7 @@ export function AppSidebarSections({
   const actionTransition = reduced ? { duration: 0.01 } : { duration: 0.13, ease: EASE_EDITORIAL };
 
   return (
-    <nav aria-label="Espacios" className="min-h-0 flex-1 space-y-4 overflow-y-auto px-2.5 py-2">
+    <nav aria-label="Espacios" className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-2.5 py-2">
       <SidebarSectionGroup title="Diario" open={sectionsOpen.journal} onToggle={() => onToggleSection('journal')}>
         <SidebarStaggerItem index={0}>
           <div className="sidebar-row-group relative flex items-center">

@@ -138,9 +138,8 @@ export async function runCompactCloudFolder(
   const local = localChanges(before, state);
   const merged = await mergeChanges(key, [...local, ...remote]);
 
-  const processedSet = new Set(state.processedFileIds);
   const keptSnapshot = keepPreviousSnapshot
-    ? existingSnapshots.find((s) => processedSet.has(s.id))
+    ? existingSnapshots.find((s) => ids.has(s.id))
     : undefined;
   const filesToDelete = [
     ...existingSnapshots.filter((s) => s.id !== keptSnapshot?.id),

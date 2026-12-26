@@ -42,6 +42,7 @@ export function useDesktopHits(control: PlatformWindowControl, active: boolean) 
         const probes = petEls.flatMap((el) => {
           const r = el.getBoundingClientRect();
           if (!r.width || !r.height) return [];
+          const line = el.querySelector('.pet-line:not(:empty)')?.getBoundingClientRect();
           const isGrounded = el.dataset.supported === 'true';
           return [
             {
@@ -51,6 +52,7 @@ export function useDesktopHits(control: PlatformWindowControl, active: boolean) 
               height: Math.round(r.height),
               supportY: isGrounded ? Math.round(r.bottom) : undefined,
               isGrounded,
+              bubble: line && { x: line.x, y: line.y, width: line.width, height: line.height },
             },
           ];
         });

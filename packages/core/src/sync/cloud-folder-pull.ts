@@ -137,6 +137,25 @@ async function* downloads<T>(
   }
 }
 
+async function parseSnapshotFile(
+  key: CryptoKey,
+  meta: VaultMeta,
+  file: RemoteFileMeta,
+  raw: Uint8Array,
+) {
+  const match = snapshotPath.exec(file.path);
+  if (!match) throw new Error("Nombre de archivo inválido.");
+  const envelope = aeadEnvelopeSchema.parse(decode(raw));
+  const bytes = await decryptPayload(key, envelope, "laifos-v1|snapshot|" + meta.vaultId + "|" + match[1]);
+  try {
+    const data = snapshotBatch.parse(decode(bytes));
+    if (data.publicKey !== meta.sealedBoxPublicKey) throw new Error("La clave pública no coincide.");
+    return { snapshotId: match[1]!, data };
+  } finally {
+    wipeBytes(bytes);
+  }
+}
+
 export async function pull(
   adapter: CloudFolderAdapter,
   key: CryptoKey,
@@ -165,37 +184,56 @@ export async function pull(
   const read = (file: RemoteFileMeta) => adapter.readFile(file.id);
   const present = new Set([...snapshotFiles, ...deltaFiles].map((file) => file.id));
   const compactedBySnapshot = new Set<string>();
+  let verifiedNewSnapshots = 0;
 
   for await (const { item: file, raw } of downloads(snapshots, read, options)) {
-    const match = snapshotPath.exec(file.path)!;
-    const envelope = aeadEnvelopeSchema.parse(decode(raw));
-    const bytes = await decryptPayload(key, envelope, "laifos-v1|snapshot|" + meta.vaultId + "|" + match[1]);
-    try {
-      const data = snapshotBatch.parse(decode(bytes));
-      if (data.publicKey !== meta.sealedBoxPublicKey) throw new Error("La clave pública no coincide.");
-      for (const change of data.changes) {
-        await validateRecord(key, change.record);
-        changes.push(change.deviceId ? change : { ...change, deviceId: match[1] });
-      }
-      for (const oldId of data.compactedFileIds) compactedBySnapshot.add(oldId);
-      ids.add(file.id);
-      done++;
-      progress();
-    } finally {
-      wipeBytes(bytes);
+    const { snapshotId, data } = await parseSnapshotFile(key, meta, file, raw);
+    for (const change of data.changes) {
+      await validateRecord(key, change.record);
+      changes.push(change.deviceId ? change : { ...change, deviceId: snapshotId });
     }
+    for (const oldId of data.compactedFileIds) compactedBySnapshot.add(oldId);
+    ids.add(file.id);
+    verifiedNewSnapshots++;
+    done++;
+    progress();
   }
 
-  for (const id of ids) {
-    if (!present.has(id) && !compactedBySnapshot.has(id)) {
-      throw new Error("Faltan cambios en la nube. Revisa tu carpeta.");
+  const missingIds = [...ids].filter((id) => !present.has(id) && !compactedBySnapshot.has(id));
+  if (missingIds.length > 0) {
+    if (verifiedNewSnapshots > 0) {
+      // One or more newer AEAD-verified full snapshots were pulled. Earlier compacted
+      // generations (and their intermediate snapshots) may have already been purged.
+      for (const id of missingIds) ids.delete(id);
+    } else {
+      // No new snapshots, yet previously processed IDs disappeared (e.g. an async
+      // delete_batch finished removing files that an already-processed snapshot compacted).
+      // Re-verify existing snapshots' authenticated compactedFileIds before failing.
+      const existingSnapshots = snapshotFiles.filter((file) => snapshotPath.test(file.path));
+      for await (const { item: file, raw } of downloads(existingSnapshots, read, options)) {
+        const { data } = await parseSnapshotFile(key, meta, file, raw);
+        for (const oldId of data.compactedFileIds) compactedBySnapshot.add(oldId);
+      }
+      for (const id of missingIds) {
+        if (!compactedBySnapshot.has(id)) {
+          throw new Error("Faltan cambios en la nube. Revisa tu carpeta.");
+        }
+        ids.delete(id);
+      }
     }
   }
   for (const oldId of compactedBySnapshot) {
     if (!present.has(oldId)) ids.delete(oldId);
   }
 
-  for await (const { item: file, raw } of downloads(deltas, read, options)) {
+  const activeDeltas = deltas.filter((file) => !compactedBySnapshot.has(file.id));
+  const skippedDeltas = deltas.length - activeDeltas.length;
+  if (skippedDeltas > 0) {
+    done += skippedDeltas;
+    progress();
+  }
+
+  for await (const { item: file, raw } of downloads(activeDeltas, read, options)) {
     const match = deltaPath.exec(file.path)!;
     const envelope = aeadEnvelopeSchema.parse(decode(raw));
     const bytes = await decryptPayload(

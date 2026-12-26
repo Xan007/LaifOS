@@ -159,6 +159,10 @@ impl DesktopCapturer {
             }
             AcquireStatus::Pending | AcquireStatus::Lost | AcquireStatus::Failed => {
                 self.consecutive_failures = self.consecutive_failures.saturating_add(1);
+                if self.is_stale() {
+                    // Force a complete first frame even when the recovered desktop looks unchanged.
+                    self.gdi.clear();
+                }
                 None
             }
         }

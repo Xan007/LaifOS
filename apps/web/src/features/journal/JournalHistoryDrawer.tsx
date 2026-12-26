@@ -56,7 +56,7 @@ export function JournalHistoryDockedPanel({
           aria-label="Historial del diario"
           data-history-placement="left-docked"
           style={{ width: 308 }}
-          className="journal sticky top-[52px] hidden h-[calc(100svh-52px)] shrink-0 overflow-hidden border-r border-[var(--line)] bg-[var(--bg-canvas)] text-[var(--ink)] md:flex"
+          className="journal sticky top-[52px] hidden h-[calc(100svh-52px)] shrink-0 self-start overflow-hidden border-r border-[var(--line)] bg-[var(--bg-canvas)] text-[var(--ink)] md:flex"
         >
           <motion.div
             initial={reduced ? { opacity: 0 } : { x: -10, opacity: 0 }}
@@ -65,7 +65,7 @@ export function JournalHistoryDockedPanel({
             className="relative flex h-full w-[308px] min-w-[308px] shrink-0 flex-col"
           >
             <HistoryPanelCloseButton onClose={onClose} />
-            <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4">{children}</div>
+            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4">{children}</div>
           </motion.div>
         </motion.aside>
       )}

@@ -124,3 +124,10 @@ it('falls when scrolling removes the visual support, even with a reused ID', () 
   for (let frame = 0; frame < 180; frame++) body.advance(1 / 60, b, 64, false, false);
   expect(body.y).toBe(1);
 });
+
+it('never plans a walk to an unreachable launch point outside the body bounds', () => {
+  const b = { width: 900, height: 800, top: 0, dock: 0,
+    platforms: [{ id: 22, left: 0, right: 44, top: 640 }] };
+  const plan = planRoute(0, 300, 22, b, 72);
+  expect(plan?.steps[0].launchX).toBeGreaterThanOrEqual(36);
+});

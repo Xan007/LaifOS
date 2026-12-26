@@ -24,7 +24,16 @@ export function inspectFrames(pixels: Uint8ClampedArray, clip: Dimensions) {
     if (frames[i] >= 0) previous = i;
     else frames[i] = previous;
   }
-  return { frames, margin: h - bottom - 1 };
+  // Use a shared ink envelope so the bubble does not bob between frames.
+  let top = 0;
+  const stride = w * count * 4;
+  outer: for (; top <= bottom; top++) {
+    for (let i = top * stride + 3; i < (top + 1) * stride; i += 4) {
+      if (pixels[i] > 12) break outer;
+    }
+  }
+  const margin = h - bottom - 1;
+  return { frames, margin, headroom: (top + margin) / h };
 }
 export function readSprite(image: ImageBitmap, clip: AnimationClip) {
   const strip = document.createElement('canvas');

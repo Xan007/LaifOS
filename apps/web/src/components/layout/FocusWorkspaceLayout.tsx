@@ -174,7 +174,11 @@ export function FocusWorkspaceLayout({
             animate={{ opacity: showDesktopSidebar ? 1 : 0, x: showDesktopSidebar ? 0 : reduced ? 0 : -12 }}
             transition={defaults}
             aria-label={panelAriaLabel ?? panelLabel}
-            className={showDesktopSidebar ? 'min-w-0' : 'pointer-events-none absolute inset-y-0 left-0 w-[256px] overflow-hidden'}
+            className={
+              showDesktopSidebar
+                ? 'sticky top-[72px] max-h-[calc(100svh-88px)] min-w-0 self-start overflow-y-auto overscroll-contain'
+                : 'pointer-events-none absolute inset-y-0 left-0 w-[256px] overflow-hidden'
+            }
           >
             {panelContent}
           </motion.aside>

@@ -192,6 +192,7 @@ type Channel = (mpsc::SyncSender<Key>, mpsc::Receiver<(Key, Vec<Rect>)>);
 struct CachedWindow {
     rect: Rect,
     next_scan: Option<Instant>,
+    expires: Option<Instant>,
 }
 #[derive(Default)]
 pub struct Scanner {
@@ -217,9 +218,15 @@ impl Scanner {
         for (h, r) in targets {
             let rect = [r.left, r.top, r.right, r.bottom];
             match self.windows.get_mut(h) {
-                Some(entry) if entry.rect == rect => {}
+                Some(entry) if entry.rect == rect => {
+                    if entry.expires.is_some_and(|deadline| now >= deadline) {
+                        self.blocks_view.remove(h);
+                        entry.expires = None;
+                    }
+                }
                 Some(entry) => {
                     entry.rect = rect;
+                    entry.expires = None;
                     entry.next_scan = Some(now + Duration::from_millis(180));
                     self.blocks_view.remove(h);
                 }
@@ -229,6 +236,7 @@ impl Scanner {
                         CachedWindow {
                             rect,
                             next_scan: Some(now),
+                            expires: None,
                         },
                     );
                 }
@@ -251,7 +259,7 @@ impl Scanner {
                     });
                     match tx.try_send((h, rect)) {
                         Ok(()) => {
-                            entry.next_scan = Some(now + Duration::from_secs(4));
+                            entry.next_scan = Some(now + Duration::from_secs(if idx == 0 { 2 } else { 4 }));
                             self.cursor = (idx + 1) % count;
                         }
                         Err(mpsc::TrySendError::Full(_)) => {}
@@ -266,6 +274,7 @@ impl Scanner {
             while let Ok(((h, rect), data)) = rx.try_recv() {
                 if let Some(entry) = self.windows.get_mut(&h) {
                     if entry.rect == rect {
+                        entry.expires = Some(now + Duration::from_secs(6));
                         self.blocks_view.insert(h, data);
                     }
                 }
@@ -290,4 +299,15 @@ fn limits() {
     assert!(allowed(MAX_NODES - 1, MAX_DEPTH, Duration::ZERO));
     assert!(!allowed(MAX_NODES, MAX_DEPTH, Duration::ZERO));
     assert!(!allowed(1, MAX_DEPTH + 1, Duration::ZERO) && !allowed(1, 1, LIMIT));
+}
+
+#[test]
+fn stalled_provider_cannot_leave_permanent_blocks() {
+    let mut scanner = Scanner::default();
+    let now = Instant::now();
+    scanner.windows.insert(1, CachedWindow {
+        rect: [0, 0, 0, 0], next_scan: Some(now + Duration::from_secs(10)), expires: Some(now),
+    });
+    scanner.blocks_view.insert(1, vec![[20, 30, 180, 100]]);
+    assert!(scanner.update_all(&[(1, Default::default())]).is_empty());
 }

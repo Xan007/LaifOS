@@ -101,6 +101,7 @@ export interface DesktopPetVisualPayload {
   typing: boolean;
 }
 export interface PetProbePayload {
+  bubble?: { x: number; y: number; width: number; height: number };
   x: number;
   y: number;
   width: number;

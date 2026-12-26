@@ -184,6 +184,8 @@ export class Body {
     const platforms = this.ignoreShelf ? [] : (b.platforms ?? []);
     const center = () => this.x * width + size / 2;
     if (retreat) {
+      this.coyoteMs = 0;
+      this.lastSupport = undefined;
       this.support = undefined;
       this.y = 1;
       this.vx = this.vy = 0;
@@ -248,7 +250,8 @@ export class Body {
         landed = true;
         this.contact = this.vy;
       }
-      this.vy = this.vy > 280 ? -this.vy * 0.22 : 0;
+      // The planner stops on contact. A second ballistic arc can skip a narrow landing.
+      this.vy = !hit && this.vy > 280 ? -this.vy * 0.22 : 0;
       if (hit && !this.vy) {
         this.support = hit;
         this.vx = 0;
