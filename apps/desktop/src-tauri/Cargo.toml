@@ -1,6 +1,6 @@
 [package]
 name = "laifos-desktop"
-version = "0.1.8"
+version = "0.1.9"
 description = "LaifOS native desktop shell (Tauri v2)"
 edition = "2021"
 
