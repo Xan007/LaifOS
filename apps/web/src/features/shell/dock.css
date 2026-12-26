@@ -66,7 +66,7 @@
 .dock-item {
   position: relative;
   display: flex;
-  min-height: 46px;
+  min-height: 52px;
   border-radius: 18px;
   align-items: center;
   flex-direction: column;
@@ -77,8 +77,8 @@
 }
 .dock-item[data-selected=true] {color: var(--ink);}
 .dock-label {
-  font-size: 11px;
-  line-height: 14px;
+  font-size: 0.8125rem;
+  line-height: 1.25;
   font-weight: 500;
   letter-spacing: -0.01em;
 }

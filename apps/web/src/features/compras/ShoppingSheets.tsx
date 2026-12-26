@@ -1,16 +1,9 @@
 import { lazy, Suspense } from 'react';
 import { Skeleton } from '../../components/ui/Skeleton';
 import { AnimatePresence, motion } from 'motion/react';
-import {
-  computeShoppingSummary,
-  finalizeShoppingTrip,
-  type PriceBookEntry,
-  type ShoppingGroup,
-  type ShoppingItem,
-} from '@laifos/core';
+import type { PriceBookEntry, ShoppingGroup, ShoppingItem } from '@laifos/core';
 import { BottomSheet } from '../../components/ui/BottomSheet';
 import { springs } from '../../lib/motion';
-import { Button, Input } from './Controls';
 import { CurrencyPanel } from './CurrencyPanel';
 import { Groups, GroupEditor } from './Groups';
 import { RecipeDetail } from './RecipeDetail';
@@ -19,7 +12,7 @@ import { Offers, Inbox } from './Panels';
 import { Recipe } from './Recipe';
 import { ProductQuickSheet } from './Product';
 import { Scanner } from './Scanner';
-import { useCurrency } from './currency';
+import { ShoppingConfirmSheets } from './ShoppingConfirmSheets';
 import type { Controls, Parcel } from './types';
 import type { groupPromos } from './presentation';
 
@@ -37,6 +30,7 @@ export function ShoppingSheets({
   rename,
   row,
   group,
+  pendingDeleteGroup,
   viewingGroup,
   product,
   parcels,
@@ -52,10 +46,9 @@ export function ShoppingSheets({
   compareProduct,
   compareInitial,
   editGroup,
+  requestDeleteGroup,
   inspectGroup,
   startCook,
-  open,
-  chooseGroup,
   notify,
   exitStore,
 }: {
@@ -68,6 +61,7 @@ export function ShoppingSheets({
   rename: (s: string) => void;
   row?: ShoppingItem;
   group?: ShoppingGroup;
+  pendingDeleteGroup?: ShoppingGroup;
   viewingGroup?: { group: ShoppingGroup; tab: 'ingredients' | 'steps' };
   product?: PriceBookEntry;
   parcels: Parcel[];
@@ -83,20 +77,16 @@ export function ShoppingSheets({
   compareProduct: (p: PriceBookEntry) => void;
   compareInitial?: PriceBookEntry;
   editGroup: (g: ShoppingGroup) => void;
+  requestDeleteGroup?: (g: ShoppingGroup) => void;
   inspectGroup: (g: ShoppingGroup, tab?: 'ingredients' | 'steps') => void;
   startCook?: (g: ShoppingGroup) => void;
-  open: (s: string) => void;
-  chooseGroup: (g?: ShoppingGroup) => void;
+  open?: (s: string) => void;
   notify: (msg: string) => void;
   exitStore: () => void;
 }) {
-  const { money } = useCurrency();
-  const { data, save, prefs } = controls;
-  const { list, book, groups } = data;
-  const { items } = list;
-  const s = computeShoppingSummary(items, list.budgetCop);
+  const { data, prefs } = controls;
+  const { items } = data.list;
   const parcel = parcels[0];
-  const savingGroup = panel === 'Guardar como grupo';
 
   return (
     <AnimatePresence>
@@ -124,6 +114,8 @@ export function ShoppingSheets({
                 {...controls}
                 edit={editGroup}
                 inspect={inspectGroup}
+                onCook={startCook}
+                onDelete={requestDeleteGroup}
                 loaded={(title) => {
                   notify('Añadido a tu lista: ' + title);
                   close();
@@ -144,15 +136,18 @@ export function ShoppingSheets({
               />
             )}
             {group && (
-              <GroupEditor
-                {...controls}
-                group={group}
-                close={() => {
-                  chooseGroup(undefined);
-                  open('Grupos y recetas');
-                }}
-              />
+              <GroupEditor {...controls} group={group} onDelete={requestDeleteGroup} close={close} />
             )}
+            <ShoppingConfirmSheets
+              controls={controls}
+              panel={panel}
+              name={name}
+              rename={rename}
+              pendingDeleteGroup={pendingDeleteGroup}
+              close={close}
+              notify={notify}
+              exitStore={exitStore}
+            />
             {(panel === 'Libro de precios' || panel === 'Buscar en Éxito') && (
               <Catalog
                 {...controls}
@@ -215,46 +210,6 @@ export function ShoppingSheets({
                   }}
                 />
               </Suspense>
-            )}
-            {(panel === 'Finalizar compra' || savingGroup) && (
-              <>
-                <div className="fields">
-                  <p>
-                    {s.checkedCount === 1 ? '1 producto' : s.checkedCount + ' productos'} por{' '}
-                    <strong>{money(s.inCartTotalCop)}</strong>.
-                    {!savingGroup &&
-                      items.length > s.checkedCount &&
-                      ' Pendientes: ' + (items.length - s.checkedCount) + '.'}
-                  </p>
-                  <label>
-                    {savingGroup ? 'Productos en carrito' : 'Guardar como grupo reutilizable (opcional)'}
-                    <Input
-                      placeholder="Nombre del grupo"
-                      maxLength={160}
-                      value={name}
-                      onChange={(e) => rename(e.target.value)}
-                    />
-                  </label>
-                  {groups.some((g) => g.name.toLowerCase() === name.trim().toLowerCase()) && (
-                    <small>Se actualizará el grupo existente.</small>
-                  )}
-                </div>
-                <Button
-                  variant="primary"
-                  disabled={savingGroup && !name.trim()}
-                  onClick={async () => {
-                    const r = finalizeShoppingTrip(list, book, name.trim(), groups);
-                    const next = r.group ? [r.group, ...groups.filter((g) => g.id !== r.group?.id)] : groups;
-                    if (await save(savingGroup ? { groups: next } : { list: r.list, book: r.book, groups: next })) {
-                      close();
-                      if (!savingGroup) exitStore();
-                      else notify('Grupo guardado');
-                    }
-                  }}
-                >
-                  {savingGroup ? 'Guardar grupo' : 'Confirmar compra'}
-                </Button>
-              </>
             )}
           </motion.div>
         </BottomSheet>

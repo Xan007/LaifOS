@@ -130,15 +130,17 @@ export function PendingRow({ item, state }: RowProps) {
               {item.note && <small>{item.note}</small>}
               {item.timing && <small>{describe(item.timing, item.completions ?? [], state.today)}</small>}
             </Button>
-            <TaskSchedule label={item.text} value={item.timing} history={item.completions}
-              change={timing => void state.change(item, { timing, done: item.done && !!timing?.repeat })} />
-            {item.done && !preview ? (
-              <time className="text-xs text-[var(--ink-soft)]" dateTime={item.completedAt ?? item.updatedAt}>
-                {date.format(new Date(item.completedAt ?? item.updatedAt))}
-              </time>
-            ) : !item.timing && (
-              <BucketPicker value={item.bucket} task={item.text} assign={bucket => void state.change(item, { bucket })} />
-            )}
+            <div className="todo-when">
+              <TaskSchedule label={item.text} value={item.timing} history={item.completions}
+                change={timing => void state.change(item, { timing, done: item.done && !!timing?.repeat })} />
+              {item.done && !preview ? (
+                <time className="text-xs text-[var(--ink-soft)]" dateTime={item.completedAt ?? item.updatedAt}>
+                  {date.format(new Date(item.completedAt ?? item.updatedAt))}
+                </time>
+              ) : !item.timing && (
+                <BucketPicker value={item.bucket} task={item.text} assign={bucket => void state.change(item, { bucket })} />
+              )}
+            </div>
             <Options trigger={<Ellipsis size={17} />} label={'Opciones de ' + item.text}>
               {!item.done && (
                 <Menu.Item onClick={() => void state.convert(item)}>

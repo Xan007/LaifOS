@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
+import { useWorkspaceHeader } from '../../components/layout/WorkspaceHeaderContext';
 import { Skeleton, type SkeletonKind } from '../../components/ui/Skeleton';
+import { SkeletonBar } from '../../components/ui/SkeletonViews';
 import type { ViewId } from './navigation';
 
 interface Preset {
@@ -47,6 +49,17 @@ export function DevSkeletonShowcase({ view }: { view: ViewId }) {
   }, [view, presets]);
 
   const active = presets.find((p) => p.kind === selected) ?? presets[0]!;
+
+  useWorkspaceHeader({
+    breadcrumbs: [
+      { id: 'skeleton-view', label: active.label },
+    ],
+    actions: (
+      <div aria-hidden="true" className="skeleton skeleton-immediate flex items-center gap-2">
+        <SkeletonBar shape="h-8 w-24 rounded-full" />
+      </div>
+    ),
+  });
 
   return (
     <div className="w-full space-y-5">

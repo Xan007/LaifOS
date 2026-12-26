@@ -4,8 +4,8 @@
   z-index: 80;
   display: flex;
   flex-direction: column;
-  background: var(--bg, var(--surface-0, #161614));
-  color: var(--ink, var(--text, #f3f1ec));
+  background: var(--bg-canvas);
+  color: var(--ink);
   overflow-y: auto;
 }
 
@@ -225,77 +225,27 @@
 }
 
 .cook-done {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  text-align: center;
-  gap: 14px;
+  display: flex; flex-direction: column; align-items: center; text-align: center; gap: 14px;
 }
-
-.cook-done-icon {
-  color: var(--accent, #8ca87a);
-}
-
-.cook-done-sub {
-  margin: 0;
-  color: var(--ink-soft, var(--text-muted, #aaa));
-}
-
+.cook-done-icon { color: var(--accent, #8ca87a); }
+.cook-done-sub { margin: 0; color: var(--ink-soft, var(--text-muted, #aaa)); }
 .cook-done-note {
-  width: 100%;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  text-align: left;
-  margin: 12px 0;
-  font-size: 0.9rem;
+  width: 100%; display: flex; flex-direction: column; gap: 8px;
+  text-align: left; margin: 12px 0; font-size: 0.9rem;
 }
-
 .cook-sheet-ingredients {
-  list-style: none;
-  padding: 0;
-  margin: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
+  list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 10px;
 }
-
-.cook-ask-sheet {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.cook-ask-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
+.cook-ask-sheet { display: flex; flex-direction: column; gap: 12px; }
+.cook-ask-chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .cook-ask-chips button {
   border: 1px solid var(--line, rgba(255, 255, 255, 0.14));
-  background: transparent;
-  color: inherit;
-  border-radius: 99px;
-  padding: 6px 12px;
-  font-size: 0.84rem;
-  cursor: pointer;
+  background: transparent; color: inherit; border-radius: 99px;
+  padding: 6px 12px; font-size: 0.84rem; cursor: pointer;
 }
-
-.cook-ask-chips button.is-active {
-  background: var(--surface-2, rgba(255, 255, 255, 0.1));
-}
-
-.cook-ask-preview pre {
-  white-space: pre-wrap;
-  font-size: 0.78rem;
-  opacity: 0.8;
-  margin: 8px 0 0;
-}
-
+.cook-ask-chips button.is-active { background: var(--surface-2, rgba(255, 255, 255, 0.1)); }
+.cook-ask-preview pre { white-space: pre-wrap; font-size: 0.78rem; opacity: 0.8; margin: 8px 0 0; }
 .cook-ask-answer {
-  padding-top: 12px;
-  border-top: 1px solid var(--line, rgba(255, 255, 255, 0.1));
-  line-height: 1.55;
-  white-space: pre-wrap;
+  padding-top: 12px; border-top: 1px solid var(--line, rgba(255, 255, 255, 0.1));
+  line-height: 1.55; white-space: pre-wrap;
 }

@@ -90,7 +90,7 @@ export function ExerciseEditorSheet({
             <button
               type="button"
               onClick={() => setConfirmDeleteOpen(true)}
-              className="cursor-pointer text-xs font-medium text-[var(--tr-muscle-pain)] hover:underline"
+              className="cursor-pointer text-xs font-medium text-[var(--danger)] hover:underline"
             >
               Borrar ejercicio
             </button>

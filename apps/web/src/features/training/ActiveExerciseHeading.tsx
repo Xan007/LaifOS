@@ -34,7 +34,7 @@ export function ActiveExerciseHeading({
     <>
       <div className="space-y-2 text-center">
         {groupLabel && (
-          <span className="block text-[11px] font-medium tracking-[0.06em] uppercase text-[var(--accent)]">
+          <span className="block text-xs font-medium tracking-[0.06em] uppercase text-[var(--accent)]">
             {groupLabel}
           </span>
         )}
@@ -42,16 +42,16 @@ export function ActiveExerciseHeading({
           {name}
         </h2>
         {cue && (
-          <p className={`mx-auto max-w-md text-sm leading-relaxed text-[var(--ink-soft)] ${cueNeedsExpand && !showGuide ? 'line-clamp-1' : ''}`}>
+          <p className={`mx-auto max-w-md text-sm leading-relaxed text-[var(--ink-soft)] ${cueNeedsExpand && !showGuide ? 'line-clamp-2' : ''}`}>
             {cue}
           </p>
         )}
-        {tempo && <p className="text-xs tabular-nums text-[var(--ink-faint)]">Tempo {tempo}</p>}
+        {tempo && <p className="text-sm tabular-nums text-[var(--ink-faint)]">Tempo {tempo}</p>}
         {(cueNeedsExpand || easierEx || harderEx) && (
           <div className="flex flex-wrap items-center justify-center gap-2 pt-0.5">
             {cueNeedsExpand && (
-              <button type="button" onClick={onToggleGuide} className="cursor-pointer text-xs font-medium text-[var(--accent)] hover:underline">
-                {showGuide ? 'Ocultar' : 'Indicación'}
+              <button type="button" onClick={onToggleGuide} className="cursor-pointer text-sm font-medium text-[var(--accent)] hover:underline">
+                {showGuide ? 'Ocultar guía' : 'Ver guía'}
               </button>
             )}
             {easierEx && (
@@ -59,7 +59,7 @@ export function ActiveExerciseHeading({
                 type="button"
                 title={`Cambiar a ${easierEx.name}`}
                 onClick={() => { triggerHaptic('selection'); onSwapExercise(easierEx); }}
-                className="tr-press cursor-pointer rounded-full bg-[var(--bg-inset)] px-2.5 py-1 text-xs text-[var(--ink-soft)] hover:text-[var(--ink)]"
+                className="tr-press cursor-pointer rounded-full bg-[var(--bg-inset)] px-2.5 py-1 text-sm text-[var(--ink-soft)] hover:text-[var(--ink)]"
               >
                 Más fácil
               </button>
@@ -69,7 +69,7 @@ export function ActiveExerciseHeading({
                 type="button"
                 title={`Cambiar a ${harderEx.name}`}
                 onClick={() => { triggerHaptic('selection'); onSwapExercise(harderEx); }}
-                className="tr-press cursor-pointer rounded-full bg-[var(--bg-inset)] px-2.5 py-1 text-xs text-[var(--ink-soft)] hover:text-[var(--ink)]"
+                className="tr-press cursor-pointer rounded-full bg-[var(--bg-inset)] px-2.5 py-1 text-sm text-[var(--ink-soft)] hover:text-[var(--ink)]"
               >
                 Más difícil
               </button>

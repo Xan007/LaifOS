@@ -108,6 +108,11 @@ export function TrainingView({
 
   const inFocus = Boolean(activeWorkout || finishedState || activeTimer);
   useImmersiveMode(inFocus, 'training-focus');
+  useEffect(() => {
+    if (section !== 'routines' || inFocus) return;
+    const timer = window.setTimeout(() => void import('./ActiveWorkoutView').catch(() => undefined), 350);
+    return () => window.clearTimeout(timer);
+  }, [section, inFocus]);
   useEffect(() => { if (!isDesktop || section !== 'routines' || inFocus) setDesktopSelection(null); }, [inFocus, isDesktop, section]);
   useEffect(() => { onFocusSessionChange?.(inFocus); return () => onFocusSessionChange?.(false); }, [inFocus, onFocusSessionChange]);
   useBackHandler(Boolean(activeWorkout), () => setActiveWorkout(null), 'training-active');

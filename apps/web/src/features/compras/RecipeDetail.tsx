@@ -3,9 +3,8 @@ import { motion } from 'motion/react';
 import { Check, Clock, Pencil, Plus, Users } from 'lucide-react';
 import {
   calculateGroupTotalCop,
-  findPrice,
-  getEffectivePrice,
   mergeGroupsIntoShoppingList,
+  resolveGroupItemPriceCop,
   upsertPriceBookFromItem,
   type ShoppingGroup,
 } from '@laifos/core';
@@ -64,7 +63,7 @@ export function RecipeDetail({
     items: group.items.map((it) => ({ ...it, quantity: Number((it.quantity * scale).toFixed(3)) })),
   };
   const activeItems = scaledGroup.items.filter((it) => !excluded.includes(it.name));
-  const totalCop = calculateGroupTotalCop({ ...scaledGroup, items: activeItems }, book);
+  const totalCop = calculateGroupTotalCop({ ...scaledGroup, items: activeItems }, book, list.items);
 
   function toggleExclude(name: string) {
     setExcluded((prev) => (prev.includes(name) ? prev.filter((x) => x !== name) : [...prev, name]));
@@ -107,9 +106,11 @@ export function RecipeDetail({
                 <Clock size={13} /> {group.prepMinutes} min
               </span>
             )}
-            <span>
-              <strong>{money(totalCop)}</strong>
-            </span>
+            {totalCop > 0 && (
+              <span>
+                <strong>~{money(totalCop)}</strong>
+              </span>
+            )}
           </div>
           <Button className="recipe-edit-btn" onClick={() => edit(group)}>
             <Pencil size={14} />
@@ -156,11 +157,9 @@ export function RecipeDetail({
             <div>
               {scaledGroup.items.map((x, i) => {
                 const kept = !excluded.includes(x.name);
-                const cached = findPrice({ ...x, store: x.store ?? group.store }, book);
-                const eff = cached ? getEffectivePrice(cached) : undefined;
-                const unitPrice = eff?.priceCop ?? x.estimatedPriceCop;
-                const priceSource = eff?.priceCop != null ? eff.source : unitPrice != null ? 'web' : 'none';
-                const rowTotal = unitPrice != null ? Math.round(unitPrice * x.quantity) : undefined;
+                const resolved = resolveGroupItemPriceCop(x, group.store, book, list.items);
+                const rowTotal = resolved.unitPriceCop != null ? resolved.totalCop : undefined;
+                const priceSource = resolved.source;
                 return (
                   <Button
                     key={x.name + '-' + i}

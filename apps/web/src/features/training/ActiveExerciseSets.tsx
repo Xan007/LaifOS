@@ -97,7 +97,7 @@ export function ActiveExerciseSets({
             type="button"
             variant={holdState ? 'quiet' : 'primary'}
             onClick={onToggleHold}
-            className="inline-flex min-h-10 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-5 text-xs font-medium"
+            className="inline-flex min-h-12 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-5 text-sm font-medium"
           >
             {holdState ? <Square size={12} /> : <Play size={13} />}
             {holdState ? 'Detener' : `Iniciar ${targetRepsOrSec} s`}
@@ -120,7 +120,7 @@ export function ActiveExerciseSets({
               <span className="block text-5xl font-semibold tracking-tight tabular-nums text-[var(--ink)]">
                 <NumberFlow value={activeSet.repsOrSec} />
               </span>
-              <span className="mt-0.5 block text-xs font-medium text-[var(--ink-faint)]">
+              <span className="mt-0.5 block text-sm font-medium text-[var(--ink-faint)]">
                 {isHold ? 'seg' : 'reps'}
               </span>
             </div>
@@ -135,7 +135,7 @@ export function ActiveExerciseSets({
           </div>
 
           {(prevActive !== null || isActivePr) && (
-            <div className="flex flex-wrap items-center justify-center gap-3 text-xs tabular-nums">
+            <div className="flex flex-wrap items-center justify-center gap-3 text-sm tabular-nums">
               {prevActive !== null && (
                 <span className="text-[var(--ink-faint)]">
                   Anterior: {prevActive}{isHold ? ' seg' : ''}
@@ -145,13 +145,13 @@ export function ActiveExerciseSets({
             </div>
           )}
 
-          <div className="flex flex-wrap items-center justify-center gap-5 pt-1 text-xs">
+          <div className="flex flex-wrap items-center justify-center gap-5 pt-1 text-sm">
             {!hidePrivateNotes && (
               <button
                 type="button"
                 aria-expanded={metaOpen}
                 onClick={() => { triggerHaptic('selection'); setMetaOpen((v) => !v); }}
-                className="cursor-pointer font-medium text-[var(--ink-soft)] transition-colors hover:text-[var(--ink)] hover:underline"
+                className="min-h-12 cursor-pointer font-medium text-[var(--ink-soft)] transition-colors hover:text-[var(--ink)] hover:underline"
               >
                 {loadNote.trim() ? loadNote.trim() : '+ Nota'}
               </button>
@@ -160,7 +160,7 @@ export function ActiveExerciseSets({
               <button
                 type="button"
                 onClick={onToggleShowAllSets}
-                className="cursor-pointer font-medium text-[var(--ink-soft)] transition-colors hover:text-[var(--ink)] hover:underline"
+                className="min-h-12 cursor-pointer font-medium text-[var(--ink-soft)] transition-colors hover:text-[var(--ink)] hover:underline"
               >
                 Ver todas
               </button>
@@ -169,12 +169,12 @@ export function ActiveExerciseSets({
         </div>
       ) : (
         <div className="space-y-3 border-t border-[var(--line)] pt-4">
-          <div className="flex items-center justify-between text-xs text-[var(--ink-faint)]">
+          <div className="flex items-center justify-between text-sm text-[var(--ink-faint)]">
             <span>Todas las series</span>
             <button
               type="button"
               onClick={onToggleShowAllSets}
-              className="cursor-pointer font-medium text-[var(--ink-soft)] hover:text-[var(--ink)] hover:underline"
+              className="min-h-12 cursor-pointer font-medium text-[var(--ink-soft)] hover:text-[var(--ink)] hover:underline"
             >
               Solo actual
             </button>
@@ -189,18 +189,18 @@ export function ActiveExerciseSets({
                     set.completed ? 'rounded-xl bg-[color-mix(in_oklch,var(--accent)_9%,transparent)] px-2.5' : 'px-1'
                   }`}
                 >
-                  <div className="flex min-w-0 items-baseline gap-2.5 text-xs">
+                  <div className="flex min-w-0 flex-col gap-0.5 text-sm">
                     <span className="font-semibold tabular-nums text-[var(--ink-soft)]">Serie {idx + 1}</span>
                     {prev !== null && <span className="tabular-nums text-[var(--ink-faint)]">Anterior: {prev}</span>}
                   </div>
                   <div className="flex shrink-0 items-center gap-1.5">
-                    <button type="button" aria-label="Menos" onClick={() => { triggerHaptic('selection'); onAdjustSet(idx, -step); }} className="tr-press grid size-8 cursor-pointer place-items-center rounded-full bg-[var(--bg-inset)] text-[var(--ink-soft)] hover:text-[var(--ink)]">
+                    <button type="button" aria-label="Menos" onClick={() => { triggerHaptic('selection'); onAdjustSet(idx, -step); }} className="tr-press grid size-12 cursor-pointer place-items-center rounded-full bg-[var(--bg-inset)] text-[var(--ink-soft)] hover:text-[var(--ink)]">
                       <Minus size={13} />
                     </button>
                     <span className="min-w-11 text-center text-sm font-semibold tabular-nums text-[var(--ink)]">
                       <NumberFlow value={set.repsOrSec} suffix={isHold ? ' s' : ''} />
                     </span>
-                    <button type="button" aria-label="Más" onClick={() => { triggerHaptic('selection'); onAdjustSet(idx, step); }} className="tr-press grid size-8 cursor-pointer place-items-center rounded-full bg-[var(--bg-inset)] text-[var(--ink-soft)] hover:text-[var(--ink)]">
+                    <button type="button" aria-label="Más" onClick={() => { triggerHaptic('selection'); onAdjustSet(idx, step); }} className="tr-press grid size-12 cursor-pointer place-items-center rounded-full bg-[var(--bg-inset)] text-[var(--ink-soft)] hover:text-[var(--ink)]">
                       <Plus size={13} />
                     </button>
                     <button
@@ -208,7 +208,7 @@ export function ActiveExerciseSets({
                       aria-pressed={set.completed}
                       aria-label={set.completed ? 'Serie completada' : 'Marcar serie'}
                       onClick={() => onToggleSetDone(idx)}
-                      className={`tr-press ml-1 grid size-9 cursor-pointer place-items-center rounded-full border transition-colors ${
+                      className={`tr-press ml-1 grid size-12 cursor-pointer place-items-center rounded-full border transition-colors ${
                         set.completed
                           ? 'border-[var(--accent)] bg-[var(--accent)] text-[var(--accent-ink)]'
                           : 'border-[var(--line)] bg-[var(--bg-inset)] text-transparent hover:border-[var(--ink-faint)]'
@@ -221,14 +221,14 @@ export function ActiveExerciseSets({
               );
             })}
           </ul>
-          <div className="flex flex-wrap items-center justify-between gap-3 pt-1 text-xs">
+          <div className="flex flex-wrap items-center justify-between gap-3 pt-1 text-sm">
             {onAddSet && (
               <button type="button" onClick={() => { triggerHaptic('selection'); onAddSet(); }} className="inline-flex cursor-pointer items-center gap-1 font-medium text-[var(--accent)] hover:underline">
                 <Plus size={13} /> Añadir serie
               </button>
             )}
             {!hidePrivateNotes && (
-              <button type="button" aria-expanded={metaOpen} onClick={() => { triggerHaptic('selection'); setMetaOpen((v) => !v); }} className="cursor-pointer font-medium text-[var(--ink-soft)] hover:text-[var(--ink)] hover:underline">
+              <button type="button" aria-expanded={metaOpen} onClick={() => { triggerHaptic('selection'); setMetaOpen((v) => !v); }} className="min-h-12 cursor-pointer font-medium text-[var(--ink-soft)] hover:text-[var(--ink)] hover:underline">
                 {loadNote.trim() ? loadNote.trim() : '+ Nota'}
               </button>
             )}
@@ -252,7 +252,7 @@ export function ActiveExerciseSets({
             transition={SPRING_TACTILE}
             className="flex flex-col items-center gap-2 pt-1"
           >
-            <p className="text-xs text-[var(--ink-faint)]">¿Cómo la sentiste?</p>
+            <p className="text-sm text-[var(--ink-faint)]">¿Cómo la sentiste?</p>
             <div className="flex flex-wrap justify-center gap-1.5" role="group" aria-label="Esfuerzo percibido">
               {EFFORT_OPTIONS.map((opt) => {
                 const active = effort === opt;
@@ -262,7 +262,7 @@ export function ActiveExerciseSets({
                     type="button"
                     aria-pressed={active}
                     onClick={() => { triggerHaptic('selection'); onChangeEffort(active ? undefined : opt); }}
-                    className={`tr-press min-h-8 cursor-pointer rounded-full px-3 text-xs font-medium transition-colors ${
+                    className={`tr-press min-h-12 cursor-pointer rounded-full px-3 text-sm font-medium transition-colors ${
                       active
                         ? 'bg-[var(--ink)] text-[var(--bg-canvas)]'
                         : 'bg-[var(--bg-inset)] text-[var(--ink-soft)] hover:text-[var(--ink)]'

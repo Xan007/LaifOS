@@ -59,7 +59,7 @@ export function WorkoutProgressStrip({
       {isCircuit && exerciseNames.length > 1 ? (
         <div
           data-no-swipe="true"
-          className="no-scrollbar flex max-w-full items-center gap-0.5 overflow-x-auto px-1 pt-0.5 text-xs"
+          className="no-scrollbar flex max-w-full items-center gap-0.5 overflow-x-auto px-1 pt-0.5 text-sm"
           aria-label="Orden de la vuelta"
         >
           {shortNames.map((shortName, idx) => {
@@ -90,7 +90,7 @@ export function WorkoutProgressStrip({
           })}
         </div>
       ) : exerciseNames.length > 1 ? (
-        <p className="text-xs tabular-nums text-[var(--ink-faint)]">
+        <p className="text-sm tabular-nums text-[var(--ink-faint)]">
           Ejercicio {focusIdx + 1} de {exerciseNames.length}
         </p>
       ) : null}

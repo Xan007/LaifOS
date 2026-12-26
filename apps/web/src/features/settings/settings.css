@@ -43,11 +43,18 @@
       background: var(--bg-inset);
     }
   }
-  & nav button[aria-current],
+  & nav button[aria-current]:not([data-motion-pill='true']),
   & .settings-picker {
     background: color-mix(in oklch, var(--accent) 11%, transparent);
     color: var(--accent);
     font-weight: 650;
+  }
+  & nav button[aria-current][data-motion-pill='true'] {
+    color: var(--accent);
+    font-weight: 650;
+  }
+  & .settings-nav-pill {
+    background: color-mix(in oklch, var(--accent) 11%, transparent);
   }
   & .settings-picker {
     display: none;

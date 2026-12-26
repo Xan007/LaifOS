@@ -1,3 +1,4 @@
+import { confirmAction } from '../../components/ui/ConfirmAction';
 import {
   calendar,
   shoppingPreferencesSchema,
@@ -8,7 +9,6 @@ import {
   type ShoppingItem,
 } from '@laifos/core';
 import type { Promo, Vault } from './types';
-
 export const DEFAULT_WORKER_URL = (
   import.meta.env.VITE_API_URL ||
   import.meta.env.VITE_SYNC_SERVER_URL ||
@@ -106,7 +106,7 @@ export async function radar(vault?: Vault) {
 export async function agentMarket(vault: Vault, q: unknown) {
   const p = vault.settings.shopping;
   if (
-    !window.confirm(
+    !await confirmAction(
       typeof q === 'string'
         ? 'Buscar en Éxito mediante el Worker: ' + q
         : 'Consultar radar en el Worker con estos canales: ' + [...(p?.telegramChannels ?? [])].join(', '),

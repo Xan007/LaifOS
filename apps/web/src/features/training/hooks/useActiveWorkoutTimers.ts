@@ -40,17 +40,22 @@ export function useActiveWorkoutTimers({
   const lastCueRef = useRef('');
 
   useEffect(() => {
-    const syncNow = () => setNowMs(Date.now());
-    const onVisibility = () => {
-      if (document.visibilityState === 'visible') syncNow();
+    if (!restEndAtMs && !holdInfo) return;
+    let timer: number;
+    const tick = () => {
+      window.clearTimeout(timer);
+      if (document.hidden) return;
+      const now = Date.now();
+      setNowMs(now);
+      // Keep the hold ring fluid. Rest only renders whole seconds.
+      const delay = restEndAtMs && !holdInfo ? nextRestTick(restEndAtMs, now) : 120;
+      if (delay > 0) timer = window.setTimeout(tick, delay);
     };
+    const onVisibility = () => tick();
     document.addEventListener('visibilitychange', onVisibility);
-    if (!restEndAtMs && !holdInfo) {
-      return () => document.removeEventListener('visibilitychange', onVisibility);
-    }
-    const timer = window.setInterval(syncNow, 120);
+    tick();
     return () => {
-      window.clearInterval(timer);
+      window.clearTimeout(timer);
       document.removeEventListener('visibilitychange', onVisibility);
     };
   }, [restEndAtMs, holdInfo]);
@@ -143,4 +148,9 @@ export function useActiveWorkoutTimers({
     adjustRest,
     toggleHold,
   };
+}
+
+export function nextRestTick(end: number, now: number) {
+  const remaining = end - now;
+  return remaining <= 0 ? 0 : remaining % 1000 || 1000;
 }

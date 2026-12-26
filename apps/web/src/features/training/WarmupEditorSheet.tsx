@@ -173,7 +173,7 @@ export function WarmupEditorSheet({
         size="lg"
         footer={
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1 text-xs">
+            <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1 text-sm">
               {previewDuration > 0 && (
                 <span className="font-medium tabular-nums text-[var(--ink-soft)]">
                   {formatWarmupMinutes(previewDuration)} min
@@ -208,7 +208,7 @@ export function WarmupEditorSheet({
         <div className="training-scope space-y-4">
           {canEditRoutine && (
             <div className="space-y-1.5">
-              <div className="relative flex w-fit rounded-full bg-[var(--bg-inset)] p-0.5 text-xs">
+              <div className="relative flex w-fit rounded-full bg-[var(--bg-inset)] p-0.5 text-sm">
                 {([
                   ['routine', 'Esta rutina'],
                   ['global', 'Global (todas)'],
@@ -237,14 +237,14 @@ export function WarmupEditorSheet({
                   </button>
                 ))}
               </div>
-              <p className="text-xs text-[var(--ink-faint)]">{subtitle}</p>
+              <p className="text-sm text-[var(--ink-faint)]">{subtitle}</p>
             </div>
           )}
 
-          {!canEditRoutine && <p className="text-xs text-[var(--ink-faint)]">{subtitle}</p>}
+          {!canEditRoutine && <p className="text-sm text-[var(--ink-faint)]">{subtitle}</p>}
 
           {activeSteps.length === 0 ? (
-            <p className="border-y border-[var(--line)] py-6 text-center text-xs text-[var(--ink-faint)]">
+            <p className="border-y border-[var(--line)] py-6 text-center text-sm text-[var(--ink-faint)]">
               Sin pasos todavía. Añade uno o carga el sugerido.
             </p>
           ) : (
@@ -274,7 +274,7 @@ export function WarmupEditorSheet({
             <button
               type="button"
               onClick={addStep}
-              className="tr-press inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-full bg-[var(--bg-inset)] px-3.5 text-xs font-medium text-[var(--ink)] hover:bg-[var(--bg-elevated)]"
+              className="tr-press inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-full bg-[var(--bg-inset)] px-3.5 text-sm font-medium text-[var(--ink)] hover:bg-[var(--bg-elevated)]"
             >
               <Plus size={13} /> Añadir paso
             </button>

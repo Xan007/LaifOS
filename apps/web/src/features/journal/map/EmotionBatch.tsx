@@ -94,7 +94,7 @@ function BatchDialog({ items, chat, demo, close, save }: {
             <EmotionVisual emotion="Calma" size={68} />
             <p className="text-sm">Analizando {partial.length + 1} de {selected.length}…</p>
             <div className="h-1 overflow-hidden rounded-full bg-[var(--bg-inset)]">
-              <motion.div className="h-full bg-[var(--accent)]" animate={{ width: (partial.length / selected.length) * 100 + '%' }} />
+              <motion.div className="h-full origin-left bg-[var(--accent)]" animate={{ scaleX: partial.length / Math.max(1, selected.length) }} />
             </div>
             <Button variant="quiet" onClick={() => { stop(); setResult(partial); }}>Detener</Button>
           </div>

@@ -1,5 +1,5 @@
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
-import { EASE_EDITORIAL } from '../../lib/motion';
+import { EASE_EDITORIAL, SPRING_SIDEBAR_PANEL } from '../../lib/motion';
 import { AppSidebarContent } from './AppSidebarContent';
 import type { AppSidebarData } from './AppSidebarTypes';
 import type {
@@ -41,39 +41,59 @@ export function AppSidebar({
   closePeek: () => void;
 }) {
   const reduced = useReducedMotion();
-  const transition = reduced
+
+  // Reserve the final width once so the workspace does not reflow on each frame.
+  const contentTransition = reduced
     ? { duration: 0.01 }
-    : { duration: 0.22, ease: EASE_EDITORIAL };
+    : collapsed
+      ? { duration: 0.14, ease: EASE_EDITORIAL }
+      : {
+          x: SPRING_SIDEBAR_PANEL,
+          opacity: { duration: 0.18, delay: 0.04, ease: EASE_EDITORIAL },
+        };
+
+  const peekEnterTransition = reduced ? { duration: 0.01 } : SPRING_SIDEBAR_PANEL;
+  const peekExitTransition = reduced
+    ? { duration: 0.01 }
+    : { duration: 0.15, ease: EASE_EDITORIAL };
 
   return (
     <>
       {/* Main docked sidebar slot (desktop >= 768px only) */}
       <motion.div
         initial={false}
-        animate={{ width: collapsed ? 0 : 244 }}
-        transition={transition}
-        className="relative z-30 hidden shrink-0 md:block"
-        style={{ overflow: collapsed ? 'hidden' : 'visible' }}
+        style={{ width: collapsed ? 0 : 244 }}
+        data-sidebar-slot="desktop"
+        data-collapsed={collapsed}
+        className="relative z-30 hidden shrink-0 overflow-hidden md:block"
       >
-        <motion.aside
+        <aside
           aria-label="Navegación principal"
           inert={collapsed}
-          initial={false}
-          animate={{ x: collapsed ? -244 : 0, opacity: collapsed ? 0 : 1 }}
-          transition={transition}
-          className="app-sidebar-shell sticky top-0 h-svh"
+          className="app-sidebar-shell sticky top-0 h-svh w-[244px] min-w-[244px] shrink-0"
         >
-          <AppSidebarContent
-            data={data}
-            sectionsOpen={sectionsOpen}
-            onToggleSection={onToggleSection}
-            expanded={expanded}
-            onToggleExpanded={onToggleExpanded}
-            onCollapse={onCollapse}
-            onNavigate={() => undefined}
-            mode="desktop"
-          />
-        </motion.aside>
+          <motion.div
+            initial={false}
+            animate={
+              collapsed
+                ? { x: reduced ? 0 : -10, opacity: 0 }
+                : { x: 0, opacity: 1 }
+            }
+            transition={contentTransition}
+            className="h-full w-[244px] shrink-0"
+          >
+            <AppSidebarContent
+              data={data}
+              sectionsOpen={sectionsOpen}
+              onToggleSection={onToggleSection}
+              expanded={expanded}
+              onToggleExpanded={onToggleExpanded}
+              onCollapse={onCollapse}
+              onNavigate={() => undefined}
+              mode="desktop"
+            />
+          </motion.div>
+        </aside>
       </motion.div>
 
       {/* Hover-peek trigger edge when collapsed (Notion pattern) */}
@@ -94,11 +114,10 @@ export function AppSidebar({
             aria-label="Navegación rápida"
             onPointerEnter={onPeekEnter}
             onPointerLeave={onPeekLeave}
-            initial={reduced ? { opacity: 0 } : { opacity: 0, x: -16 }}
-            animate={{ opacity: 1, x: 0 }}
-            exit={reduced ? { opacity: 0 } : { opacity: 0, x: -12 }}
-            transition={transition}
-            className="app-sidebar-peek fixed inset-y-3 left-3 z-40 hidden md:block"
+            initial={reduced ? { opacity: 0 } : { opacity: 0, x: -14, scale: 0.985 }}
+            animate={{ opacity: 1, x: 0, scale: 1, transition: peekEnterTransition }}
+            exit={reduced ? { opacity: 0 } : { opacity: 0, x: -10, scale: 0.985, transition: peekExitTransition }}
+            className="app-sidebar-peek fixed inset-y-3 left-3 z-40 hidden w-[244px] shrink-0 md:block"
           >
             <AppSidebarContent
               data={data}

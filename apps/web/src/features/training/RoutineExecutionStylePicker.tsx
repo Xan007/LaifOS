@@ -85,7 +85,7 @@ export function RoutineExecutionStylePicker({
                   triggerHaptic('selection');
                   onChangeRounds(Math.max(1, rounds - 1));
                 }}
-                className="tr-press grid size-7 cursor-pointer place-items-center rounded-full bg-[var(--bg-inset)] text-[var(--ink-soft)] hover:text-[var(--ink)] disabled:opacity-35"
+                className="tr-press grid size-12 cursor-pointer place-items-center rounded-full bg-[var(--bg-inset)] text-[var(--ink-soft)] hover:text-[var(--ink)] disabled:opacity-35"
               >
                 <Minus size={13} />
               </button>
@@ -100,7 +100,7 @@ export function RoutineExecutionStylePicker({
                   triggerHaptic('selection');
                   onChangeRounds(Math.min(20, rounds + 1));
                 }}
-                className="tr-press grid size-7 cursor-pointer place-items-center rounded-full bg-[var(--bg-inset)] text-[var(--ink-soft)] hover:text-[var(--ink)] disabled:opacity-35"
+                className="tr-press grid size-12 cursor-pointer place-items-center rounded-full bg-[var(--bg-inset)] text-[var(--ink-soft)] hover:text-[var(--ink)] disabled:opacity-35"
               >
                 <Plus size={13} />
               </button>

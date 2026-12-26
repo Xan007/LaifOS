@@ -63,7 +63,7 @@ export function RoutineExerciseRow({
         </span>
       )}
       <div className="flex items-center justify-between gap-2">
-        <span className="min-w-0 flex-1 truncate text-sm font-medium text-[var(--ink)]">
+        <span className="min-w-0 flex-1 break-words text-base font-medium text-[var(--ink)]">
           {exercise?.name ?? 'Ejercicio'}
         </span>
         <div className="relative flex shrink-0 items-center gap-0.5">
@@ -145,7 +145,7 @@ export function RoutineExerciseRow({
               max={20}
               value={item.targetSets}
               onChange={(e) => onUpdate({ targetSets: Math.max(1, Number(e.target.value) || 1) })}
-              className="w-12 rounded-xl bg-[var(--bg-inset)] px-2 py-1.5 text-center text-sm font-medium tabular-nums text-[var(--ink)]"
+              className="w-12 min-h-12 rounded-xl bg-[var(--bg-inset)] px-2 py-1.5 text-center text-base font-medium tabular-nums text-[var(--ink)]"
             />
             <span>×</span>
           </>
@@ -157,14 +157,14 @@ export function RoutineExerciseRow({
           max={600}
           value={item.targetRepsOrSec}
           onChange={(e) => onUpdate({ targetRepsOrSec: Math.max(1, Number(e.target.value) || 1) })}
-          className="w-14 rounded-xl bg-[var(--bg-inset)] px-2 py-1.5 text-center text-sm font-medium tabular-nums text-[var(--ink)]"
+          className="w-14 min-h-12 rounded-xl bg-[var(--bg-inset)] px-2 py-1.5 text-center text-base font-medium tabular-nums text-[var(--ink)]"
         />
         <span>{isHold ? 's' : 'reps'}</span>
-        {isMobility && <span className="ml-1 text-[11px]">(5 s cambio)</span>}
+        {isMobility && <span className="ml-1 text-xs">(5 s cambio)</span>}
       </div>
 
       {!isMobility && detailsOpen && (
-        <div className="grid grid-cols-3 gap-2 pt-1 text-[11px] text-[var(--ink-faint)]">
+        <div className="grid grid-cols-1 gap-3 pt-1 text-sm sm:grid-cols-3 text-[var(--ink-faint)]">
           <label className="space-y-1">
             <span>Rango ({isHold ? 's' : 'reps'})</span>
             <div className="flex items-center gap-1">
@@ -175,7 +175,7 @@ export function RoutineExerciseRow({
                 placeholder="Min"
                 value={item.repRangeMin ?? ''}
                 onChange={(e) => onUpdate({ repRangeMin: parseOptInt(e.target.value) })}
-                className="w-full rounded-lg bg-[var(--bg-inset)] px-2 py-1 text-center text-xs tabular-nums text-[var(--ink)] placeholder:text-[var(--ink-faint)]"
+                className="min-h-12 min-w-0 w-full rounded-lg bg-[var(--bg-inset)] px-2 py-1 text-center text-xs tabular-nums text-[var(--ink)] placeholder:text-[var(--ink-faint)]"
               />
               <span>a</span>
               <input
@@ -185,7 +185,7 @@ export function RoutineExerciseRow({
                 placeholder="Max"
                 value={item.repRangeMax ?? ''}
                 onChange={(e) => onUpdate({ repRangeMax: parseOptInt(e.target.value) })}
-                className="w-full rounded-lg bg-[var(--bg-inset)] px-2 py-1 text-center text-xs tabular-nums text-[var(--ink)] placeholder:text-[var(--ink-faint)]"
+                className="min-h-12 min-w-0 w-full rounded-lg bg-[var(--bg-inset)] px-2 py-1 text-center text-xs tabular-nums text-[var(--ink)] placeholder:text-[var(--ink-faint)]"
               />
             </div>
           </label>
@@ -197,7 +197,7 @@ export function RoutineExerciseRow({
               placeholder="ej. 2-1-2"
               value={item.tempo ?? ''}
               onChange={(e) => onUpdate({ tempo: e.target.value.trim() || undefined })}
-              className="w-full rounded-lg bg-[var(--bg-inset)] px-2 py-1 text-xs text-[var(--ink)] placeholder:text-[var(--ink-faint)]"
+              className="min-h-12 min-w-0 w-full rounded-lg bg-[var(--bg-inset)] px-2 py-1 text-xs text-[var(--ink)] placeholder:text-[var(--ink-faint)]"
             />
           </label>
           <label className="space-y-1">
@@ -208,7 +208,7 @@ export function RoutineExerciseRow({
               max={600}
               value={item.restSeconds}
               onChange={(e) => onUpdate({ restSeconds: Math.max(0, Math.min(600, Number(e.target.value) || 0)) })}
-              className="w-full rounded-lg bg-[var(--bg-inset)] px-2 py-1 text-center text-xs tabular-nums text-[var(--ink)]"
+              className="min-h-12 min-w-0 w-full rounded-lg bg-[var(--bg-inset)] px-2 py-1 text-center text-xs tabular-nums text-[var(--ink)]"
             />
           </label>
         </div>

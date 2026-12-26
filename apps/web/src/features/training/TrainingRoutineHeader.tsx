@@ -1,6 +1,8 @@
+import { collectTemplateMuscles } from './muscleMapHelpers';
 import { Check, ChevronDown, Pencil, Play, X } from 'lucide-react';
 import { useMemo } from 'react';
 import {
+  MUSCLE_LABELS_ES,
   TRAINING_EQUIPMENT_LABELS_ES,
   estimateMobilityDurationMinutes,
   findIncompatibleExercises,
@@ -98,7 +100,7 @@ export function TrainingRoutineHeader({
               type="button"
               onClick={onOpenMobileSheet}
               aria-label="Abrir secciones de entreno"
-              className="inline-flex min-h-9 cursor-pointer items-center gap-1 rounded-full px-2.5 text-xs text-[var(--ink-soft)] hover:bg-[var(--bg-inset)] hover:text-[var(--ink)]"
+              className="inline-flex min-h-12 cursor-pointer items-center gap-1 rounded-full px-2.5 text-xs text-[var(--ink-soft)] hover:bg-[var(--bg-inset)] hover:text-[var(--ink)]"
             >
               Entreno <ChevronDown size={15} />
             </button>
@@ -108,7 +110,7 @@ export function TrainingRoutineHeader({
           Descansar también es entrenar. Tu rutina te espera cuando quieras volver.
         </p>
         <div className="flex flex-wrap items-center gap-x-5 gap-y-2 pt-1 text-sm">
-          <button type="button" onClick={onStartMobilityQuick} className="cursor-pointer font-medium text-[var(--accent)] hover:underline">
+          <button type="button" onClick={onStartMobilityQuick} className="min-h-12 cursor-pointer font-medium text-[var(--accent)] hover:underline">
             Movilidad 6 min
           </button>
           <button type="button" onClick={onClearRestDay} className="cursor-pointer text-[var(--ink-soft)] hover:text-[var(--ink)] hover:underline">
@@ -125,7 +127,7 @@ export function TrainingRoutineHeader({
         <div className="flex items-center justify-between gap-3">
           <div className="flex min-w-0 items-center gap-2">
             {isDesktop ? (
-              <h2 className="truncate text-2xl font-semibold tracking-[-0.025em] text-[var(--ink)]">{template.name}</h2>
+              <h2 className="break-words [overflow-wrap:anywhere] text-2xl font-semibold tracking-[-0.025em] text-[var(--ink)]">{template.name}</h2>
             ) : (
               <button
                 type="button"
@@ -133,7 +135,7 @@ export function TrainingRoutineHeader({
                 aria-haspopup="dialog"
                 className="inline-flex max-w-full cursor-pointer items-center gap-1.5 text-left text-2xl font-semibold tracking-[-0.025em] text-[var(--ink)]"
               >
-                <span className="truncate">{template.name}</span>
+                <span className="break-words [overflow-wrap:anywhere]">{template.name}</span>
                 <ChevronDown size={19} className="shrink-0 text-[var(--ink-soft)]" />
               </button>
             )}
@@ -152,8 +154,11 @@ export function TrainingRoutineHeader({
           />
         </div>
 
-        <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-[var(--ink-faint)]">
-          <span className="tabular-nums">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-[var(--ink-soft)]">
+          {isNext && <span className="font-medium text-[var(--accent)]">Sigue hoy</span>}
+          {!isMobility && <span>{collectTemplateMuscles(template, store.exercises, todayOverrides).primary
+            .map(muscle => MUSCLE_LABELS_ES[muscle]).join(', ')}</span>}
+          <span className="tabular-nums text-[var(--ink)]">
             {isMobility
               ? `${template.exercises.length} posturas, ~${estimateMobilityDurationMinutes(template)} min`
               : `${template.exercises.length} ${template.exercises.length === 1 ? 'ejercicio' : 'ejercicios'}`}
@@ -203,7 +208,7 @@ export function TrainingRoutineHeader({
               ? `1 ejercicio usa ${missingEqLabels} (no disponible hoy)`
               : `${unresolved.length} ejercicios usan ${missingEqLabels} (no disponible hoy)`}
           </span>
-          <button type="button" onClick={onOpenSwap} className="cursor-pointer font-medium text-[var(--accent)] hover:underline">
+          <button type="button" onClick={onOpenSwap} className="min-h-12 cursor-pointer font-medium text-[var(--accent)] hover:underline">
             Cambiar
           </button>
         </div>
@@ -212,42 +217,25 @@ export function TrainingRoutineHeader({
       {unresolved.length === 0 && overrideCount > 0 && (
         <div className="flex items-center justify-between gap-2 text-xs text-[var(--ink-soft)]">
           <span>{overrideCount === 1 ? '1 cambio aplicado para hoy' : `${overrideCount} cambios aplicados para hoy`}</span>
-          <button type="button" onClick={onOpenSwap} className="cursor-pointer font-medium text-[var(--accent)] hover:underline">
+          <button type="button" onClick={onOpenSwap} className="min-h-12 cursor-pointer font-medium text-[var(--accent)] hover:underline">
             Ver cambios
           </button>
         </div>
       )}
 
-      <TrainingExercisePreviewList
-        template={template}
-        exercises={store.exercises}
-        todayOverrides={todayOverrides}
-        isDesktop={isDesktop}
-        onHoverExercise={onHoverExercise}
-        onSelectExercise={onSelectExercise}
-      />
-
-      <div className="space-y-2.5 pt-1">
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-2.5">
-          <Button
-            type="button"
-            variant="primary"
-            onClick={() => onStartWorkout(template)}
-            className="inline-flex min-h-11 items-center justify-center gap-2 whitespace-nowrap rounded-full px-6 text-sm font-medium"
-          >
-            <Play size={15} /> Empezar
-          </Button>
+      <div className="space-y-2">
           {!isMobility && (
-            <div className="inline-flex items-center gap-1.5">
+            <div className="flex items-center justify-between gap-2">
               <button
                 type="button"
                 role="checkbox"
                 aria-checked={warmupChecked}
+                onPointerDown={() => void import('./WorkoutTimerView').catch(() => undefined)}
                 onClick={onToggleWarmup}
-                className="inline-flex min-h-9 cursor-pointer items-center gap-2 text-xs text-[var(--ink-soft)] transition-colors hover:text-[var(--ink)]"
+                className="inline-flex min-h-12 cursor-pointer items-center gap-2 flex-1 text-sm text-[var(--ink)] transition-colors hover:text-[var(--ink)]"
               >
                 <span
-                  className={`grid size-4 place-items-center rounded-[5px] border transition-colors ${
+                  className={`grid size-5 place-items-center rounded-[5px] border transition-colors ${
                     warmupChecked
                       ? 'border-[var(--accent)] bg-[var(--accent)] text-[var(--accent-ink)]'
                       : 'border-[var(--line)] bg-transparent'
@@ -262,23 +250,32 @@ export function TrainingRoutineHeader({
                 aria-label="Editar calentamiento"
                 title="Editar calentamiento"
                 onClick={onOpenWarmup}
-                className="grid size-7 place-items-center rounded-full text-[var(--ink-faint)] transition-colors hover:bg-[var(--bg-inset)] hover:text-[var(--ink)]"
+                className="grid size-12 place-items-center rounded-full text-[var(--ink-faint)] transition-colors hover:bg-[var(--bg-inset)] hover:text-[var(--ink)]"
               >
-                <Pencil size={13} />
+                <Pencil size={17} />
               </IconButton>
             </div>
           )}
-        </div>
-        <div>
-          <button
-            type="button"
-            onClick={onOpenGentleDay}
-            className="cursor-pointer text-xs text-[var(--ink-faint)] transition-colors hover:text-[var(--ink-soft)] hover:underline"
-          >
+        <div className="flex items-center gap-3">
+          <Button type="button" variant="primary" onClick={() => onStartWorkout(template)}
+            className="inline-flex h-14 min-h-14 flex-1 items-center justify-center gap-2 px-5 text-base!">
+            <Play size={18} /> Empezar
+          </Button>
+          <Button type="button" onClick={onOpenGentleDay}
+            className="min-h-14 cursor-pointer rounded-full bg-[var(--bg-inset)] px-5 text-sm font-medium text-[var(--ink)]">
             Voy suave
-          </button>
+          </Button>
         </div>
       </div>
+      <TrainingExercisePreviewList
+        template={template}
+        exercises={store.exercises}
+        todayOverrides={todayOverrides}
+        isDesktop={isDesktop}
+        onHoverExercise={onHoverExercise}
+        onSelectExercise={onSelectExercise}
+      />
+
     </div>
   );
 }

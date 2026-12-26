@@ -33,7 +33,7 @@ export function TrainingConfirmDeleteSheet({
               spec.onConfirm();
               onClose();
             }}
-            className="tr-press inline-flex min-h-10 cursor-pointer items-center justify-center whitespace-nowrap rounded-full bg-[color-mix(in_oklch,var(--tr-muscle-pain)_16%,transparent)] px-4 text-sm font-medium text-[var(--tr-muscle-pain)] transition-colors hover:bg-[color-mix(in_oklch,var(--tr-muscle-pain)_24%,transparent)]"
+            className="tr-press inline-flex min-h-10 cursor-pointer items-center justify-center whitespace-nowrap rounded-full bg-[var(--danger-soft)] px-4 text-sm font-medium text-[var(--danger)] transition-colors hover:bg-[color-mix(in_oklch,var(--danger)_24%,transparent)]"
           >
             {spec.confirmLabel}
           </button>

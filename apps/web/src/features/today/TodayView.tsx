@@ -93,7 +93,7 @@ export function TodayView({
           <MotionButton
             type="button"
             onClick={onExitSimpleView}
-            className="inline-flex h-8 cursor-pointer items-center rounded-full bg-[var(--bg-inset)] px-3 text-xs font-medium text-[var(--ink)]"
+            className="inline-flex h-8 cursor-pointer items-center rounded-full bg-[var(--bg-inset)] px-3 text-sm font-medium text-[var(--ink)]"
           >
             Vista completa
           </MotionButton>
@@ -103,7 +103,7 @@ export function TodayView({
           whileHover={hover.action}
           transition={springs.snappy}
           onClick={onOpenJournal}
-          className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full bg-[var(--accent)] px-3.5 text-xs font-medium text-[var(--accent-ink)] hover:opacity-92"
+          className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full bg-[var(--accent)] px-3.5 text-sm font-medium text-[var(--accent-ink)] hover:opacity-92"
         >
           <PenLine className="hover-write size-3.5" />
           Escribir hoy

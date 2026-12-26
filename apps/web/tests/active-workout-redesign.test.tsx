@@ -64,6 +64,9 @@ describe('ActiveWorkoutView radical simplification & Uno a uno vs Rotando', () =
     expect(html).toContain('Serie');
     expect(html).toContain('Ejercicio 1 de');
     expect(html).toContain('Serie hecha');
+    expect(html).toContain('aria-label="Modo de ejecución"');
+    expect(html).toContain('Rotando');
+    expect(html).toContain('min-h-14');
     expect(html).toContain('+ Nota');
     expect(html).toContain('Ver todas');
     // Pruned clutter must be absent

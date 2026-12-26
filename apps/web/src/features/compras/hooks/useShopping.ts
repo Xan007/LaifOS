@@ -120,7 +120,20 @@ export function useShopping(vault?: Vault) {
           if (!data.book.includes(p)) await repo.put('price_book', priceBookSchema, { ...p, updatedAt: stamp });
         for (const g of next.groups)
           if (!data.groups.includes(g))
-            await repo.put('shopping_group', shoppingGroupSchema, { ...g, updatedAt: stamp });
+            await repo.put('shopping_group', shoppingGroupSchema, { ...g, updatedAt: stamp, deletedAt: null });
+        if (patch.groups) {
+          const nextIds = new Set(next.groups.map((g) => g.id));
+          for (const removed of data.groups) {
+            if (!nextIds.has(removed.id)) {
+              await repo.put(
+                'shopping_group',
+                shoppingGroupSchema,
+                { ...removed, updatedAt: stamp, deletedAt: stamp },
+                { updatedAt: stamp, deletedAt: stamp },
+              );
+            }
+          }
+        }
         if (patch.list) await repo.put('shopping_list', shoppingListSchema, list, { expectedIv: iv });
       } else demo.data = next;
       set({ ...next, list });

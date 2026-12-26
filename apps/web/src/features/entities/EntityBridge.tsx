@@ -1,3 +1,4 @@
+import { confirmAction } from '../../components/ui/ConfirmAction';
 import { useDesktopActions } from './DesktopTalk';
 import { useBackHandler } from '../../lib/navigation-history';
 import { LoadSurface } from '../../components/ui/LoadSurface';
@@ -11,7 +12,6 @@ import { useVault } from '../vault/VaultContext';
 import type { ViewId } from '../shell/navigation';
 import { EntityStage } from './EntityStage';
 import { starterLines, type Book } from './types';
-
 const Studio = lazy(() => import('./EntityStudio').then((m) => ({ default: m.EntityStudio })));
 export function useEntityBridge(
   view: ViewId,
@@ -151,7 +151,7 @@ export function useEntityBridge(
   }
   async function remove(p: EntityProfile) {
     if (!repo || busy) return;
-    if (!window.confirm(`¿Eliminar «${p.name}»? Esta acción no se puede deshacer.`)) return;
+    if (!await confirmAction(`¿Eliminar «${p.name}»? Esta acción no se puede deshacer.`, 'Eliminar')) return;
     wait(true);
     report('');
     const updatedAt = new Date().toISOString();
@@ -200,10 +200,9 @@ export function useEntityBridge(
   useBackHandler(
     studioVisible,
     () => {
-      if (dirty.current && !window.confirm('Tienes cambios sin guardar en el estudio. ¿Salir sin guardar?')) {
-        return;
-      }
-      close();
+      if (!dirty.current) close();
+      else void confirmAction('Tienes cambios sin guardar en el estudio.', 'Salir sin guardar')
+        .then(ok => { if (ok) close(); });
     },
     'entity-studio',
   );

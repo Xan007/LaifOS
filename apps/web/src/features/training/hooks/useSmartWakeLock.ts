@@ -52,7 +52,8 @@ export function useSmartWakeLock({
     };
 
     document.addEventListener('visibilitychange', handleVisibility);
-    if (!backgroundAlertAtMs) {
+    if (document.hidden) handleVisibility();
+    else if (!backgroundAlertAtMs) {
       void notif.cancelTimerAlert().catch(() => undefined);
     }
     return () => {

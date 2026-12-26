@@ -1,3 +1,4 @@
+import { confirmAction } from '../../components/ui/ConfirmAction';
 import { AI_PROVIDER_META_MAP } from '@laifos/core';
 import type { Vault } from './types';
 export async function ask(vault: Vault | undefined, text: string, photo?: string) {
@@ -11,7 +12,7 @@ export async function ask(vault: Vault | undefined, text: string, photo?: string
     : 'Propón una compra en Colombia. Devuelve JSON {action:"add_items",budgetCop,items:[{name,quantity,unit,lowSodiumSwap}]}. Unidades und,g,kg,l,ml,paq. Omite campos opcionales desconocidos. Solicitud: ' +
       text;
   if (
-    !confirm(
+    !await confirmAction(
       'Enviar a Gemini (' +
         model +
         ') ' +
@@ -45,7 +46,6 @@ export async function ask(vault: Vault | undefined, text: string, photo?: string
   if (!response.ok) throw Error();
   return JSON.parse((await response.json()).candidates[0].content.parts[0].text) as unknown;
 }
-
 export interface PhotoCompareItem {
   label?: string;
   priceCop?: number;

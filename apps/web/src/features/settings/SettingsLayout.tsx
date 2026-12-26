@@ -1,8 +1,10 @@
 import { useState, type ReactNode } from 'react';
 import { Menu } from '@base-ui/react/menu';
+import { motion, useReducedMotion } from 'motion/react';
 import { LayoutGrid, Leaf, Palette, Shapes, ShoppingBasket, Cloud, ShieldCheck, Bell, Plug, ChevronDown, Check } from 'lucide-react';
 import { Button } from '../../components/ui/Controls';
 import { useWorkspaceHeader } from '../../components/layout/WorkspaceHeaderContext';
+import { SPRING_SIDEBAR_PILL } from '../../lib/motion';
 import { useBackHandler } from '../../lib/navigation-history';
 import './settings.css';
 const sections = [
@@ -33,6 +35,7 @@ export function SettingsLayout({
   children: ReactNode;
 }) {
   const [open, show] = useState(false);
+  const reduced = useReducedMotion();
   useBackHandler(open, () => show(false));
   const items = sections.filter(
     ([key]) => !lab || key === 'widgets' || key === 'appearance' || key === 'entities' || key === 'shopping',
@@ -55,13 +58,39 @@ export function SettingsLayout({
       </header>
       <div className="settings-body">
         <nav aria-label="Secciones de ajustes">
-          {items.map(([key, label, Glyph]) => (
-            <Button key={key} aria-current={tab === key ? 'page' : undefined} onClick={() => select(key)}>
-              <Glyph size={17} />
-              {label}
-              {key === 'integrations' && dirty ? ' *' : ''}
-            </Button>
-          ))}
+          {items.map(([key, label, Glyph]) => {
+            const active = tab === key;
+            return (
+              <Button
+                key={key}
+                data-motion-pill="true"
+                aria-current={active ? 'page' : undefined}
+                onClick={() => select(key)}
+                className="relative"
+              >
+                {active && (
+                  <motion.span
+                    layoutId="laifos-settings-active"
+                    aria-hidden="true"
+                    transition={reduced ? { duration: 0.01 } : SPRING_SIDEBAR_PILL}
+                    className="settings-nav-pill pointer-events-none absolute inset-0 z-0 rounded-[inherit]"
+                  >
+                    <span
+                      aria-hidden="true"
+                      className="absolute top-1/2 left-0 h-4 w-[2px] -translate-y-1/2 rounded-full bg-[var(--accent)]"
+                    />
+                  </motion.span>
+                )}
+                <span className="relative z-10 inline-flex items-center gap-3">
+                  <Glyph size={17} />
+                  <span>
+                    {label}
+                    {key === 'integrations' && dirty ? ' *' : ''}
+                  </span>
+                </span>
+              </Button>
+            );
+          })}
         </nav>
         <Menu.Root modal={false} open={open} onOpenChange={show}>
           <Menu.Trigger className="settings-picker">

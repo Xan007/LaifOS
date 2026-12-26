@@ -4,6 +4,7 @@ import { shouldWelcome } from './accessRouting';
 import { usePlatform } from '@laifos/platform';
 import { WelcomeScreen } from './WelcomeScreen';
 import { OpeningFrame } from '../../shell/AppFrame';
+import { PremiumAtmosphere } from '../../../components/layout/PremiumAtmosphere';
 import { Skeleton } from '../../../components/ui/Skeleton';
 import { lazy, Suspense, useEffect, useLayoutEffect, useState, type ReactNode } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
@@ -179,9 +180,8 @@ export function VaultGate({ children, prepare }: { children: ReactNode; prepare:
   return (
     <>
       {vault.opening && <OpeningFrame />}
-      <div hidden={vault.opening} onSubmitCapture={prepare} className="relative min-h-svh overflow-x-clip">
-        <div className="access-aura" aria-hidden="true" />
-        <div className="access-grain" aria-hidden="true" />
+      <div hidden={vault.opening} onSubmitCapture={prepare} className="relative isolate min-h-svh overflow-x-clip">
+        <PremiumAtmosphere />
 
         <main className="relative z-10 mx-auto flex min-h-svh w-full max-w-5xl flex-col px-5 pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] sm:px-6 md:px-8">
           <AccessShell

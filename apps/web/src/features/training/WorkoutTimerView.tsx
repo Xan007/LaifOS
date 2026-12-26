@@ -49,10 +49,19 @@ export function WorkoutTimerView({
 
   useEffect(() => {
     if (snap.status !== 'running') return;
-    // 5 Hz state sync keeps digits, audio cues, and SVG ring smooth with 92% fewer re-renders vs 60fps RAF.
-    const interval = window.setInterval(() => setNowMs(Date.now()), 200);
+    let timer: number | undefined;
+    const sync = () => setNowMs(Date.now());
+    const resume = () => {
+      window.clearInterval(timer);
+      if (document.hidden) return;
+      sync();
+      timer = window.setInterval(sync, 200);
+    };
+    resume();
+    document.addEventListener('visibilitychange', resume);
     return () => {
-      window.clearInterval(interval);
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', resume);
     };
   }, [snap.status]);
 
@@ -150,7 +159,7 @@ export function WorkoutTimerView({
         <button
           type="button"
           onClick={handleExitAttempt}
-          className="tr-press inline-flex min-h-9 cursor-pointer items-center gap-1 whitespace-nowrap rounded-full px-2 text-xs text-[var(--ink-soft)] hover:text-[var(--ink)]"
+          className="tr-press inline-flex min-h-12 cursor-pointer items-center gap-1 whitespace-nowrap rounded-full px-2 text-xs text-[var(--ink-soft)] hover:text-[var(--ink)]"
         >
           <ArrowLeft size={14} /> Salir
         </button>
@@ -159,7 +168,7 @@ export function WorkoutTimerView({
             type="button"
             onClick={toggleAudio}
             aria-label={audioLabel}
-            className="tr-press inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-full bg-[var(--bg-inset)] px-3 text-[11px] font-medium text-[var(--ink-soft)] hover:text-[var(--ink)]"
+            className="tr-press inline-flex min-h-12 cursor-pointer items-center gap-1.5 rounded-full bg-[var(--bg-inset)] px-3 text-[11px] font-medium text-[var(--ink-soft)] hover:text-[var(--ink)]"
           >
             {audioMode === 'muted' ? <VolumeX size={14} /> : <Volume2 size={14} />}
             <span>{audioLabel}</span>
@@ -170,7 +179,7 @@ export function WorkoutTimerView({
             aria-pressed={manualWake}
             aria-label="Pantalla fija"
             title="Pantalla fija"
-            className={`tr-press grid size-9 cursor-pointer place-items-center rounded-full text-[11px] font-medium transition-colors sm:flex sm:w-auto sm:gap-1 sm:px-3 ${
+            className={`tr-press grid size-12 cursor-pointer place-items-center rounded-full text-[11px] font-medium transition-colors sm:flex sm:w-auto sm:gap-1 sm:px-3 ${
               manualWake ? 'bg-[var(--accent)] text-[var(--accent-ink)]' : 'bg-[var(--bg-inset)] text-[var(--ink-soft)] hover:text-[var(--ink)]'
             }`}
           >
@@ -182,7 +191,7 @@ export function WorkoutTimerView({
 
       <div className="flex flex-1 flex-col items-center justify-center gap-4 px-2">
         {(variant === 'warmup' || variant === 'mobility') && (
-          <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-xs text-[var(--ink-faint)]">
+          <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-sm text-[var(--ink-soft)]">
             <span className="font-medium">
               {variant === 'warmup' ? `Calentamiento: ${title}` : title}
             </span>
@@ -190,9 +199,9 @@ export function WorkoutTimerView({
               <button
                 type="button"
                 onClick={onSkipToAction}
-                className="cursor-pointer font-medium text-[var(--ink-soft)] underline decoration-[var(--line)] underline-offset-2 hover:text-[var(--ink)]"
+                className="min-h-12 cursor-pointer font-medium text-[var(--ink-soft)] underline decoration-[var(--line)] underline-offset-2 hover:text-[var(--ink)]"
               >
-                {skipToActionLabel || 'Saltar'}
+                {skipToActionLabel || 'Ir a la rutina'}
               </button>
             )}
           </div>
@@ -212,7 +221,7 @@ export function WorkoutTimerView({
             {snap.currentPhase.cue}
           </p>
         )}
-        {nextDisplay && <p className="text-xs text-[var(--ink-faint)]">{nextDisplay}</p>}
+        {nextDisplay && <p className="text-sm text-[var(--ink-soft)]">{nextDisplay}</p>}
 
         <WorkoutTimerExtras
           mode={config.mode}

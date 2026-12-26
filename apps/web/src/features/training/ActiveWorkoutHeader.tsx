@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ArrowLeft, Check, ChevronDown, Lock, MoreHorizontal } from 'lucide-react';
+import { ArrowLeft, Lock, MoreHorizontal } from 'lucide-react';
 import { motion, useReducedMotion } from 'motion/react';
 import type { WorkoutExecutionStyle } from '@laifos/core';
 import { Popover } from '../../components/ui/Popover';
@@ -50,18 +50,16 @@ export function ActiveWorkoutHeader({
   onRemoveCurrent?: () => void;
 }) {
   const reduced = useReducedMotion();
-  const [modeOpen, setModeOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
-  const modeLabel = executionStyle === 'circuit' ? 'Rotando' : 'Uno a uno';
 
   return (
     <div className="space-y-2.5">
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex items-center justify-between gap-1">
         <div className="flex min-w-0 items-center gap-1">
           <button
             type="button"
             onClick={onExit}
-            className="tr-press inline-flex min-h-9 cursor-pointer items-center gap-1 whitespace-nowrap rounded-full px-2 text-xs text-[var(--ink-soft)] hover:text-[var(--ink)]"
+            className="tr-press inline-flex min-h-12 cursor-pointer items-center gap-1 whitespace-nowrap rounded-full px-1 text-sm text-[var(--ink-soft)] hover:text-[var(--ink)]"
           >
             <ArrowLeft size={14} /> Salir
           </button>
@@ -76,50 +74,23 @@ export function ActiveWorkoutHeader({
           )}
         </div>
 
-        <div className="relative">
-          <button
-            type="button"
-            aria-label="Modo de ejecución"
-            aria-expanded={modeOpen}
-            onClick={() => {
-              setMenuOpen(false);
-              setModeOpen((o) => !o);
-            }}
-            className="tr-press inline-flex min-h-8 cursor-pointer items-center gap-1 rounded-full bg-[var(--bg-inset)] px-3 text-xs font-medium text-[var(--ink)] transition-colors hover:bg-[var(--bg-elevated)]"
-          >
-            <span>{modeLabel}</span>
-            <ChevronDown
-              size={13}
-              className={`text-[var(--ink-soft)] transition-transform ${modeOpen ? 'rotate-180' : ''}`}
-            />
-          </button>
-          <Popover open={modeOpen} onClose={() => setModeOpen(false)} label="Modo de esta sesión">
-            <div className="flex min-w-56 flex-col gap-0.5 text-xs">
-              {MODE_OPTIONS.map((opt) => {
-                const active = executionStyle === opt.id;
-                return (
-                  <button
-                    key={opt.id}
-                    type="button"
-                    aria-pressed={active}
-                    onClick={() => {
-                      setModeOpen(false);
-                      onSelectExecutionStyle(opt.id);
-                    }}
-                    className={`flex cursor-pointer items-start justify-between gap-3 rounded-xl px-3 py-2 text-left transition-colors ${
-                      active ? 'bg-[var(--bg-inset)] text-[var(--ink)]' : 'text-[var(--ink-soft)] hover:bg-[var(--bg-inset)] hover:text-[var(--ink)]'
-                    }`}
-                  >
-                    <span className="space-y-0.5">
-                      <span className="block font-medium text-[var(--ink)]">{opt.label}</span>
-                      <span className="block text-[11px] text-[var(--ink-faint)]">{opt.hint}</span>
-                    </span>
-                    {active && <Check size={14} className="mt-0.5 shrink-0 text-[var(--accent)]" />}
-                  </button>
-                );
-              })}
-            </div>
-          </Popover>
+        <div role="group" aria-label="Modo de ejecución"
+          className="relative grid grid-cols-2 rounded-full bg-[var(--bg-inset)] p-1">
+          <motion.span aria-hidden initial={false}
+            className="absolute inset-y-1 left-1 w-[calc(50%-4px)] rounded-full bg-[var(--accent)]"
+            animate={{ x: executionStyle === 'circuit' ? '100%' : '0%' }}
+            transition={reduced ? { duration: 0 } : SPRING_TACTILE} />
+          {MODE_OPTIONS.map(opt => (
+            <button key={opt.id} type="button" aria-pressed={executionStyle === opt.id}
+              title={opt.hint} aria-description={opt.hint}
+              className="relative min-h-12 cursor-pointer whitespace-nowrap rounded-full px-2 text-sm font-medium text-[var(--ink-soft)] aria-pressed:text-[var(--accent-ink)]"
+              onClick={() => {
+                setMenuOpen(false);
+                if (executionStyle !== opt.id) onSelectExecutionStyle(opt.id);
+              }}>
+              {opt.label}
+            </button>
+          ))}
         </div>
 
         <div className="relative">
@@ -128,22 +99,21 @@ export function ActiveWorkoutHeader({
             aria-label="Más opciones de la sesión"
             aria-expanded={menuOpen}
             onClick={() => {
-              setModeOpen(false);
               setMenuOpen((o) => !o);
             }}
-            className="tr-press grid size-9 cursor-pointer place-items-center rounded-full text-[var(--ink-soft)] hover:bg-[var(--bg-inset)] hover:text-[var(--ink)]"
+            className="tr-press grid size-12 cursor-pointer place-items-center rounded-full text-[var(--ink-soft)] hover:bg-[var(--bg-inset)] hover:text-[var(--ink)]"
           >
             <MoreHorizontal size={16} />
           </button>
           <Popover open={menuOpen} onClose={() => setMenuOpen(false)} label="Opciones de la sesión">
-            <div className="flex min-w-52 flex-col gap-0.5 text-xs">
+            <div className="flex min-w-52 flex-col gap-0.5 text-sm">
               <button
                 type="button"
                 onClick={onToggleAudio}
                 className="flex cursor-pointer items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-[var(--ink)] hover:bg-[var(--bg-inset)]"
               >
                 <span>Sonido</span>
-                <span className="text-[11px] text-[var(--ink-faint)]">{audioLabel}</span>
+                <span className="text-sm text-[var(--ink-soft)]">{audioLabel}</span>
               </button>
               <button
                 type="button"
@@ -152,7 +122,7 @@ export function ActiveWorkoutHeader({
                 className="flex cursor-pointer items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-[var(--ink)] hover:bg-[var(--bg-inset)]"
               >
                 <span>Pantalla fija</span>
-                <span className="text-[11px] text-[var(--ink-faint)]">{manualWake ? 'Activa' : 'No'}</span>
+                <span className="text-sm text-[var(--ink-soft)]">{manualWake ? 'Activa' : 'No'}</span>
               </button>
               {canShowAllSets && (
                 <button

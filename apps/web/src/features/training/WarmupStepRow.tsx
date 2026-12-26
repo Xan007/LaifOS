@@ -96,14 +96,14 @@ export function WarmupStepRow({
             {title}
           </p>
           {cueText && !expanded && (
-            <p className="mt-0.5 line-clamp-2 text-xs leading-relaxed text-[var(--ink-soft)]">
+            <p className="mt-0.5 line-clamp-2 text-sm leading-relaxed text-[var(--ink-soft)]">
               {cueText}
             </p>
           )}
         </div>
 
         <div className="flex shrink-0 items-center gap-2 pt-0.5">
-          <span className="rounded-full bg-[var(--bg-inset)] px-2.5 py-0.5 text-[11px] font-medium tabular-nums text-[var(--ink-soft)]">
+          <span className="rounded-full bg-[var(--bg-inset)] px-2.5 py-0.5 text-sm font-medium tabular-nums text-[var(--ink-soft)]">
             {step.durationSeconds} s
           </span>
           <ChevronDown
@@ -120,9 +120,9 @@ export function WarmupStepRow({
         {expanded && (
           <motion.div
             key="editor"
-            initial={reduced ? { opacity: 0 } : { opacity: 0, height: 0 }}
-            animate={reduced ? { opacity: 1 } : { opacity: 1, height: 'auto' }}
-            exit={reduced ? { opacity: 0 } : { opacity: 0, height: 0 }}
+            initial={reduced ? { opacity: 0 } : { opacity: 0, y: -5 }}
+            animate={reduced ? { opacity: 1 } : { opacity: 1, y: 0 }}
+            exit={reduced ? { opacity: 0 } : { opacity: 0, y: -5 }}
             transition={{ duration: reduced ? 0.1 : 0.2, ease: EASE_EDITORIAL }}
             className="overflow-hidden"
           >

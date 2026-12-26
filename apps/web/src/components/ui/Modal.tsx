@@ -70,7 +70,7 @@ export function Modal({
               data-journal-dialog={size === 'lg' ? undefined : ''}
               aria-label={label}
               {...panel}
-              className={`fixed inset-x-0 bottom-0 z-[80] ${
+              className={`fixed inset-x-0 bottom-0 z-[80] min-w-0 max-w-full overflow-x-clip [overflow-wrap:anywhere] ${
                 flexLayout
                   ? 'flex max-h-[88dvh] flex-col overflow-hidden p-0 sm:max-h-[86dvh]'
                   : `${compact ? 'max-h-[82dvh]' : 'max-h-[85dvh]'} overflow-y-auto overscroll-contain px-4 py-4 pb-[calc(1rem+env(safe-area-inset-bottom,0px))] sm:p-6`

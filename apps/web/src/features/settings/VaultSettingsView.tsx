@@ -1,3 +1,4 @@
+import { confirmAction } from '../../components/ui/ConfirmAction';
 import { Preferences } from '../compras/Preferences';
 import { UpdateNotice } from '../updates/UpdateNotice';
 import { PetSettings } from '../entities/PetSettings';
@@ -17,7 +18,6 @@ import { SoundPreferenceRow } from './SoundPreferenceRow';
 import { SyncSettingsSection } from './SyncSettingsSection';
 import { AppearanceStudioPanel } from '../theme/AppearanceStudioPanel';
 import { toLegacyVaultFields } from '../../lib/appearance';
-
 export function VaultSettingsView({
   studioLink,
   initialTab,
@@ -49,10 +49,10 @@ export function VaultSettingsView({
     };
   }, [current, tab]);
 
-  const handleSelectTab = (next: SettingsTab) => {
+  const handleSelectTab = async (next: SettingsTab) => {
     if (next === tab) return;
     if (tab === 'integrations' && integrationsDirty) {
-      const ok = window.confirm('Tienes cambios sin guardar en Integraciones. ¿Salir sin guardar?');
+      const ok = await confirmAction('Tienes cambios sin guardar en Integraciones. ¿Salir sin guardar?');
       if (!ok) return;
       setIntegrationsDirty(false);
     }

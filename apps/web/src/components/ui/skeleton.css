@@ -3,42 +3,89 @@
   user-select: none;
   animation: skeleton-in var(--motion-quick) var(--loading-delay) backwards;
 }
+
 .skeleton-immediate {
   animation-delay: 0ms;
 }
+
+/* Matte OKLCH-tinted skeleton surfaces harmonized with Ambiente (--bg-inset / --bg-elevated) */
 .skeleton-bar {
   position: relative;
   overflow: hidden;
-  background: color-mix(in oklch, var(--ink) 9%, transparent);
+  background-color: color-mix(in oklch, var(--bg-inset) 78%, var(--bg-canvas) 22%);
 }
+
+:root.dark .skeleton-bar {
+  background-color: color-mix(in oklch, var(--bg-inset) 58%, var(--bg-elevated) 42%);
+}
+
+.skeleton-bar--soft {
+  background-color: color-mix(in oklch, var(--bg-elevated) 62%, transparent);
+  border: 1px solid var(--line);
+}
+
+:root.dark .skeleton-bar--soft {
+  background-color: color-mix(in oklch, var(--bg-elevated) 48%, transparent);
+  border: 1px solid var(--line);
+}
+
 @keyframes skeleton-in {
-  from { opacity: 0; }
-  to { opacity: 1; }
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
 }
+
 @media (prefers-reduced-motion: no-preference) {
   .skeleton-bar::after {
     content: '';
     position: absolute;
     inset: 0;
     background: linear-gradient(
-      105deg,
-      transparent 22%,
-      color-mix(in oklch, var(--ink) 7%, transparent) 50%,
-      transparent 78%
+      102deg,
+      transparent 0%,
+      transparent 24%,
+      color-mix(in oklch, white 46%, transparent) 50%,
+      transparent 76%,
+      transparent 100%
     );
-    animation: skeleton-sweep var(--loading-sweep) ease-in-out var(--loading-delay) infinite both;
-    will-change: transform, opacity;
+    transform: translate3d(-100%, 0, 0);
+    animation: skeleton-sweep 1.85s cubic-bezier(0.4, 0, 0.2, 1) var(--loading-delay) infinite;
+    will-change: transform;
   }
+
+  :root.dark .skeleton-bar::after {
+    background: linear-gradient(
+      102deg,
+      transparent 0%,
+      transparent 24%,
+      color-mix(in oklch, var(--ink) 5.5%, transparent) 50%,
+      transparent 76%,
+      transparent 100%
+    );
+  }
+
   .skeleton-immediate .skeleton-bar::after {
     animation-delay: 0ms;
   }
+
   @keyframes skeleton-sweep {
-    0% { transform: translateX(-100%); opacity: 0; }
-    35%, 55% { opacity: 1; }
-    85%, 100% { transform: translateX(100%); opacity: 0; }
+    0% {
+      transform: translate3d(-100%, 0, 0);
+    }
+    100% {
+      transform: translate3d(100%, 0, 0);
+    }
   }
 }
+
 @media (prefers-reduced-motion: reduce) {
-  .skeleton { animation-duration: 140ms !important; }
-  .skeleton-bar::after { display: none; }
+  .skeleton {
+    animation-duration: 140ms !important;
+  }
+  .skeleton-bar::after {
+    display: none;
+  }
 }

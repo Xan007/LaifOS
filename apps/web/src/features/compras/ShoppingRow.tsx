@@ -10,10 +10,21 @@ import { InlinePrice } from './InlinePrice';
 import { useCurrency } from './currency';
 import { measure } from './presentation';
 
+function cleanNotePreview(raw?: string): string {
+  if (!raw) return '';
+  const cleaned = raw
+    .replace(/\bPLU\s*\d+\b/gi, '')
+    .replace(/\s*\|\s*/g, ' — ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return cleaned;
+}
+
 export function ShoppingRow({
   x,
   book,
   prefs,
+  store = false,
   fresh,
   delay,
   selecting,
@@ -28,6 +39,7 @@ export function ShoppingRow({
   x: ShoppingItem;
   book: PriceBookEntry[];
   prefs: ShoppingPreferences;
+  store?: boolean;
   fresh: boolean;
   delay: number;
   selecting: boolean;
@@ -45,8 +57,11 @@ export function ShoppingRow({
   const checked = selecting ? selected : x.inCart;
   const amount = x.confirmedPriceCop ?? x.estimatedPriceCop;
   const isStorePrice = x.priceSource === 'store' && amount != null;
-  const isWebPrice = !isStorePrice && amount != null;
+  const isEstimatedPrice = !isStorePrice && amount != null;
   const hasDiscount = x.listPriceCop != null && amount != null && x.listPriceCop > amount;
+  const qtyText = measure(x, book);
+  const notePreview = cleanNotePreview(x.note);
+  const showMeta = Boolean(qtyText || alert || notePreview);
 
   return (
     <motion.div
@@ -70,12 +85,14 @@ export function ShoppingRow({
       >
         <TactileCheck checked={checked} size={18} />
       </Button>
+
       {(x.imageThumbUrl || x.imageUrl) && (
         <ProductImage src={x.imageThumbUrl ?? x.imageUrl} className="row-thumb" />
       )}
+
       <motion.div
-        className="description"
-        animate={{ opacity: !selecting && checked ? 0.62 : 1 }}
+        className="description min-w-0"
+        animate={{ opacity: !selecting && checked ? 0.56 : 1 }}
         transition={timing.quick}
       >
         <Button className="item" onClick={selecting ? onToggleMark : onEdit}>
@@ -83,9 +100,9 @@ export function ShoppingRow({
             <AnimatePresence initial={false}>
               <motion.span
                 key={x.name}
-                initial={{ x: -5, opacity: 0 }}
+                initial={{ x: -4, opacity: 0 }}
                 animate={{ x: 0, opacity: 1 }}
-                exit={{ x: 5, opacity: 0 }}
+                exit={{ x: 4, opacity: 0 }}
                 transition={timing.quick}
               >
                 {x.name}
@@ -97,44 +114,28 @@ export function ShoppingRow({
               transition={timing.quick}
             />
           </span>
-          <span className="meta">
-            <span>{measure(x, book)}</span>
-            {x.plu && <span>PLU {x.plu}</span>}
-            <AnimatePresence>
-              {alert && (
-                <motion.span className="sodium avoid" exit={{ opacity: 0 }}>
-                  {alert}
-                </motion.span>
-              )}
-            </AnimatePresence>
-          </span>
+
+          {showMeta && (
+            <span className="row-subline">
+              {qtyText && <span className="row-qty">{qtyText}</span>}
+              {alert && <span className="sodium avoid">{alert}</span>}
+              {notePreview && <span className="row-note line-clamp-2">{notePreview}</span>}
+            </span>
+          )}
         </Button>
-        {x.note && <small>{x.note}</small>}
       </motion.div>
 
       <Button
-        className={'price ' + (isStorePrice ? 'is-store' : isWebPrice ? 'is-web' : 'is-none')}
-        title={isStorePrice ? 'Precio confirmado en tienda' : 'Confirmar o editar precio'}
+        className={'price ' + (isStorePrice ? 'is-store' : isEstimatedPrice ? 'is-web' : 'is-none')}
+        title={isStorePrice ? 'Precio confirmado en tienda' : 'Tocar para confirmar o editar precio'}
         aria-expanded={priceOpen}
         onClick={onTogglePrice}
       >
         {hasDiscount && <s className="price-list">{money(x.listPriceCop)}</s>}
         <span className="price-main">
-          {isWebPrice && '~'}
+          {store && isStorePrice && <Check size={11} strokeWidth={2.5} className="price-check" />}
           {money(amount)}
         </span>
-        {amount != null && (
-          <span className="price-tag">
-            {isStorePrice ? (
-              <>
-                <Check size={10} strokeWidth={2.6} />
-                Tienda
-              </>
-            ) : (
-              'Web'
-            )}
-          </span>
-        )}
       </Button>
 
       <AnimatePresence>
@@ -149,9 +150,9 @@ export function ShoppingRow({
         )}
       </AnimatePresence>
 
-      {prefs.careAboutSodium && x.lowSodiumSwap && !selecting && (
+      {store && prefs.careAboutSodium && x.lowSodiumSwap && !selecting && (
         <Button className="swap" onClick={onSwap}>
-          <ArrowLeftRight size={14} />
+          <ArrowLeftRight size={13} />
           Cambiar por {x.lowSodiumSwap}
         </Button>
       )}

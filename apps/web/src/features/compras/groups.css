@@ -1,0 +1,41 @@
+.market:is(section, div) {
+  & .groups-view { display: flex; flex-direction: column; gap: 12px; }
+  & .groups-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  & .groups-secondary-action { background: transparent; color: var(--ink-soft); border: 1px solid var(--line); }
+  & .group-block { border-bottom: 1px solid var(--line); }
+  & .group-block .group-row { border-bottom: 0; padding-block: 14px; gap: 10px; }
+  & .group-open {
+    flex: 1; min-width: 0; background: none; padding: 0; border-radius: 8px;
+    justify-content: flex-start; text-align: left;
+  }
+  & .group-title { display: inline-flex; align-items: center; gap: 6px; font-size: 15px; font-weight: 550; max-width: 100%; }
+  & .group-recipe-icon { color: var(--accent); }
+  & .group-summary { margin-top: 2px; font-size: 12.5px; color: var(--ink-soft); }
+  & .group-row-actions { display: flex; align-items: center; gap: 4px; flex-shrink: 0; }
+  & .group-more-btn { width: 34px; min-height: 34px; padding: 0; border-radius: 999px; background: transparent; color: var(--ink-soft); }
+  & .quick-pick { padding: 0 0 14px; display: flex; flex-direction: column; gap: 10px; }
+  & .quick-pick-chips, & .picker-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  & .quick-pick-chip, & .picker-chip { min-height: 32px; padding: 0 10px; font-size: 12px; border-radius: 999px; background: var(--bg-inset); }
+  & .quick-pick-chip[aria-pressed='false'] { opacity: 0.52; text-decoration: line-through; }
+  & .group-add-block { display: flex; flex-direction: column; gap: 8px; }
+  & .import-list-row { display: flex; flex-direction: column; gap: 8px; }
+  & .import-list-link {
+    width: fit-content; min-height: 30px; padding: 0 4px; background: transparent;
+    color: var(--accent); font-size: 12.5px; font-weight: 500;
+  }
+  & .import-list-drawer {
+    display: flex; flex-direction: column; gap: 8px; padding: 10px;
+    border-radius: 12px; background: var(--bg-elevated); border: 1px solid var(--line);
+  }
+  & .import-all-btn { align-self: flex-start; min-height: 32px; font-size: 12px; }
+  & .picker-section { display: flex; flex-direction: column; gap: 4px; }
+  & .unit-pill { min-height: 24px; padding: 0 8px; font-size: 11.5px; color: var(--ink-soft); background: var(--bg-inset); border-radius: 999px; margin-top: 3px; }
+  & .unit-drawer { padding: 0 0 10px; }
+  & .steps-editor-wrap { padding-top: 12px; border-top: 1px solid var(--line); }
+  & .steps-editor { display: flex; flex-direction: column; gap: 10px; }
+  & .step-edit-item { display: flex; flex-direction: column; gap: 4px; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+  & .step-edit-head { display: flex; align-items: center; justify-content: space-between; }
+  & .step-edit-controls { display: flex; align-items: center; gap: 2px; }
+  & .step-mini-btn { width: 28px; min-height: 28px; padding: 0; background: transparent; color: var(--ink-soft); }
+  & .step-min-input { max-width: 68px; flex: 0 0 68px; text-align: center; }
+}

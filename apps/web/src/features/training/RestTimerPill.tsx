@@ -1,5 +1,4 @@
-import NumberFlow, { NumberFlowGroup } from '@number-flow/react';
-import { Minus, Plus, X } from 'lucide-react';
+import { Minus, Plus } from 'lucide-react';
 import { motion, useReducedMotion } from 'motion/react';
 import { SPRING_TACTILE } from '../../lib/motion';
 import { triggerHaptic } from '../../lib/sound-haptics';
@@ -33,23 +32,19 @@ export function RestTimerPill({
       aria-live="polite"
       className="relative overflow-hidden rounded-2xl border border-[var(--line)] bg-[var(--bg-elevated)] px-3.5 py-2.5"
     >
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="min-w-0">
-          <div className="flex items-baseline gap-2">
-            <span className="text-xs text-[var(--ink-soft)]">Descanso</span>
-            <NumberFlowGroup>
-              <span className="inline-flex items-baseline text-base font-semibold tabular-nums text-[var(--ink)]">
-                <NumberFlow value={mins} format={{ minimumIntegerDigits: 2 }} />
-                <span>:</span>
-                <NumberFlow value={secs} format={{ minimumIntegerDigits: 2 }} />
-              </span>
-            </NumberFlowGroup>
+          <div className="flex flex-col gap-0.5">
+            <span className="text-sm text-[var(--ink-soft)]">Descanso</span>
+            <span className="text-xl font-semibold tabular-nums text-[var(--ink)]">
+              {String(mins).padStart(2, '0')}:{String(secs).padStart(2, '0')}
+            </span>
           </div>
           {hint && (
-            <p className="truncate text-[11px] text-[var(--ink-faint)]">{hint}</p>
+            <p className="break-words text-xs text-[var(--ink-soft)]">{hint}</p>
           )}
         </div>
-        <div className="flex items-center gap-1.5">
+        <div className="ml-auto flex items-center gap-1.5">
           <button
             type="button"
             onClick={() => {
@@ -57,7 +52,7 @@ export function RestTimerPill({
               onAdjust(-15);
             }}
             aria-label="Restar 15 segundos"
-            className="tr-press inline-flex min-h-8 cursor-pointer items-center gap-0.5 rounded-full bg-[var(--bg-inset)] px-2.5 text-xs tabular-nums text-[var(--ink)] hover:bg-[var(--bg-canvas)]"
+            className="tr-press inline-flex min-h-12 min-w-12 justify-center cursor-pointer items-center gap-0.5 rounded-full bg-[var(--bg-inset)] px-2 text-sm tabular-nums text-[var(--ink)] hover:bg-[var(--bg-canvas)]"
           >
             <Minus size={12} /> 15s
           </button>
@@ -68,7 +63,7 @@ export function RestTimerPill({
               onAdjust(15);
             }}
             aria-label="Sumar 15 segundos"
-            className="tr-press inline-flex min-h-8 cursor-pointer items-center gap-0.5 rounded-full bg-[var(--bg-inset)] px-2.5 text-xs tabular-nums text-[var(--ink)] hover:bg-[var(--bg-canvas)]"
+            className="tr-press inline-flex min-h-12 min-w-12 justify-center cursor-pointer items-center gap-0.5 rounded-full bg-[var(--bg-inset)] px-2 text-sm tabular-nums text-[var(--ink)] hover:bg-[var(--bg-canvas)]"
           >
             <Plus size={12} /> 15s
           </button>
@@ -76,9 +71,9 @@ export function RestTimerPill({
             type="button"
             onClick={onSkip}
             aria-label="Saltar descanso"
-            className="tr-press grid size-8 cursor-pointer place-items-center rounded-full text-[var(--ink-soft)] hover:bg-[var(--bg-inset)] hover:text-[var(--ink)]"
+            className="tr-press grid min-h-12 min-w-12 cursor-pointer place-items-center rounded-full text-sm font-medium text-[var(--accent)] hover:bg-[var(--bg-inset)] hover:text-[var(--ink)]"
           >
-            <X size={14} />
+            Saltar
           </button>
         </div>
       </div>

@@ -42,8 +42,8 @@ export function Popover({
                 ref={desktop ? setTriggerOrigin : undefined}
                 className={
                   desktop
-                    ? 'absolute right-0 top-full z-40 mt-2 w-56 rounded-[var(--radius-inner)] border border-[var(--line)] bg-[var(--bg-elevated)] p-1.5'
-                    : 'fixed inset-x-0 bottom-0 z-[60] rounded-t-[1.5rem] border border-[var(--line)] bg-[var(--bg-elevated)] p-4 safe-bottom'
+                    ? 'absolute right-0 top-full z-40 mt-2 w-60 max-w-[90vw] rounded-[var(--radius-inner)] border border-[var(--line)] bg-[var(--bg-elevated)] p-1.5'
+                    : 'fixed inset-x-0 bottom-0 z-[90] max-h-[85dvh] overflow-y-auto overscroll-contain [overflow-wrap:anywhere] rounded-t-[1.5rem] border border-[var(--line)] bg-[var(--bg-elevated)] p-4 safe-bottom'
                 }
               >
                 {!desktop && (

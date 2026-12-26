@@ -46,7 +46,7 @@ export function TrainingRoutineStrip({
               onHover?.(null);
               onSelect(tpl.id);
             }}
-            className={`relative inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 text-xs font-medium transition-colors ${
+            className={`relative inline-flex min-h-12 shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 text-sm font-medium transition-colors ${
               active
                 ? 'text-[var(--ink)]'
                 : 'text-[var(--ink-soft)] hover:bg-[var(--bg-elevated)] hover:text-[var(--ink)]'

@@ -1,6 +1,5 @@
 import { motion, useReducedMotion } from 'motion/react';
 import type { TimerPhase } from '@laifos/core';
-import { RollingNumber } from '../../components/ui/RollingNumber';
 import { SPRING_TACTILE } from '../../lib/motion';
 
 export function formatTimerClock(ms: number, countUp = false): string {
@@ -94,7 +93,7 @@ export function WorkoutRingClock({
 
       <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-1.5 text-center">
         <span
-          className={`font-semibold tracking-[0.14em] uppercase ${compact ? 'text-[10px]' : 'text-[11px]'}`}
+          className={`font-semibold tracking-[0.14em] uppercase ${compact ? 'text-[10px]' : 'text-sm'}`}
           style={{ color: strokeColor }}
         >
           {phaseLabelEs(phase)}
@@ -106,11 +105,7 @@ export function WorkoutRingClock({
             compact ? 'text-4xl' : 'text-[3.5rem] sm:text-[3.75rem]'
           }`}
         >
-          <RollingNumber
-            value={clockText}
-            ariaLabel={clockText}
-            className="font-semibold leading-none tabular-nums"
-          />
+          <span className="font-semibold leading-none tabular-nums">{clockText}</span>
         </motion.div>
         {!compact && phase.kind !== 'stopwatch' && phase.kind !== 'amrap' && (
           <span className="text-xs font-medium tabular-nums text-[var(--ink-soft)]">
@@ -119,7 +114,7 @@ export function WorkoutRingClock({
           </span>
         )}
         {!compact && onTapToggle && (
-          <span className="mt-0.5 text-[11px] text-[var(--ink-faint)]">
+          <span className="mt-0.5 text-sm text-[var(--ink-faint)]">
             {paused ? 'En pausa' : 'Toca para pausar'}
           </span>
         )}

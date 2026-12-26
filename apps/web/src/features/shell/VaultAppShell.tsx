@@ -1,4 +1,5 @@
 import { useVaultTraining } from '../vault/hooks/useVaultTraining';
+import { ConfirmationHost } from '../../components/ui/ConfirmAction';
 import { UpdateNotice } from '../updates/UpdateNotice';
 import { matchWritingsForMoment } from '@laifos/core';
 import { useVaultThoughts } from '../vault/hooks/useVaultThoughts';
@@ -41,14 +42,12 @@ import { sendPushHeartbeat } from '../reminders/pushClient';
 import { useLocalReminders } from './hooks/useLocalReminders';
 import { useAndroidBridge } from './hooks/useAndroidBridge';
 import type { ViewId } from './navigation';
-
 export function VaultAppShell() {
   const vault = useVault();
   const platform = usePlatform();
   const navigationHistory = useNavigationHistory();
   const { view, setView: setRawView, selectTab: selectRawTab } = useSections();
   const [simpleView, setSimpleView] = useState(false);
-
   useEffect(() => {
     if (platform.runtime === 'web') void sendPushHeartbeat();
     const params = new URLSearchParams(window.location.search);
@@ -236,6 +235,7 @@ export function VaultAppShell() {
 
   return (
     <AgentRoute.Provider value={agent}>
+      <ConfirmationHost />
       <VaultMediaProvider value={{ unsplashKey: resolveUnsplashKey(vault.settings.apiKeys.unsplash), klipyKey: resolveKlipyKey(vault.settings.apiKeys.klipy), onOpenSettings: () => openSettings('integrations') }}>
         <UnifiedAppFrame
           sidebar={sidebar}

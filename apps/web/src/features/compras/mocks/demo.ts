@@ -39,6 +39,7 @@ const items = book.map((p) =>
     inCart: p.id === '0',
     groupId: p.id === '0' || p.id === '3' ? 'alfredo' : undefined,
     groupName: p.id === '0' || p.id === '3' ? 'Pasta Alfredo' : undefined,
+    note: p.id === '1' ? 'Escoger dos medianos firmes o maduro para hoy' : undefined,
     lowSodiumSwap: p.id === '3' ? 'Queso fresco sin sal' : undefined,
   }),
 );

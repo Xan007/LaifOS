@@ -55,8 +55,8 @@ export function EmotionDetailRow({
       </Button>
       <AnimatePresence initial={false}>
         {open && (
-          <motion.div id={id} initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }}
-            exit={{ opacity: 0, height: 0 }} transition={timing.quick} className="overflow-hidden">
+          <motion.div id={id} initial={{ opacity: 0, y: -5 }} animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -5 }} transition={timing.quick} className="overflow-hidden">
             <div className="space-y-2 px-2 pb-3 pt-1">
               <div className="flex flex-wrap items-center gap-1.5">
                 {visible.map((tag) => {

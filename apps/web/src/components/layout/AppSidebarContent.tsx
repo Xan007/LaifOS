@@ -2,6 +2,7 @@ import { Home, Loader2, PanelLeftClose, Search, X } from 'lucide-react';
 import { IconButton } from '../ui/Controls';
 import { AppSidebarFooter } from './AppSidebarFooter';
 import { AppSidebarSections } from './AppSidebarSections';
+import { SidebarMotionProvider, SidebarRow } from './SidebarRow';
 import type { AppSidebarData } from './AppSidebarTypes';
 import type {
   SidebarExpandedLists,
@@ -34,7 +35,7 @@ export function AppSidebarContent({
   const isMobile = mode === 'mobile';
 
   return (
-    <div className="flex h-full flex-col">
+    <SidebarMotionProvider mode={mode}>
       {/* Zone 1: Fixed 52px Header */}
       <div className="flex h-[52px] shrink-0 items-center justify-between gap-2 px-3">
         <button
@@ -43,9 +44,9 @@ export function AppSidebarContent({
             onNavigate();
             data.onSelectToday();
           }}
-          className="inline-flex min-w-0 cursor-pointer items-center gap-2 rounded-md px-1 text-[15px] font-semibold tracking-[-0.02em] text-[var(--ink)] outline-none focus-visible:underline focus-visible:underline-offset-4"
+          className="inline-flex min-w-0 cursor-pointer items-center gap-2 rounded-md px-1 text-[15px] font-semibold tracking-[-0.02em] text-[var(--ink)] outline-none focus-visible:underline focus-visible:underline-offset-4 active:scale-[0.985]"
         >
-          <span>LaifOS</span>
+          <span className="whitespace-nowrap">LaifOS</span>
           {showHeaderSync &&
             (data.syncIndicator?.state === 'syncing' ? (
               <Loader2
@@ -68,7 +69,7 @@ export function AppSidebarContent({
             onClick={onCollapse}
             aria-label="Ocultar barra lateral"
             title="Ocultar barra lateral (Ctrl+\)"
-            className="grid size-8 shrink-0 cursor-pointer place-items-center rounded-lg text-[var(--ink-soft)] hover:bg-[var(--bg-elevated)] hover:text-[var(--ink)]"
+            className="grid size-8 shrink-0 cursor-pointer place-items-center rounded-lg text-[var(--ink-soft)] hover:bg-[var(--bg-elevated)] hover:text-[var(--ink)] active:scale-[0.96]"
           >
             <PanelLeftClose size={16} />
           </IconButton>
@@ -79,7 +80,7 @@ export function AppSidebarContent({
             type="button"
             onClick={onCollapse}
             aria-label="Cerrar menú"
-            className="grid size-9 shrink-0 cursor-pointer place-items-center rounded-xl text-[var(--ink-soft)] hover:bg-[var(--bg-elevated)] hover:text-[var(--ink)]"
+            className="grid size-9 shrink-0 cursor-pointer place-items-center rounded-xl text-[var(--ink-soft)] hover:bg-[var(--bg-elevated)] hover:text-[var(--ink)] active:scale-[0.96]"
           >
             <X size={17} />
           </IconButton>
@@ -94,7 +95,7 @@ export function AppSidebarContent({
             onNavigate();
             data.onOpenSearch();
           }}
-          className={`flex w-full cursor-pointer items-center justify-between gap-2 rounded-xl border border-[var(--line)] bg-[var(--bg-canvas)] px-2.5 text-xs text-[var(--ink-soft)] transition-colors hover:text-[var(--ink)] ${
+          className={`flex w-full cursor-pointer items-center justify-between gap-2 rounded-xl border border-[var(--line)] bg-[var(--bg-canvas)] px-2.5 text-xs text-[var(--ink-soft)] transition-colors hover:text-[var(--ink)] active:scale-[0.985] ${
             isMobile ? 'h-10 text-[13px]' : 'h-8 rounded-lg'
           }`}
         >
@@ -109,19 +110,18 @@ export function AppSidebarContent({
           )}
         </button>
 
-        <button
-          type="button"
-          data-active={todayActive}
-          aria-current={todayActive ? 'page' : undefined}
+        <SidebarRow
+          rowId="today"
+          active={todayActive}
           onClick={() => {
             onNavigate();
             data.onSelectToday();
           }}
-          className="sidebar-row sidebar-row--primary"
+          icon={<Home size={16} className="shrink-0" />}
+          className="sidebar-row--primary"
         >
-          <Home size={16} className="shrink-0" />
           <span className="truncate">Hoy</span>
-        </button>
+        </SidebarRow>
       </div>
 
       {/* Zone 3: Collapsible sections (independent scroll) */}
@@ -136,6 +136,6 @@ export function AppSidebarContent({
 
       {/* Zone 4: Pinned Footer */}
       <AppSidebarFooter data={data} onNavigate={onNavigate} />
-    </div>
+    </SidebarMotionProvider>
   );
 }

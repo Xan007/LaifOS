@@ -1,0 +1,257 @@
+/* ==========================================================================
+   LaifOS Premium Living OKLCH Atmosphere (100% GPU, OLED-safe, zero blur)
+   Driven live by --hue-a / --chroma-a (Ambiente) & --hue-b / --chroma-b (Acento)
+   ========================================================================== */
+
+.premium-atmosphere {
+  contain: strict;
+}
+
+.atmosphere-orb {
+  position: absolute;
+  pointer-events: none;
+  backface-visibility: hidden;
+  transform: translate3d(0, 0, 0) scale(1);
+}
+
+.premium-atmosphere[data-paused="false"] .atmosphere-orb {
+  will-change: transform;
+}
+
+/* Layer 1 (Top-left behind shell): Primary Ambiente light field (32s organic drift) */
+.atmosphere-orb--primary {
+  top: -22vh;
+  left: -14vw;
+  width: 82vw;
+  height: 76vh;
+  min-width: 540px;
+  min-height: 460px;
+  background-image: radial-gradient(
+    ellipse 62% 58% at 34% 34%,
+    oklch(0.84 calc(0.018 + 0.092 * var(--chroma-a)) var(--hue-a) / 0.36) 0%,
+    oklch(0.86 calc(0.014 + 0.072 * var(--chroma-a)) var(--hue-a) / 0.2) 28%,
+    oklch(0.9 calc(0.008 + 0.044 * var(--chroma-a)) var(--hue-a) / 0.065) 54%,
+    transparent 76%
+  );
+  animation: laifos-atmo-drift-1 32s ease-in-out infinite;
+}
+
+:root.dark .atmosphere-orb--primary {
+  background-image: radial-gradient(
+    ellipse 62% 58% at 34% 34%,
+    oklch(0.46 calc(0.028 + 0.118 * var(--chroma-a)) var(--hue-a) / 0.24) 0%,
+    oklch(0.38 calc(0.022 + 0.095 * var(--chroma-a)) var(--hue-a) / 0.13) 28%,
+    oklch(0.28 calc(0.014 + 0.062 * var(--chroma-a)) var(--hue-a) / 0.048) 54%,
+    transparent 76%
+  );
+}
+
+/* Layer 2 (Top-right editorial balance): Subtle Acento tint (38s async cycle) */
+.atmosphere-orb--accent {
+  top: -16vh;
+  right: -14vw;
+  width: 72vw;
+  height: 68vh;
+  min-width: 460px;
+  min-height: 400px;
+  background-image: radial-gradient(
+    ellipse 60% 56% at 62% 36%,
+    oklch(0.83 calc(0.018 + 0.125 * var(--chroma-b)) var(--hue-b) / 0.14) 0%,
+    oklch(0.86 calc(0.014 + 0.095 * var(--chroma-b)) var(--hue-b) / 0.072) 32%,
+    oklch(0.9 calc(0.008 + 0.055 * var(--chroma-b)) var(--hue-b) / 0.022) 58%,
+    transparent 76%
+  );
+  animation: laifos-atmo-drift-2 38s ease-in-out infinite;
+}
+
+:root.dark .atmosphere-orb--accent {
+  background-image: radial-gradient(
+    ellipse 60% 56% at 62% 36%,
+    oklch(0.58 calc(0.022 + 0.145 * var(--chroma-b)) var(--hue-b) / 0.105) 0%,
+    oklch(0.46 calc(0.018 + 0.115 * var(--chroma-b)) var(--hue-b) / 0.055) 32%,
+    oklch(0.32 calc(0.012 + 0.072 * var(--chroma-b)) var(--hue-b) / 0.018) 58%,
+    transparent 76%
+  );
+}
+
+/* Layer 3 (Bottom ambient depth): Ambiente harmonic veil (28s async cycle) */
+.atmosphere-orb--depth {
+  bottom: -26vh;
+  left: 8vw;
+  width: 86vw;
+  height: 62vh;
+  min-width: 520px;
+  min-height: 360px;
+  background-image: radial-gradient(
+    ellipse 64% 58% at 50% 62%,
+    oklch(0.88 calc(0.014 + 0.072 * var(--chroma-a)) var(--hue-a) / 0.26) 0%,
+    oklch(0.91 calc(0.01 + 0.048 * var(--chroma-a)) var(--hue-a) / 0.125) 34%,
+    oklch(0.94 calc(0.006 + 0.026 * var(--chroma-a)) var(--hue-a) / 0.035) 60%,
+    transparent 78%
+  );
+  animation: laifos-atmo-drift-3 28s ease-in-out infinite;
+}
+
+:root.dark .atmosphere-orb--depth {
+  background-image: radial-gradient(
+    ellipse 64% 58% at 50% 62%,
+    oklch(0.38 calc(0.02 + 0.095 * var(--chroma-a)) var(--hue-a) / 0.18) 0%,
+    oklch(0.28 calc(0.016 + 0.072 * var(--chroma-a)) var(--hue-a) / 0.085) 34%,
+    oklch(0.2 calc(0.01 + 0.042 * var(--chroma-a)) var(--hue-a) / 0.024) 60%,
+    transparent 78%
+  );
+}
+
+/* Subtle top light veil framing the workspace without hard edges */
+.atmosphere-top-veil {
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 160px;
+  pointer-events: none;
+  background-image:
+    linear-gradient(
+      to bottom,
+      oklch(1 0 0 / 0.55) 0px,
+      oklch(1 0 0 / 0.55) 1px,
+      transparent 1px
+    ),
+    linear-gradient(
+      to bottom,
+      oklch(0.99 calc(0.006 + 0.018 * var(--chroma-a)) var(--hue-a) / 0.42) 0%,
+      oklch(0.98 calc(0.005 + 0.012 * var(--chroma-a)) var(--hue-a) / 0.12) 48%,
+      transparent 100%
+    );
+}
+
+:root.dark .atmosphere-top-veil {
+  background-image:
+    linear-gradient(
+      to bottom,
+      oklch(0.94 calc(0.015 + 0.03 * var(--chroma-a)) var(--hue-a) / 0.075) 0px,
+      oklch(0.94 calc(0.015 + 0.03 * var(--chroma-a)) var(--hue-a) / 0.075) 1px,
+      transparent 1px
+    ),
+    linear-gradient(
+      to bottom,
+      oklch(0.62 calc(0.015 + 0.055 * var(--chroma-a)) var(--hue-a) / 0.052) 0%,
+      oklch(0.45 calc(0.01 + 0.035 * var(--chroma-a)) var(--hue-a) / 0.018) 52%,
+      transparent 100%
+    );
+}
+
+/* Desktop-only ultra-subtle cursor light whisper (0 React re-renders, leaf GPU layer) */
+.atmosphere-pointer {
+  display: none;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .atmosphere-pointer {
+    display: block;
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 520px;
+    height: 520px;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 320ms cubic-bezier(0.22, 1, 0.36, 1);
+    transform: translate3d(
+      calc(var(--atmo-ptr-x, -999px) - 260px),
+      calc(var(--atmo-ptr-y, -999px) - 260px),
+      0
+    );
+    will-change: transform, opacity;
+    background-image: radial-gradient(
+      circle at 50% 50%,
+      oklch(0.76 calc(0.02 + 0.11 * var(--chroma-b)) var(--hue-b) / 0.042) 0%,
+      oklch(0.82 calc(0.015 + 0.07 * var(--chroma-a)) var(--hue-a) / 0.018) 42%,
+      transparent 72%
+    );
+  }
+
+  :root.dark .atmosphere-pointer {
+    background-image: radial-gradient(
+      circle at 50% 50%,
+      oklch(0.74 calc(0.02 + 0.12 * var(--chroma-b)) var(--hue-b) / 0.038) 0%,
+      oklch(0.58 calc(0.015 + 0.08 * var(--chroma-a)) var(--hue-a) / 0.016) 42%,
+      transparent 72%
+    );
+  }
+
+  .atmosphere-pointer[data-active="true"] {
+    opacity: 1;
+  }
+}
+
+/* 0 KB analog micro-grain (cached 128x128 SVG bitmap tile, eliminates 8-bit gradient banding) */
+.atmosphere-grain {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.026;
+  mix-blend-mode: soft-light;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 128 128' width='128' height='128' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.88' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='128' height='128' filter='url(%23n)'/%3E%3C/svg%3E");
+  background-repeat: repeat;
+  background-size: 128px 128px;
+}
+
+:root.dark .atmosphere-grain {
+  opacity: 0.03;
+  mix-blend-mode: overlay;
+}
+
+/* Organic GPU-only drift keyframes (transform translate3d + subtle breathing scale) */
+@keyframes laifos-atmo-drift-1 {
+  0%,
+  100% {
+    transform: translate3d(0%, 0%, 0) scale(1);
+  }
+  33% {
+    transform: translate3d(3.4%, 2.2%, 0) scale(1.065);
+  }
+  67% {
+    transform: translate3d(-2.2%, 3.6%, 0) scale(1.03);
+  }
+}
+
+@keyframes laifos-atmo-drift-2 {
+  0%,
+  100% {
+    transform: translate3d(0%, 0%, 0) scale(1);
+  }
+  38% {
+    transform: translate3d(-3.2%, 2.8%, 0) scale(1.055);
+  }
+  72% {
+    transform: translate3d(2.4%, -1.8%, 0) scale(1.025);
+  }
+}
+
+@keyframes laifos-atmo-drift-3 {
+  0%,
+  100% {
+    transform: translate3d(0%, 0%, 0) scale(1);
+  }
+  42% {
+    transform: translate3d(-2.8%, -2.4%, 0) scale(1.05);
+  }
+  76% {
+    transform: translate3d(2.6%, 1.6%, 0) scale(1.02);
+  }
+}
+
+/* Automatic battery & focus pause */
+.premium-atmosphere[data-paused="true"] .atmosphere-orb,
+body:has(canvas:active, .pl-focus) .premium-atmosphere .atmosphere-orb {
+  animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .atmosphere-orb {
+    animation: none !important;
+    transform: translate3d(0, 0, 0) scale(1) !important;
+  }
+  .atmosphere-pointer {
+    display: none !important;
+  }
+}

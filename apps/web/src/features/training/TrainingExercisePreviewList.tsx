@@ -75,19 +75,19 @@ export function TrainingExercisePreviewList({
                 type="button"
                 disabled={!ex || !onSelectExercise}
                 onClick={() => ex && onSelectExercise?.(ex.id)}
-                className="group flex min-h-9 w-full cursor-pointer items-baseline justify-between gap-3 rounded-lg py-2 text-left transition-colors hover:text-[var(--ink)] disabled:cursor-default"
+                className="group flex min-h-12 w-full cursor-pointer items-baseline justify-between gap-3 rounded-lg py-2 text-left transition-colors hover:text-[var(--ink)] disabled:cursor-default"
               >
                 <div className="min-w-0">
                   {groupInfo?.isFirst && (
-                    <span className="mb-0.5 block text-[10px] font-medium tracking-[0.06em] uppercase text-[var(--accent)]">
+                    <span className="mb-0.5 block text-xs font-medium tracking-[0.06em] uppercase text-[var(--accent)]">
                       {groupInfo.labelEs}
                     </span>
                   )}
-                  <span className="block truncate text-sm text-[var(--ink)] group-hover:text-[var(--accent)]">
+                  <span className="block break-words text-base text-[var(--ink)] group-hover:text-[var(--accent)]">
                     {ex?.name ?? 'Ejercicio'}
                   </span>
                 </div>
-                <span className="shrink-0 text-xs font-medium tabular-nums text-[var(--ink-soft)]">
+                <span className="shrink-0 text-sm font-medium tabular-nums text-[var(--ink-soft)]">
                   {metric}
                 </span>
               </button>

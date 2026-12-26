@@ -10,6 +10,7 @@ import {
 } from '@laifos/core';
 import { Plus, X, ChevronDown } from 'lucide-react';
 import { Button, Input, Switcher } from './Controls';
+import { GroupEditorPickers } from './GroupEditorPickers';
 import { GroupStepsEditor } from './GroupStepsEditor';
 import { Counter } from './Groups';
 import { useCurrency } from './currency';
@@ -21,31 +22,46 @@ export function GroupEditor({
   group,
   save,
   close,
+  onDelete,
   prefs,
-}: Controls & { group: ShoppingGroup; close: () => void }) {
+}: Controls & {
+  group: ShoppingGroup;
+  close: () => void;
+  onDelete?: (g: ShoppingGroup) => void;
+}) {
   const { money } = useCurrency();
+  const isExisting = groups.some((g) => g.id === group.id);
+  const [kind, setKind] = useState<'group' | 'recipe'>(() =>
+    group.kind === 'recipe' || (group.steps?.length ?? 0) > 0 ? 'recipe' : 'group',
+  );
   const [name, rename] = useState(group.name);
   const [q, query] = useState('');
+  const [showImport, setShowImport] = useState(false);
   const [items, set] = useState(() => group.items.map((x) => ({ ...x, unit: purchaseUnit(x, findPrice(x, book)) })));
   const [steps, setSteps] = useState<RecipeStep[]>(() => group.steps ?? []);
-  const [showSteps, setShowSteps] = useState(() => (group.steps?.length ?? 0) > 0 || group.kind === 'recipe');
   const [servings, setServings] = useState(group.servings ? String(group.servings) : '');
   const [prepMinutes, setPrepMinutes] = useState(group.prepMinutes ? String(group.prepMinutes) : '');
   const [stepText, setStepText] = useState('');
   const [stepMinutes, setStepMinutes] = useState('');
   const [editingUnitIdx, setEditingUnitIdx] = useState<number | null>(null);
 
-  const matches = q.trim() ? suggestions(q, book) : book.slice(0, 6);
+  const trimmedQuery = q.trim();
+  const savedMatches = trimmedQuery
+    ? suggestions(trimmedQuery, book).filter((p) => !items.some((existing) => existing.priceBookId === p.id))
+    : [];
   const activeChoices = list.items.filter(
     (li) =>
-      (!q.trim() || normalized(li.name).includes(normalized(q))) &&
+      (!trimmedQuery || normalized(li.name).includes(normalized(trimmedQuery))) &&
       !items.some((existing) => same(existing, li)),
   );
 
   function add(x?: Line) {
-    const hit = matches.find((p) => normalized(p.name) === normalized(q) || p.ean === q.trim());
+    const hit = savedMatches.find((p) => normalized(p.name) === normalized(trimmedQuery) || p.ean === trimmedQuery);
     const item =
-      x ?? (hit ? fromBook(hit) : ingredientSchema.parse({ name: q, store: group.store ?? prefs.preferredStore }));
+      x ??
+      (hit
+        ? fromBook(hit)
+        : ingredientSchema.parse({ name: trimmedQuery, store: group.store ?? prefs.preferredStore }));
     const index = items.findIndex((i) => same(i, item));
     set(
       index < 0
@@ -53,6 +69,29 @@ export function GroupEditor({
         : items.map((i, k) => (k === index ? { ...i, quantity: i.quantity + item.quantity } : i)),
     );
     query('');
+  }
+
+  function importAllFromList() {
+    if (!activeChoices.length) return;
+    set((prev) => [
+      ...prev,
+      ...activeChoices.map((li) => ({
+        name: li.name,
+        quantity: li.quantity,
+        unit: li.unit,
+        aisle: li.aisle,
+        store: li.store,
+        ean: li.ean,
+        plu: li.plu,
+        brand: li.brand,
+        packageSize: li.packageSize,
+        priceBookId: li.priceBookId,
+        estimatedPriceCop: li.confirmedPriceCop ?? li.estimatedPriceCop,
+        listPriceCop: li.listPriceCop,
+        note: li.note,
+      })),
+    ]);
+    setShowImport(false);
   }
 
   function addStep() {
@@ -74,181 +113,163 @@ export function GroupEditor({
   return (
     <>
       <div className="fields">
+        <Switcher
+          label="Tipo de conjunto"
+          options={['group', 'recipe'] as const}
+          current={kind}
+          select={setKind}
+          format={(k) => (k === 'group' ? 'Grupo de compras' : 'Receta')}
+        />
+
         <Input
-          placeholder="Nombre del grupo o receta"
+          placeholder={kind === 'recipe' ? 'Nombre de la receta' : 'Nombre del grupo'}
           value={name}
           maxLength={160}
           onChange={(e) => rename(e.target.value)}
         />
 
-        <div className="bar">
-          <Input
-            placeholder="Buscar o agregar producto"
-            maxLength={160}
-            value={q}
-            onChange={(e) => query(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' && q.trim()) add();
-            }}
+        <div className="group-add-block">
+          <div className="bar">
+            <Input
+              placeholder="Buscar o agregar producto"
+              maxLength={160}
+              value={q}
+              onChange={(e) => query(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && trimmedQuery) {
+                  e.preventDefault();
+                  add();
+                }
+              }}
+            />
+            <Button aria-label="Agregar al grupo" disabled={!trimmedQuery} onClick={() => add()}>
+              <Plus size={17} />
+            </Button>
+          </div>
+          <GroupEditorPickers
+            trimmedQuery={trimmedQuery}
+            activeChoices={activeChoices}
+            savedMatches={savedMatches}
+            showImport={showImport}
+            onToggleImport={() => setShowImport((v) => !v)}
+            onAdd={(line) => add(line)}
+            onImportAll={importAllFromList}
+            money={money}
           />
-          <Button aria-label="Agregar al grupo" disabled={!q.trim()} onClick={() => add()}>
-            <Plus size={17} />
-          </Button>
         </div>
 
-        {!!activeChoices.length && (
-          <div className="picker-section">
-            <small>En tu lista actual</small>
-            <div className="picker-chips">
-              {activeChoices.slice(0, 8).map((li) => (
-                <Button
-                  key={li.id}
-                  className="picker-chip"
-                  onClick={() =>
-                    add({
-                      name: li.name,
-                      quantity: li.quantity,
-                      unit: li.unit,
-                      aisle: li.aisle,
-                      store: li.store,
-                      ean: li.ean,
-                      plu: li.plu,
-                      brand: li.brand,
-                      packageSize: li.packageSize,
-                      priceBookId: li.priceBookId,
-                      estimatedPriceCop: li.confirmedPriceCop ?? li.estimatedPriceCop,
-                      listPriceCop: li.listPriceCop,
-                      note: li.note,
-                    })
-                  }
-                >
-                  <Plus size={13} />
-                  {li.name}
-                </Button>
-              ))}
-            </div>
-          </div>
-        )}
-
-        {!!matches.length && (
-          <div className="picker-section">
-            <small>Tus productos guardados (caché)</small>
-            {matches
-              .filter((p) => !items.some((existing) => existing.priceBookId === p.id))
-              .slice(0, 5)
-              .map((p) => (
-                <Button key={p.id} className="book-row compact" onClick={() => add(fromBook(p))}>
-                  <span>
-                    {p.name}
-                    <small>{money(p.confirmedStorePriceCop ?? p.onlinePriceCop)}</small>
-                  </span>
-                  <Plus size={16} />
-                </Button>
-              ))}
-          </div>
-        )}
-
-        <div>
-          {items.map((x, i) => {
-            const patch = (changes: Partial<Line>) =>
-              set(items.map((row, k) => (i === k ? { ...row, ...changes } : row)));
-            const unitOptions = allowedUnitsForItem(x);
-            const showUnitPicker = !x.priceBookId && editingUnitIdx === i;
-            return (
-              <div key={i} className="group-item">
-                <div className="line">
-                  <div className="grow">
-                    {x.name}
-                    <small>
-                      {x.priceBookId ? (
-                        measure(x, book)
-                      ) : (
-                        <Button
-                          className="unit-pill"
-                          aria-expanded={showUnitPicker}
-                          onClick={() => setEditingUnitIdx(showUnitPicker ? null : i)}
-                        >
-                          {measure(x, book)}
-                          <ChevronDown size={12} />
-                        </Button>
-                      )}
-                    </small>
-                  </div>
-                  <Counter name={x.name} value={x.quantity} change={(quantity) => patch({ quantity })} />
-                  <Button
-                    className="scan"
-                    aria-label={'Quitar ' + x.name}
-                    onClick={() => {
-                      if (editingUnitIdx === i) setEditingUnitIdx(null);
-                      set(items.filter((_, k) => k !== i));
-                    }}
-                  >
-                    <X size={15} />
-                  </Button>
-                </div>
-                {showUnitPicker && (
-                  <div className="unit-drawer">
-                    <Switcher
-                      label="Unidad"
-                      current={x.unit}
-                      options={unitOptions}
-                      select={(unit) => {
-                        patch({ unit });
-                        setEditingUnitIdx(null);
+        {!!items.length && (
+          <div className="group-items-list">
+            {items.map((x, i) => {
+              const patch = (changes: Partial<Line>) =>
+                set(items.map((row, k) => (i === k ? { ...row, ...changes } : row)));
+              const unitOptions = allowedUnitsForItem(x);
+              const showUnitPicker = !x.priceBookId && editingUnitIdx === i;
+              return (
+                <div key={`${x.name}-${i}`} className="group-item">
+                  <div className="line">
+                    <div className="grow">
+                      {x.name}
+                      <small>
+                        {x.priceBookId ? (
+                          measure(x, book)
+                        ) : (
+                          <Button
+                            className="unit-pill"
+                            aria-expanded={showUnitPicker}
+                            onClick={() => setEditingUnitIdx(showUnitPicker ? null : i)}
+                          >
+                            {measure(x, book)}
+                            <ChevronDown size={12} />
+                          </Button>
+                        )}
+                      </small>
+                    </div>
+                    <Counter name={x.name} value={x.quantity} change={(quantity) => patch({ quantity })} />
+                    <Button
+                      className="scan"
+                      aria-label={'Quitar ' + x.name}
+                      onClick={() => {
+                        if (editingUnitIdx === i) setEditingUnitIdx(null);
+                        set(items.filter((_, k) => k !== i));
                       }}
-                    />
+                    >
+                      <X size={15} />
+                    </Button>
                   </div>
-                )}
-              </div>
-            );
-          })}
-        </div>
+                  {showUnitPicker && (
+                    <div className="unit-drawer">
+                      <Switcher
+                        label="Unidad"
+                        current={x.unit}
+                        options={unitOptions}
+                        select={(unit) => {
+                          patch({ unit });
+                          setEditingUnitIdx(null);
+                        }}
+                      />
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        )}
 
-        <GroupStepsEditor
-          showSteps={showSteps}
-          setShowSteps={setShowSteps}
-          servings={servings}
-          setServings={setServings}
-          prepMinutes={prepMinutes}
-          setPrepMinutes={setPrepMinutes}
-          steps={steps}
-          setSteps={setSteps}
-          stepText={stepText}
-          setStepText={setStepText}
-          stepMinutes={stepMinutes}
-          setStepMinutes={setStepMinutes}
-          addStep={addStep}
-        />
+        {kind === 'recipe' && (
+          <GroupStepsEditor
+            servings={servings}
+            setServings={setServings}
+            prepMinutes={prepMinutes}
+            setPrepMinutes={setPrepMinutes}
+            steps={steps}
+            setSteps={setSteps}
+            stepText={stepText}
+            setStepText={setStepText}
+            stepMinutes={stepMinutes}
+            setStepMinutes={setStepMinutes}
+            addStep={addStep}
+          />
+        )}
       </div>
 
-      <Button
-        variant="primary"
-        disabled={!items.length || !name.trim() || items.some((x) => !x.quantity)}
-        onClick={async () => {
-          const parsedServings = Number(servings);
-          const parsedPrep = Number(prepMinutes);
-          const g: ShoppingGroup = {
-            ...group,
-            name: name.trim(),
-            kind: steps.length > 0 || showSteps ? 'recipe' : 'group',
-            servings: parsedServings > 0 ? parsedServings : undefined,
-            prepMinutes: Number.isInteger(parsedPrep) && parsedPrep > 0 ? parsedPrep : undefined,
-            steps: steps.length > 0 ? steps : undefined,
-            items,
-            store: group.store ?? prefs.preferredStore,
-          };
-          let nextBook = book;
-          for (const it of items) {
-            nextBook = upsertPriceBookFromItem(nextBook, {
-              ...it,
-              store: it.store ?? g.store ?? prefs.preferredStore,
-            }).book;
-          }
-          if (await save({ groups: [g, ...groups.filter((a) => a.id !== g.id)], book: nextBook })) close();
-        }}
-      >
-        {steps.length > 0 ? 'Guardar receta' : 'Guardar grupo'}
-      </Button>
+      <div className="sheet-footer-actions">
+        {isExisting && onDelete && (
+          <Button className="remove" onClick={() => onDelete(group)}>
+            Borrar
+          </Button>
+        )}
+        <Button
+          variant="primary"
+          className="sheet-save-btn"
+          disabled={!items.length || !name.trim() || items.some((x) => !x.quantity)}
+          onClick={async () => {
+            const parsedServings = Number(servings);
+            const parsedPrep = Number(prepMinutes);
+            const g: ShoppingGroup = {
+              ...group,
+              name: name.trim(),
+              kind,
+              servings: kind === 'recipe' && parsedServings > 0 ? parsedServings : undefined,
+              prepMinutes:
+                kind === 'recipe' && Number.isInteger(parsedPrep) && parsedPrep > 0 ? parsedPrep : undefined,
+              steps: kind === 'recipe' && steps.length > 0 ? steps : undefined,
+              items,
+              store: group.store ?? prefs.preferredStore,
+            };
+            let nextBook = book;
+            for (const it of items) {
+              nextBook = upsertPriceBookFromItem(nextBook, {
+                ...it,
+                store: it.store ?? g.store ?? prefs.preferredStore,
+              }).book;
+            }
+            if (await save({ groups: [g, ...groups.filter((a) => a.id !== g.id)], book: nextBook })) close();
+          }}
+        >
+          {kind === 'recipe' ? 'Guardar receta' : 'Guardar grupo'}
+        </Button>
+      </div>
     </>
   );
 }

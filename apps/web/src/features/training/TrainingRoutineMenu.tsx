@@ -44,7 +44,10 @@ export function TrainingRoutineMenu({
   };
 
   return (
-    <div className="relative shrink-0">
+    <div className="relative flex shrink-0 items-center">
+      <button type="button" className="min-h-12 cursor-pointer rounded-full px-2 text-sm font-medium text-[var(--accent)]"
+        onPointerDown={() => void import('./TrainingOverlays').catch(() => undefined)}
+        onClick={() => onEditTemplate(template)}>Editar</button>
       <IconButton
         type="button"
         aria-label="Más opciones"
@@ -56,15 +59,7 @@ export function TrainingRoutineMenu({
       </IconButton>
 
       <Popover open={menuOpen} onClose={() => setMenuOpen(false)} label="Opciones de entreno">
-        <div className="flex min-w-52 flex-col gap-0.5 text-xs">
-          <button
-            type="button"
-            onClick={() => run(() => onEditTemplate(template))}
-            className="cursor-pointer rounded-xl px-3 py-2 text-left text-[var(--ink)] transition-colors hover:bg-[var(--bg-inset)]"
-          >
-            Editar rutina
-          </button>
-
+        <div className="flex min-w-52 flex-col gap-0.5 text-sm">
           <button
             type="button"
             onClick={() => run(onOpenEquipment)}

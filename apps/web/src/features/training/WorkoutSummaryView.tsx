@@ -81,7 +81,7 @@ export function WorkoutSummaryView({
             : `${session.templateName}, ${completedSets} ${completedSets === 1 ? 'serie' : 'series'}, ${durationMin} min${session.warmedUp ? ', con calentamiento' : ''}`}
         </p>
         {!isMobility && prHighlights.length > 0 && (
-          <p className="pt-1 text-xs font-medium text-[var(--accent)]">
+          <p className="pt-1 text-sm font-medium text-[var(--accent)]">
             Nueva marca en{' '}
             {prHighlights
               .map((pr) => `${pr.exerciseName} (${pr.value}${pr.isHold ? ' s' : ''})`)
@@ -94,7 +94,7 @@ export function WorkoutSummaryView({
 
       {!isMobility && suggestions.length > 0 && (
         <section aria-label="Sugerencias para la próxima" className="space-y-2.5 border-t border-[var(--line)] pt-4">
-          <p className="text-xs font-medium text-[var(--ink-faint)]">Para la próxima (opcional)</p>
+          <p className="text-sm font-medium text-[var(--ink-faint)]">Para la próxima (opcional)</p>
           <ul className="divide-y divide-[var(--line)]">
             {suggestions.slice(0, 2).map((s) => {
               const key = `${s.exerciseId}:${s.kind}`;
@@ -103,7 +103,7 @@ export function WorkoutSummaryView({
                 <li key={key} className="flex items-center justify-between gap-3 py-2.5">
                   <div className="min-w-0 space-y-0.5">
                     <p className="text-sm font-medium text-[var(--ink)]">{s.summaryEs}</p>
-                    <p className="text-xs text-[var(--ink-soft)]">{s.detailEs}</p>
+                    <p className="text-sm text-[var(--ink-soft)]">{s.detailEs}</p>
                   </div>
                   {onApplySuggestion && (
                     <button
@@ -114,7 +114,7 @@ export function WorkoutSummaryView({
                         onApplySuggestion(s);
                         setAppliedIds((prev) => [...prev, key]);
                       }}
-                      className={`tr-press inline-flex min-h-8 shrink-0 cursor-pointer items-center gap-1 rounded-full px-3 text-xs font-medium transition-colors ${
+                      className={`tr-press inline-flex min-h-8 shrink-0 cursor-pointer items-center gap-1 rounded-full px-3 text-sm font-medium transition-colors ${
                         applied
                           ? 'bg-[var(--bg-inset)] text-[var(--ink-faint)]'
                           : 'bg-[var(--bg-inset)] text-[var(--ink)] hover:bg-[var(--bg-elevated)]'
@@ -141,7 +141,7 @@ export function WorkoutSummaryView({
           <>
             <div className="space-y-0.5">
               <p className="text-sm font-medium text-[var(--ink)]">¿Cómo te dejó la sesión?</p>
-              <p className="text-xs text-[var(--ink-soft)]">
+              <p className="text-sm text-[var(--ink-soft)]">
                 Ajusta el tiempo estimado de recuperación de los músculos trabajados.
               </p>
             </div>
@@ -157,7 +157,7 @@ export function WorkoutSummaryView({
                       setFeel(opt.id);
                     }}
                     aria-pressed={active}
-                    className={`tr-press min-h-9 cursor-pointer rounded-full px-3.5 text-xs font-medium transition-colors ${
+                    className={`tr-press min-h-9 cursor-pointer rounded-full px-3.5 text-sm font-medium transition-colors ${
                       active
                         ? 'bg-[var(--ink)] text-[var(--bg-canvas)]'
                         : 'bg-[var(--bg-inset)] text-[var(--ink-soft)] hover:text-[var(--ink)]'
@@ -190,7 +190,7 @@ export function WorkoutSummaryView({
               playLeafPlant('full');
               triggerHaptic('medium');
             }}
-            className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-[var(--bg-inset)] px-4 text-sm text-[var(--ink)] hover:bg-[var(--bg-elevated)]"
+            className="inline-flex min-h-14 items-center justify-center gap-2 rounded-full bg-[var(--bg-inset)] px-4 text-sm text-[var(--ink)] hover:bg-[var(--bg-elevated)]"
           >
             <Leaf size={15} className="text-[var(--accent)]" />
             {leafPlanted ? `Hoja plantada en ${linkedHabitLabel}` : `Plantar hoja en ${linkedHabitLabel}`}
@@ -200,7 +200,7 @@ export function WorkoutSummaryView({
           type="button"
           variant="primary"
           onClick={handleFinish}
-          className="min-h-11 rounded-full px-6 text-sm font-medium sm:ml-auto"
+          className="min-h-14 rounded-full px-6 text-sm font-medium sm:ml-auto"
         >
           Volver a Entreno
         </Button>
