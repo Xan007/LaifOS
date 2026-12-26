@@ -63,6 +63,7 @@ class UpdatesPlugin : Plugin() {
 
     @PluginMethod
     fun check(call: PluginCall) {
+        if (base.isEmpty()) return call.resolve(JSObject())
         worker.execute {
             try {
                 if (apk.lastModified() < System.currentTimeMillis() - 86400000L) apk.delete()
@@ -89,6 +90,7 @@ class UpdatesPlugin : Plugin() {
 
     @PluginMethod
     fun install(call: PluginCall) {
+        if (base.isEmpty()) return call.reject("unavailable")
         val version = call.getString("version") ?: return call.reject("version")
         if (!Regex("""[0-9]+\.[0-9]+\.[0-9]+""").matches(version)) return call.reject("version")
         if (Build.VERSION.SDK_INT >= 26 && !context.packageManager.canRequestPackageInstalls()) {

@@ -54,5 +54,7 @@ describe('Smart Keep-Awake & Timer Plus UI', () => {
     );
     expect(pillHtml).toContain('Descanso');
     expect(pillHtml).toContain('Saltar');
+    expect(pillHtml).toContain('00:45');
+    expect(pillHtml).toContain('Sumar 15 segundos');
   });
 });

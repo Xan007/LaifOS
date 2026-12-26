@@ -4,8 +4,8 @@ import type {
   AndroidNotificationItem,
 } from './android-adapter.ts';
 import type { LocalReminderSchedule, PlatformNotificationsService } from './types.ts';
-const REMINDER_CHANNEL_ID = 'laifos-gentle-reminders';
-const TIMER_CHANNEL_ID = 'laifos-training-timer';
+const REMINDER_CHANNEL_ID = 'laifos_daily_rhythm';
+const TIMER_CHANNEL_ID = 'laifos_workout_rest';
 const DAILY_NOTIFICATION_ID = 4101;
 const INACTIVITY_NOTIFICATION_ID = 4102;
 const TEST_NOTIFICATION_ID = 4103;
@@ -33,7 +33,7 @@ async function ensureNotificationReady(
   }
   await notifications.createChannel({
     id: REMINDER_CHANNEL_ID,
-    name: 'Recordatorios discretos',
+    name: 'Ritmo diario', visibility: 0,
     description: 'Avisos suaves y locales de LaifOS sin contenido privado.',
     importance: 3,
   });
@@ -54,7 +54,7 @@ export function androidReminders(deps: AndroidBridgeDeps): PlatformNotifications
       await notifications.cancel({
         notifications: [{ id: DAILY_NOTIFICATION_ID }, { id: INACTIVITY_NOTIFICATION_ID }],
       });
-      const body = schedule.customMessage.trim().slice(0, 120) || 'Toca para abrir LaifOS.';
+      const body = 'Toca para abrir LaifOS.';
       const items: AndroidNotificationItem[] = [];
       if (schedule.mode === 'daily' || schedule.mode === 'both') {
         items.push({
@@ -91,7 +91,7 @@ export function androidReminders(deps: AndroidBridgeDeps): PlatformNotifications
         notifications: [{ id: DAILY_NOTIFICATION_ID }, { id: INACTIVITY_NOTIFICATION_ID }],
       });
     },
-    async sendLocalTest(message: string) {
+    async sendLocalTest() {
       const notifications = await deps.loadNotifications();
       await ensureNotificationReady(notifications);
       await notifications.schedule({
@@ -99,7 +99,7 @@ export function androidReminders(deps: AndroidBridgeDeps): PlatformNotifications
           {
             id: TEST_NOTIFICATION_ID,
             title: 'LaifOS',
-            body: message.trim().slice(0, 120) || 'Toca para abrir LaifOS.',
+            body: 'Toca para abrir LaifOS.',
             channelId: REMINDER_CHANNEL_ID,
             extra: { action: 'gentle-return' },
             schedule: { at: new Date(deps.now().getTime() + 1000) },
@@ -118,31 +118,32 @@ export function androidReminders(deps: AndroidBridgeDeps): PlatformNotifications
     scheduleLocalReminder: (value, prompt) => enqueue(() => service.scheduleLocalReminder(value, prompt)),
     cancelLocalReminder: () => enqueue(() => service.cancelLocalReminder()),
     sendLocalTest: service.sendLocalTest,
-    async scheduleTimerAlert(fireAtMs: number, title: string, body: string) {
+    scheduleTimerAlert: (fireAtMs) => enqueue(async () => {
       if (fireAtMs <= deps.now().getTime() + 1000) return;
       const notifications = await deps.loadNotifications();
       const status = await notifications.checkPermissions();
       if (status.display !== 'granted') return;
       await notifications.createChannel({
         id: TIMER_CHANNEL_ID,
-        name: 'Avisos de entreno',
+        name: 'Descansos de entreno', visibility: 0, vibration: true,
         description: 'Aviso al terminar un descanso o temporizador con pantalla apagada.',
-        importance: 3,
+        importance: 4,
       });
       await notifications.cancel({ notifications: [{ id: TIMER_NOTIFICATION_ID }] });
       await notifications.schedule({
         notifications: [{
           id: TIMER_NOTIFICATION_ID,
-          title: title.slice(0, 80) || 'LaifOS',
-          body: body.slice(0, 120) || 'Listo para la siguiente fase.',
+          title: 'LaifOS',
+          extra: {action:'active-workout'},
+          body: 'Terminó el tiempo. ¿Seguimos?',
           channelId: TIMER_CHANNEL_ID,
           schedule: { at: new Date(fireAtMs), allowWhileIdle: true },
         }],
       });
-    },
-    async cancelTimerAlert() {
+    }),
+    cancelTimerAlert: () => enqueue(async () => {
       const notifications = await deps.loadNotifications();
       await notifications.cancel({ notifications: [{ id: TIMER_NOTIFICATION_ID }] });
-    },
+    }),
   };
 }

@@ -127,7 +127,9 @@ export function useActiveWorkoutState({
         return;
       }
       const nextEx = decision.nextExerciseIdx !== undefined ? exById.get(snapshotItems[decision.nextExerciseIdx]?.exerciseId ?? '') : undefined;
-      const hint = decision.nextRoundNumber && nextEx ? `Siguiente: Ronda ${decision.nextRoundNumber}, ${nextEx.name}` : null;
+      const nextItem = snapshotItems[decision.nextExerciseIdx ?? itemIdx];
+      const round = decision.nextRoundNumber ? `Ronda ${decision.nextRoundNumber}, ` : '';
+      const hint = 'Sigue: ' + round + (nextEx?.name ?? exById.get(nextItem.exerciseId)?.name ?? nextItem.nameFallback);
       startRest(item.restSeconds, hint);
       if (decision.nextExerciseIdx !== undefined && decision.nextExerciseIdx !== itemIdx) {
         setDirection(decision.nextExerciseIdx > itemIdx ? 1 : -1); setFocusIdx(decision.nextExerciseIdx); setShowGuide(false);

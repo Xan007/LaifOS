@@ -12,6 +12,7 @@ import { useVault } from '../vault/VaultContext';
 import type { ViewId } from '../shell/navigation';
 import { EntityStage } from './EntityStage';
 import { starterLines, type Book } from './types';
+
 const Studio = lazy(() => import('./EntityStudio').then((m) => ({ default: m.EntityStudio })));
 export function useEntityBridge(
   view: ViewId,
@@ -151,7 +152,7 @@ export function useEntityBridge(
   }
   async function remove(p: EntityProfile) {
     if (!repo || busy) return;
-    if (!await confirmAction(`¿Eliminar «${p.name}»? Esta acción no se puede deshacer.`, 'Eliminar')) return;
+    if (!await confirmAction(`¿Eliminar «${p.name}»? Esta acción no se puede deshacer.`, 'Eliminar') || repo.signal.aborted) return;
     wait(true);
     report('');
     const updatedAt = new Date().toISOString();
@@ -202,7 +203,7 @@ export function useEntityBridge(
     () => {
       if (!dirty.current) close();
       else void confirmAction('Tienes cambios sin guardar en el estudio.', 'Salir sin guardar')
-        .then(ok => { if (ok) close(); });
+        .then(ok => { if (ok && !repo?.signal.aborted) close(); });
     },
     'entity-studio',
   );

@@ -5,26 +5,28 @@ import { useAppearance } from '../../../lib/appearance';
 import { habitDates, showToday } from '../../habits/habitDates';
 import { HOME_WIDGET_PREFS_EVENT, loadHomeWidgetPrefs } from '../../settings/homeWidgetPrefs';
 import { widgetColors } from '../../settings/widgetSnapshot';
+import { rhythmEvent, scheduleRhythm } from '../../settings/rhythm';
 import type { VaultViewContentProps } from '../VaultViewContent';
 import { readActiveWorkoutScratchpad } from '../../training/activeWorkoutScratchpad';
 
-export interface SyncData extends Pick<VaultViewContentProps,'training'|'habitsState'|'journalState'> {
+export interface SyncData extends Pick<VaultViewContentProps,'training'|'habitsState'|'plansState'|'journalState'> {
   theme: 'dark'|'light';
 }
 
-export function useWidgetSync({training,habitsState,journalState,theme}:SyncData) {
+export function useWidgetSync({training,habitsState,plansState,journalState,theme}:SyncData) {
   const platform = usePlatform();
   const {config,isDark} = useAppearance();
   const [revision,refresh] = useState(0);
   const {habits} = habitsState;
   const {entries} = journalState;
+  const {todos} = plansState;
   const {sessions,settings,nextSession} = training;
-  const loading = training.loading || habitsState.loading || journalState.loading;
+  const loading = training.loading || habitsState.loading || journalState.loading || plansState.loading;
   useEffect(()=>{
     if (platform.runtime !== 'android') return;
     const change = () => refresh(n=>n+1);
     const resume = () => { if (!document.hidden) change(); };
-    const events = [HOME_WIDGET_PREFS_EVENT];
+    const events = [HOME_WIDGET_PREFS_EVENT,rhythmEvent];
     events.forEach(name=>window.addEventListener(name,change));
     document.addEventListener('visibilitychange',resume);
     let day = getLocalDateKey();
@@ -56,6 +58,11 @@ export function useWidgetSync({training,habitsState,journalState,theme}:SyncData
     while (activity.has(day(streak))) streak++;
     while (activity.size && idle < 3 && !activity.has(day(idle))) idle++;
     const rest = resolveTodayWellbeing(settings)==='rest';
+    scheduleRhythm({
+      rest, completed: done>0 && done===due.length, pending:done<due.length,
+      journal:journal.includes(today),workout:workouts.includes(today),
+      deadlines:todos.flatMap(todo=>!todo.done && !todo.timing?.paused && todo.timing?.until ? [todo.timing.until]:[]),
+    });
     const prefs = loadHomeWidgetPrefs();
     if (!prefs.enabled) {
       void platform.homeWidget.clearHomeWidget().catch(()=>undefined);
@@ -76,7 +83,7 @@ export function useWidgetSync({training,habitsState,journalState,theme}:SyncData
       if (active?.status !== 'active') return;
       const item = active.items[active.focusIdx];
       if (item) return platform.homeWidget.syncSession?.({steps:item.targetSets,
-        step:1+item.sets.filter(set=>set.completed).length,circuit:active.executionStyle==='circuit'});
+        step:Math.min(item.targetSets,1+item.sets.filter(set=>set.completed).length),circuit:active.executionStyle==='circuit'});
     }).catch(()=>undefined);
-  },[config,isDark,theme,platform,loading,habits,entries,sessions,settings,nextSession.template,revision]);
+  },[config,isDark,theme,platform,loading,habits,entries,todos,sessions,settings,nextSession.template,revision]);
 }

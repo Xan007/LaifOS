@@ -7,6 +7,17 @@ import com.getcapacitor.annotation.CapacitorPlugin
 
 @CapacitorPlugin(name = "LaifosWidgetBridge")
 class LaifosWidgetBridge : Plugin() {
+    @PluginMethod
+    fun openNotificationSettings(call: PluginCall) {
+        val intent = if (android.os.Build.VERSION.SDK_INT >= 26)
+            android.content.Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, context.packageName)
+        else android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+            android.net.Uri.parse("package:${context.packageName}"))
+        activity.startActivity(intent)
+        call.resolve()
+    }
+
     override fun load() {
         refreshWidgets(context)
     }

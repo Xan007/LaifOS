@@ -112,8 +112,8 @@ export function WorkoutTimerView({
     autoWake: snap.status === 'running',
     manualLock: manualWake,
     backgroundAlertAtMs,
-    alertTitle: title,
-    alertBody: snap.nextPhase ? `Siguiente: ${snap.nextPhase.label}` : 'Temporizador completado.',
+    alertTitle: 'Entreno',
+    alertBody: 'Temporizador completado.',
   });
 
   const handleExitAttempt = () => {

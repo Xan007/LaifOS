@@ -14,7 +14,7 @@ const sections = [
   ['shopping', 'Compras', ShoppingBasket],
   ['integrations', 'Integraciones', Plug],
   ['widgets', 'Widgets', LayoutGrid],
-  ['reminders', 'Recordatorios', Bell],
+  ['reminders', 'Notificaciones', Bell],
   ['sync', 'Sincronización', Cloud],
   ['security', 'Seguridad y respaldos', ShieldCheck],
 ] as const;
@@ -38,7 +38,7 @@ export function SettingsLayout({
   const reduced = useReducedMotion();
   useBackHandler(open, () => show(false));
   const items = sections.filter(
-    ([key]) => !lab || key === 'widgets' || key === 'appearance' || key === 'entities' || key === 'shopping',
+    ([key]) => !lab || key === 'widgets' || key === 'reminders' || key === 'appearance' || key === 'entities' || key === 'shopping',
   );
   const [, title, Icon] = items.find(([key]) => key === tab) ?? items[0];
 

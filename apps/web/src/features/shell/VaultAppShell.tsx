@@ -1,4 +1,3 @@
-import { useVaultTraining } from '../vault/hooks/useVaultTraining';
 import { ConfirmationHost } from '../../components/ui/ConfirmAction';
 import { UpdateNotice } from '../updates/UpdateNotice';
 import { matchWritingsForMoment } from '@laifos/core';
@@ -6,7 +5,7 @@ import { useVaultThoughts } from '../vault/hooks/useVaultThoughts';
 import { pickTodaySuggestedThought } from '../journal/thoughts/thoughtContent';
 import { useTodayEntry } from './hooks/useTodayEntry';
 import { UnifiedAppFrame } from '../../components/layout/UnifiedAppFrame';
-import { prepareView } from './viewModules';
+import { useVaultTraining } from '../vault/hooks/useVaultTraining';
 import { AgentRoute } from '../chat/AgentRoute';
 import { useAgentUI } from '../chat/useAgentUI';
 import { QuickAssistantDrawer } from '../chat/QuickAssistantDrawer';
@@ -42,12 +41,14 @@ import { sendPushHeartbeat } from '../reminders/pushClient';
 import { useLocalReminders } from './hooks/useLocalReminders';
 import { useAndroidBridge } from './hooks/useAndroidBridge';
 import type { ViewId } from './navigation';
+
 export function VaultAppShell() {
   const vault = useVault();
   const platform = usePlatform();
   const navigationHistory = useNavigationHistory();
   const { view, setView: setRawView, selectTab: selectRawTab } = useSections();
   const [simpleView, setSimpleView] = useState(false);
+
   useEffect(() => {
     if (platform.runtime === 'web') void sendPushHeartbeat();
     const params = new URLSearchParams(window.location.search);
@@ -56,18 +57,6 @@ export function VaultAppShell() {
       window.history.replaceState(window.history.state, '', window.location.pathname);
     }
   }, [platform.runtime]);
-
-  useEffect(() => {
-    const preload = () => {
-      prepareView('journal'); prepareView('habits'); prepareView('plans'); prepareView('settings');
-    };
-    if (typeof window.requestIdleCallback === 'function') {
-      const id = window.requestIdleCallback(preload, { timeout: 2500 });
-      return () => window.cancelIdleCallback(id);
-    }
-    const timer = window.setTimeout(preload, 1500);
-    return () => window.clearTimeout(timer);
-  }, []);
 
   const [themeOpen, setThemeOpen] = useState(false);
   const [selectedJournalId, setSelectedJournalId] = useState<string | null>(null);
@@ -199,16 +188,15 @@ export function VaultAppShell() {
   useLocalReminders();
   const training = useVaultTraining();
   useAndroidBridge({
-    theme: dark ? 'dark' : 'light', training, habitsState, journalState,
+    theme: dark ? 'dark' : 'light', training, habitsState, plansState, journalState,
     open: action => {
       setSimpleView(false);
       if (action === 'active-workout' || action === 'entreno') {
-        setTrainingSection('routines');
-        openTrainingFromRecovery();
+        setTrainingSection('routines'); openTrainingFromRecovery();
       } else if (action === 'arboles') {
-        setHabitsSubView('trees');
-        navigationHistory?.pushView('habits');
-        setRawView('habits');
+        setHabitsSubView('trees'); navigationHistory?.pushView('habits'); setRawView('habits');
+      } else if (action === 'pending') {
+        setPlansSubView('pending'); navigationHistory?.pushView('plans:pending'); setRawView('plans');
       } else setView('today');
     },
     onOpenUglyEntry: handleOpenJournalToday,
@@ -232,10 +220,9 @@ export function VaultAppShell() {
     onToggleTheme: () => setThemeOpen((o) => !o),
     onOpenSettings: openSettings,
   });
-
   return (
     <AgentRoute.Provider value={agent}>
-      <ConfirmationHost />
+      <ConfirmationHost/>
       <VaultMediaProvider value={{ unsplashKey: resolveUnsplashKey(vault.settings.apiKeys.unsplash), klipyKey: resolveKlipyKey(vault.settings.apiKeys.klipy), onOpenSettings: () => openSettings('integrations') }}>
         <UnifiedAppFrame
           sidebar={sidebar}

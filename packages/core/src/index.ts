@@ -15,3 +15,5 @@ export * from "./vault/index.ts";
 export * from "./ai/index.ts";
 export * from "./training/index.ts";
 export * from "./sync/index.ts";
+
+export * from "./notifications/retentionPlanner.ts";

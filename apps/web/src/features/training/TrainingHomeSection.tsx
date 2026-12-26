@@ -154,7 +154,7 @@ export function TrainingHomeSection({
           </div>
         )}
 
-        <AnatomicalBodyMap
+        <AnatomicalBodyMap defaultMode="routine"
           muscleMap={muscleMap}
           routineMuscles={routineMuscles}
           focusedMuscles={focusedMuscles}

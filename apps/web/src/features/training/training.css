@@ -114,3 +114,12 @@ details.tr-disclosure > summary {
 details.tr-disclosure > summary::-webkit-details-marker {
   display: none;
 }
+
+body .training-scope button:not(.pet):not(.dock-item):not(.chat-send) {
+  min-height: 48px;
+  min-width: 48px;
+}
+
+body .training-scope button.training-start:not(.pet):not(.dock-item):not(.chat-send) {
+  min-height: 56px;
+}

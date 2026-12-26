@@ -109,7 +109,7 @@ export function ActiveWorkoutView({
     manualLock: manualWake,
     backgroundAlertAtMs: timers.restEndAtMs,
     alertTitle: 'Descanso terminado',
-    alertBody: `Siguiente serie de ${currentExName}`,
+    alertBody: 'Terminó el descanso.',
   });
 
   const handleExitAttempt = () =>
@@ -248,14 +248,14 @@ export function ActiveWorkoutView({
         </motion.div>
       ) : null}
 
-      <div className="space-y-3">
+      <div className={timers.restEndAtMs ? 'sticky bottom-0 z-10 space-y-3 bg-[var(--bg-canvas)] pb-2' : 'space-y-3'}>
         <AnimatePresence>
           {timers.restLeftSec !== null && (
-            <RestTimerPill remaining={timers.restLeftSec} total={timers.restTotalSec} hint={timers.restHint} onAdjust={timers.adjustRest} onSkip={timers.skipRest} />
+            <RestTimerPill remaining={timers.restLeftSec} total={timers.restTotalSec} hint={primaryAction.label.startsWith('Sigue:') ? primaryAction.label : timers.restHint ?? currentExName} onAdjust={timers.adjustRest} onSkip={timers.skipRest} />
           )}
         </AnimatePresence>
 
-        {workout.items.length > 0 && (
+        {workout.items.length > 0 && !timers.restEndAtMs && (
           <Button
             type="button"
             variant="primary"

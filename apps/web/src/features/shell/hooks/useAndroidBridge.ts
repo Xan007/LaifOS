@@ -1,4 +1,5 @@
 import { nativeActions } from '../../../lib/pending-actions';
+import { createDailyWellbeing } from '@laifos/core';
 import { useEffect, useRef, useLayoutEffect } from 'react';
 import { usePlatform } from '@laifos/platform';
 import { useWidgetSync, type SyncData } from './useWidgetSync';
@@ -24,6 +25,7 @@ export function useAndroidBridge(options: UseAndroidBridgeOptions): void {
       if (action === 'ugly-entry') callbacks.current.onOpenUglyEntry();
       else if (action === 'gentle-return') callbacks.current.onOpenGentleReturn();
       else {
+        if (action === 'rest-day') callbacks.current.training.updateSettings({dailyWellbeing:createDailyWellbeing('rest')});
         callbacks.current.open(action);
       }
     });

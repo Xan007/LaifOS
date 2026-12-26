@@ -110,6 +110,7 @@ export async function agentMarket(vault: Vault, q: unknown) {
       typeof q === 'string'
         ? 'Buscar en Éxito mediante el Worker: ' + q
         : 'Consultar radar en el Worker con estos canales: ' + [...(p?.telegramChannels ?? [])].join(', '),
+      'Consultar',
     )
   )
     throw Error();

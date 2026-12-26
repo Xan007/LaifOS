@@ -3,7 +3,7 @@ export type PlatformRuntime = 'web' | 'desktop' | 'android';
 
 export type LocalReminderMode = 'inactivity' | 'daily' | 'both';
 
-export type PlatformAppAction = 'ugly-entry' | 'gentle-return' | 'hoy' | 'entreno' | 'arboles' | 'active-workout';
+export type PlatformAppAction = 'ugly-entry' | 'gentle-return' | 'hoy' | 'entreno' | 'arboles' | 'active-workout' | 'rest-day' | 'pending';
 
 export interface SharedTextPayload {
   readonly text: string;

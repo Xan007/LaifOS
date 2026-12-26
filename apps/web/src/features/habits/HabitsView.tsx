@@ -154,7 +154,7 @@ export function HabitsView(p: HabitsViewProps) {
 
   return (
     <MotionConfig reducedMotion="user" transition={defaults}>
-      <div className="workspace-page [&_button]:cursor-pointer">
+      <div className="workspace-page overflow-x-clip [&_button]:cursor-pointer">
         {trainingStore && !focusWorkout && <HabitsSubTabs active={activeSubView} onChange={setSubView} />}
         <SwipeableSubTabs
           tabs={trainingStore ? (['trees', 'training'] as const) : (['trees'] as const)}
