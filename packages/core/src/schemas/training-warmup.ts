@@ -18,6 +18,6 @@ export type ExerciseEffort = z.infer<typeof exerciseEffortSchema>;
 
 export const EXERCISE_EFFORT_LABELS_ES: Record<ExerciseEffort, string> = {
   easy: "Sobrado",
-  target: "En punto (1–2 RIR)",
+  target: "En punto",
   failure: "Al límite",
 };

@@ -202,7 +202,7 @@ export function AnatomicalBodyMap({
             )}
             {hoveredInfo.source === 'workout' && hoveredInfo.lastWorkedAt && (
               <span className="block text-[11px] text-[var(--ink-faint)]">
-                {hoveredInfo.detailEs.replace(/^[^—]+—\s*/, '')}
+                {hoveredInfo.detailEs.replace(/^[^:]+:\s*/, '')}
               </span>
             )}
           </>

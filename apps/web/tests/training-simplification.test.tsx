@@ -67,9 +67,9 @@ describe('Entreno simplification & clock precision', () => {
         onClose={() => {}}
       />,
     );
-    expect(html).toContain('Poca energía — Versión corta');
-    expect(html).toContain('Soltar el cuerpo — Movilidad');
-    expect(html).toContain('Hoy prefiero descansar');
+    expect(html).toContain('Versión corta (10 min)');
+    expect(html).toContain('Movilidad (6 min)');
+    expect(html).toContain('Descansar hoy');
   });
 
   it('truncates TrainingExercisePreviewList to 5 items on mobile and offers expand link', () => {
@@ -89,7 +89,7 @@ describe('Entreno simplification & clock precision', () => {
     expect(mobileHtml).toContain('Ver los 6 ejercicios');
   });
 
-  it('renders 1 set at a time by default in ActiveExerciseSets and shows optional effort chips when last set is done', () => {
+  it('renders 1 focused set control by default in ActiveExerciseSets and shows optional effort chips when last set is done', () => {
     const { exercises } = createOptionalStarterLibrary('2026-12-20T00:00:00.000Z');
     const ex = exercises[0]!;
     const pendingHtml = renderToStaticMarkup(
@@ -97,6 +97,9 @@ describe('Entreno simplification & clock precision', () => {
         exerciseId={ex.id}
         exercise={ex}
         targetRepsOrSec={10}
+        activeSetIdx={0}
+        showAllSets={false}
+        onToggleShowAllSets={() => {}}
         sets={[
           { repsOrSec: 10, completed: false },
           { repsOrSec: 10, completed: false },
@@ -114,8 +117,11 @@ describe('Entreno simplification & clock precision', () => {
         onToggleSetDone={() => {}}
       />,
     );
-    expect(pendingHtml).toContain('Serie 1 de 3');
+    expect(pendingHtml).toContain('reps');
     expect(pendingHtml).toContain('Ver todas');
+    expect(pendingHtml).toContain('+ Nota');
+    expect(pendingHtml).not.toContain('Objetivo actual');
+    expect(pendingHtml).not.toContain('Marcar serie');
     expect(pendingHtml).not.toContain('¿Cómo la sentiste?');
 
     const doneHtml = renderToStaticMarkup(
@@ -123,6 +129,9 @@ describe('Entreno simplification & clock precision', () => {
         exerciseId={ex.id}
         exercise={ex}
         targetRepsOrSec={10}
+        activeSetIdx={1}
+        showAllSets={false}
+        onToggleShowAllSets={() => {}}
         sets={[
           { repsOrSec: 10, completed: true },
           { repsOrSec: 10, completed: true },
@@ -142,7 +151,7 @@ describe('Entreno simplification & clock precision', () => {
     );
     expect(doneHtml).toContain('¿Cómo la sentiste?');
     expect(doneHtml).toContain('Sobrado');
-    expect(doneHtml).toContain('En punto (1–2 RIR)');
+    expect(doneHtml).toContain('En punto');
     expect(doneHtml).toContain('Al límite');
   });
 });

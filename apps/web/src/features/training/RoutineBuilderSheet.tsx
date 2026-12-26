@@ -3,7 +3,7 @@ import { motion } from 'motion/react';
 import { Plus, Search } from 'lucide-react';
 import {
   createMobilityPresetData, getSupersetGroups, isLinkedWithNext,
-  linkExerciseWithNext, normalizeSupersetGroups, unlinkExercise,
+  linkExerciseWithNext, normalizeSupersetGroups, syncRoutineRounds, unlinkExercise,
   type CalisthenicsExercise, type MobilityPresetId, type TrainingMediaLink,
   type WorkoutKind, type WorkoutTemplate, type WorkoutTemplateExercise,
 } from '@laifos/core';
@@ -12,6 +12,7 @@ import { SPRING_TACTILE } from '../../lib/motion';
 import { triggerHaptic } from '../../lib/sound-haptics';
 import { MediaLinksField } from './MediaLinksField';
 import { MobilityPresetPicker } from './MobilityPresetPicker';
+import { RoutineExecutionStylePicker } from './RoutineExecutionStylePicker';
 import { RoutineExerciseRow } from './RoutineExerciseRow';
 import { TrainingConfirmDeleteSheet } from './TrainingConfirmDeleteSheet';
 import { TrainingSheet } from './TrainingSheet';
@@ -44,6 +45,7 @@ export function RoutineBuilderSheet({
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
 
   const isMobility = kind === 'mobility';
+  const currentRounds = items.length > 0 ? Math.max(1, ...items.map((it) => it.targetSets)) : 3;
 
   const exById = useMemo(() => {
     const map = new Map<string, CalisthenicsExercise>();
@@ -68,11 +70,12 @@ export function RoutineBuilderSheet({
 
   const appendExercise = (ex: CalisthenicsExercise) => {
     triggerHaptic('selection');
+    const defaultSets = executionStyle === 'circuit' ? currentRounds : 3;
     setItems((prev) => [
       ...prev,
       isMobility
         ? { exerciseId: ex.id, targetSets: 1, targetRepsOrSec: 45, restSeconds: 5 }
-        : { exerciseId: ex.id, targetSets: 3, targetRepsOrSec: ex.mode === 'hold' ? 30 : 8, restSeconds: ex.mode === 'hold' ? 60 : 90 },
+        : { exerciseId: ex.id, targetSets: defaultSets, targetRepsOrSec: ex.mode === 'hold' ? 30 : 8, restSeconds: ex.mode === 'hold' ? 60 : 90 },
     ]);
     setQuery('');
   };
@@ -105,22 +108,11 @@ export function RoutineBuilderSheet({
     if (pendingExercises.length > 0 && onEnsureExercises) onEnsureExercises(pendingExercises);
     const now = new Date().toISOString();
     onSave({
-      id: template?.id ?? crypto.randomUUID(),
-      name: cleanName,
-      kind,
-      orderIndex: template?.orderIndex ?? nextOrderIndex,
-      exercises: isMobility
-        ? items.map((it) => ({ ...it, targetSets: 1, restSeconds: Math.min(30, it.restSeconds || 5) }))
-        : items,
-      notes: notes.trim() || undefined,
-      mediaLinks,
-      executionStyle: isMobility ? 'circuit' : executionStyle,
-      customWarmup: template?.customWarmup,
-      warmupMode: template?.warmupMode,
-      archived: false,
-      createdAt: template?.createdAt ?? now,
-      updatedAt: now,
-      deletedAt: null,
+      id: template?.id ?? crypto.randomUUID(), name: cleanName, kind, orderIndex: template?.orderIndex ?? nextOrderIndex,
+      exercises: isMobility ? items.map((it) => ({ ...it, targetSets: 1, restSeconds: Math.min(30, it.restSeconds || 5) })) : items,
+      notes: notes.trim() || undefined, mediaLinks, executionStyle: isMobility ? 'circuit' : executionStyle,
+      customWarmup: template?.customWarmup, warmupMode: template?.warmupMode, archived: false,
+      createdAt: template?.createdAt ?? now, updatedAt: now, deletedAt: null,
     });
     onClose();
   };
@@ -139,7 +131,7 @@ export function RoutineBuilderSheet({
                 onClick={() => setConfirmDeleteOpen(true)}
                 className="cursor-pointer text-xs font-medium text-[var(--tr-muscle-pain)] hover:underline"
               >
-                Borrar rutina
+                Borrar
               </button>
             ) : <span />}
             <div className="flex gap-2">
@@ -159,43 +151,22 @@ export function RoutineBuilderSheet({
           />
 
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex flex-wrap items-center gap-2">
-              <div className="relative flex w-fit rounded-full bg-[var(--bg-inset)] p-0.5 text-xs">
-                {([['strength', 'Fuerza'], ['mobility', 'Movilidad']] as const).map(([id, label]) => (
-                  <button
-                    key={id}
-                    type="button"
-                    onClick={() => { triggerHaptic('selection'); setKind(id); }}
-                    className={`relative z-10 cursor-pointer rounded-full px-3.5 py-1.5 font-medium transition-colors ${
-                      kind === id ? 'text-[var(--ink)]' : 'text-[var(--ink-faint)]'
-                    }`}
-                  >
-                    {kind === id && (
-                      <motion.span layoutId="routine-kind-pill" transition={SPRING_TACTILE} className="absolute inset-0 -z-10 rounded-full bg-[var(--bg-elevated)]" />
-                    )}
-                    {label}
-                  </button>
-                ))}
-              </div>
-              {!isMobility && (
-                <div className="relative flex w-fit rounded-full bg-[var(--bg-inset)] p-0.5 text-xs">
-                  {([['sets', 'Por ejercicio'], ['circuit', 'Rotando']] as const).map(([id, label]) => (
-                    <button
-                      key={id}
-                      type="button"
-                      onClick={() => { triggerHaptic('selection'); setExecutionStyle(id); }}
-                      className={`relative z-10 cursor-pointer rounded-full px-3.5 py-1.5 font-medium transition-colors ${
-                        executionStyle === id ? 'text-[var(--ink)]' : 'text-[var(--ink-faint)]'
-                      }`}
-                    >
-                      {executionStyle === id && (
-                        <motion.span layoutId="routine-style-pill" transition={SPRING_TACTILE} className="absolute inset-0 -z-10 rounded-full bg-[var(--bg-elevated)]" />
-                      )}
-                      {label}
-                    </button>
-                  ))}
-                </div>
-              )}
+            <div className="relative flex w-fit rounded-full bg-[var(--bg-inset)] p-0.5 text-xs">
+              {([['strength', 'Fuerza'], ['mobility', 'Movilidad']] as const).map(([id, label]) => (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => { triggerHaptic('selection'); setKind(id); }}
+                  className={`relative z-10 cursor-pointer rounded-full px-3.5 py-1.5 font-medium transition-colors ${
+                    kind === id ? 'text-[var(--ink)]' : 'text-[var(--ink-faint)]'
+                  }`}
+                >
+                  {kind === id && (
+                    <motion.span layoutId="routine-kind-pill" transition={SPRING_TACTILE} className="absolute inset-0 -z-10 rounded-full bg-[var(--bg-elevated)]" />
+                  )}
+                  {label}
+                </button>
+              ))}
             </div>
 
             {template && !isMobility && onOpenWarmup && (
@@ -204,10 +175,20 @@ export function RoutineBuilderSheet({
                 onClick={() => onOpenWarmup(template)}
                 className="cursor-pointer text-xs font-medium text-[var(--ink-soft)] hover:text-[var(--ink)] hover:underline"
               >
-                Editar calentamiento
+                Calentamiento
               </button>
             )}
           </div>
+
+          {!isMobility && (
+            <RoutineExecutionStylePicker
+              value={executionStyle}
+              rounds={currentRounds}
+              showRoundsStepper={items.length > 0}
+              onChange={setExecutionStyle}
+              onChangeRounds={(nextRounds) => setItems((prev) => syncRoutineRounds(prev, nextRounds))}
+            />
+          )}
 
           {isMobility && <MobilityPresetPicker onPick={applyMobilityPreset} />}
 
@@ -288,7 +269,7 @@ export function RoutineBuilderSheet({
               />
               {onOpenAiRotation && !template && !isMobility && (
                 <button type="button" onClick={onOpenAiRotation} className="cursor-pointer text-xs text-[var(--accent)] hover:underline">
-                  Armar rotación con IA
+                  Armar con IA
                 </button>
               )}
             </div>

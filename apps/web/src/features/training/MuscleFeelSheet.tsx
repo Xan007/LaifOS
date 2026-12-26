@@ -18,7 +18,7 @@ const FEEL_OPTIONS: Array<{ status: MuscleFeelStatus; label: string; dot: string
 
 function formatDetailLine(readiness: MuscleReadiness): string | null {
   if (readiness.source === 'workout' && readiness.lastWorkedAt) {
-    const cleaned = readiness.detailEs.replace(/^[^—]+—\s*/, '');
+    const cleaned = readiness.detailEs.replace(/^[^:]+:\s*/, '');
     return cleaned || null;
   }
   if (readiness.source === 'feel') return readiness.detailEs;

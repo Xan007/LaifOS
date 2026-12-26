@@ -1,4 +1,5 @@
 import NumberFlow from '@number-flow/react';
+import { ArrowRight } from 'lucide-react';
 import { motion, useReducedMotion } from 'motion/react';
 import type { WeeklyPatternBalance, WeeklyPatternKey } from '@laifos/core';
 import { EASE_EDITORIAL } from '../../lib/motion';
@@ -26,7 +27,7 @@ export function WeeklyBalanceStrip({
       className="inline-flex shrink-0 cursor-pointer items-center gap-1 text-xs font-medium text-[var(--ink-soft)] transition-colors hover:text-[var(--ink)] hover:underline"
     >
       <span>Historial</span>
-      <span aria-hidden="true">→</span>
+      <ArrowRight size={13} aria-hidden="true" />
     </button>
   ) : null;
 

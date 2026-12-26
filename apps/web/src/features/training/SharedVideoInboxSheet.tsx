@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { BookOpen, Dumbbell, ListChecks, Plus } from 'lucide-react';
+import { ArrowLeft, BookOpen, Dumbbell, ListChecks, Plus } from 'lucide-react';
 import {
   platformLabelEs,
   type CalisthenicsExercise,
@@ -86,9 +86,10 @@ export function SharedVideoInboxSheet({
               <button
                 type="button"
                 onClick={() => setPicking(null)}
-                className="cursor-pointer text-xs text-[var(--ink-soft)] hover:text-[var(--ink)]"
+                className="inline-flex cursor-pointer items-center gap-1 text-xs text-[var(--ink-soft)] hover:text-[var(--ink)]"
               >
-                ← Volver
+                <ArrowLeft size={13} aria-hidden="true" />
+                <span>Volver</span>
               </button>
               <Button
                 type="button"

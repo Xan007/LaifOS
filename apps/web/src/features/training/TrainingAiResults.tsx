@@ -26,7 +26,7 @@ export function AdaptedResult({
       <ul className="space-y-1.5 text-sm text-[var(--ink-soft)]">
         {adapted.exercises.map((item, i) => (
           <li key={i}>
-            {exById.get(item.exerciseId)?.name ?? item.exerciseId} — {item.targetSets}x{item.targetRepsOrSec}
+            {exById.get(item.exerciseId)?.name ?? item.exerciseId}: {item.targetSets}x{item.targetRepsOrSec}
           </li>
         ))}
       </ul>

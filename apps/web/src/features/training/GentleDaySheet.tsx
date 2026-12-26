@@ -25,7 +25,7 @@ export function GentleDayOptions({
         <BatteryLow size={18} className="mt-0.5 shrink-0 text-[var(--accent)]" />
         <div className="min-w-0 space-y-0.5">
           <p className="text-sm font-medium text-[var(--ink)]">
-            Poca energía — Versión corta (~10 min)
+            Versión corta (10 min)
           </p>
           <p className="text-xs leading-relaxed text-[var(--ink-soft)]">
             Solo para hoy: máximo 2 series y menos repeticiones, sin tocar tu rutina.
@@ -44,7 +44,7 @@ export function GentleDayOptions({
         <Wind size={18} className="mt-0.5 shrink-0 text-[var(--ink-soft)]" />
         <div className="min-w-0 space-y-0.5">
           <p className="text-sm font-medium text-[var(--ink)]">
-            Soltar el cuerpo — Movilidad (6 min)
+            Movilidad (6 min)
           </p>
           <p className="text-xs leading-relaxed text-[var(--ink-soft)]">
             Sin sumar fatiga muscular ni mover tu rotación.
@@ -63,7 +63,7 @@ export function GentleDayOptions({
         <Moon size={18} className="mt-0.5 shrink-0 text-[var(--ink-soft)]" />
         <div className="min-w-0 space-y-0.5">
           <p className="text-sm font-medium text-[var(--ink)]">
-            Hoy prefiero descansar
+            Descansar hoy
           </p>
           <p className="text-xs leading-relaxed text-[var(--ink-soft)]">
             Activa un día de descanso solo para hoy. Mañana vuelve a la normalidad.

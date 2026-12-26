@@ -107,7 +107,7 @@ export function ThoughtsMomentHero({
               onClick={onOpenPicker}
               className="inline-flex min-h-11 items-center whitespace-nowrap sm:min-h-9"
             >
-              {manualMoments.length > 0 || recentSource !== 'none' ? 'Me siento distinto ahora' : 'Cómo estoy ahora'}
+              {manualMoments.length > 0 || recentSource !== 'none' ? 'Cambiar momento' : 'Cómo estoy'}
             </Button>
             {thoughtsCount >= 2 && (
               <button
@@ -115,7 +115,7 @@ export function ThoughtsMomentHero({
                 onClick={onNextOption}
                 className="inline-flex min-h-11 cursor-pointer items-center whitespace-nowrap px-2 text-xs font-medium text-[var(--ink-soft)] transition-colors hover:text-[var(--ink)] sm:min-h-9"
               >
-                Otra opción
+                Otro
               </button>
             )}
             <button
@@ -123,7 +123,7 @@ export function ThoughtsMomentHero({
               onClick={onOpenAiPicker}
               className="inline-flex min-h-11 cursor-pointer items-center whitespace-nowrap px-2 text-xs text-[var(--ink-faint)] transition-colors hover:text-[var(--ink-soft)] sm:min-h-9"
             >
-              Pedirle a la IA
+              Usar IA
             </button>
           </div>
         </div>

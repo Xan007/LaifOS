@@ -73,11 +73,11 @@ export function WorkoutSummaryView({
     <div className="training-scope mx-auto w-full max-w-2xl space-y-5 py-2 pb-24 sm:pb-6">
       <div className="space-y-1.5 text-center">
         <h2 className="text-2xl font-semibold tracking-tight text-[var(--ink)]">
-          {isMobility ? `Movilidad completada — ${durationMin} min` : 'Sesión guardada'}
+          {isMobility ? `Movilidad completada (${durationMin} min)` : 'Sesión guardada'}
         </h2>
         <p className="text-sm tabular-nums text-[var(--ink-soft)]">
           {isMobility
-            ? `${session.templateName} — sin carga extra en tus músculos ni cambios en tu rotación`
+            ? `${session.templateName}: sin carga extra en tus músculos ni cambios en tu rotación`
             : `${session.templateName}, ${completedSets} ${completedSets === 1 ? 'serie' : 'series'}, ${durationMin} min${session.warmedUp ? ', con calentamiento' : ''}`}
         </p>
         {!isMobility && prHighlights.length > 0 && (

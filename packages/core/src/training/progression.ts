@@ -168,7 +168,7 @@ export function computeProgressionSuggestions({
         exerciseName,
         kind: "increase_target",
         summaryEs: `Subir ${exerciseName} a ${nextTarget}${isHold ? " s" : " reps"}`,
-        detailEs: "Superaste el objetivo manteniendo 1–2 RIR.",
+        detailEs: "Superaste el objetivo manteniendo 1 a 2 RIR.",
         suggestedTargetRepsOrSec: nextTarget,
       });
     }

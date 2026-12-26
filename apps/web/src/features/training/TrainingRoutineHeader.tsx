@@ -64,8 +64,12 @@ export function TrainingRoutineHeader({
   onHoverExercise?: (ex: CalisthenicsExercise | null) => void;
   onSelectExercise?: (id: string) => void;
 }) {
-  const { nextSession, settings, updateSettings } = store;
+  const { nextSession, settings, updateSettings, saveTemplate } = store;
   const isMobility = template.kind === 'mobility';
+  const isCircuit = !isMobility && template.executionStyle === 'circuit';
+  const circuitRounds = isCircuit && template.exercises.length > 0
+    ? Math.max(1, ...template.exercises.map((ex) => ex.targetSets))
+    : 0;
   const isRotation = settings.schedulingMode === 'rotation';
   const isNext = !isMobility && isRotation && nextSession.template?.id === template.id;
   const strengthCount = store.templates.filter((t) => t.kind !== 'mobility').length;
@@ -105,10 +109,10 @@ export function TrainingRoutineHeader({
         </p>
         <div className="flex flex-wrap items-center gap-x-5 gap-y-2 pt-1 text-sm">
           <button type="button" onClick={onStartMobilityQuick} className="cursor-pointer font-medium text-[var(--accent)] hover:underline">
-            Hacer 6 min de movilidad
+            Movilidad 6 min
           </button>
           <button type="button" onClick={onClearRestDay} className="cursor-pointer text-[var(--ink-soft)] hover:text-[var(--ink)] hover:underline">
-            Volver a entrenar hoy
+            Entrenar hoy
           </button>
         </div>
       </div>
@@ -154,6 +158,22 @@ export function TrainingRoutineHeader({
               ? `${template.exercises.length} posturas, ~${estimateMobilityDurationMinutes(template)} min`
               : `${template.exercises.length} ${template.exercises.length === 1 ? 'ejercicio' : 'ejercicios'}`}
           </span>
+          {isCircuit && circuitRounds > 0 && (
+            <button
+              type="button"
+              title="Rotando (toca para cambiar a Uno a uno)"
+              onClick={() =>
+                saveTemplate({
+                  ...template,
+                  executionStyle: 'sets',
+                  updatedAt: new Date().toISOString(),
+                })
+              }
+              className="cursor-pointer rounded-full bg-[var(--bg-inset)] px-2.5 py-0.5 text-[11px] font-medium tabular-nums text-[var(--ink-soft)] transition-colors hover:text-[var(--ink)]"
+            >
+              {circuitRounds} {circuitRounds === 1 ? 'vuelta' : 'vueltas'}
+            </button>
+          )}
           {todayEquipment !== null && (
             <span className="inline-flex items-center gap-1 rounded-full bg-[var(--bg-inset)] py-0.5 pr-1 pl-2.5 text-[11px] font-medium text-[var(--ink)]">
               <button type="button" onClick={onOpenEquipment} className="cursor-pointer hover:underline">
@@ -184,7 +204,7 @@ export function TrainingRoutineHeader({
               : `${unresolved.length} ejercicios usan ${missingEqLabels} (no disponible hoy)`}
           </span>
           <button type="button" onClick={onOpenSwap} className="cursor-pointer font-medium text-[var(--accent)] hover:underline">
-            Cambiar para hoy
+            Cambiar
           </button>
         </div>
       )}
@@ -255,7 +275,7 @@ export function TrainingRoutineHeader({
             onClick={onOpenGentleDay}
             className="cursor-pointer text-xs text-[var(--ink-faint)] transition-colors hover:text-[var(--ink-soft)] hover:underline"
           >
-            Hoy voy suave
+            Voy suave
           </button>
         </div>
       </div>

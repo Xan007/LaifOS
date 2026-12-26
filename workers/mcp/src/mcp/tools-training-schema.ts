@@ -101,6 +101,7 @@ export const trainingMutateArgsSchema = z
     harderId: z.string().min(1).max(128).nullable().optional(),
     kind: workoutKindSchema.optional(),
     executionStyle: z.enum(["sets", "circuit"]).optional(),
+    rounds: z.number().int().min(1).max(20).optional(),
     orderIndex: z.number().int().min(0).optional(),
     exercises: z.array(workoutTemplateExerciseSchema).max(40).optional(),
     customWarmup: z.array(warmupStepInputSchema).max(20).nullable().optional(),
@@ -198,7 +199,8 @@ export const TRAINING_MUTATE_INPUT_SCHEMA = {
     easierId: { type: "string" },
     harderId: { type: "string" },
     kind: { type: "string", enum: ["strength", "mobility"] },
-    executionStyle: { type: "string", enum: ["sets", "circuit"], description: "sets (Por ejercicio) o circuit (Rotando en rondas)." },
+    executionStyle: { type: "string", enum: ["sets", "circuit"], description: "sets (Uno a uno) o circuit (Rotando en vueltas)." },
+    rounds: { type: "number", description: "Ajusta de una vez el número de vueltas/series (1-20) de todos los ejercicios de la rutina." },
     orderIndex: { type: "number" },
     exercises: {
       type: "array",

@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, ArrowRight, Check, ChevronDown, Plus } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Check, Plus } from 'lucide-react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import {
   computeExerciseHistory,
   getSupersetGroups,
+  resolvePrimaryWorkoutActionLabel,
   type CalisthenicsExercise,
   type WorkoutKind,
   type WorkoutSession,
@@ -11,9 +12,9 @@ import {
 } from '@laifos/core';
 import { Button } from '../../components/ui/Controls';
 import { useBackHandler } from '../../lib/navigation-history';
-import { triggerHaptic } from '../../lib/sound-haptics';
 import { loadWorkoutAudioMode, nextWorkoutAudioMode, saveWorkoutAudioMode, type WorkoutAudioMode } from '../../lib/workout-audio';
 import { beats } from '../../lib/motion';
+import { ActiveExerciseHeading } from './ActiveExerciseHeading';
 import { ActiveExercisePickerSheet } from './ActiveExercisePickerSheet';
 import { ActiveExerciseSets } from './ActiveExerciseSets';
 import { ActiveWorkoutHeader } from './ActiveWorkoutHeader';
@@ -22,7 +23,6 @@ import { useActiveWorkoutState } from './hooks/useActiveWorkoutState';
 import { useActiveWorkoutTimers } from './hooks/useActiveWorkoutTimers';
 import { useSmartWakeLock } from './hooks/useSmartWakeLock';
 import { RestTimerPill } from './RestTimerPill';
-import { VideoReferenceCard } from './VideoReferenceCard';
 import { WorkoutProgressStrip } from './WorkoutProgressStrip';
 
 export function ActiveWorkoutView({
@@ -53,6 +53,7 @@ export function ActiveWorkoutView({
   const reduced = useReducedMotion();
   const exById = useMemo(() => new Map(exercises.map((e) => [e.id, e])), [exercises]);
   const [pickerOpen, setPickerOpen] = useState(false);
+  const [showAllSets, setShowAllSets] = useState(false);
   const [audioMode, setAudioMode] = useState<WorkoutAudioMode>(() => loadWorkoutAudioMode());
   const [manualWake, setManualWake] = useState(false);
   const [confirmExit, setConfirmExit] = useState(false);
@@ -64,24 +65,20 @@ export function ActiveWorkoutView({
   });
 
   const workout = useActiveWorkoutState({
-    template,
-    exById,
-    warmedUp,
-    initialScratchpad,
-    vaultLocked,
-    persistScratchpad,
+    template, exById, warmedUp, initialScratchpad, vaultLocked, persistScratchpad,
     startRest: (s, hint) => restApiRef.current.startRest(s, hint),
     clearHold: () => restApiRef.current.clearHold(),
-    onComplete,
-    onFinishWhileLocked,
-    onCancel,
+    onComplete, onFinishWhileLocked, onCancel,
   });
 
   const currentItem = workout.items[workout.focusIdx];
   const currentEx = currentItem ? exById.get(currentItem.exerciseId) : undefined;
   const currentExName = currentEx?.name ?? currentItem?.nameFallback ?? 'Ejercicio';
-
   holdCallbackRef.current = workout.completeFirstIncompleteSet;
+
+  useEffect(() => {
+    setShowAllSets(false);
+  }, [workout.focusIdx]);
 
   const timers = useActiveWorkoutTimers({
     audioMode,
@@ -130,40 +127,39 @@ export function ActiveWorkoutView({
 
   const progress = workout.totalSetsCount > 0 ? workout.completedCount / workout.totalSetsCount : 0;
   const isLast = workout.items.length === 0 || workout.focusIdx >= workout.items.length - 1;
-  const currentHasPending = Boolean(currentItem?.sets.some((s) => !s.completed));
   const audioLabel = audioMode === 'voice' ? 'Voz' : audioMode === 'beeps' ? 'Pitidos' : 'Silencio';
   const exerciseNames = workout.items.map((it) => exById.get(it.exerciseId)?.name ?? it.nameFallback);
   const doneInCurrentRound = workout.items.map((it) =>
     Boolean(it.sets[Math.max(0, workout.roundState.currentNumber - 1)]?.completed),
   );
-  const remainingInRound = workout.executionStyle === 'circuit' ? doneInCurrentRound.filter((d) => !d).length : 0;
-  const thumbActionLabel = currentHasPending
-    ? workout.executionStyle === 'circuit' && workout.items.length > 1
-      ? workout.totalSetsCount - workout.completedCount === 1
-        ? 'Última serie hecha'
-        : remainingInRound === 1
-          ? `Cerrar vuelta ${workout.roundState.currentNumber}`
-          : 'Listo — siguiente'
-      : 'Serie hecha'
-    : workout.roundState.allFinished || isLast
-      ? 'Terminar entreno'
-      : 'Siguiente ejercicio';
+
+  const primaryAction = resolvePrimaryWorkoutActionLabel({
+    items: workout.items,
+    focusIdx: workout.focusIdx,
+    executionStyle: workout.executionStyle,
+    exerciseNames,
+    roundState: workout.roundState,
+  });
+
+  const rawCue = !vaultLocked ? (currentEx?.cue || currentItem?.note || '') : '';
 
   return (
-    <div className="training-scope mx-auto flex min-h-[calc(100svh-5rem)] w-full max-w-2xl flex-col gap-5 py-2 pb-10">
+    <div className="training-scope mx-auto flex min-h-[calc(100svh-5rem)] w-full max-w-xl flex-col justify-between gap-6 py-2 pb-10">
       <ActiveWorkoutHeader
-        title={workout.items.length ? `${workout.focusIdx + 1} de ${workout.items.length}` : template.name}
         progress={progress}
-        audioMode={audioMode}
         audioLabel={audioLabel}
         manualWake={manualWake}
         executionStyle={workout.executionStyle}
+        showAllSets={showAllSets}
+        canShowAllSets={(currentItem?.sets.length ?? 0) > 1}
         vaultLocked={vaultLocked}
         canRemoveCurrent={workout.items.length > 0}
         onExit={handleExitAttempt}
         onToggleAudio={() => { const n = nextWorkoutAudioMode(audioMode); setAudioMode(n); saveWorkoutAudioMode(n); }}
         onToggleWake={() => setManualWake((v) => !v)}
-        onToggleRotationMode={workout.toggleExecutionStyle}
+        onSelectExecutionStyle={workout.setExecutionStyleLive}
+        onToggleShowAllSets={() => setShowAllSets((v) => !v)}
+        onAddSet={currentItem ? workout.addSet : undefined}
         onAddExercise={!vaultLocked ? () => setPickerOpen(true) : undefined}
         onRemoveCurrent={workout.removeCurrentToday}
       />
@@ -192,57 +188,55 @@ export function ActiveWorkoutView({
           )}
         </div>
       ) : currentItem ? (
-        <motion.div key={workout.focusIdx} initial={reduced ? { opacity: 0 } : { opacity: 0, x: workout.direction * 20 }} animate={{ opacity: 1, x: 0 }} transition={beats.slide} className="flex-1 space-y-5 pt-1">
+        <motion.div
+          key={workout.focusIdx}
+          initial={reduced ? { opacity: 0 } : { opacity: 0, x: workout.direction * 18 }}
+          animate={{ opacity: 1, x: 0 }}
+          transition={beats.slide}
+          className="flex flex-1 flex-col justify-center space-y-6"
+        >
           <WorkoutProgressStrip
             roundState={workout.roundState}
             exerciseNames={exerciseNames}
             focusIdx={workout.focusIdx}
             doneInCurrentRound={doneInCurrentRound}
-            onAdjustCount={workout.adjustCount}
             onSelectExercise={workout.goTo}
           />
-          <div className="space-y-1.5">
-            {currentGroup && (
-              <span className="block text-[11px] font-medium tracking-[0.06em] uppercase text-[var(--accent)]">
-                {currentGroup.labelEs} {currentGroup.position + 1}/{currentGroup.indices.length}
-              </span>
-            )}
-            <h2 className="text-2xl font-semibold tracking-tight text-[var(--ink)]">{currentExName}</h2>
-            {!vaultLocked && (currentEx?.cue || currentItem.note) && <p className="text-sm leading-relaxed text-[var(--ink-soft)]">{currentEx?.cue || currentItem.note}</p>}
-            {currentItem.tempo && <p className="text-xs tabular-nums text-[var(--ink-faint)]">Tempo {currentItem.tempo}</p>}
-            {currentHistory?.lastNote && <p className="truncate text-xs text-[var(--ink-faint)]">Última vez: {currentHistory.lastNote}</p>}
-            {!vaultLocked && (easierEx || harderEx || currentEx?.notes || (currentEx?.mediaLinks.length ?? 0) > 0) && (
-              <div className="flex flex-wrap items-center gap-2 pt-1">
-                {easierEx && <button type="button" onClick={() => { triggerHaptic('selection'); workout.updateCurrentItem({ exerciseId: easierEx.id, nameFallback: easierEx.name }); workout.setShowGuide(false); timers.clearHold(); }} className="tr-press cursor-pointer rounded-full bg-[var(--bg-inset)] px-3 py-1.5 text-xs text-[var(--ink-soft)] hover:text-[var(--ink)]">Más fácil: {easierEx.name}</button>}
-                {harderEx && <button type="button" onClick={() => { triggerHaptic('selection'); workout.updateCurrentItem({ exerciseId: harderEx.id, nameFallback: harderEx.name }); workout.setShowGuide(false); timers.clearHold(); }} className="tr-press cursor-pointer rounded-full bg-[var(--bg-inset)] px-3 py-1.5 text-xs text-[var(--ink-soft)] hover:text-[var(--ink)]">Más difícil: {harderEx.name}</button>}
-                {(currentEx?.notes || (currentEx?.mediaLinks.length ?? 0) > 0) && (
-                  <button type="button" onClick={() => workout.setShowGuide((v) => !v)} className="inline-flex cursor-pointer items-center gap-1 rounded-full px-2.5 py-1.5 text-xs text-[var(--accent)]">
-                    Referencia <ChevronDown size={13} className={workout.showGuide ? 'rotate-180 transition-transform' : 'transition-transform'} />
-                  </button>
-                )}
-              </div>
-            )}
-          </div>
-          {!vaultLocked && workout.showGuide && currentEx && (
-            <div className="space-y-3 border-y border-[var(--line)] py-4">
-              {currentEx.notes && <p className="whitespace-pre-line text-sm leading-relaxed text-[var(--ink-soft)]">{currentEx.notes}</p>}
-              {currentEx.mediaLinks.map((link) => <VideoReferenceCard key={link.id} link={link} defaultExpanded={currentEx.mediaLinks.length === 1} />)}
-            </div>
-          )}
+
+          <ActiveExerciseHeading
+            name={currentExName}
+            cue={rawCue}
+            tempo={currentItem.tempo}
+            groupLabel={currentGroup ? `${currentGroup.labelEs} ${currentGroup.position + 1}/${currentGroup.indices.length}` : undefined}
+            exercise={currentEx}
+            easierEx={easierEx}
+            harderEx={harderEx}
+            vaultLocked={vaultLocked}
+            showGuide={workout.showGuide}
+            onToggleGuide={() => workout.setShowGuide((v) => !v)}
+            onSwapExercise={(ex) => {
+              workout.updateCurrentItem({ exerciseId: ex.id, nameFallback: ex.name });
+              workout.setShowGuide(false);
+              timers.clearHold();
+            }}
+          />
+
           <ActiveExerciseSets
             key={currentItem.exerciseId}
             exerciseId={currentItem.exerciseId}
             exercise={currentEx}
             targetRepsOrSec={currentItem.targetRepsOrSec}
             sets={currentItem.sets}
+            activeSetIdx={workout.roundState.activeSetIdx}
             sessions={vaultLocked ? [] : sessions}
             holdState={timers.holdState}
             loadNote={currentItem.loadNote}
             exerciseNote={currentItem.exerciseNote}
             effort={currentItem.effort}
             lastLoadPlaceholder={currentHistory?.lastLoadNote}
-            hideSetCounter
             hidePrivateNotes={vaultLocked}
+            showAllSets={showAllSets}
+            onToggleShowAllSets={() => setShowAllSets((v) => !v)}
             onChangeLoadNote={(loadNote) => workout.updateCurrentItem({ loadNote })}
             onChangeExerciseNote={(exerciseNote) => workout.updateCurrentItem({ exerciseNote })}
             onChangeEffort={(effort) => workout.updateCurrentItem({ effort })}
@@ -266,23 +260,25 @@ export function ActiveWorkoutView({
             type="button"
             variant="primary"
             onClick={() => {
-              if (currentHasPending) workout.toggleSetDone(workout.roundState.activeSetIdx);
+              if (primaryAction.isCompleteAction) workout.toggleSetDone(workout.roundState.activeSetIdx);
               else if (!workout.roundState.allFinished && !isLast) workout.goTo(Math.min(workout.items.length - 1, workout.focusIdx + 1));
               else workout.handleFinish();
             }}
             className="tr-press flex h-14 min-h-14 w-full items-center justify-center gap-2 rounded-full px-6 text-base font-medium"
           >
-            {currentHasPending && <Check size={18} strokeWidth={2.5} />}
-            <span>{thumbActionLabel}</span>
+            {primaryAction.isCompleteAction && <Check size={18} strokeWidth={2.5} />}
+            <span>{primaryAction.label}</span>
           </Button>
         )}
 
-        <div className="flex items-center justify-between border-t border-[var(--line)] pt-2.5 text-xs">
+        <div className="flex items-center justify-between pt-1 text-xs">
           <button type="button" disabled={workout.focusIdx <= 0} onClick={() => workout.goTo(Math.max(0, workout.focusIdx - 1))} className="inline-flex min-h-9 cursor-pointer items-center gap-1 whitespace-nowrap rounded-full px-2.5 text-[var(--ink-soft)] disabled:opacity-35">
             <ArrowLeft size={14} /> Anterior
           </button>
           {workout.completedCount > 0 ? (
-            <button type="button" onClick={workout.handleFinish} className="min-h-9 cursor-pointer rounded-full px-3 font-medium text-[var(--ink-soft)] hover:text-[var(--ink)]">Terminar entreno</button>
+            <button type="button" onClick={workout.handleFinish} className="min-h-9 cursor-pointer rounded-full px-3 font-medium text-[var(--ink-soft)] hover:text-[var(--ink)]">
+              Terminar
+            </button>
           ) : <span aria-hidden="true" />}
           <button type="button" disabled={isLast} onClick={() => workout.goTo(Math.min(workout.items.length - 1, workout.focusIdx + 1))} className="inline-flex min-h-9 cursor-pointer items-center gap-1 whitespace-nowrap rounded-full px-2.5 text-[var(--ink-soft)] disabled:opacity-35">
             Siguiente <ArrowRight size={14} />

@@ -158,7 +158,8 @@ describe('Entreno 4-point surgical polish', () => {
       <WeeklyBalanceStrip balance={emptyBalance} onOpenHistory={() => {}} />,
     );
     expect(emptyWithHistory).toContain('Historial');
-    expect(emptyWithHistory).toContain('→');
+    expect(emptyWithHistory).toContain('lucide-arrow-right');
+    expect(emptyWithHistory).not.toContain('→');
 
     const activeBalance = computeWeeklyPatternBalance(
       [

@@ -1,7 +1,8 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
 import {
   FREE_SESSION_TEMPLATE_ID, adjustWorkoutCount, computeWorkoutRoundState,
-  normalizeSupersetGroups, resolveCircuitPostSetAdvance, resolvePostSetAdvance,
+  normalizeSupersetGroups, resolveCircuitPostSetAdvance, resolveFocusAfterStyleSwitch,
+  resolvePostSetAdvance,
   type CalisthenicsExercise, type ExerciseEffort, type SetEffort, type WorkoutEntryLog,
   type WorkoutExecutionStyle, type WorkoutSession, type WorkoutTemplate,
 } from '@laifos/core';
@@ -115,7 +116,7 @@ export function useActiveWorkoutState({
         }
         if (decision.action === 'rest') {
           const nextName = exById.get(snapshotItems[decision.nextExerciseIdx]?.exerciseId ?? '')?.name ?? snapshotItems[decision.nextExerciseIdx]?.nameFallback;
-          startRest(item.restSeconds, nextName ? `Vuelta ${decision.nextRoundNumber} — ${nextName}` : null);
+          startRest(item.restSeconds, nextName ? `Vuelta ${decision.nextRoundNumber}: ${nextName}` : null);
           setDirection(-1); setFocusIdx(decision.nextExerciseIdx); setShowGuide(false);
         }
         return;
@@ -126,7 +127,7 @@ export function useActiveWorkoutState({
         return;
       }
       const nextEx = decision.nextExerciseIdx !== undefined ? exById.get(snapshotItems[decision.nextExerciseIdx]?.exerciseId ?? '') : undefined;
-      const hint = decision.nextRoundNumber && nextEx ? `Siguiente: Ronda ${decision.nextRoundNumber} — ${nextEx.name}` : null;
+      const hint = decision.nextRoundNumber && nextEx ? `Siguiente: Ronda ${decision.nextRoundNumber}, ${nextEx.name}` : null;
       startRest(item.restSeconds, hint);
       if (decision.nextExerciseIdx !== undefined && decision.nextExerciseIdx !== itemIdx) {
         setDirection(decision.nextExerciseIdx > itemIdx ? 1 : -1); setFocusIdx(decision.nextExerciseIdx); setShowGuide(false);
@@ -182,9 +183,26 @@ export function useActiveWorkoutState({
     });
   };
 
+  const setExecutionStyleLive = useCallback(
+    (next: WorkoutExecutionStyle) => {
+      if (next === executionStyle) return;
+      triggerHaptic('selection');
+      setExecutionStyle(next);
+      const nextIdx = resolveFocusAfterStyleSwitch(items, focusIdx, next);
+      if (nextIdx !== focusIdx) {
+        setDirection(nextIdx > focusIdx ? 1 : -1);
+        setFocusIdx(nextIdx);
+      }
+      setShowGuide(false);
+      clearHold();
+    },
+    [executionStyle, items, focusIdx, clearHold],
+  );
+
   return {
     executionStyle,
-    toggleExecutionStyle: () => { triggerHaptic('selection'); setExecutionStyle((s) => (s === 'circuit' ? 'sets' : 'circuit')); },
+    setExecutionStyleLive,
+    toggleExecutionStyle: () => setExecutionStyleLive(executionStyle === 'circuit' ? 'sets' : 'circuit'),
     items, focusIdx, direction, showGuide, setShowGuide, roundState, totalSetsCount, completedCount,
     goTo: (nextIdx: number) => { setDirection(nextIdx > focusIdx ? 1 : -1); setFocusIdx(nextIdx); setShowGuide(false); clearHold(); },
     updateCurrentItem: (patch: Partial<ActiveExerciseState>) => setItems((prev) => prev.map((it, i) => (i === focusIdx ? { ...it, ...patch } : it))),

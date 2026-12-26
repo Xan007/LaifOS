@@ -231,7 +231,7 @@ export function computeMuscleReadiness(
           state: "pain",
           score: 100,
           source: "feel",
-          detailEs: `Marcaste molestia ${formatAgoEs(elapsed)}${feel.note ? ` — ${feel.note}` : ""}`,
+          detailEs: `Marcaste molestia ${formatAgoEs(elapsed)}${feel.note ? `: ${feel.note}` : ""}`,
           lastWorkedAt: worked?.at,
         };
         continue;
@@ -244,7 +244,7 @@ export function computeMuscleReadiness(
             state: "fresh",
             score: 0,
             source: "feel",
-            detailEs: `Marcaste listo ${formatAgoEs(elapsed)}${feel.note ? ` — ${feel.note}` : ""}`,
+            detailEs: `Marcaste listo ${formatAgoEs(elapsed)}${feel.note ? `: ${feel.note}` : ""}`,
             lastWorkedAt: worked?.at,
           };
           continue;
@@ -260,7 +260,7 @@ export function computeMuscleReadiness(
             state: feelState,
             score: decayedScore,
             source: "feel",
-            detailEs: `${feelLabel} ${formatAgoEs(elapsed)}${feel.note ? ` — ${feel.note}` : ""}`,
+            detailEs: `${feelLabel} ${formatAgoEs(elapsed)}${feel.note ? `: ${feel.note}` : ""}`,
             lastWorkedAt: worked?.at,
             ...estimateRecoveryTiming(decayedExact, feelState, halfLife),
           };
@@ -278,7 +278,7 @@ export function computeMuscleReadiness(
         state,
         score: workoutScore,
         source: "workout",
-        detailEs: `${stateLabel} — trabajado ${formatAgoEs(elapsed)} en ${worked.templateName}`,
+        detailEs: `${stateLabel}: trabajado ${formatAgoEs(elapsed)} en ${worked.templateName}`,
         lastWorkedAt: worked.at,
         ...estimateRecoveryTiming(rawWorkoutScore, state, halfLife),
       };
@@ -289,7 +289,7 @@ export function computeMuscleReadiness(
         score: 0,
         source: "rested",
         detailEs: worked
-          ? `Listo — última vez ${formatAgoEs(hoursBetween(worked.ms, nowMs))}`
+          ? `Listo: última vez ${formatAgoEs(hoursBetween(worked.ms, nowMs))}`
           : "Listo para entrenar cuando quieras",
         lastWorkedAt: worked?.at,
       };

@@ -155,7 +155,7 @@ describe('Active workout scratchpad & E2EE Split-Lock', () => {
     }
   });
 
-  it('renders WorkoutProgressStrip cleanly for Rotando with Vuelta counter, dots, sequence, and +1/-1', () => {
+  it('renders WorkoutProgressStrip cleanly for Rotando with Vuelta counter, dots, sequence, and zero -1/+1 clutter', () => {
     const draft = sampleDraft();
     const roundState = computeWorkoutRoundState(draft.items, 1, 'circuit');
     const html = renderToStaticMarkup(
@@ -164,17 +164,15 @@ describe('Active workout scratchpad & E2EE Split-Lock', () => {
         exerciseNames={['Dominadas', 'Fondos', 'Sentadillas']}
         focusIdx={1}
         doneInCurrentRound={[false, false, false]}
-        onAdjustCount={() => {}}
       />,
     );
     expect(html).toContain('Vuelta');
     expect(html).toContain('de 4');
-    expect(html).toContain('Ejercicio 2 de 3');
     expect(html).toContain('Dominadas');
     expect(html).toContain('Fondos');
     expect(html).toContain('Sentadillas');
-    expect(html).toContain('Restar vuelta');
-    expect(html).toContain('Sumar vuelta');
+    expect(html).not.toContain('Restar vuelta');
+    expect(html).not.toContain('Sumar vuelta');
   });
 
   it('renders LockedWorkoutShell with Bóveda bloqueada badge and zero private notes or navigation chrome', () => {
@@ -187,10 +185,9 @@ describe('Active workout scratchpad & E2EE Split-Lock', () => {
       />,
     );
     expect(html).toContain('Bóveda bloqueada');
-    expect(html).toContain('Diario y datos privados protegidos');
     expect(html).toContain('Fondos');
-    expect(html).toContain('Listo — siguiente');
-    expect(html).not.toContain('+ Peso / Nota');
+    expect(html).toContain('Sigue: Sentadillas');
+    expect(html).not.toContain('+ Nota');
     expect(html).not.toContain('Navegación principal');
     expect(html).not.toContain('Navegación móvil');
     expect(html).not.toContain('Ajustes');

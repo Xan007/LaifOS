@@ -102,7 +102,7 @@ export function RoutineExerciseRow({
                   onClick={() => { setMenuOpen(false); setDetailsOpen((v) => !v); }}
                   className="cursor-pointer rounded-xl px-3 py-2 text-left text-[var(--ink)] hover:bg-[var(--bg-inset)]"
                 >
-                  {detailsOpen ? 'Ocultar detalles' : '+ Rango, tempo y descanso'}
+                  {detailsOpen ? 'Ocultar' : 'Más ajustes'}
                 </button>
               )}
               {canLinkNext && (
@@ -111,7 +111,7 @@ export function RoutineExerciseRow({
                   onClick={() => { setMenuOpen(false); onLinkNext?.(); }}
                   className="cursor-pointer rounded-xl px-3 py-2 text-left text-[var(--ink)] hover:bg-[var(--bg-inset)]"
                 >
-                  Unir en pareja con el siguiente
+                  Unir en pareja
                 </button>
               )}
               {canUnlink && (
@@ -177,7 +177,7 @@ export function RoutineExerciseRow({
                 onChange={(e) => onUpdate({ repRangeMin: parseOptInt(e.target.value) })}
                 className="w-full rounded-lg bg-[var(--bg-inset)] px-2 py-1 text-center text-xs tabular-nums text-[var(--ink)] placeholder:text-[var(--ink-faint)]"
               />
-              <span>–</span>
+              <span>a</span>
               <input
                 type="number"
                 min={1}

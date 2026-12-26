@@ -184,7 +184,7 @@ export function WorkoutTimerView({
         {(variant === 'warmup' || variant === 'mobility') && (
           <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-xs text-[var(--ink-faint)]">
             <span className="font-medium">
-              {variant === 'warmup' ? `Calentamiento — ${title}` : title}
+              {variant === 'warmup' ? `Calentamiento: ${title}` : title}
             </span>
             {variant === 'warmup' && onSkipToAction && (
               <button
@@ -192,7 +192,7 @@ export function WorkoutTimerView({
                 onClick={onSkipToAction}
                 className="cursor-pointer font-medium text-[var(--ink-soft)] underline decoration-[var(--line)] underline-offset-2 hover:text-[var(--ink)]"
               >
-                {skipToActionLabel || 'Saltar calentamiento'}
+                {skipToActionLabel || 'Saltar'}
               </button>
             )}
           </div>

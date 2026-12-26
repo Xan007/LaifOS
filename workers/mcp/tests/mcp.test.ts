@@ -493,6 +493,27 @@ describe("LaifOS Gemini MCP Worker", () => {
     });
     expect((addedBoundary.json.result?.structuredContent as { created: { text: string } }).created.text).toContain("8pm");
 
+    // Verify MCP routine creation & update with executionStyle 'circuit' + rounds sync
+    const circuitRoutine = await callMcp("tools/call", {
+      name: "laifos_training_mutate",
+      arguments: {
+        action: "create_routine",
+        name: "Empuje Rotando",
+        executionStyle: "circuit",
+        rounds: 4,
+        exercises: [
+          { exerciseId: "ex-1", targetSets: 3, targetRepsOrSec: 12, restSeconds: 90 },
+          { exerciseId: "ex-2", targetSets: 2, targetRepsOrSec: 10, restSeconds: 60 },
+        ],
+      },
+    });
+    const createdCircuit = (circuitRoutine.json.result?.structuredContent as {
+      created: { id: string; executionStyle: string; exercises: Array<{ targetSets: number; targetRepsOrSec: number }> };
+    }).created;
+    expect(createdCircuit.executionStyle).toBe("circuit");
+    expect(createdCircuit.exercises.map((e) => e.targetSets)).toEqual([4, 4]);
+    expect(createdCircuit.exercises.map((e) => e.targetRepsOrSec)).toEqual([12, 10]);
+
     const globalSearch = await callMcp("tools/call", {
       name: "laifos_search",
       arguments: { query: "deslactosada" },
