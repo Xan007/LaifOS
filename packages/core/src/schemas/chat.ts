@@ -7,10 +7,19 @@ export const chatCitedRefSchema = z.object({
   label: z.string().min(1).max(200),
 });
 
+import { mapAnalysisSchema } from "./journal.ts";
+
+export const mapContextSchema = mapAnalysisSchema.omit({ keyQuote: true }).extend({
+  label: z.string(),
+  entryId: idSchema.optional(),
+});
+export type MapContext = z.infer<typeof mapContextSchema>;
+
 export const chatThreadSchema = z.object({
   id: idSchema,
   title: z.string().min(1).max(160),
   sourceEntryId: idSchema.optional(),
+  mapContext: mapContextSchema.optional(),
   journalContext: z.string().optional(),
   reading: z.string().optional(),
   questions: z.array(z.string()).optional(),

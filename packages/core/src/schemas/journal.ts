@@ -41,6 +41,16 @@ export const journalContentSchema = z.object({
   plainText: z.string(),
 });
 
+export const mapAnalysisSchema = z.object({
+  narrativeSummary: z.string().optional(),
+  trigger: z.string().optional(),
+  reaction: z.string().optional(),
+  whatHelped: z.string().optional(),
+  keyQuote: z.string().max(140).optional(),
+  emotions: z.array(z.string()).optional(),
+});
+export type MapAnalysis = z.infer<typeof mapAnalysisSchema>;
+
 export const journalEntrySchema = z.object({
   id: idSchema,
   title: z.string(),
@@ -50,6 +60,7 @@ export const journalEntrySchema = z.object({
   /** Simple emotion labels/ids — no numeric intensity sliders by design. */
   emotions: z.array(z.string().min(1).max(80)),
   /** Optional conscious check-ins explaining why each emotion was confirmed (signals/note). */
+  analysis: mapAnalysisSchema.optional(),
   analysisHash: z.string().optional(),
   emotionCheckIns: z.array(emotionCheckInSchema).max(30).optional(),
   templateId: idSchema.optional(),

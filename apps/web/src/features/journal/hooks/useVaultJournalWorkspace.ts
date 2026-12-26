@@ -41,6 +41,7 @@ function mapJournal(entries: VaultEntry[], catalog: Journal['emotions']) {
     stickerLabel: entry.sticker?.label,
     templateId: entry.templateId ?? 'libre',
     emotions: entry.emotions.map(value => (byId.get(value) ?? register(value)).id),
+    analysis: entry.analysis,
     analysisHash: entry.analysisHash,
     emotionCheckIns: entry.emotionCheckIns,
     forReread: entry.toReread,
@@ -82,6 +83,7 @@ export function useVaultJournalWorkspace(
     if (patch.templateId) changes.templateId = patch.templateId;
     if ('aiSummary' in patch) changes.aiSummary = patch.aiSummary;
     if ('aiReflection' in patch) changes.aiReflection = patch.aiReflection;
+    if ('analysis' in patch) changes.analysis = patch.analysis;
     if ('analysisHash' in patch) changes.analysisHash = patch.analysisHash;
     if ('emotionCheckIns' in patch) changes.emotionCheckIns = patch.emotionCheckIns;
     if ('daySummary' in patch) changes.daySummary = patch.daySummary;

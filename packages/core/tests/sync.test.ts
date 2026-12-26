@@ -5,7 +5,7 @@ import { vi, afterEach, describe, expect, it } from "vitest";
 import type { Argon2idParams } from "@laifos/crypto";
 import {
   DEFAULT_USER_SETTINGS,
-  habitSchema,
+  habitSchema, chatThreadSchema, chatMessageSchema,
   IndexedDbVaultAdapter,
   journalEntrySchema,
   SyncEngine,
@@ -60,6 +60,18 @@ describe("E2EE SyncEngine multi-device", () => {
     const managerA = new VaultManager(storageA, { kdfParams: FAST_KDF });
     await managerA.createVault("super-secret-pass");
     const repoA = managerA.getRepo();
+    await repoA.put("chat_thread", chatThreadSchema, {
+      id: "thread-sync", title: "Private thread", mapContext: {label:"Mapa", trigger:"Private trigger"},
+      createdAt: NOW, updatedAt: NOW,
+    });
+    await repoA.put("chat_message", chatMessageSchema, {
+      id: "message-sync", threadId:"thread-sync", role:"user", content:"Private message", createdAt:NOW,
+    });
+    for (const id of ["thread-sync","message-sync"]) {
+      const stored = await storageA.getRecord(id);
+      expect(stored?.envelope.iv).toBeTruthy();
+      expect(JSON.stringify(stored)).not.toContain("Private");
+    }
     const spriteBlobId = crypto.randomUUID();
     const projectBlobId = crypto.randomUUID();
     await repoA.putBlob(spriteBlobId, new Uint8Array([42]));
@@ -125,6 +137,8 @@ describe("E2EE SyncEngine multi-device", () => {
     });
 
     const repoB = managerB.getRepo();
+    expect((await repoB.get("chat_thread",chatThreadSchema,"thread-sync"))?.mapContext?.trigger).toBe("Private trigger");
+    expect((await repoB.get("chat_message",chatMessageSchema,"message-sync"))?.content).toBe("Private message");
     expect(await repoB.getBlob(spriteBlobId)).toEqual(new Uint8Array([42]));
     expect(await repoB.getBlob(projectBlobId)).toEqual(new Uint8Array([17]));
     const entryB = await repoB.get("journal_entry", journalEntrySchema, "j-sync-1");

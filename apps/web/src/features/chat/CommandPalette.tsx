@@ -7,7 +7,7 @@ import { getThoughtHeadline, searchThoughts } from '../journal/thoughts/thoughtC
 import { useVault } from '../vault/VaultContext';
 import type { useVaultTraining } from '../vault/hooks/useVaultTraining';
 
-export const AskAssistant = createContext<((text: string) => void) | null>(null);
+export const AskAssistant = createContext<((context: import('@laifos/core').MapContext) => void) | null>(null);
 const normalize = (s: string) => s.normalize('NFD').replace(/\p{Mark}/gu, '').toLowerCase();
 type Props = {
   open: boolean; setOpen: (open: boolean) => void; toggleChat: () => void;
@@ -17,17 +17,23 @@ type Props = {
   openEntry: (id: string) => void; openThought: (id: string) => void;
 };
 
+export function assistantShortcut(key: string, open: boolean) {
+  const k = key.toLowerCase();
+  if (k === 'k') return { search: !open, chat: false };
+  if (k === 'j') return { search: false, chat: true };
+}
+
 export function CommandPalette(p: Props) {
   const {open, setOpen, toggleChat} = p;
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       if (!(e.ctrlKey || e.metaKey) || e.defaultPrevented || e.altKey || e.shiftKey) return;
       if (!open && document.querySelector('[role="dialog"]')) return;
-      const k = e.key.toLowerCase();
-      if (k !== 'k' && k !== 'j') return;
+      const action = assistantShortcut(e.key,open);
+      if (!action) return;
       e.preventDefault();
-      setOpen(k === 'k' && !open);
-      if (k === 'j') toggleChat();
+      setOpen(action.search);
+      if (action.chat) toggleChat();
     };
     document.addEventListener('keydown', key);
     return () => document.removeEventListener('keydown', key);

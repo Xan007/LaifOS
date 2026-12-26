@@ -23,8 +23,6 @@ export function journalEpisodes(entries: Candidate[]) {
   }));
 }
 
-export type Episode = ReturnType<typeof journalEpisodes>[number];
-
 export function episodePayload(entries: Candidate[]) {
   const days = [...new Set(entries.map((entry) => entry.date))].sort();
   return entries.map(({ labels, date, body }, index) => ({

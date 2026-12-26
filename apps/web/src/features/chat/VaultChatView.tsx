@@ -1,3 +1,4 @@
+import { ThreadSheet, type ThreadAction } from './ThreadSheet';
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import {
   ArrowUp,
@@ -6,7 +7,7 @@ import {
   Plus,
   ArrowLeft,
   Search,
-  Trash2,
+  Trash2, Pencil,
   ArrowUpRight,
 } from 'lucide-react';
 import { isLegacySeed } from '../vault/hooks/vaultChatHelpers';
@@ -46,6 +47,7 @@ export function VaultChatView({
 }) {
   const { draft, setDraft } = chat;
   const [panel, setPanel] = useState<'history' | null>(null);
+  const [action, setAction] = useState<ThreadAction>();
   const [query, setQuery] = useState('');
   const [feedback, setFeedback] = useState('');
   const input = useRef<HTMLTextAreaElement>(null);
@@ -119,7 +121,7 @@ export function VaultChatView({
       {!wide && <IconButton aria-label="Volver" onClick={closePanel}><ArrowLeft/></IconButton>}Conversaciones
     </div>
     <label className="mb-3 flex items-center gap-2 rounded-xl bg-[var(--bg-inset)] px-3 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-[var(--focus-ring)]">
-      <Search size={16}/><input autoFocus={!wide} className="h-11 min-w-0 flex-1 rounded-lg text-base focus-visible:outline-none" placeholder="Buscar conversaciones"
+      <Search size={16}/><input autoFocus={!wide} className="h-11 min-w-0 flex-1 rounded-lg text-base focus-visible:outline-none focus-visible:ring-0" placeholder="Buscar conversaciones"
         value={query} onChange={e=>setQuery(e.target.value)}/>
     </label>
     <div className="flex-1 overflow-y-auto">
@@ -128,15 +130,18 @@ export function VaultChatView({
           onClick={() => {chat.setActiveThreadId(item.id); closePanel();}}>
           <span className="flex-1 truncate">{item.title}</span>{item.id === chat.activeThreadId && <Check size={15}/>}
         </button>
-        <IconButton aria-label="Eliminar conversación" disabled={chat.generating} onClick={() => chat.deleteThread(item.id)}><Trash2 size={16}/></IconButton>
+        <IconButton aria-label="Renombrar conversación" disabled={chat.generating} onClick={()=>setAction({item,remove:false})}><Pencil size={16}/></IconButton>
+        <IconButton aria-label="Eliminar conversación" disabled={chat.generating} onClick={() => setAction({item,remove:true})}><Trash2 size={16}/></IconButton>
       </div>)}
       {!filteredThreads.length && <p className="py-3 text-[var(--ink-soft)]">Sin conversaciones</p>}
     </div>
     {chat.error && <p role="alert" className="text-xs">{chat.error}</p>}
     <Button variant="quiet" onClick={onOpenSettings}>Configurar modelos de IA</Button>
+    {action && <ThreadSheet action={action} chat={chat} close={()=>setAction(undefined)}/>}
   </motion.section>;
   if (panel && !wide) return history;
-  const linked = activeThread?.sourceEntryId;
+  const context = activeThread?.mapContext;
+  const linked = activeThread?.sourceEntryId ?? context?.entryId;
   return (
     <div className="flex min-h-0 min-w-0 flex-1">
     {wide && history}
@@ -183,8 +188,9 @@ export function VaultChatView({
         }}
       >
         {linked && <button className="mb-4 max-w-full self-start bg-[var(--bg-inset)] text-xs" onClick={() => onOpenJournalEntry(linked)}>
-          <span className="truncate">Entrada vinculada: {activeThread.title}</span><ArrowUpRight/>
+          <span className="truncate">{context ? 'Entrada: ' + context.label : 'Entrada vinculada: ' + activeThread?.title}</span><ArrowUpRight/>
         </button>}
+        {context && !linked && <p className="mb-3 self-start rounded-full bg-[var(--bg-inset)] px-3 py-2 text-xs [overflow-wrap:anywhere]">Contexto: {context.label}</p>}
         {!chat.hasConfiguredModel && (
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-[var(--line)] pb-3 text-xs text-[var(--ink-soft)]">
             <span>Aún no tienes un proveedor de IA configurado.</span>
@@ -196,7 +202,7 @@ export function VaultChatView({
         {activeMessages.length === 0 ? (
           <section className="my-auto py-4">
             <h2 className={`${compact ? 'text-[22px]' : 'text-[26px] sm:text-3xl'} font-semibold tracking-tight`}>
-              ¿Qué tienes en mente?
+              {context ? '¿Por dónde empezamos?' : '¿Qué tienes en mente?'}
             </h2>
             <div className="mt-4 flex flex-col items-start">
               {(activeThread?.questions?.length ? activeThread.questions : [suggestions[section] || prompts[0], ...prompts.slice(1)]).map((item) => (

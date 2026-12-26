@@ -257,7 +257,7 @@ export function VaultAppShell() {
         >
           <main className="relative flex flex-1 flex-col pt-5 md:pt-7">
             {(activeIsToday || view === 'habits') && habitsState.writeFailed && <p role="alert">No se pudo guardar el cambio de hábitos. Vuelve a intentarlo.</p>}
-            <AskAssistant.Provider value={ask}><VaultViewContent training={training}
+            <AskAssistant.Provider value={chatState.generating ? null : context => { chatState.startFromMap(context); setQuick(true); }}><VaultViewContent training={training}
               view={view} activeIsToday={activeIsToday} simpleView={simpleView}
               studioActive={entities.studio} studioLink={entities.link}
               habitsState={habitsState} journalState={journalState} plansState={plansState}

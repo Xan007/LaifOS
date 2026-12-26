@@ -42,6 +42,7 @@ export interface JournalEntry {
   stickerLabel?: string;
   templateId: string;
   emotions: string[];
+  analysis?: import('@laifos/core').MapAnalysis;
   analysisHash?: string;
   emotionCheckIns?: EmotionCheckIn[];
   contentHtml: string;

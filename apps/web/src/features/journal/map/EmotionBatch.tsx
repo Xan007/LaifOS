@@ -8,7 +8,6 @@ import { useJournalAnalysis } from '../hooks/useJournalAnalysis';
 import { analyzeBatch, applyBatch, type BatchResult, type Candidate } from './batchAnalysis';
 import type { EmotionMapViewProps } from './EmotionMapView';
 import { inferenceText } from '@laifos/core';
-import { EvidenceLines } from './EmotionEvidence';
 
 type Props = Pick<EmotionMapViewProps, 'emotions' | 'updateEntry' | 'createEmotion'> & {
   candidates: Candidate[];
@@ -48,7 +47,7 @@ function BatchDialog({ items, chat, demo, close, save }: {
   const { run, loading, stop, result, setResult, error } = useJournalAnalysis<BatchResult[]>();
   const selected = items.filter((entry) => !excluded.has(entry.id));
   const ready = result?.filter((row) => !row.failed && !excluded.has(row.entry.id)) ?? [];
-  const proposed = result?.filter((row) => row.predictions.length) ?? [];
+  const proposed = result?.filter((row) => row.predictions.length || row.analysis) ?? [];
   const failures = result?.filter((row) => row.failed).length ?? 0;
   function toggle(id: string) {
     const next = new Set(excluded);
@@ -84,25 +83,26 @@ function BatchDialog({ items, chat, demo, close, save }: {
         : result ? (
           <>
             <p role="status" className="text-sm text-[var(--ink-soft)]">
-              {failures === result.length ? 'Puedes volver a intentarlo desde el mapa.' : proposed.length ? 'La IA agrupó frases de tu diario. Desmarca las entradas que no encajen. Tus etiquetas y notas se conservan.'
+              {failures === result.length ? 'Puedes volver a intentarlo desde el mapa.' : proposed.length ? 'Revisa cómo quedó cada entrada. Desmarca las entradas que no encajen. Tus etiquetas y notas se conservan.'
                 : 'Sin detalles nuevos. Guarda la revisión para omitir estos textos la próxima vez.'}
               {failures > 0 && ' No se pudo analizar el texto de ' + count(failures) + '.'}
               {result.length < requested && ' Queda por analizar el texto de ' + count(requested - result.length) + '.'}
             </p>
             <div className="max-h-[46svh] divide-y divide-[var(--line)] overflow-y-auto">
-              {result.map(({ entry, predictions, failed }) => predictions.length ? (
+              {result.map(({ entry, predictions, failed, analysis }) => predictions.length || analysis ? (
                 <button key={entry.id} type="button" aria-pressed={!excluded.has(entry.id)} onClick={() => toggle(entry.id)} className={rowClass}>
                   {checkbox(entry.id)}
                   <span className="min-w-0 flex-1">
                     {title(entry)}
-                    {predictions.map(({ label, evidence, details }) => (
+                    {predictions.map(({ label }) => (
                       <span key={label} className="mt-2 flex items-start gap-2">
                         <EmotionVisual emotion={label} size={44} />
                         <span className="min-w-0 [overflow-wrap:anywhere]">{label}
-                          <EvidenceLines evidence={evidence} details={details} />
                         </span>
                       </span>
                     ))}
+                    <span className="block leading-relaxed">{analysis?.narrativeSummary}</span>
+                    {(analysis ? analysis.keyQuote : predictions[0]?.quote) && <span className="mt-2 block border-l-2 border-[var(--accent)] pl-3 text-[var(--ink-soft)]">{analysis?.keyQuote ?? predictions[0]?.quote}</span>}
                   </span>
                 </button>
               ) : <div key={entry.id} className="py-2 text-sm">{title(entry)}

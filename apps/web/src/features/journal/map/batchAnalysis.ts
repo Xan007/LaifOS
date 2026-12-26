@@ -1,14 +1,14 @@
-import { getRangeCutoff, inferEmotions, isUnsureEmotion, serializeTiptapDoc, verifiedExcerpts,
+import { getRangeCutoff, inferEntryAnalysis, inferEmotions, type MapAnalysis, isUnsureEmotion, serializeTiptapDoc, verifiedExcerpts,
   type EmotionCheckIn, type EmotionRange } from '@laifos/core';
 import type { JournalEmotion, JournalEntry } from '../types';
 import { canonicalEmotionKey, findEmotionCheckIn } from '../emotions/emotionCheckIn';
 
 import { withDeadline } from '../../../lib/requestDeadline';
 
-function contentHash(body: string) {
+export function contentHash(body: string) {
   let hash = 2166136261;
   for (let i = 0; i < body.length; i++) hash = Math.imul(hash ^ body.charCodeAt(i), 16777619);
-  return body.length + '-' + (hash >>> 0).toString(36);
+  return 'v2-' + body.length + '-' + (hash >>> 0).toString(36);
 }
 
 export async function analyzeWithRetry<T>(signal: AbortSignal, request: (s: AbortSignal) => Promise<T>) {
@@ -42,13 +42,13 @@ export function reviewEntries(
     if (names.length && !labels.length) return [];
     const body = serializeTiptapDoc({ ...entry.contentDoc, html: entry.contentHtml }, { excludePrivateBlocks: true }).trim();
     const hash = contentHash(body);
-    return body ? [{ hash, pending: hash !== entry.analysisHash, id: entry.id, date: entry.date, title: entry.title, updatedAt: entry.updatedAt, body, labels, checks }] : [];
+    return body ? [{ hash, analysis: hash === entry.analysisHash ? entry.analysis : undefined, pending: hash !== entry.analysisHash, id: entry.id, date: entry.date, title: entry.title, updatedAt: entry.updatedAt, body, labels, checks }] : [];
   }).sort((a, b) => b.date.localeCompare(a.date));
 }
 
 export type Candidate = ReturnType<typeof reviewEntries>[number];
 type Prediction = Awaited<ReturnType<typeof inferEmotions>>[number];
-export type BatchResult = { entry: Candidate; predictions: Prediction[]; failed?: boolean };
+export type BatchResult = { entry: Candidate; predictions: Prediction[]; analysis?: MapAnalysis; failed?: boolean };
 
 export async function analyzeBatch(
   entries: Candidate[], chat: Parameters<typeof inferEmotions>[1], signal: AbortSignal,
@@ -58,7 +58,7 @@ export async function analyzeBatch(
   for (const entry of entries) {
     signal.throwIfAborted();
     try {
-      const candidates = await analyzeWithRetry(signal, timed => inferEmotions(entry.body, chat, timed, entry.labels));
+      const { predictions: candidates, analysis } = await analyzeWithRetry(signal, timed => inferEntryAnalysis(entry.body, chat, timed, entry.labels));
       const predictions = candidates.filter(({ label, evidence, details }) => {
         if (!entry.labels.length) return true;
         const existing = findEmotionCheckIn(entry.checks, label);
@@ -69,7 +69,7 @@ export async function analyzeBatch(
         return Object.keys(details).length || Object.entries(evidence).some(([field, quote]) =>
           field !== 'emotion' && quote !== prior[field as keyof typeof prior]);
       });
-      results.push({ entry, predictions });
+      results.push({ entry, predictions, analysis });
     } catch {
       signal.throwIfAborted();
       results.push({ entry, predictions: [], failed: true });
@@ -86,7 +86,7 @@ export function applyBatch(
   const known = new Map(catalog.map((item) => [canonicalEmotionKey(item.label), item]));
   const confirmedAt = new Date().toISOString();
   let saved = 0;
-  for (const { entry, predictions, failed } of results) {
+  for (const { entry, predictions, analysis, failed } of results) {
     const latest = lookup.get(entry.id);
     if (failed || !latest || latest.updatedAt !== entry.updatedAt || latest.body !== entry.body) continue;
     if (JSON.stringify([latest.labels, latest.checks]) !== JSON.stringify([entry.labels, entry.checks])) continue;
@@ -113,12 +113,13 @@ export function applyBatch(
       if (previous) checks[checks.indexOf(previous)] = next;
       else checks.push(next);
     }
+    const patch = { analysisHash: entry.hash, ...(analysis || latest.analysis ? { analysis } : {}) };
     if (!predictions.length) {
-      actions.updateEntry(entry.id, {analysisHash: entry.hash});
+      actions.updateEntry(entry.id, patch);
       saved++;
       continue;
     }
-    actions.updateEntry(entry.id, { analysisHash: entry.hash, ...(emotions.length ? { emotions } : {}), emotionCheckIns: checks });
+    actions.updateEntry(entry.id, { ...patch, ...(emotions.length ? { emotions } : {}), emotionCheckIns: checks });
     saved++;
   }
   return saved;

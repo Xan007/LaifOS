@@ -1,3 +1,4 @@
+import { ReadingRepo } from './map/PeriodReading';
 import { useMemo, useState } from 'react';
 import { detectDuplicateJournalGroups, type JournalEntry } from '@laifos/core';
 import { Button } from '../../components/ui/Controls';
@@ -36,7 +37,7 @@ export function VaultJournalView({
   onContinueInChat: (entry: JournalEntry, initialDraft?: string) => void;
   onOpenSettings: () => void;
 }) {
-  const { settings, saveSettings } = useVault();
+  const { settings, saveSettings, getRepo } = useVault();
   const { hasConfiguredModel, runChat } = useVaultAi();
   const state = useVaultJournalWorkspace(journal, selectedEntryId, onSelectEntryId);
   const [duplicateReviewOpen, setDuplicateReviewOpen] = useState(false);
@@ -73,6 +74,7 @@ export function VaultJournalView({
           </Button>
         </div>
       )}
+      <ReadingRepo.Provider value={getRepo()}>
       <JournalWorkspace
       state={state}
       thoughtsState={thoughtsState}
@@ -147,6 +149,7 @@ export function VaultJournalView({
         )
       }
     />
+      </ReadingRepo.Provider>
       <DuplicateReviewModal
         open={duplicateReviewOpen}
         groups={duplicateGroups}

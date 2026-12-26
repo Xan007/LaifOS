@@ -33,6 +33,7 @@ type ModalProps = OverlayProps & {
   compact?: boolean;
   size?: 'sm' | 'md' | 'lg';
   flexLayout?: boolean;
+  elevated?: boolean;
   portalTarget?: HTMLElement | null;
 };
 const widths = { sm: 'sm:max-w-sm', md: 'sm:max-w-md', lg: 'sm:max-w-lg [scrollbar-width:none]' };
@@ -44,7 +45,7 @@ export function Modal({
   size = 'md',
   flexLayout = false,
   label,
-  portalTarget,
+  elevated, portalTarget,
 }: ModalProps) {
   const { desktop, backdropOpacity, panel } = useSheetMotion(onClose);
   useBodyScrollLock(open);
@@ -61,7 +62,7 @@ export function Modal({
             transition={timing.quick}
             style={desktop ? undefined : { opacity: backdropOpacity }}
             onClick={onClose}
-            className="fixed inset-0 z-[70] bg-black/48"
+            className={'fixed inset-0 bg-black/48 ' + (elevated ? 'z-[130]' : 'z-[70]')}
           />
           <FocusScope onClose={onClose}>
             <motion.div
@@ -70,7 +71,7 @@ export function Modal({
               data-journal-dialog={size === 'lg' ? undefined : ''}
               aria-label={label}
               {...panel}
-              className={`fixed inset-x-0 bottom-0 z-[80] min-w-0 max-w-full overflow-x-clip [overflow-wrap:anywhere] ${
+              className={`fixed inset-x-0 bottom-0 ${elevated ? 'z-[140]' : 'z-[80]'} min-w-0 max-w-full overflow-x-clip [overflow-wrap:anywhere] ${
                 flexLayout
                   ? 'flex max-h-[88dvh] flex-col overflow-hidden p-0 sm:max-h-[86dvh]'
                   : `${compact ? 'max-h-[82dvh]' : 'max-h-[85dvh]'} overflow-y-auto overscroll-contain px-4 py-4 pb-[calc(1rem+env(safe-area-inset-bottom,0px))] sm:p-6`

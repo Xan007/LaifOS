@@ -11,7 +11,8 @@ export async function demoAnalysis(request: AiChatRequest): Promise<AiChatRespon
   const suggestThought = body.includes('De mí para mí');
   const rescueThought = Boolean(request.systemPrompt?.includes('thoughtId'));
   const firstCandidateId = /"thoughtId"\s*:\s*"([^"]+)"/.exec(body)?.[1];
-  const output = rescueThought ? {
+  const period = request.systemPrompt?.startsWith('Lee estos apuntes');
+  const output = period ? JSON.parse(body).entries[0] : rescueThought ? {
     recommendations: firstCandidateId ? [{
       thoughtId: firstCandidateId,
       reason: 'Tus propias palabras aquí te ayudan a bajar la presión de este momento.',

@@ -45,7 +45,7 @@ export function QuickAssistantDrawer({open, setOpen, expanded, expand, ...props}
     };
   }, [open, desktop, expanded]);
   return createPortal(<AnimatePresence>
-    {open && <motion.aside aria-label="Asistente" initial={desktop ? {x: '100%'} : {y: '100%'}}
+    {open && <motion.aside layout="position" aria-label="Asistente" initial={desktop ? {x: '100%'} : {y: '100%'}}
       animate={{x:0,y:0}} exit={desktop ? {x:'100%'} : {y:'100%'}} transition={springs.sheet}
       style={!desktop && viewport.height ? {height:viewport.height, top:viewport.offsetTop} : undefined}
       className={'quick-panel fixed top-0 right-0 z-[120] flex h-dvh w-full overflow-hidden border-l border-[var(--line)] bg-[var(--bg-canvas)] px-4 pb-[max(12px,env(safe-area-inset-bottom))] pt-[env(safe-area-inset-top)] text-[var(--ink)] ' + (wide ? 'md:px-6' : 'md:w-[400px]')}>
