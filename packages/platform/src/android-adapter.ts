@@ -71,10 +71,10 @@ export interface AndroidKeyboardBridge {
 }
 
 export interface LaifosWidgetBridge {
-  syncWidget(payload: HomeWidgetPayload): Promise<void>;
-  clearWidget(): Promise<void>;
+  updateSession?(data: {step:number;steps:number;circuit:boolean}): Promise<void>;
+  updateSnapshot(payload: HomeWidgetPayload): Promise<void>;
+  clearSnapshot(): Promise<void>;
 }
-
 export interface AndroidKeepAwakeBridge { keepAwake(): Promise<void>; allowSleep(): Promise<void>; }
 export interface AndroidBridgeDeps {
   loadApp: () => Promise<AndroidAppBridge>;
@@ -96,6 +96,7 @@ function pluginValue<T extends object>(plugin: T): T {
   });
 }
 
+let widgetPlugin: LaifosWidgetBridge | undefined;
 const defaultDeps: AndroidBridgeDeps = {
   loadBars: async () => {
     const { registerPlugin } = await import('@capacitor/core');
@@ -113,7 +114,7 @@ const defaultDeps: AndroidBridgeDeps = {
     pluginValue((await import('@capacitor/keyboard')).Keyboard) as unknown as AndroidKeyboardBridge,
   loadWidgetPlugin: async () => {
     const { registerPlugin } = await import('@capacitor/core');
-    return pluginValue(registerPlugin<LaifosWidgetBridge>('LaifosWidget'));
+    return widgetPlugin ??= pluginValue(registerPlugin<LaifosWidgetBridge>('LaifosWidgetBridge'));
   },
   loadSharePlugin: async () => {
     const { registerPlugin } = await import('@capacitor/core');
@@ -140,17 +141,18 @@ export function parseAppActionUrl(rawUrl: string): PlatformAppAction | null {
     parsed.password ||
     parsed.pathname ||
     parsed.hash ||
-    parsed.searchParams.getAll('action').length !== 1
+    Array.from(parsed.searchParams.keys()).length !== 1
   ) {
     return null;
   }
+  const tab = parsed.searchParams.get('tab');
+  if (tab === 'hoy' || tab === 'arboles' || tab === 'entreno' || tab === 'active-workout') return tab;
   const action = parsed.searchParams.get('action');
   if (action === 'ugly-entry' || action === 'gentle-return') {
     return action;
   }
   return null;
 }
-
 export function createAndroidAdapter(overrides?: Partial<AndroidBridgeDeps>): PlatformAdapter {
   const deps: AndroidBridgeDeps = { ...defaultDeps, ...overrides };
   let widgetQueue = Promise.resolve();
@@ -278,11 +280,12 @@ export function createAndroidAdapter(overrides?: Partial<AndroidBridgeDeps>): Pl
       },
     },
     homeWidget: {
+      async syncSession(data) { await widgetUpdate(async widget => widget.updateSession?.(data)); },
       async syncHomeWidget(payload: HomeWidgetPayload) {
         const clean = sanitizeHomeWidgetPayload(payload);
-        await widgetUpdate((widget) => widget.syncWidget(clean));
+        await widgetUpdate((widget) => widget.updateSnapshot(clean));
       },
-      async clearHomeWidget() { await widgetUpdate((widget) => widget.clearWidget()); },
+      async clearHomeWidget() { await widgetUpdate((widget) => widget.clearSnapshot()); },
     },
     screenWake: {
       async keepAwake() { await (await deps.loadKeepAwake?.())?.keepAwake().catch(() => undefined); },

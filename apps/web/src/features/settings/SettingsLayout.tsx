@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { Menu } from '@base-ui/react/menu';
-import { Leaf, Palette, Shapes, ShoppingBasket, Cloud, ShieldCheck, Bell, Plug, ChevronDown, Check } from 'lucide-react';
+import { LayoutGrid, Leaf, Palette, Shapes, ShoppingBasket, Cloud, ShieldCheck, Bell, Plug, ChevronDown, Check } from 'lucide-react';
 import { Button } from '../../components/ui/Controls';
 import { useWorkspaceHeader } from '../../components/layout/WorkspaceHeaderContext';
 import { useBackHandler } from '../../lib/navigation-history';
@@ -11,6 +11,7 @@ const sections = [
   ['entities', 'Entidades', Shapes],
   ['shopping', 'Compras', ShoppingBasket],
   ['integrations', 'Integraciones', Plug],
+  ['widgets', 'Widgets', LayoutGrid],
   ['reminders', 'Recordatorios', Bell],
   ['sync', 'Sincronización', Cloud],
   ['security', 'Seguridad y respaldos', ShieldCheck],
@@ -34,7 +35,7 @@ export function SettingsLayout({
   const [open, show] = useState(false);
   useBackHandler(open, () => show(false));
   const items = sections.filter(
-    ([key]) => !lab || key === 'appearance' || key === 'entities' || key === 'shopping',
+    ([key]) => !lab || key === 'widgets' || key === 'appearance' || key === 'entities' || key === 'shopping',
   );
   const [, title, Icon] = items.find(([key]) => key === tab) ?? items[0];
 

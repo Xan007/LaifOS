@@ -39,7 +39,7 @@ export function VaultSettingsView({
     if (route.tab) setTab(route.tab);
   }, [route]);
   useEffect(() => {
-    if (tab !== 'reminders' && tab !== 'shopping' && tab !== 'entities' && tab !== 'appearance') {
+    if (tab !== 'widgets' && tab !== 'reminders' && tab !== 'shopping' && tab !== 'entities' && tab !== 'appearance') {
       current.tab = tab;
     } else {
       delete current.tab;
@@ -92,7 +92,7 @@ export function VaultSettingsView({
       )}
       {tab === 'entities' && studioLink}
       {tab === 'base' && <SoundPreferenceRow />}
-      {tab === 'base' && platform.capabilities.homeWidget && <HomeWidgetSection />}
+      {tab === 'widgets' && <HomeWidgetSection />}
       {tab === 'base' && <NativeAccess />}
       {tab === 'base' ? (
         <MyBaseSection

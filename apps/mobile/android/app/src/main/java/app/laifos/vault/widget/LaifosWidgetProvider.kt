@@ -14,7 +14,7 @@ import app.laifos.vault.R
 
 class LaifosWidgetProvider : AppWidgetProvider() {
     override fun onDisabled(context: Context) {
-        LaifosWidgetStore.clear(context)
+        updateAllWidgets(context)
     }
 
     override fun onUpdate(
@@ -28,8 +28,8 @@ class LaifosWidgetProvider : AppWidgetProvider() {
         }
     }
 
-    private fun buildViews(context: Context, data: LaifosWidgetData): RemoteViews {
-        val isLight = data.theme == "light"
+    private fun buildViews(context: Context, data: android.content.SharedPreferences): RemoteViews {
+        val isLight = data.getBoolean("light", false)
         val views = RemoteViews(context.packageName, R.layout.laifos_widget)
 
         val bgRes = if (isLight) R.drawable.widget_bg_light else R.drawable.widget_bg_dark
@@ -43,18 +43,13 @@ class LaifosWidgetProvider : AppWidgetProvider() {
         views.setTextColor(R.id.widget_phrase, primaryText)
         views.setTextColor(R.id.widget_action_button, primaryText)
 
-        views.setTextViewText(R.id.widget_entity_name, data.entityName ?: "LaifOS")
+        views.setTextViewText(R.id.widget_entity_name, "LaifOS")
         views.setTextViewText(
             R.id.widget_phrase,
-            data.phrase ?: "Toca para abrir LaifOS",
+            "Toca para abrir LaifOS",
         )
 
-        val bitmap = WidgetImage.decode(data.entityPreviewPngBase64)
-        if (bitmap != null) {
-            views.setImageViewBitmap(R.id.widget_entity_icon, bitmap)
-        } else {
-            views.setImageViewResource(R.id.widget_entity_icon, R.drawable.ic_laifos_entity_placeholder)
-        }
+        views.setImageViewResource(R.id.widget_entity_icon, R.drawable.widget_idle)
 
         views.setOnClickPendingIntent(
             R.id.widget_root,

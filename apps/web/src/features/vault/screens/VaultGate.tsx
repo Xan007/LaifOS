@@ -57,16 +57,36 @@ export function VaultGate({ children, prepare }: { children: ReactNode; prepare:
   const platform = usePlatform();
 
   useEffect(() => {
-    const refresh = () => setScratchpad(readActiveWorkoutScratchpad());
+    const refresh = () => {
+      const active = readActiveWorkoutScratchpad();
+      // Keep the mounted workout as the owner of live edits. Feeding each persisted
+      // snapshot back as new initial props would cause another persistence effect.
+      setScratchpad(previous => previous?.status === 'active' && active?.status === 'active' &&
+        previous.startedAt === active.startedAt && vault.status === 'locked' ? previous : active);
+      if (platform.runtime === 'android' && active?.status === 'active') {
+        const item = active.items[active.focusIdx];
+        const steps = item?.targetSets ?? 0;
+        const step = Math.min(steps, 1 + (item?.sets.filter(set => set.completed).length ?? 0));
+        void platform.homeWidget.syncSession?.({step,steps,circuit:active.executionStyle==='circuit'}).catch(()=>undefined);
+      } else if (platform.runtime === 'android') {
+        void platform.homeWidget.syncSession?.({step:0,steps:0,circuit:false}).catch(()=>undefined);
+      }
+    };
+    setScratchpad(readActiveWorkoutScratchpad());
     refresh();
     if (vault.status === 'locked') setExitedLockedWorkout(false);
     window.addEventListener(ACTIVE_WORKOUT_CHANGED_EVENT, refresh);
     return () => window.removeEventListener(ACTIVE_WORKOUT_CHANGED_EVENT, refresh);
-  }, [vault.status]);
+  }, [vault.status, platform]);
   const welcome = shouldWelcome(platform.runtime, vault.status, invite);
   useEffect(() => {
     if (platform.runtime !== 'android') return;
-    return platform.windowControl.onAppAction(nativeActions.offer);
+    return platform.windowControl.onAppAction(action => {
+      if (action === 'active-workout' && readActiveWorkoutScratchpad()?.status === 'active') {
+        setExitedLockedWorkout(false);
+      } else setExitedLockedWorkout(true);
+      nativeActions.offer(action);
+    });
   }, [platform]);
   function enter(tab: 'new' | 'existing') {
     setOnboardingTab(tab);

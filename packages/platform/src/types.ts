@@ -3,7 +3,7 @@ export type PlatformRuntime = 'web' | 'desktop' | 'android';
 
 export type LocalReminderMode = 'inactivity' | 'daily' | 'both';
 
-export type PlatformAppAction = 'ugly-entry' | 'gentle-return';
+export type PlatformAppAction = 'ugly-entry' | 'gentle-return' | 'hoy' | 'entreno' | 'arboles' | 'active-workout';
 
 export interface SharedTextPayload {
   readonly text: string;
@@ -12,14 +12,22 @@ export interface SharedTextPayload {
 }
 
 export interface HomeWidgetPayload {
-  readonly phrase?: string | null;
-  readonly entityName?: string | null;
-  readonly entityPreviewPngBase64?: string | null;
+  readonly week?: number;
+  readonly streak?: number;
+  readonly idle?: number;
+  readonly total?: number;
+  readonly done?: number;
+  readonly rest?: boolean;
+  readonly routine?: string;
+  readonly exercises?: number;
+  readonly discrete?: boolean;
+  readonly primaryHex?: string;
   readonly accentHex?: string;
   readonly theme: 'dark' | 'light';
 }
 
 export interface PlatformHomeWidgetService {
+  syncSession?(data: {step:number;steps:number;circuit:boolean}): Promise<void>;
   syncHomeWidget(payload: HomeWidgetPayload): Promise<void>;
   clearHomeWidget(): Promise<void>;
 }

@@ -1,3 +1,4 @@
+import { useVaultTraining } from '../vault/hooks/useVaultTraining';
 import { UpdateNotice } from '../updates/UpdateNotice';
 import { matchWritingsForMoment } from '@laifos/core';
 import { useVaultThoughts } from '../vault/hooks/useVaultThoughts';
@@ -197,8 +198,20 @@ export function VaultAppShell() {
   quickEntry.current = () => { setQuick(false); handleOpenJournalToday(); };
   useEffect(() => platform.windowControl.onQuickEntryShortcut(() => quickEntry.current()), [platform.windowControl]);
   useLocalReminders();
+  const training = useVaultTraining();
   useAndroidBridge({
-    theme: dark ? 'dark' : 'light', phrase: todayBase.phrase ?? null, entity: entities.activeEntity,
+    theme: dark ? 'dark' : 'light', training, habitsState, journalState,
+    open: action => {
+      setSimpleView(false);
+      if (action === 'active-workout' || action === 'entreno') {
+        setTrainingSection('routines');
+        openTrainingFromRecovery();
+      } else if (action === 'arboles') {
+        setHabitsSubView('trees');
+        navigationHistory?.pushView('habits');
+        setRawView('habits');
+      } else setView('today');
+    },
     onOpenUglyEntry: handleOpenJournalToday,
     onOpenGentleReturn: () => { setSimpleView(true); setView('today', true); },
   });
@@ -271,7 +284,7 @@ export function VaultAppShell() {
         >
           <main className="relative flex flex-1 flex-col pt-5 md:pt-7">
             {(activeIsToday || view === 'habits') && habitsState.writeFailed && <p role="alert">No se pudo guardar el cambio de hábitos. Vuelve a intentarlo.</p>}
-            <VaultViewContent
+            <VaultViewContent training={training}
               view={view} activeIsToday={activeIsToday} simpleView={simpleView}
               studioActive={entities.studio} studioLink={entities.link}
               habitsState={habitsState} journalState={journalState} plansState={plansState}
