@@ -233,7 +233,7 @@ export function TrainingRoutineHeader({
             type="button"
             variant="primary"
             onClick={() => onStartWorkout(template)}
-            className="inline-flex min-h-11 items-center justify-center gap-2 whitespace-nowrap rounded-full px-6 text-sm font-medium"
+            className="training-start inline-flex min-h-14 items-center justify-center gap-2 whitespace-nowrap rounded-full px-5 text-sm font-medium"
           >
             <Play size={15} /> Empezar
           </Button>
@@ -244,7 +244,7 @@ export function TrainingRoutineHeader({
                 role="checkbox"
                 aria-checked={warmupChecked}
                 onClick={onToggleWarmup}
-                className="inline-flex min-h-9 cursor-pointer items-center gap-2 text-xs text-[var(--ink-soft)] transition-colors hover:text-[var(--ink)]"
+                className="inline-flex min-h-12 cursor-pointer items-center gap-2 text-xs text-[var(--ink-soft)] transition-colors hover:text-[var(--ink)]"
               >
                 <span
                   className={`grid size-4 place-items-center rounded-[5px] border transition-colors ${
@@ -262,7 +262,7 @@ export function TrainingRoutineHeader({
                 aria-label="Editar calentamiento"
                 title="Editar calentamiento"
                 onClick={onOpenWarmup}
-                className="grid size-7 place-items-center rounded-full text-[var(--ink-faint)] transition-colors hover:bg-[var(--bg-inset)] hover:text-[var(--ink)]"
+                className="grid size-12 place-items-center rounded-full text-[var(--ink-faint)] transition-colors hover:bg-[var(--bg-inset)] hover:text-[var(--ink)]"
               >
                 <Pencil size={13} />
               </IconButton>
@@ -273,7 +273,7 @@ export function TrainingRoutineHeader({
           <button
             type="button"
             onClick={onOpenGentleDay}
-            className="cursor-pointer text-xs text-[var(--ink-faint)] transition-colors hover:text-[var(--ink-soft)] hover:underline"
+            className="min-h-12 cursor-pointer text-xs text-[var(--ink-soft)] transition-colors hover:text-[var(--ink-soft)] hover:underline"
           >
             Voy suave
           </button>

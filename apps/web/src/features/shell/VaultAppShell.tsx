@@ -1,10 +1,11 @@
+import { ConfirmationHost } from '../../components/ui/ConfirmAction';
 import { UpdateNotice } from '../updates/UpdateNotice';
 import { matchWritingsForMoment } from '@laifos/core';
 import { useVaultThoughts } from '../vault/hooks/useVaultThoughts';
 import { pickTodaySuggestedThought } from '../journal/thoughts/thoughtContent';
 import { useTodayEntry } from './hooks/useTodayEntry';
 import { UnifiedAppFrame } from '../../components/layout/UnifiedAppFrame';
-import { prepareView } from './viewModules';
+import { useVaultTraining } from '../vault/hooks/useVaultTraining';
 import { AgentRoute } from '../chat/AgentRoute';
 import { useAgentUI } from '../chat/useAgentUI';
 import { QuickAssistantDrawer } from '../chat/QuickAssistantDrawer';
@@ -56,18 +57,6 @@ export function VaultAppShell() {
       window.history.replaceState(window.history.state, '', window.location.pathname);
     }
   }, [platform.runtime]);
-
-  useEffect(() => {
-    const preload = () => {
-      prepareView('journal'); prepareView('habits'); prepareView('plans'); prepareView('settings');
-    };
-    if (typeof window.requestIdleCallback === 'function') {
-      const id = window.requestIdleCallback(preload, { timeout: 2500 });
-      return () => window.cancelIdleCallback(id);
-    }
-    const timer = window.setTimeout(preload, 1500);
-    return () => window.clearTimeout(timer);
-  }, []);
 
   const [themeOpen, setThemeOpen] = useState(false);
   const [selectedJournalId, setSelectedJournalId] = useState<string | null>(null);
@@ -197,8 +186,19 @@ export function VaultAppShell() {
   quickEntry.current = () => { setQuick(false); handleOpenJournalToday(); };
   useEffect(() => platform.windowControl.onQuickEntryShortcut(() => quickEntry.current()), [platform.windowControl]);
   useLocalReminders();
+  const training = useVaultTraining();
   useAndroidBridge({
-    theme: dark ? 'dark' : 'light', phrase: todayBase.phrase ?? null, entity: entities.activeEntity,
+    theme: dark ? 'dark' : 'light', training, habitsState, plansState, journalState,
+    open: action => {
+      setSimpleView(false);
+      if (action === 'active-workout' || action === 'entreno') {
+        setTrainingSection('routines'); openTrainingFromRecovery();
+      } else if (action === 'arboles') {
+        setHabitsSubView('trees'); navigationHistory?.pushView('habits'); setRawView('habits');
+      } else if (action === 'pending') {
+        setPlansSubView('pending'); navigationHistory?.pushView('plans:pending'); setRawView('plans');
+      } else setView('today');
+    },
     onOpenUglyEntry: handleOpenJournalToday,
     onOpenGentleReturn: () => { setSimpleView(true); setView('today', true); },
   });
@@ -220,9 +220,9 @@ export function VaultAppShell() {
     onToggleTheme: () => setThemeOpen((o) => !o),
     onOpenSettings: openSettings,
   });
-
   return (
     <AgentRoute.Provider value={agent}>
+      <ConfirmationHost/>
       <VaultMediaProvider value={{ unsplashKey: resolveUnsplashKey(vault.settings.apiKeys.unsplash), klipyKey: resolveKlipyKey(vault.settings.apiKeys.klipy), onOpenSettings: () => openSettings('integrations') }}>
         <UnifiedAppFrame
           sidebar={sidebar}
@@ -271,7 +271,7 @@ export function VaultAppShell() {
         >
           <main className="relative flex flex-1 flex-col pt-5 md:pt-7">
             {(activeIsToday || view === 'habits') && habitsState.writeFailed && <p role="alert">No se pudo guardar el cambio de hábitos. Vuelve a intentarlo.</p>}
-            <VaultViewContent
+            <VaultViewContent training={training}
               view={view} activeIsToday={activeIsToday} simpleView={simpleView}
               studioActive={entities.studio} studioLink={entities.link}
               habitsState={habitsState} journalState={journalState} plansState={plansState}

@@ -1,3 +1,5 @@
+import { MotionSheet } from '../../components/ui/MotionSheet';
+import { Button } from '../../components/ui/Controls';
 import { Preferences } from '../compras/Preferences';
 import { UpdateNotice } from '../updates/UpdateNotice';
 import { PetSettings } from '../entities/PetSettings';
@@ -8,7 +10,7 @@ import { AgentRoute } from '../chat/AgentRoute';
 import { SettingsLayout, type SettingsTab } from './SettingsLayout';
 import { InstallAppButton } from '../pwa/InstallAppButton';
 import { useVault } from '../vault/VaultContext';
-import { HomeWidgetSection } from './HomeWidgetSection';
+import { DevicePanel } from './DevicePanel';
 import { IntegrationsSection } from './IntegrationsSection';
 import { MyBaseSection } from './MyBaseSection';
 import { RemindersSection } from './RemindersSection';
@@ -39,7 +41,7 @@ export function VaultSettingsView({
     if (route.tab) setTab(route.tab);
   }, [route]);
   useEffect(() => {
-    if (tab !== 'reminders' && tab !== 'shopping' && tab !== 'entities' && tab !== 'appearance') {
+    if (tab !== 'widgets' && tab !== 'reminders' && tab !== 'shopping' && tab !== 'entities' && tab !== 'appearance') {
       current.tab = tab;
     } else {
       delete current.tab;
@@ -49,12 +51,12 @@ export function VaultSettingsView({
     };
   }, [current, tab]);
 
+  const [pending, defer] = useState<SettingsTab | null>(null);
   const handleSelectTab = (next: SettingsTab) => {
     if (next === tab) return;
     if (tab === 'integrations' && integrationsDirty) {
-      const ok = window.confirm('Tienes cambios sin guardar en Integraciones. ¿Salir sin guardar?');
-      if (!ok) return;
-      setIntegrationsDirty(false);
+      defer(next);
+      return;
     }
     setTab(next);
   };
@@ -92,7 +94,7 @@ export function VaultSettingsView({
       )}
       {tab === 'entities' && studioLink}
       {tab === 'base' && <SoundPreferenceRow />}
-      {tab === 'base' && platform.capabilities.homeWidget && <HomeWidgetSection />}
+      {(tab === 'widgets' || tab === 'reminders') && <DevicePanel tab={tab}/>}
       {tab === 'base' && <NativeAccess />}
       {tab === 'base' ? (
         <MyBaseSection
@@ -115,7 +117,7 @@ export function VaultSettingsView({
       ) : tab === 'sync' ? (
         <SyncSettingsSection />
       ) : tab === 'reminders' ? (
-        <RemindersSection />
+        platform.runtime !== 'android' && <details><summary>Otros recordatorios</summary><RemindersSection /></details>
       ) : tab === 'security' ? (
         <SecuritySection
           settings={vault.settings}
@@ -126,6 +128,17 @@ export function VaultSettingsView({
           onImportBackup={vault.importBackup}
         />
       ) : null}
+      <MotionSheet open={pending !== null} label="¿Salir sin guardar?" size="sm" onClose={() => defer(null)}>
+        <div className="space-y-4 p-5">
+          <p>Tienes cambios sin guardar en Integraciones.</p>
+          <Button variant="quiet" onClick={() => defer(null)}>Seguir editando</Button>
+          <Button variant="primary" onClick={() => {
+            if (pending) setTab(pending);
+            setIntegrationsDirty(false);
+            defer(null);
+          }}>Salir sin guardar</Button>
+        </div>
+      </MotionSheet>
     </SettingsLayout>
   );
 }

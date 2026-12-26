@@ -287,15 +287,9 @@ export function useVaultTraining(): TrainingStore {
   }, [repo, exercises, templates, enqueue]);
 
   return {
-    loading,
-    loadFailed,
-    writeFailed,
-    exercises,
-    templates,
-    sessions,
-    feelLogs,
-    wikiNotes,
-    timers,
+    loading, loadFailed, writeFailed,
+    exercises, templates, sessions,
+    feelLogs, wikiNotes, timers,
     settings,
     muscleMap,
     nextSession,

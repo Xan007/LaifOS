@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { Menu } from '@base-ui/react/menu';
 import { motion, useReducedMotion } from 'motion/react';
-import { Leaf, Palette, Shapes, ShoppingBasket, Cloud, ShieldCheck, Bell, Plug, ChevronDown, Check } from 'lucide-react';
+import { LayoutGrid, Leaf, Palette, Shapes, ShoppingBasket, Cloud, ShieldCheck, Bell, Plug, ChevronDown, Check } from 'lucide-react';
 import { Button } from '../../components/ui/Controls';
 import { useWorkspaceHeader } from '../../components/layout/WorkspaceHeaderContext';
 import { SPRING_SIDEBAR_PILL } from '../../lib/motion';
@@ -13,7 +13,8 @@ const sections = [
   ['entities', 'Entidades', Shapes],
   ['shopping', 'Compras', ShoppingBasket],
   ['integrations', 'Integraciones', Plug],
-  ['reminders', 'Recordatorios', Bell],
+  ['widgets', 'Widgets', LayoutGrid],
+  ['reminders', 'Notificaciones', Bell],
   ['sync', 'Sincronización', Cloud],
   ['security', 'Seguridad y respaldos', ShieldCheck],
 ] as const;
@@ -37,7 +38,7 @@ export function SettingsLayout({
   const reduced = useReducedMotion();
   useBackHandler(open, () => show(false));
   const items = sections.filter(
-    ([key]) => !lab || key === 'appearance' || key === 'entities' || key === 'shopping',
+    ([key]) => !lab || key === 'widgets' || key === 'reminders' || key === 'appearance' || key === 'entities' || key === 'shopping',
   );
   const [, title, Icon] = items.find(([key]) => key === tab) ?? items[0];
 

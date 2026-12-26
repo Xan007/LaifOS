@@ -109,7 +109,7 @@ export function ActiveWorkoutView({
     manualLock: manualWake,
     backgroundAlertAtMs: timers.restEndAtMs,
     alertTitle: 'Descanso terminado',
-    alertBody: `Siguiente serie de ${currentExName}`,
+    alertBody: 'Terminó el descanso.',
   });
 
   const handleExitAttempt = () =>
@@ -144,7 +144,7 @@ export function ActiveWorkoutView({
   const rawCue = !vaultLocked ? (currentEx?.cue || currentItem?.note || '') : '';
 
   return (
-    <div className="training-scope mx-auto flex min-h-[calc(100svh-5rem)] w-full max-w-xl flex-col justify-between gap-6 py-2 pb-10">
+    <div className="training-scope workout-live mx-auto flex min-h-[calc(100svh-5rem)] w-full max-w-xl flex-col justify-between gap-6 py-2 pb-10">
       <ActiveWorkoutHeader
         progress={progress}
         audioLabel={audioLabel}
@@ -182,7 +182,7 @@ export function ActiveWorkoutView({
             <p className="text-sm text-[var(--ink-soft)]">Agrega lo que te provoque hacer hoy, a tu ritmo.</p>
           </div>
           {!vaultLocked && (
-            <Button type="button" variant="primary" onClick={() => setPickerOpen(true)} className="inline-flex min-h-11 items-center gap-2 rounded-full px-5 text-sm font-medium">
+            <Button type="button" variant="primary" onClick={() => setPickerOpen(true)} className="inline-flex min-h-12 items-center gap-2 rounded-full px-5 text-sm font-medium">
               <Plus size={15} /> Agregar ejercicio
             </Button>
           )}
@@ -248,14 +248,17 @@ export function ActiveWorkoutView({
         </motion.div>
       ) : null}
 
-      <div className="space-y-3">
+      <div className={timers.restEndAtMs ? 'sticky bottom-0 z-10 space-y-3 bg-[var(--bg-canvas)] pb-2' : 'space-y-3'}>
         <AnimatePresence>
           {timers.restLeftSec !== null && (
-            <RestTimerPill remaining={timers.restLeftSec} total={timers.restTotalSec} hint={timers.restHint} onAdjust={timers.adjustRest} onSkip={timers.skipRest} />
+            <RestTimerPill end={timers.restEndAtMs ?? 0} total={timers.restTotalSec} hint={timers.restHint ?? currentExName} onAdjust={timers.adjustRest} onSkip={timers.skipRest} />
           )}
         </AnimatePresence>
 
-        {workout.items.length > 0 && (
+        {timers.restEndAtMs && primaryAction.label.startsWith('Sigue:') ? (
+          <p className="text-center text-sm text-[var(--ink-soft)]">{primaryAction.label}</p>
+        ) : null}
+        {workout.items.length > 0 && !timers.restEndAtMs && (
           <Button
             type="button"
             variant="primary"
@@ -272,15 +275,15 @@ export function ActiveWorkoutView({
         )}
 
         <div className="flex items-center justify-between pt-1 text-xs">
-          <button type="button" disabled={workout.focusIdx <= 0} onClick={() => workout.goTo(Math.max(0, workout.focusIdx - 1))} className="inline-flex min-h-9 cursor-pointer items-center gap-1 whitespace-nowrap rounded-full px-2.5 text-[var(--ink-soft)] disabled:opacity-35">
+          <button type="button" disabled={workout.focusIdx <= 0} onClick={() => workout.goTo(Math.max(0, workout.focusIdx - 1))} className="inline-flex min-h-12 cursor-pointer items-center gap-1 whitespace-nowrap rounded-full px-2.5 text-[var(--ink-soft)] disabled:opacity-35">
             <ArrowLeft size={14} /> Anterior
           </button>
           {workout.completedCount > 0 ? (
-            <button type="button" onClick={workout.handleFinish} className="min-h-9 cursor-pointer rounded-full px-3 font-medium text-[var(--ink-soft)] hover:text-[var(--ink)]">
+            <button type="button" onClick={workout.handleFinish} className="min-h-12 cursor-pointer rounded-full px-3 font-medium text-[var(--ink-soft)] hover:text-[var(--ink)]">
               Terminar
             </button>
           ) : <span aria-hidden="true" />}
-          <button type="button" disabled={isLast} onClick={() => workout.goTo(Math.min(workout.items.length - 1, workout.focusIdx + 1))} className="inline-flex min-h-9 cursor-pointer items-center gap-1 whitespace-nowrap rounded-full px-2.5 text-[var(--ink-soft)] disabled:opacity-35">
+          <button type="button" disabled={isLast} onClick={() => workout.goTo(Math.min(workout.items.length - 1, workout.focusIdx + 1))} className="inline-flex min-h-12 cursor-pointer items-center gap-1 whitespace-nowrap rounded-full px-2.5 text-[var(--ink-soft)] disabled:opacity-35">
             Siguiente <ArrowRight size={14} />
           </button>
         </div>

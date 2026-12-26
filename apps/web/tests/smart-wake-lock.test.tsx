@@ -50,9 +50,11 @@ describe('Smart Keep-Awake & Timer Plus UI', () => {
     expect(ringHtml).toContain('Flexiones');
 
     const pillHtml = renderToStaticMarkup(
-      <RestTimerPill remaining={45} total={90} onAdjust={vi.fn()} onSkip={vi.fn()} />,
+      <RestTimerPill end={Date.now()+45000} total={90} onAdjust={vi.fn()} onSkip={vi.fn()} />,
     );
     expect(pillHtml).toContain('Descanso');
     expect(pillHtml).toContain('Saltar');
+    expect(pillHtml).toContain('0:45');
+    expect(pillHtml).toContain('Sumar 15 segundos');
   });
 });

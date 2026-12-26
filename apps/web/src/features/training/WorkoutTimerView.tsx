@@ -50,8 +50,11 @@ export function WorkoutTimerView({
   useEffect(() => {
     if (snap.status !== 'running') return;
     // 5 Hz state sync keeps digits, audio cues, and SVG ring smooth with 92% fewer re-renders vs 60fps RAF.
-    const interval = window.setInterval(() => setNowMs(Date.now()), 200);
+    const tick = () => { if (!document.hidden) setNowMs(Date.now()); };
+    document.addEventListener('visibilitychange',tick);
+    const interval = window.setInterval(tick, 200);
     return () => {
+      document.removeEventListener('visibilitychange',tick);
       window.clearInterval(interval);
     };
   }, [snap.status]);
@@ -103,8 +106,8 @@ export function WorkoutTimerView({
     autoWake: snap.status === 'running',
     manualLock: manualWake,
     backgroundAlertAtMs,
-    alertTitle: title,
-    alertBody: snap.nextPhase ? `Siguiente: ${snap.nextPhase.label}` : 'Temporizador completado.',
+    alertTitle: 'Entreno',
+    alertBody: 'Temporizador completado.',
   });
 
   const handleExitAttempt = () => {
@@ -170,7 +173,7 @@ export function WorkoutTimerView({
             aria-pressed={manualWake}
             aria-label="Pantalla fija"
             title="Pantalla fija"
-            className={`tr-press grid size-9 cursor-pointer place-items-center rounded-full text-[11px] font-medium transition-colors sm:flex sm:w-auto sm:gap-1 sm:px-3 ${
+            className={`tr-press grid size-12 cursor-pointer place-items-center rounded-full text-[11px] font-medium transition-colors sm:flex sm:w-auto sm:gap-1 sm:px-3 ${
               manualWake ? 'bg-[var(--accent)] text-[var(--accent-ink)]' : 'bg-[var(--bg-inset)] text-[var(--ink-soft)] hover:text-[var(--ink)]'
             }`}
           >
@@ -190,7 +193,7 @@ export function WorkoutTimerView({
               <button
                 type="button"
                 onClick={onSkipToAction}
-                className="cursor-pointer font-medium text-[var(--ink-soft)] underline decoration-[var(--line)] underline-offset-2 hover:text-[var(--ink)]"
+                className="min-h-12 min-w-12 cursor-pointer font-medium text-[var(--ink-soft)] underline decoration-[var(--line)] underline-offset-2 hover:text-[var(--ink)]"
               >
                 {skipToActionLabel || 'Saltar'}
               </button>

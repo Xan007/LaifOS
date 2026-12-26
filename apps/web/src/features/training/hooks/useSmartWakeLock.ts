@@ -1,4 +1,6 @@
 import { useEffect, useRef } from 'react';
+import { preferences } from '../../settings/rhythm';
+import { restAlert } from '@laifos/core';
 import { usePlatform } from '@laifos/platform';
 
 export function useSmartWakeLock({
@@ -44,20 +46,21 @@ export function useSmartWakeLock({
     if (!notif.scheduleTimerAlert || !notif.cancelTimerAlert) return;
 
     const handleVisibility = () => {
-      if (document.visibilityState === 'hidden' && backgroundAlertAtMs) {
-        void notif.scheduleTimerAlert?.(backgroundAlertAtMs, alertTitle, alertBody).catch(() => undefined);
+      const fire = platform.runtime === 'android'
+        ? restAlert(backgroundAlertAtMs,Date.now(),document.hidden,preferences())
+        : document.hidden && backgroundAlertAtMs;
+      if (fire) {
+        void notif.scheduleTimerAlert?.(fire, alertTitle, alertBody).catch(() => undefined);
       } else {
         void notif.cancelTimerAlert?.().catch(() => undefined);
       }
     };
 
     document.addEventListener('visibilitychange', handleVisibility);
-    if (!backgroundAlertAtMs) {
-      void notif.cancelTimerAlert().catch(() => undefined);
-    }
+    handleVisibility();
     return () => {
       document.removeEventListener('visibilitychange', handleVisibility);
-      void notif.cancelTimerAlert?.().catch(() => undefined);
+      if (!document.hidden) void notif.cancelTimerAlert?.().catch(() => undefined);
     };
   }, [backgroundAlertAtMs, alertTitle, alertBody, platform.notifications]);
 }

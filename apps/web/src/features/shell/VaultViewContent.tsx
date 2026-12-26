@@ -24,6 +24,7 @@ export interface VaultViewContentProps {
   simpleView: boolean;
   studioActive: boolean;
   studioLink: ReactNode;
+  training: import('../training/types').TrainingStore;
   habitsState: ReturnType<typeof useVaultHabits>;
   journalState: ReturnType<typeof useVaultJournal>;
   plansState: ReturnType<typeof useVaultPlans>;
@@ -93,7 +94,7 @@ export function VaultViewContent(p: VaultViewContentProps) {
           </ViewTransition>
         ) : p.view === 'habits' ? (
           <ViewTransition key="habits-view" kind="habits" source={p.habitsState} className="flex flex-1 flex-col">
-            <HabitsView
+            <HabitsView trainingStore={p.training}
               habits={p.habitsState.habits}
               initialHabitId={p.selectedHabitId}
               onSelectHabit={p.setSelectedHabitId}

@@ -31,7 +31,7 @@ export function MobileWorkspaceHeader({
     data.syncIndicator?.state === 'syncing' || data.syncIndicator?.state === 'error';
 
   return (
-    <header className="mobile-workspace-header sticky top-0 z-20 flex h-12 shrink-0 items-center justify-between gap-2 border-b border-[var(--line)]/70 bg-[var(--bg-canvas)] px-3 sm:px-5 md:hidden">
+    <header className="mobile-workspace-header sticky top-0 z-20 flex h-[52px] shrink-0 items-center justify-between gap-2 border-b border-[var(--line)]/70 bg-[var(--bg-canvas)] px-3 sm:px-5 md:hidden">
       <div className="flex min-w-0 items-center gap-1.5">
         <IconButton
           type="button"

@@ -1,14 +1,14 @@
 import { useMemo } from 'react';
 import { useVault } from '../vault/VaultContext';
 import { useVaultAi } from '../vault/useVaultAi';
-import { useVaultTraining } from '../vault/hooks/useVaultTraining';
+
 import { HabitsView, type HabitsViewProps } from './HabitsView';
 import type { HabitRootAiContext } from './rootIdeas';
 
-export function VaultHabitsView(props: Omit<HabitsViewProps, 'ai' | 'trainingStore' | 'trainingAi'>) {
+export function VaultHabitsView(props: Omit<HabitsViewProps, 'ai' | 'trainingAi'>) {
   const { settings } = useVault();
   const { hasConfiguredModel, runChat } = useVaultAi();
-  const trainingStore = useVaultTraining();
+
 
   const modelSummary = useMemo(
     () =>
@@ -33,7 +33,7 @@ export function VaultHabitsView(props: Omit<HabitsViewProps, 'ai' | 'trainingSto
     <HabitsView
       {...props}
       ai={ai}
-      trainingStore={trainingStore}
+
       trainingAi={{ hasConfiguredModel, modelSummary, runChat }}
     />
   );

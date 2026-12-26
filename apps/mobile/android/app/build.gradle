@@ -10,6 +10,14 @@ android {
     buildFeatures { buildConfig true }
     def originFile = rootProject.file('.release-origin')
     def origin = originFile.exists() ? originFile.text.trim() : ''
+    // Only the directly distributed APK uses the external installer.
+    if (origin && !project.hasProperty('playStore')) {
+        sourceSets.main.manifest.srcFile 'src/main/AndroidManifest.xml'
+        sourceSets.debug.manifest.srcFile 'src/direct/AndroidManifest.xml'
+        sourceSets.release.manifest.srcFile 'src/direct/AndroidManifest.xml'
+    } else {
+        origin = ''
+    }
     defaultConfig {
         buildConfigField 'String', 'RELEASES', groovy.json.JsonOutput.toJson(origin)
         applicationId "app.laifos.vault"

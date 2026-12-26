@@ -48,7 +48,9 @@ export function useActiveWorkoutTimers({
     if (!restEndAtMs && !holdInfo) {
       return () => document.removeEventListener('visibilitychange', onVisibility);
     }
-    const timer = window.setInterval(syncNow, 120);
+    const timer = holdInfo
+      ? window.setInterval(() => { if (!document.hidden) syncNow(); }, 120)
+      : window.setTimeout(syncNow, Math.max(0,(restEndAtMs ?? 0)-Date.now())+5);
     return () => {
       window.clearInterval(timer);
       document.removeEventListener('visibilitychange', onVisibility);

@@ -5,12 +5,9 @@ import { DEFAULT_REMINDER_MESSAGE, loadReminderConfig } from '../../reminders/pu
 export function useLocalReminders() {
   const platform = usePlatform();
   useEffect(() => {
-    if (!platform.capabilities.localNotifications) return;
+    if (platform.runtime === 'android' || !platform.capabilities.localNotifications) return;
     const config = loadReminderConfig();
-    if (
-      !config.enabled ||
-      (platform.runtime === 'android' && config.mode !== 'inactivity' && config.mode !== 'both')
-    )
+    if (!config.enabled)
       return;
     void platform.notifications
       .scheduleLocalReminder(

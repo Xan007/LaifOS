@@ -1,6 +1,5 @@
 import { buildCapabilities } from './detect.ts';
 import type { HomeWidgetPayload, PlatformAdapter, PlatformAppAction, SharedTextPayload } from './types.ts';
-
 import { androidOAuth } from './android-oauth.ts';
 export { ANDROID_OAUTH_REDIRECT_URI, parseOAuthCallbackUrl } from './android-oauth.ts';
 import { androidReminders } from './android-reminders.ts';
@@ -10,11 +9,9 @@ export type { AndroidShareBridge } from './android-share.ts';
 import { sanitizeHomeWidgetPayload } from './android-widget.ts';
 export { sanitizeHomeWidgetPayload } from './android-widget.ts';
 const HEX_COLOR_RE = /^#[0-9a-fA-F]{6}$/;
-
 export interface ListenerHandle {
   remove(): Promise<void>;
 }
-
 export interface AndroidAppBridge {
   addListener(
     eventName: 'backButton',
@@ -27,13 +24,11 @@ export interface AndroidAppBridge {
   minimizeApp(): Promise<void>;
   getLaunchUrl(): Promise<{ url?: string } | undefined>;
 }
-
 export interface AndroidBrowserBridge {
   open(options: { url: string }): Promise<void>;
   close(): Promise<void>;
   addListener(eventName: 'browserFinished', listenerFunc: () => void): Promise<ListenerHandle>;
 }
-
 export interface AndroidNotificationItem {
   id: number;
   title: string;
@@ -47,11 +42,10 @@ export interface AndroidNotificationItem {
     allowWhileIdle?: boolean;
   };
 }
-
 export interface AndroidLocalNotificationsBridge {
   checkPermissions(): Promise<{ display: string }>;
   requestPermissions(): Promise<{ display: string }>;
-  createChannel(channel: { id: string; name: string; description: string; importance: 3 }): Promise<void>;
+  createChannel(channel: { id: string; name: string; description: string; importance: 3 | 4; visibility?: 0; vibration?: boolean }): Promise<void>;
   schedule(options: { notifications: AndroidNotificationItem[] }): Promise<unknown>;
   cancel(options: { notifications: { id: number }[] }): Promise<unknown>;
   addListener(
@@ -59,22 +53,19 @@ export interface AndroidLocalNotificationsBridge {
     listenerFunc: (event: { actionId?: string; notification: { extra?: Record<string, unknown> } }) => void,
   ): Promise<ListenerHandle>;
 }
-
 export interface AndroidStatusBarBridge {
   setOverlaysWebView(options: { overlay: boolean }): Promise<void>;
   setBackgroundColor(options: { color: string }): Promise<void>;
   setStyle(options: { style: 'DARK' | 'LIGHT' }): Promise<void>;
 }
-
 export interface AndroidKeyboardBridge {
   setStyle(options: { style: 'DARK' | 'LIGHT' }): Promise<void>;
 }
-
 export interface LaifosWidgetBridge {
+  updateSession?(data: {step:number;steps:number;circuit:boolean}): Promise<void>;
   updateSnapshot(payload: HomeWidgetPayload): Promise<void>;
   clearSnapshot(): Promise<void>;
 }
-
 export interface AndroidKeepAwakeBridge { keepAwake(): Promise<void>; allowSleep(): Promise<void>; }
 export interface AndroidBridgeDeps {
   loadApp: () => Promise<AndroidAppBridge>;
@@ -88,14 +79,13 @@ export interface AndroidBridgeDeps {
   loadKeepAwake?: () => Promise<AndroidKeepAwakeBridge>;
   now: () => Date;
 }
-
 // Capacitor proxies turn unknown properties into native calls. Promise resolution probes "then".
 function pluginValue<T extends object>(plugin: T): T {
   return new Proxy(plugin, {
     get: (target, key) => (key === 'then' ? undefined : Reflect.get(target, key)),
   });
 }
-
+let widgetPlugin: LaifosWidgetBridge | undefined;
 const defaultDeps: AndroidBridgeDeps = {
   loadBars: async () => {
     const { registerPlugin } = await import('@capacitor/core');
@@ -113,7 +103,7 @@ const defaultDeps: AndroidBridgeDeps = {
     pluginValue((await import('@capacitor/keyboard')).Keyboard) as unknown as AndroidKeyboardBridge,
   loadWidgetPlugin: async () => {
     const { registerPlugin } = await import('@capacitor/core');
-    return pluginValue(registerPlugin<LaifosWidgetBridge>('LaifosWidgetBridge'));
+    return widgetPlugin ??= pluginValue(registerPlugin<LaifosWidgetBridge>('LaifosWidgetBridge'));
   },
   loadSharePlugin: async () => {
     const { registerPlugin } = await import('@capacitor/core');
@@ -125,7 +115,6 @@ const defaultDeps: AndroidBridgeDeps = {
   },
   now: () => new Date(),
 };
-
 export function parseAppActionUrl(rawUrl: string): PlatformAppAction | null {
   let parsed: URL;
   try {
@@ -145,14 +134,13 @@ export function parseAppActionUrl(rawUrl: string): PlatformAppAction | null {
     return null;
   }
   const tab = parsed.searchParams.get('tab');
-  if (tab === 'hoy' || tab === 'arboles' || tab === 'entreno') return tab;
+  if (tab === 'hoy' || tab === 'arboles' || tab === 'entreno' || tab === 'active-workout') return tab;
   const action = parsed.searchParams.get('action');
   if (action === 'ugly-entry' || action === 'gentle-return') {
     return action;
   }
   return null;
 }
-
 export function createAndroidAdapter(overrides?: Partial<AndroidBridgeDeps>): PlatformAdapter {
   const deps: AndroidBridgeDeps = { ...defaultDeps, ...overrides };
   let widgetQueue = Promise.resolve();
@@ -161,7 +149,6 @@ export function createAndroidAdapter(overrides?: Partial<AndroidBridgeDeps>): Pl
     widgetQueue = next.catch(() => undefined);
     return next;
   }
-
   return {
     runtime: 'android',
     updates: {
@@ -235,7 +222,11 @@ export function createAndroidAdapter(overrides?: Partial<AndroidBridgeDeps>): Pl
             if (disposed) return;
             const h = await notifications.addListener('localNotificationActionPerformed', (event) => {
               if (disposed) return;
-              if (event.actionId === 'tap' && event.notification?.extra?.action === 'gentle-return')
+              const target = event.notification?.extra?.action;
+              if (event.actionId === 'rest-day' && target === 'hoy') listener('rest-day');
+              else if ((event.actionId === 'tap' || event.actionId === 'today') &&
+                (target === 'hoy' || target === 'pending' || target === 'active-workout')) listener(target);
+              else if (event.actionId === 'tap' && event.notification?.extra?.action === 'gentle-return')
                 listener('gentle-return');
             });
             if (disposed) void h.remove().catch(() => undefined);
@@ -280,6 +271,7 @@ export function createAndroidAdapter(overrides?: Partial<AndroidBridgeDeps>): Pl
       },
     },
     homeWidget: {
+      async syncSession(data) { await widgetUpdate(async widget => widget.updateSession?.(data)); },
       async syncHomeWidget(payload: HomeWidgetPayload) {
         const clean = sanitizeHomeWidgetPayload(payload);
         await widgetUpdate((widget) => widget.updateSnapshot(clean));

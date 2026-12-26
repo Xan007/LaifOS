@@ -103,13 +103,15 @@ export async function radar(vault?: Vault) {
   }
 }
 
+import { confirmAction } from '../../components/ui/ConfirmAction';
 export async function agentMarket(vault: Vault, q: unknown) {
   const p = vault.settings.shopping;
   if (
-    !window.confirm(
+    !await confirmAction(
       typeof q === 'string'
         ? 'Buscar en Éxito mediante el Worker: ' + q
         : 'Consultar radar en el Worker con estos canales: ' + [...(p?.telegramChannels ?? [])].join(', '),
+      'Consultar',
     )
   )
     throw Error();
