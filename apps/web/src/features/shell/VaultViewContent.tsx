@@ -32,6 +32,7 @@ export interface VaultViewContentProps {
   todayBase: ReturnType<typeof useVaultToday>;
   todayEntry: ReturnType<typeof useTodayEntry>;
   rescueThought: Thought | null;
+  suggestedThought: Thought | null;
   selectedHabitId: string | undefined;
   habitsSubView: 'trees' | 'training';
   setHabitsSubView: (next: 'trees' | 'training') => void;
@@ -46,6 +47,7 @@ export interface VaultViewContentProps {
   incomingShare: SharedTrainingLink | null;
   onClearIncomingShare: () => void;
   selectedJournalId: string | null;
+  selectedThoughtId: string | null;
   journalSubView: 'entries' | 'thoughts' | 'map';
   plansSubView: 'plans' | 'pending' | 'shopping';
   navigationHistory: NavigationController | null;
@@ -54,9 +56,10 @@ export interface VaultViewContentProps {
   setQuick: (next: boolean) => void;
   setSelectedHabitId: (id: string | undefined) => void;
   setSelectedJournalId: (id: string | null) => void;
+  setSelectedThoughtId: (id: string | null) => void;
   setJournalSubView: (next: 'entries' | 'thoughts' | 'map') => void;
   setPlansSubView: (next: 'plans' | 'pending' | 'shopping') => void;
-  setReadingThoughtId: (id: string | null) => void;
+  onOpenThought: (id: string) => void;
   openSettings: (tab?: SettingsTab) => void;
   handleOpenJournalToday: () => void;
 }
@@ -84,7 +87,8 @@ export function VaultViewContent(p: VaultViewContentProps) {
               selfLimit={p.todayBase.selfLimit}
               othersLimit={p.todayBase.othersLimit}
               rescueThought={p.rescueThought}
-              onOpenThought={(thought) => p.setReadingThoughtId(thought.id)}
+              suggestedThought={p.suggestedThought}
+              onOpenThought={(thought) => p.onOpenThought(thought.id)}
             />
           </ViewTransition>
         ) : p.view === 'habits' ? (
@@ -116,6 +120,8 @@ export function VaultViewContent(p: VaultViewContentProps) {
               thoughtsState={p.thoughtsState}
               selectedEntryId={p.selectedJournalId}
               onSelectEntryId={p.setSelectedJournalId}
+              selectedThoughtId={p.selectedThoughtId}
+              onSelectThoughtId={p.setSelectedThoughtId}
               subView={p.journalSubView}
               onSubViewChange={(next) => {
                 p.setJournalSubView(next);
@@ -163,7 +169,7 @@ export function VaultViewContent(p: VaultViewContentProps) {
               onOpenSettings={() => p.openSettings()}
               onOpenJournalEntry={(entryId) => {
                 if (entryId.startsWith('tho-') || p.thoughtsState.thoughts.some((t) => t.id === entryId)) {
-                  p.setReadingThoughtId(entryId);
+                  p.onOpenThought(entryId);
                   return;
                 }
                 p.setSelectedJournalId(entryId);

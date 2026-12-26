@@ -7,12 +7,16 @@ import {
   type MuscleReadinessMap,
 } from '@laifos/core';
 import { SPRING_TACTILE, timing } from '../../lib/motion';
+import { BodyMapLegend, BodyMapToolbar } from './BodyMapControls';
 import {
   VALID_MUSCLES,
   buildAnatomicalBodyData,
   stateLabelEs,
+  type BodyMapMode,
   type RoutineMuscleHighlight,
 } from './muscleMapHelpers';
+
+export type { BodyMapMode, RoutineMuscleHighlight } from './muscleMapHelpers';
 
 const BodySilhouette = memo(function BodySilhouette({
   data,
@@ -42,8 +46,6 @@ const BodySilhouette = memo(function BodySilhouette({
   );
 });
 
-export type { RoutineMuscleHighlight } from './muscleMapHelpers';
-
 export interface MuscleClickAnchor {
   x: number;
   y: number;
@@ -55,6 +57,7 @@ export interface AnatomicalBodyMapProps {
   focusedMuscles?: RoutineMuscleHighlight | null;
   previewMuscles?: readonly MuscleGroup[];
   activeMuscle?: MuscleGroup | null;
+  defaultMode?: BodyMapMode;
   bodyModel?: 'male' | 'female';
   compact?: boolean;
   onSelectMuscle?: (muscle: MuscleGroup, anchor?: MuscleClickAnchor) => void;
@@ -66,11 +69,13 @@ export function AnatomicalBodyMap({
   focusedMuscles = null,
   previewMuscles = [],
   activeMuscle = null,
+  defaultMode = 'readiness',
   bodyModel = 'male',
   compact = false,
   onSelectMuscle,
 }: AnatomicalBodyMapProps) {
   const [side, setSide] = useState<'front' | 'back'>('front');
+  const [mode, setMode] = useState<BodyMapMode>(defaultMode);
   const [hovered, setHovered] = useState<MuscleGroup | null>(null);
   const wrapRef = useRef<HTMLDivElement | null>(null);
   const tooltipRef = useRef<HTMLDivElement | null>(null);
@@ -78,17 +83,24 @@ export function AnatomicalBodyMap({
   const lastClickAnchorRef = useRef<MuscleClickAnchor | undefined>(undefined);
   const reduced = useReducedMotion();
 
+  const hasRoutineMuscles = Boolean(
+    routineMuscles && (routineMuscles.primary.length > 0 || routineMuscles.secondary.length > 0),
+  );
+  const canToggleMode = !compact && hasRoutineMuscles;
+  const effectiveMode: BodyMapMode = canToggleMode ? mode : 'readiness';
+
   const bodyData = useMemo<ExtendedBodyPart[]>(
     () =>
       buildAnatomicalBodyData({
         muscleMap,
+        mode: effectiveMode,
         routineMuscles,
         focusedMuscles,
         previewMuscles,
         activeMuscle,
         hoveredMuscle: hovered,
       }),
-    [muscleMap, routineMuscles, focusedMuscles, previewMuscles, activeMuscle, hovered],
+    [muscleMap, effectiveMode, routineMuscles, focusedMuscles, previewMuscles, activeMuscle, hovered],
   );
 
   const handlePress = useCallback(
@@ -99,7 +111,6 @@ export function AnatomicalBodyMap({
     [onSelectMuscle],
   );
 
-  // Move tooltip via GPU transform directly on DOM ref — ZERO React re-renders per mouse pixel!
   const positionTooltip = (clientX: number, clientY: number) => {
     const wrap = wrapRef.current;
     const tip = tooltipRef.current;
@@ -113,8 +124,7 @@ export function AnatomicalBodyMap({
   const handlePointerMove = (event: React.PointerEvent<HTMLDivElement>) => {
     if (event.pointerType !== 'mouse') return;
     const target = event.target as Element | null;
-    const path = target?.closest('path');
-    const slug = path?.getAttribute('id') ?? '';
+    const slug = target?.closest('path')?.getAttribute('id') ?? '';
     if (VALID_MUSCLES.has(slug)) {
       const next = slug as MuscleGroup;
       if (hoveredRef.current !== next) {
@@ -155,36 +165,18 @@ export function AnatomicalBodyMap({
       }}
       onPointerMove={handlePointerMove}
       onPointerLeave={handlePointerLeave}
-      className="relative space-y-4 md:space-y-5"
+      className="relative space-y-4 md:space-y-4"
     >
-      {/* Mobile Front / Back switcher */}
-      <div className="flex justify-center gap-5 md:hidden">
-        {(['front', 'back'] as const).map((nextSide) => {
-          const active = side === nextSide;
-          return (
-            <button
-              key={nextSide}
-              type="button"
-              onClick={() => setSide(nextSide)}
-              aria-pressed={active}
-              className={`relative min-h-9 cursor-pointer px-2 text-sm font-medium transition-colors ${
-                active ? 'text-[var(--ink)]' : 'text-[var(--ink-faint)]'
-              }`}
-            >
-              {nextSide === 'front' ? 'Frente' : 'Espalda'}
-              {active && (
-                <motion.span
-                  layoutId={compact ? 'body-side-compact' : 'body-side-main'}
-                  transition={SPRING_TACTILE}
-                  className="workspace-underline"
-                />
-              )}
-            </button>
-          );
-        })}
-      </div>
+      <BodyMapToolbar
+        canToggleMode={canToggleMode}
+        mode={effectiveMode}
+        onChangeMode={setMode}
+        side={side}
+        onChangeSide={setSide}
+        compact={compact}
+      />
 
-      {/* Desktop floating hover tooltip — GPU translate3d via ref, zero re-renders per pixel */}
+      {/* Desktop floating hover tooltip — GPU translate3d via ref */}
       <div
         ref={tooltipRef}
         aria-hidden={!hoveredInfo}
@@ -244,30 +236,7 @@ export function AnatomicalBodyMap({
         </motion.div>
       </div>
 
-      {/* Minimal 4-item legend */}
-      <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-1.5 text-[11px] text-[var(--ink-faint)]">
-        <span className="inline-flex items-center gap-1.5">
-          <span
-            className={`size-2 rounded-full ${
-              compact && !routineMuscles ? 'bg-[var(--tr-muscle-fresh)]' : 'bg-[var(--accent)]'
-            }`}
-            aria-hidden="true"
-          />
-          {compact && !routineMuscles ? 'Listo' : 'Trabaja hoy'}
-        </span>
-        <span className="inline-flex items-center gap-1.5">
-          <span className="size-2 rounded-full bg-[var(--tr-muscle-recovering)]" aria-hidden="true" />
-          Recuperando
-        </span>
-        <span className="inline-flex items-center gap-1.5">
-          <span className="size-2 rounded-full bg-[var(--tr-muscle-fatigued)]" aria-hidden="true" />
-          Cansado
-        </span>
-        <span className="inline-flex items-center gap-1.5">
-          <span className="size-2 rounded-full bg-[var(--tr-muscle-pain)]" aria-hidden="true" />
-          Molestia
-        </span>
-      </div>
+      <BodyMapLegend mode={effectiveMode} />
     </div>
   );
 }

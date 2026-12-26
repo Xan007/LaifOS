@@ -4,6 +4,8 @@ import { useIsDesktop } from './FocusWorkspaceLayout';
 import { useAppSidebarState } from './useAppSidebarState';
 import {
   useCreateWorkspaceShellValue,
+  useWorkspaceHeaderSnapshot,
+  useWorkspaceShell,
   WorkspaceShellContext,
 } from './WorkspaceHeaderContext';
 import { WorkspaceTopHeader } from './WorkspaceTopHeader';
@@ -11,6 +13,13 @@ import { MobileWorkspaceHeader } from './MobileWorkspaceHeader';
 import { MobileSidebarDrawer } from './MobileSidebarDrawer';
 import { AppSidebar } from './AppSidebar';
 import type { AppSidebarData } from './AppSidebarTypes';
+
+function WorkspaceLeftPanelSlot() {
+  const { isDesktop, immersive } = useWorkspaceShell();
+  const { leftPanel } = useWorkspaceHeaderSnapshot();
+  if (!isDesktop || immersive || !leftPanel) return null;
+  return <>{leftPanel}</>;
+}
 
 export function UnifiedAppFrame({
   sidebar,
@@ -78,12 +87,15 @@ export function UnifiedAppFrame({
               />
             )}
 
-            {/* Single unified desktop top bar (>= 768px only, fixed 48px) */}
+            {/* Single unified desktop top bar (>= 768px only, fixed 52px) */}
             <WorkspaceTopHeader />
 
-            <div className="mx-auto flex w-full max-w-5xl flex-1 flex-col px-4 pb-[calc(5.5rem+env(safe-area-inset-bottom,0px))] sm:px-6 md:px-8 md:pb-12">
-              {notices}
-              {children}
+            <div className="flex min-h-0 flex-1">
+              <WorkspaceLeftPanelSlot />
+              <div className="mx-auto flex min-w-0 w-full max-w-5xl flex-1 flex-col px-4 pb-[calc(5.5rem+env(safe-area-inset-bottom,0px))] sm:px-6 md:px-8 md:pb-12">
+                {notices}
+                {children}
+              </div>
             </div>
           </div>
         </div>

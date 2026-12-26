@@ -1,12 +1,7 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
-import {
-  inferRecentEmotionalContext,
-  matchWritingsForMoment,
-  type EmotionGuideEntry,
-  type RecentEntryLike,
-  type Thought,
-} from '@laifos/core';
+import type { RecentEntryLike, Thought } from '@laifos/core';
+import { useWorkspaceShell } from '../../../components/layout/WorkspaceHeaderContext';
 import { useBackHandler } from '../../../lib/navigation-history';
 import { useImmersiveMode } from '../../../lib/immersive-mode';
 import { timing } from '../../../lib/motion';
@@ -16,35 +11,30 @@ import { ThoughtWriteView, type ThoughtDraft } from './ThoughtWriteView';
 import { CurrentMomentPicker } from './CurrentMomentPicker';
 import { ThoughtsListSection } from './ThoughtsListSection';
 import { ThoughtsMomentHero } from './ThoughtsMomentHero';
-import { thoughtBodyToPlainText } from './thoughtContent';
+import { getThoughtHeadline } from './thoughtContent';
 import type { ThoughtRunChat } from './thoughtAi';
-import { getDemoRecentEntries } from './mocks/thoughts';
+import { useThoughtWorkspaceHeader } from './useThoughtWorkspaceHeader';
+import { useThoughtsListState } from './useThoughtsListState';
 
 type ThoughtsMode =
   | { kind: 'list' }
   | { kind: 'read'; id: string }
-  | { kind: 'write'; id?: string; presetReadWhen?: string };
+  | { kind: 'write'; id?: string; draft?: Partial<Thought> };
 
 export function ThoughtsView({
-  thoughts,
-  emotions,
-  recentEntries = [],
-  onCreateEmotion,
-  onCreate,
-  onUpdate,
-  onDelete,
-  onMarkHelpful,
-  onAppendPostscript,
-  createRequestKey = 0,
-  onDetailOpenChange,
-  runChat,
-  hasConfiguredModel = false,
-  demo = false,
-  onOpenSettings,
+  thoughts, emotions, recentEntries = [], selectedThoughtId, onSelectThoughtId,
+  initialWriteDraft, onClearInitialWriteDraft, onNavigateToEntries,
+  onCreateEmotion, onCreate, onUpdate, onDelete, onMarkHelpful, onAppendPostscript,
+  createRequestKey = 0, onDetailOpenChange, runChat, hasConfiguredModel = false, demo = false, onOpenSettings,
 }: {
   thoughts: readonly Thought[];
   emotions: JournalEmotion[];
   recentEntries?: readonly RecentEntryLike[];
+  selectedThoughtId?: string | null;
+  onSelectThoughtId?: (id: string | null) => void;
+  initialWriteDraft?: Partial<Thought> | null;
+  onClearInitialWriteDraft?: () => void;
+  onNavigateToEntries?: () => void;
   onCreateEmotion: (label: string) => JournalEmotion;
   onCreate: (draft: ThoughtDraft) => Promise<Thought> | Thought;
   onUpdate: (id: string, patch: Partial<Omit<Thought, 'id' | 'createdAt'>>) => Promise<void> | void;
@@ -59,156 +49,183 @@ export function ThoughtsView({
   onOpenSettings?: () => void;
 }) {
   const reduced = useReducedMotion();
-  const [mode, setMode] = useState<ThoughtsMode>({ kind: 'list' });
-  const [query, setQuery] = useState('');
-  const [searchOpen, setSearchOpen] = useState(false);
-  const [listSort, setListSort] = useState<'all' | 'helpful'>('all');
-  const [pickerOpen, setPickerOpen] = useState(false);
-  const [pickerAiOpen, setPickerAiOpen] = useState(false);
-  const [manualMoments, setManualMoments] = useState<EmotionGuideEntry[]>([]);
-  const [manualQuery, setManualQuery] = useState('');
-  const [excludedIds, setExcludedIds] = useState<string[]>([]);
+  const { isDesktop, setTempAutoCollapsed } = useWorkspaceShell();
+  const [mode, setMode] = useState<ThoughtsMode>(() =>
+    initialWriteDraft
+      ? { kind: 'write', draft: initialWriteDraft }
+      : selectedThoughtId
+        ? { kind: 'read', id: selectedThoughtId }
+        : { kind: 'list' },
+  );
+  const [focusMode, setFocusMode] = useState(false);
+  const [showFormat, setShowFormat] = useState(false);
+  const [writeTitle, setWriteTitle] = useState('');
+  const [writeSaveState, setWriteSaveState] = useState<'idle' | 'saving' | 'saved'>('idle');
+  const finishWriteRef = useRef<((target?: 'read' | 'list') => Promise<void>) | null>(null);
+  const list = useThoughtsListState({ thoughts, recentEntries, demo });
+
+  const goList = useCallback(() => {
+    setMode({ kind: 'list' });
+    setFocusMode(false);
+    setShowFormat(false);
+    onSelectThoughtId?.(null);
+  }, [onSelectThoughtId]);
+
+  const openRead = useCallback(
+    (id: string) => {
+      setMode({ kind: 'read', id });
+      setShowFormat(false);
+      onSelectThoughtId?.(id);
+    },
+    [onSelectThoughtId],
+  );
+
+  const openWrite = useCallback(
+    (opts?: { id?: string; draft?: Partial<Thought> }) => {
+      const target = opts?.id ? thoughts.find((t) => t.id === opts.id) : null;
+      setWriteTitle(target?.title ?? opts?.draft?.title ?? '');
+      setShowFormat(false);
+      setMode({ kind: 'write', id: opts?.id, draft: opts?.draft });
+    },
+    [thoughts],
+  );
+
+  const prevSelectedIdRef = useRef<string | null | undefined>(selectedThoughtId);
+  useEffect(() => {
+    if (selectedThoughtId === prevSelectedIdRef.current) return;
+    prevSelectedIdRef.current = selectedThoughtId;
+    if (selectedThoughtId) {
+      setMode({ kind: 'read', id: selectedThoughtId });
+    }
+  }, [selectedThoughtId]);
+
+  useEffect(() => {
+    const onGoListEvent = () => {
+      if (finishWriteRef.current) void finishWriteRef.current('list');
+      else goList();
+    };
+    window.addEventListener('laifos:thoughts-go-list', onGoListEvent);
+    return () => window.removeEventListener('laifos:thoughts-go-list', onGoListEvent);
+  }, [goList]);
+
+  useEffect(() => {
+    if (!initialWriteDraft) return;
+    setMode({ kind: 'write', draft: initialWriteDraft });
+    onClearInitialWriteDraft?.();
+  }, [initialWriteDraft, onClearInitialWriteDraft]);
 
   const lastCreateKey = useRef(createRequestKey);
   useEffect(() => {
     if (createRequestKey > 0 && createRequestKey !== lastCreateKey.current) {
       lastCreateKey.current = createRequestKey;
-      setMode({ kind: 'write' });
+      openWrite();
     }
-  }, [createRequestKey]);
+  }, [createRequestKey, openWrite]);
 
   const isDetailOpen = mode.kind !== 'list';
-  useImmersiveMode(isDetailOpen, 'thoughts-detail');
+  // Keep AppSidebar + WorkspaceTopHeader visible on desktop; only use immersive mode on mobile detail
+  useImmersiveMode(!isDesktop && isDetailOpen, 'thoughts-detail');
+  useEffect(() => {
+    setTempAutoCollapsed(isDesktop && isDetailOpen && focusMode);
+    return () => setTempAutoCollapsed(false);
+  }, [isDesktop, isDetailOpen, focusMode, setTempAutoCollapsed]);
+
   useEffect(() => {
     onDetailOpenChange?.(isDetailOpen);
-    return () => {
-      onDetailOpenChange?.(false);
-    };
+    return () => onDetailOpenChange?.(false);
   }, [isDetailOpen, onDetailOpenChange]);
 
-  useBackHandler(isDetailOpen, () => setMode({ kind: 'list' }), 'thoughts-submode');
+  useBackHandler(isDetailOpen, () => {
+    if (mode.kind === 'write' && finishWriteRef.current) {
+      void finishWriteRef.current();
+    } else {
+      goList();
+    }
+  }, 'thoughts-submode');
 
   const activeThought = useMemo(
     () => (mode.kind === 'read' || (mode.kind === 'write' && mode.id) ? thoughts.find((t) => t.id === mode.id) ?? null : null),
     [mode, thoughts],
   );
 
-  const recentContext = useMemo(() => {
-    const inferred = inferRecentEmotionalContext(recentEntries);
-    if (inferred.source !== 'none' || !demo) return inferred;
-    return inferRecentEmotionalContext(getDemoRecentEntries());
-  }, [recentEntries, demo]);
-
-  const recommended = useMemo(() => {
-    if (thoughts.length === 0) return null;
-    const avgCoords = manualMoments.length > 0
-      ? {
-          valence: manualMoments.reduce((acc, g) => acc + g.coords.x, 0) / manualMoments.length,
-          energy: manualMoments.reduce((acc, g) => acc + g.coords.y, 0) / manualMoments.length,
-        }
-      : undefined;
-    const matchInput = manualMoments.length > 0
-      ? {
-          emotions: manualMoments.map((m) => m.label),
-          coords: avgCoords,
-          queryText: manualQuery || undefined,
-          excludeIds: excludedIds,
-          limit: 1,
-        }
-      : {
-          emotions: recentContext.emotions,
-          triggers: recentContext.triggers,
-          excludeIds: excludedIds,
-          limit: 1,
-        };
-    const next = matchWritingsForMoment(matchInput, thoughts)[0];
-    if (next) return next;
-    // Cycle back to the top match if all thoughts were rotated through
-    return matchWritingsForMoment({ ...matchInput, excludeIds: [] }, thoughts)[0] ?? null;
-  }, [thoughts, manualMoments, manualQuery, recentContext, excludedIds]);
-
-  const hasHelpful = useMemo(
-    () => thoughts.length > 1 && thoughts.some((item) => (item.helpfulCount ?? 0) > 0),
-    [thoughts],
+  const handleTogglePin = useCallback(
+    async (thought: Thought) => {
+      await onUpdate(thought.id, { pinned: !thought.pinned });
+    },
+    [onUpdate],
   );
 
-  const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    const list = thoughts.filter((item) => {
-      if (listSort === 'helpful' && (item.helpfulCount ?? 0) === 0) return false;
-      if (!q) return true;
-      const hay = [
-        item.title,
-        item.readWhen ?? '',
-        item.anchorQuote ?? '',
-        thoughtBodyToPlainText(item.body),
-        ...(item.topics ?? []),
-      ]
-        .join(' ')
-        .toLowerCase();
-      return hay.includes(q);
-    });
-    if (listSort === 'helpful') {
-      return list.slice().sort((a, b) => (b.helpfulCount ?? 0) - (a.helpfulCount ?? 0));
-    }
-    return list;
-  }, [thoughts, listSort, query]);
+  const handleDuplicate = useCallback(
+    async (thought: Thought) => {
+      const baseTitle = thought.title.trim() || getThoughtHeadline(thought);
+      const copy = await onCreate({
+        title: `${baseTitle} (copia)`,
+        body: thought.body,
+        readWhen: thought.readWhen ?? '',
+        linkedEmotions: thought.linkedEmotions ?? [],
+        linkedTriggers: thought.linkedTriggers ?? [],
+        topics: thought.topics ?? [],
+        tinyStep: thought.tinyStep ?? '',
+      });
+      openRead(copy.id);
+    },
+    [onCreate, openRead],
+  );
 
-  const handleNextOption = () => {
-    if (!recommended) return;
-    if (excludedIds.length + 1 >= thoughts.length) {
-      setExcludedIds([]);
-    } else {
-      setExcludedIds((prev) => [...prev, recommended.thought.id]);
-    }
-  };
+  const handleDeleteThought = useCallback(
+    async (id: string) => {
+      await onDelete(id);
+      goList();
+    },
+    [onDelete, goList],
+  );
 
-  const formatMoments = (items: readonly EmotionGuideEntry[]) => {
-    const names = items.map((m) => m.label.toLowerCase());
-    if (names.length === 1) return names[0]!;
-    if (names.length === 2) return `${names[0]} y ${names[1]}`;
-    return `${names.slice(0, -1).join(', ')} y ${names.at(-1)}`;
-  };
-
-  const contextLabel = manualMoments.length > 0
-    ? `Para cuando sientes ${formatMoments(manualMoments)}`
-    : recentContext.label || 'Un escrito tuyo para tener a mano';
+  useThoughtWorkspaceHeader({
+    modeKind: mode.kind,
+    activeThought,
+    writeTitle,
+    writeSaveState,
+    showFormat,
+    focusMode,
+    onToggleFormat: () => setShowFormat((v) => !v),
+    onToggleFocus: () => setFocusMode((v) => !v),
+    onNavigateToEntries,
+    onGoList: () => {
+      if (mode.kind === 'write' && finishWriteRef.current) void finishWriteRef.current('list');
+      else goList();
+    },
+    onOpenWrite: (id) => openWrite(id ? { id } : undefined),
+    onFinishWrite: () => {
+      if (finishWriteRef.current) void finishWriteRef.current('read');
+      else goList();
+    },
+    onTogglePin: handleTogglePin,
+    onDuplicate: handleDuplicate,
+    onDelete: handleDeleteThought,
+  });
 
   return (
-    <AnimatePresence mode="popLayout" initial={false}>
+    <AnimatePresence mode="wait" initial={false}>
       {mode.kind === 'read' && activeThought ? (
-        <ThoughtReadView
-          key={`read-${activeThought.id}`}
-          thought={activeThought}
-          onBack={() => setMode({ kind: 'list' })}
-          onEdit={() => setMode({ kind: 'write', id: activeThought.id })}
-          onDelete={async (id) => {
-            await onDelete(id);
-            setMode({ kind: 'list' });
-          }}
-          onMarkHelpful={onMarkHelpful}
-          onAppendPostscript={onAppendPostscript}
-        />
+        <motion.div key={`read-${activeThought.id}`} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={timing.quick} className="w-full">
+          <ThoughtReadView
+            thought={activeThought} hideDesktopHeader onBack={goList}
+            onEdit={() => openWrite({ id: activeThought.id })}
+            onTogglePin={handleTogglePin} onDuplicate={handleDuplicate} onDelete={handleDeleteThought}
+            onMarkHelpful={onMarkHelpful} onAppendPostscript={onAppendPostscript}
+          />
+        </motion.div>
       ) : mode.kind === 'write' ? (
-        <ThoughtWriteView
-          key={`write-${mode.id ?? mode.presetReadWhen ?? 'new'}`}
-          initial={activeThought ?? (mode.presetReadWhen ? { readWhen: mode.presetReadWhen } : undefined)}
-          emotions={emotions}
-          onCreateEmotion={onCreateEmotion}
-          onCreate={onCreate}
-          onUpdate={onUpdate}
-          runChat={runChat}
-          hasConfiguredModel={hasConfiguredModel}
-          demo={demo}
-          onOpenSettings={onOpenSettings}
-          onDone={(savedId) => {
-            if (savedId && activeThought) {
-              setMode({ kind: 'read', id: savedId });
-            } else {
-              setMode({ kind: 'list' });
-            }
-          }}
-        />
+        <motion.div key={`write-${mode.id ?? 'new'}`} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={timing.quick} className="w-full">
+          <ThoughtWriteView
+            initial={activeThought ?? mode.draft} emotions={emotions}
+            onCreateEmotion={onCreateEmotion} onCreate={onCreate} onUpdate={onUpdate}
+            runChat={runChat} hasConfiguredModel={hasConfiguredModel} demo={demo} onOpenSettings={onOpenSettings}
+            hideDesktopHeader showFormat={showFormat} onToggleFormat={() => setShowFormat((v) => !v)}
+            onTitleChange={setWriteTitle} onSaveStateChange={setWriteSaveState} finishRef={finishWriteRef}
+            onDone={(savedId, target) => (target === 'list' || !savedId ? goList() : openRead(savedId))}
+          />
+        </motion.div>
       ) : (
         <motion.div
           key="thoughts-list"
@@ -219,69 +236,37 @@ export function ThoughtsView({
           className="mx-auto w-full max-w-[720px] space-y-8 pb-12"
         >
           <ThoughtsMomentHero
-            thoughtsCount={thoughts.length}
-            recommended={recommended}
-            contextLabel={contextLabel}
-            manualMoments={manualMoments}
-            recentSource={recentContext.source}
-            reduced={reduced}
-            onStartPreset={(presetReadWhen) => setMode({ kind: 'write', presetReadWhen })}
-            onResetManual={() => {
-              setManualMoments([]);
-              setManualQuery('');
-              setExcludedIds([]);
+            thoughtsCount={thoughts.length} recommended={list.recommended} contextLabel={list.contextLabel}
+            manualMoments={list.manualMoments} recentSource={list.recentContext.source} reduced={reduced}
+            onStartPreset={(presetReadWhen) => openWrite({ draft: { readWhen: presetReadWhen } })}
+            onResetManual={() => { list.setManualMoments([]); list.setManualQuery(''); list.setExcludedIds([]); }}
+            onRead={openRead}
+            onOpenPicker={() => { list.setPickerAiOpen(false); list.setPickerOpen(true); }}
+            onNextOption={() => {
+              if (!list.recommended) return;
+              const recId = list.recommended.thought.id;
+              list.setExcludedIds((prev) => (prev.length + 1 >= thoughts.length ? [] : [...prev, recId]));
             }}
-            onRead={(id) => setMode({ kind: 'read', id })}
-            onOpenPicker={() => {
-              setPickerAiOpen(false);
-              setPickerOpen(true);
-            }}
-            onNextOption={handleNextOption}
-            onOpenAiPicker={() => {
-              setPickerAiOpen(true);
-              setPickerOpen(true);
-            }}
+            onOpenAiPicker={() => { list.setPickerAiOpen(true); list.setPickerOpen(true); }}
           />
-
           {thoughts.length > 0 && (
             <ThoughtsListSection
-              filtered={filtered}
-              hasHelpful={hasHelpful}
-              listSort={listSort}
-              setListSort={setListSort}
-              searchOpen={searchOpen}
-              setSearchOpen={setSearchOpen}
-              query={query}
-              setQuery={setQuery}
-              reduced={reduced}
-              onSelectThought={(id) => setMode({ kind: 'read', id })}
+              filtered={list.filtered} hasHelpful={list.hasHelpful}
+              listSort={list.listSort} setListSort={list.setListSort}
+              searchOpen={list.searchOpen} setSearchOpen={list.setSearchOpen}
+              query={list.query} setQuery={list.setQuery} reduced={reduced} onSelectThought={openRead}
             />
           )}
-
           <CurrentMomentPicker
-            open={pickerOpen}
-            initialEmotions={manualMoments}
-            initialQuery={manualQuery}
-            initialAiOpen={pickerAiOpen}
-            thoughts={thoughts}
-            runChat={runChat}
-            hasConfiguredModel={hasConfiguredModel}
-            demo={demo}
-            onOpenSettings={onOpenSettings}
-            onApplyMoment={(guides, queryText) => {
-              setManualMoments(guides);
-              setManualQuery(queryText ?? '');
-              setExcludedIds([]);
-            }}
+            open={list.pickerOpen} initialEmotions={list.manualMoments} initialQuery={list.manualQuery}
+            initialAiOpen={list.pickerAiOpen} thoughts={thoughts} runChat={runChat}
+            hasConfiguredModel={hasConfiguredModel} demo={demo} onOpenSettings={onOpenSettings}
+            onApplyMoment={(guides, queryText) => { list.setManualMoments(guides); list.setManualQuery(queryText ?? ''); list.setExcludedIds([]); }}
             onReadThought={(thought, guides, queryText) => {
-              if (guides.length > 0) {
-                setManualMoments(guides);
-                setManualQuery(queryText ?? '');
-                setExcludedIds([]);
-              }
-              setMode({ kind: 'read', id: thought.id });
+              if (guides.length > 0) { list.setManualMoments(guides); list.setManualQuery(queryText ?? ''); list.setExcludedIds([]); }
+              openRead(thought.id);
             }}
-            onClose={() => setPickerOpen(false)}
+            onClose={() => list.setPickerOpen(false)}
           />
         </motion.div>
       )}

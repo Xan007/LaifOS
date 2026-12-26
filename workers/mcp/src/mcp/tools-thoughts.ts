@@ -9,6 +9,10 @@ const thoughtsListArgs = z.object({
   limit: z.number().int().min(1).max(30).default(15),
 });
 
+const thoughtGetArgs = z.object({
+  id: z.string().min(1).max(128),
+});
+
 const thoughtUpsertArgs = z.object({
   id: z.string().min(1).max(128).optional(),
   title: z.string().max(240).optional(),
@@ -17,8 +21,10 @@ const thoughtUpsertArgs = z.object({
   pinned: z.boolean().optional(),
   readWhen: z.string().max(240).optional(),
   linkedEmotions: z.array(z.string().min(1).max(80)).max(24).optional(),
+  linkedTriggers: z.array(z.string().min(1).max(80)).max(24).optional(),
   tinyStep: z.string().max(280).optional(),
   anchorQuote: z.string().max(320).optional(),
+  markHelpful: z.boolean().optional(),
   delete: z.boolean().optional(),
 });
 
@@ -30,7 +36,8 @@ const thoughtPostscriptArgs = z.object({
 export const THOUGHT_TOOLS: readonly McpToolDef[] = [
   {
     name: "laifos_thoughts_list",
-    description: "Lista y busca en tus Pensamientos (notas largas, anclas, readWhen, tinyStep y posdatas).",
+    description:
+      "Lista y busca en tus Escritos/Pensamientos (título, cuerpo, temas, anclas, readWhen, tinyStep y posdatas).",
     action: "read",
     entityType: "thought",
     inputSchema: {
@@ -52,18 +59,39 @@ export const THOUGHT_TOOLS: readonly McpToolDef[] = [
         .filter((t) => {
           if (args.pinnedOnly && !t.pinned) return false;
           if (topic && !t.topics.some((x) => x.toLowerCase() === topic)) return false;
-          if (q && !`${t.title}\n${t.body}\n${t.readWhen ?? ""}\n${t.anchorQuote ?? ""}`.toLowerCase().includes(q)) {
-            return false;
+          if (q) {
+            const postscriptsText = (t.postscripts ?? []).map((p) => p.text).join("\n");
+            const hay = `${t.title}\n${t.body}\n${t.readWhen ?? ""}\n${t.anchorQuote ?? ""}\n${t.topics.join(" ")}\n${postscriptsText}`.toLowerCase();
+            if (!hay.includes(q)) return false;
           }
           return true;
         })
+        .sort((a, b) => Number(Boolean(b.pinned)) - Number(Boolean(a.pinned)) || b.updatedAt.localeCompare(a.updatedAt))
         .slice(0, args.limit);
       return { count: filtered.length, thoughts: filtered };
     },
   },
   {
+    name: "laifos_thought_get",
+    description:
+      "Lee un Escrito/Pensamiento completo por ID incluyendo cuerpo, posdatas, conteo de 'Me sirvió hoy' y etiquetas.",
+    action: "read",
+    entityType: "thought",
+    inputSchema: {
+      type: "object",
+      required: ["id"],
+      properties: { id: { type: "string" } },
+    },
+    execute: async (repo, rawArgs) => {
+      const args = thoughtGetArgs.parse(rawArgs);
+      const existing = await repo.get("thought", thoughtSchema, args.id);
+      if (!existing) throw new Error("THOUGHT_NOT_FOUND");
+      return { thought: existing.data };
+    },
+  },
+  {
     name: "laifos_thought_upsert",
-    description: "Crea, edita, fija o elimina un Pensamiento en LaifOS.",
+    description: "Crea, edita, fija/desfija, marca como útil ('Me sirvió hoy') o elimina un Escrito en LaifOS.",
     action: "write",
     entityType: "thought",
     inputSchema: {
@@ -76,8 +104,10 @@ export const THOUGHT_TOOLS: readonly McpToolDef[] = [
         pinned: { type: "boolean" },
         readWhen: { type: "string" },
         linkedEmotions: { type: "array", items: { type: "string" } },
+        linkedTriggers: { type: "array", items: { type: "string" } },
         tinyStep: { type: "string" },
         anchorQuote: { type: "string" },
+        markHelpful: { type: "boolean" },
         delete: { type: "boolean" },
       },
     },
@@ -96,8 +126,11 @@ export const THOUGHT_TOOLS: readonly McpToolDef[] = [
           pinned: args.pinned ?? existing.data.pinned,
           readWhen: args.readWhen ?? existing.data.readWhen,
           linkedEmotions: args.linkedEmotions ?? existing.data.linkedEmotions,
+          linkedTriggers: args.linkedTriggers ?? existing.data.linkedTriggers,
           tinyStep: args.tinyStep ?? existing.data.tinyStep,
           anchorQuote: args.anchorQuote ?? existing.data.anchorQuote,
+          helpfulCount: args.markHelpful ? (existing.data.helpfulCount ?? 0) + 1 : existing.data.helpfulCount,
+          lastHelpfulAt: args.markHelpful ? now : existing.data.lastHelpfulAt,
           updatedAt: now,
           deletedAt,
         };
@@ -112,8 +145,10 @@ export const THOUGHT_TOOLS: readonly McpToolDef[] = [
         pinned: args.pinned ?? false,
         ...(args.readWhen ? { readWhen: args.readWhen } : {}),
         ...(args.linkedEmotions ? { linkedEmotions: args.linkedEmotions } : {}),
+        ...(args.linkedTriggers ? { linkedTriggers: args.linkedTriggers } : {}),
         ...(args.tinyStep ? { tinyStep: args.tinyStep } : {}),
         ...(args.anchorQuote ? { anchorQuote: args.anchorQuote } : {}),
+        ...(args.markHelpful ? { helpfulCount: 1, lastHelpfulAt: now } : {}),
         createdAt: now,
         updatedAt: now,
         deletedAt: null,
@@ -124,7 +159,7 @@ export const THOUGHT_TOOLS: readonly McpToolDef[] = [
   },
   {
     name: "laifos_thought_postscript",
-    description: "Añade una posdata (postscript) fechada a un Pensamiento existente.",
+    description: "Añade una posdata (postscript) fechada a un Escrito existente.",
     action: "write",
     entityType: "thought",
     inputSchema: {

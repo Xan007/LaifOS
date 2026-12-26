@@ -29,7 +29,9 @@ export interface BreadcrumbItem {
 
 export interface WorkspaceHeaderConfig {
   breadcrumbs: readonly BreadcrumbItem[];
+  leadingActions?: ReactNode;
   actions?: ReactNode;
+  leftPanel?: ReactNode;
 }
 
 const EMPTY_CONFIG: WorkspaceHeaderConfig = { breadcrumbs: [] };

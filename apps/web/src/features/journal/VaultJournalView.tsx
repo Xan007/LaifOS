@@ -16,6 +16,8 @@ export function VaultJournalView({
   thoughtsState,
   selectedEntryId,
   onSelectEntryId,
+  selectedThoughtId,
+  onSelectThoughtId,
   subView,
   onSubViewChange,
   createEntryRequestKey,
@@ -26,6 +28,8 @@ export function VaultJournalView({
   thoughtsState?: ThoughtsWorkspaceState;
   selectedEntryId: string | null;
   onSelectEntryId: (id: string | null) => void;
+  selectedThoughtId?: string | null;
+  onSelectThoughtId?: (id: string | null) => void;
   subView?: 'entries' | 'thoughts' | 'map';
   onSubViewChange?: (next: 'entries' | 'thoughts' | 'map') => void;
   createEntryRequestKey?: number;
@@ -72,6 +76,8 @@ export function VaultJournalView({
       <JournalWorkspace
       state={state}
       thoughtsState={thoughtsState}
+      selectedThoughtId={selectedThoughtId}
+      onSelectThoughtId={onSelectThoughtId}
       onOpenSettings={onOpenSettings}
       subView={subView}
       onSubViewChange={onSubViewChange}
@@ -97,6 +103,7 @@ export function VaultJournalView({
             open settings={settings} runChat={runChat} hasConfiguredModel={hasConfiguredModel}
             entry={current}
             allEntries={journal.entries}
+            thoughts={thoughtsState?.thoughts}
             existingEmotions={existingEmotions}
             customTriggerTags={customTriggerTags}
             onCreateTriggerTag={handleCreateTriggerTag}

@@ -1,4 +1,9 @@
-import { serializeJournalHtml, type Thought } from '@laifos/core';
+import {
+  matchWritingsForMoment,
+  serializeJournalHtml,
+  type RecentEntryLike,
+  type Thought,
+} from '@laifos/core';
 
 const HTML_TAG_RE = /<\/?(p|h[1-6]|ul|ol|li|blockquote|pre|code|strong|em|u|s|mark|a|br|hr|img|div|span)\b/i;
 
@@ -40,20 +45,108 @@ export function isThoughtBodyEmpty(body: string): boolean {
   return thoughtBodyToPlainText(body).length === 0;
 }
 
-export function getThoughtHeadline(thought: Pick<Thought, 'title' | 'readWhen'>): string {
-  const title = thought.title.trim();
-  if (title) return title;
-  const readWhen = thought.readWhen?.trim();
-  if (readWhen) return readWhen;
-  return 'Escrito sin título';
+function truncateLine(text: string, maxLength: number): string {
+  const clean = text.replace(/\s+/g, ' ').trim();
+  if (clean.length <= maxLength) return clean;
+  return `${clean.slice(0, maxLength - 1).trim()}…`;
 }
 
-export function getThoughtExcerpt(thought: Pick<Thought, 'title' | 'readWhen' | 'anchorQuote' | 'body'>, maxLength = 130): string {
-  const source = thought.anchorQuote?.trim() || thoughtBodyToPlainText(thought.body);
-  const compact = source.replace(/\s+/g, ' ').trim();
-  if (!compact) return thought.title.trim() ? '' : thought.readWhen?.trim() ?? '';
-  if (compact.length <= maxLength) return compact;
-  return `${compact.slice(0, maxLength - 1).trim()}…`;
+function splitPlainLines(body: string): string[] {
+  return thoughtBodyToPlainText(body)
+    .split('\n')
+    .map((line) => line.trim())
+    .filter(Boolean);
+}
+
+export function getThoughtHeadline(
+  thought: Pick<Thought, 'title' | 'readWhen'> & { body?: string },
+  maxLength = 72,
+): string {
+  const title = thought.title.trim();
+  if (title) return title;
+  if (thought.body) {
+    const firstLine = splitPlainLines(thought.body)[0];
+    if (firstLine) return truncateLine(firstLine, maxLength);
+  }
+  const readWhen = thought.readWhen?.trim();
+  if (readWhen) return readWhen;
+  return 'Sin título';
+}
+
+export function getThoughtExcerpt(
+  thought: Pick<Thought, 'title' | 'readWhen' | 'anchorQuote' | 'body'>,
+  maxLength = 130,
+): string {
+  const hasExplicitTitle = thought.title.trim().length > 0;
+  const anchor = thought.anchorQuote?.trim();
+  if (anchor) return truncateLine(anchor, maxLength);
+
+  const lines = splitPlainLines(thought.body);
+  if (hasExplicitTitle) {
+    const compact = lines.join(' ').trim();
+    if (compact) return truncateLine(compact, maxLength);
+    return thought.readWhen?.trim() ?? '';
+  }
+
+  // Untitled thought used its first body line as headline: show the remaining text or readWhen
+  const rest = lines.slice(1).join(' ').trim();
+  if (rest) return truncateLine(rest, maxLength);
+  return thought.readWhen?.trim() ?? '';
+}
+
+export function searchThoughts(thoughts: readonly Thought[], rawQuery: string): Thought[] {
+  const q = rawQuery.trim().toLowerCase();
+  if (!q) return [...thoughts];
+  return thoughts.filter((item) => {
+    const postscriptsText = (item.postscripts ?? []).map((ps) => ps.text).join(' ');
+    const hay = [
+      item.title,
+      item.readWhen ?? '',
+      item.anchorQuote ?? '',
+      thoughtBodyToPlainText(item.body),
+      postscriptsText,
+      ...(item.topics ?? []),
+      ...(item.linkedEmotions ?? []),
+    ]
+      .join(' ')
+      .toLowerCase();
+    return hay.includes(q);
+  });
+}
+
+export function pickTodaySuggestedThought(
+  thoughts: readonly Thought[],
+  todayEntries: readonly (RecentEntryLike & { emotions?: readonly string[] })[],
+): Thought | null {
+  const active = thoughts.filter((item) => item.deletedAt === null || item.deletedAt === undefined);
+  if (active.length === 0) return null;
+
+  const todayEmotions = new Set<string>();
+  const todayTriggers = new Set<string>();
+  for (const entry of todayEntries) {
+    for (const checkIn of entry.emotionCheckIns ?? []) {
+      if (checkIn.emotion.trim()) todayEmotions.add(checkIn.emotion.trim());
+      for (const tag of checkIn.triggerTags ?? []) {
+        if (tag.trim()) todayTriggers.add(tag.trim());
+      }
+    }
+    for (const label of entry.emotions ?? []) {
+      if (label.trim()) todayEmotions.add(label.trim());
+    }
+  }
+
+  if (todayEmotions.size > 0 || todayTriggers.size > 0) {
+    const matched = matchWritingsForMoment(
+      { emotions: [...todayEmotions], triggers: [...todayTriggers], limit: 1 },
+      active,
+    )[0];
+    if (matched && matched.score > 0) return matched.thought;
+  }
+
+  const pinned = active
+    .filter((item) => item.pinned)
+    .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+  return pinned[0] ?? null;
 }
 
 export function formatThoughtDate(iso: string): string {

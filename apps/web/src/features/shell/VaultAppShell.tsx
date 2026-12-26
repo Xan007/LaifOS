@@ -1,7 +1,7 @@
 import { UpdateNotice } from '../updates/UpdateNotice';
 import { matchWritingsForMoment } from '@laifos/core';
 import { useVaultThoughts } from '../vault/hooks/useVaultThoughts';
-import { ThoughtReadModal } from '../journal/thoughts/ThoughtReadModal';
+import { pickTodaySuggestedThought } from '../journal/thoughts/thoughtContent';
 import { useTodayEntry } from './hooks/useTodayEntry';
 import { UnifiedAppFrame } from '../../components/layout/UnifiedAppFrame';
 import { prepareView } from './viewModules';
@@ -161,11 +161,21 @@ export function VaultAppShell() {
   const journalState = useVaultJournal();
   const plansState = useVaultPlans();
   const thoughtsState = useVaultThoughts(vault.status === 'unlocked' ? vault.getRepo() : null);
-  const [readingThoughtId, setReadingThoughtId] = useState<string | null>(null);
+  const [selectedThoughtId, setSelectedThoughtId] = useState<string | null>(null);
   const thoughtRev = vault.agentRevision.thought ?? 0;
   useEffect(() => { if (thoughtRev > 0) void thoughtsState.reload(); }, [thoughtRev]); // eslint-disable-line react-hooks/exhaustive-deps
-  const readingThought = readingThoughtId ? thoughtsState.thoughts.find((i) => i.id === readingThoughtId) ?? null : null;
+  const openThoughtInShell = useCallback(
+    (id: string) => {
+      setSelectedThoughtId(id);
+      setSimpleView(false);
+      setJournalSubView('thoughts');
+      navigationHistory?.pushView('journal:thoughts');
+      setRawView('journal');
+    },
+    [navigationHistory, setRawView],
+  );
   const rescueThought = simpleView ? matchWritingsForMoment({ lowEnergy: true, limit: 1 }, thoughtsState.thoughts)[0]?.thought ?? null : null;
+  const suggestedThought = !simpleView ? pickTodaySuggestedThought(thoughtsState.thoughts, journalState.entries) : null;
   const entities = useEntityBridge(view, simpleView, () => openSettings('entities'), journalState.saveState);
   const [quick, setQuick] = useState(false);
   const agent = useAgentUI(view, navigate, simpleView, setSimpleView, selectedJournalId, setSelectedJournalId, entities, todayBase.phrase, setQuick, journalState.saveState === 'saving');
@@ -199,7 +209,7 @@ export function VaultAppShell() {
     sync: vault.sync, showPetsButton: platform.capabilities.desktopPetOverlay, themeOpen,
     onSelectToday: () => { setSimpleView(false); setView('today'); },
     onOpenSearch: () => setQuick(true),
-    onSelectJournal: (sub) => { setSimpleView(false); setJournalSubView(sub); navigationHistory?.pushView(sub === 'entries' ? 'journal' : `journal:${sub}`); setRawView('journal'); },
+    onSelectJournal: (sub) => { setSimpleView(false); if (sub === 'thoughts') { setSelectedThoughtId(null); window.dispatchEvent(new CustomEvent('laifos:thoughts-go-list')); } setJournalSubView(sub); navigationHistory?.pushView(sub === 'entries' ? 'journal' : `journal:${sub}`); setRawView('journal'); },
     onNewJournalEntry: () => { setSimpleView(false); setJournalSubView('entries'); setRawView('journal'); setNewJournalKey((n) => n + 1); },
     onSelectTrees: (id) => { if (id) setSelectedHabitId(id); setSimpleView(false); setHabitsSubView('trees'); navigationHistory?.pushView('habits'); setRawView('habits'); },
     onNewTree: () => { setSimpleView(false); setHabitsSubView('trees'); setRawView('habits'); setNewTreeKey((n) => n + 1); },
@@ -233,6 +243,8 @@ export function VaultAppShell() {
               {entities.stage}
               <QuickAssistantDrawer
                 hideTrigger open={quick} setOpen={setQuick} chat={chatState}
+                thoughts={thoughtsState.thoughts}
+                onOpenThought={openThoughtInShell}
                 quickActions={[
                   { id: 'appearance', label: 'Apariencia', onSelect: () => setThemeOpen(true) },
                   { id: 'simple', label: simpleView ? 'Vista completa' : 'Despejar vista', onSelect: () => setSimpleView((v) => !v) },
@@ -241,7 +253,13 @@ export function VaultAppShell() {
                 ]}
                 onExpand={() => { setSimpleView(false); navigate('chat'); }}
                 onOpenSettings={() => openSettings('integrations')}
-                onOpenJournalEntry={(id) => { setSelectedJournalId(id); setSimpleView(false); navigate('journal'); }}
+                onOpenJournalEntry={(id) => {
+                  if (id.startsWith('tho-') || thoughtsState.thoughts.some((t) => t.id === id)) {
+                    openThoughtInShell(id);
+                    return;
+                  }
+                  setSelectedJournalId(id); setSimpleView(false); navigate('journal');
+                }}
               />
               <AppearanceStudio
                 open={themeOpen}
@@ -258,21 +276,22 @@ export function VaultAppShell() {
               studioActive={entities.studio} studioLink={entities.link}
               habitsState={habitsState} journalState={journalState} plansState={plansState}
               thoughtsState={thoughtsState} chatState={chatState} todayBase={todayBase}
-              todayEntry={todayEntry} rescueThought={rescueThought}
+              todayEntry={todayEntry} rescueThought={rescueThought} suggestedThought={suggestedThought}
               selectedHabitId={selectedHabitId} habitsSubView={habitsSubView} setHabitsSubView={setHabitsSubView}
               trainingSection={trainingSection} setTrainingSection={setTrainingSection}
               selectedPlanId={selectedPlanId} setSelectedPlanId={setSelectedPlanId}
               newTreeKey={newTreeKey} newPlanKey={newPlanKey} newJournalKey={newJournalKey}
               settingsTab={settingsTab} incomingShare={incomingShare} onClearIncomingShare={() => setIncomingShare(null)}
-              selectedJournalId={selectedJournalId} journalSubView={journalSubView} plansSubView={plansSubView}
+              selectedJournalId={selectedJournalId} selectedThoughtId={selectedThoughtId}
+              journalSubView={journalSubView} plansSubView={plansSubView}
               navigationHistory={navigationHistory} setSimpleView={setSimpleView} setView={setView}
               setQuick={setQuick} setSelectedHabitId={setSelectedHabitId} setSelectedJournalId={setSelectedJournalId}
+              setSelectedThoughtId={setSelectedThoughtId}
               setJournalSubView={setJournalSubView} setPlansSubView={setPlansSubView}
-              setReadingThoughtId={setReadingThoughtId} openSettings={openSettings}
+              onOpenThought={openThoughtInShell} openSettings={openSettings}
               handleOpenJournalToday={handleOpenJournalToday}
             />
             {entities.editor}
-            <ThoughtReadModal thought={readingThought} onClose={() => setReadingThoughtId(null)} onMarkHelpful={thoughtsState.markHelpful} onAppendPostscript={thoughtsState.appendPostscript} />
           </main>
         </UnifiedAppFrame>
       </VaultMediaProvider>

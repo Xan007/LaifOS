@@ -68,6 +68,14 @@ export function EntryCanvas(props: EntryCanvasProps) {
         setShowMore(false);
         showNotice(!selectedEntry.forReread ? 'Marcada para releer' : 'Ya no está en «Para releer»');
       }}
+      onSaveAsThought={
+        props.onSaveAsThought
+          ? () => {
+              setShowMore(false);
+              props.onSaveAsThought?.(selectedEntry);
+            }
+          : undefined
+      }
       onToggleFocus={() => {
         setSidebarOpen((v) => !v);
         setShowMore(false);

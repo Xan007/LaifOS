@@ -1,19 +1,18 @@
-import { lazy, useEffect, useRef, useState } from 'react';
-import { Plus } from 'lucide-react';
-import { Button } from '../../components/ui/Controls';
+import { lazy, useCallback, useEffect, useRef, useState } from 'react';
 import { LoadSurface } from '../../components/ui/LoadSurface';
 import { SwipeableSubTabs } from '../../components/ui/SwipeableSubTabs';
 import { useWorkspaceHeader } from '../../components/layout/WorkspaceHeaderContext';
 import { useBackHandler } from '../../lib/navigation-history';
 import type { AiChatRequest, AiChatResponse, Thought } from '@laifos/core';
 import { MotionConfig } from 'motion/react';
-import type { EntryCanvasProps, JournalEntry, JournalSession } from './types';
+import type { EntryCanvasProps, JournalEntry, JournalSession, ThoughtsWorkspaceState } from './types';
+export type { ThoughtsWorkspaceState };
 import { type JournalChatContext } from './journal';
 import { JournalWorkspaceHeader } from './JournalWorkspaceHeader';
 import { JournalEntriesPane } from './JournalEntriesPane';
-import { ThoughtReadModal } from './thoughts/ThoughtReadModal';
 import { useDemoThoughts } from './thoughts/mocks/thoughts';
 import { findEmotionCheckIn, upsertEmotionCheckIn } from './emotions/emotionCheckIn';
+import { thoughtBodyToPlainText } from './thoughts/thoughtContent';
 import './journal.css';
 import { demoAnalysis } from './mocks/demoAnalysis';
 import { useJournal } from './hooks/useJournal';
@@ -25,35 +24,31 @@ const ThoughtsView = lazy(() =>
   import('./thoughts/ThoughtsView').then((m) => ({ default: m.ThoughtsView })),
 );
 
-export interface ThoughtsWorkspaceState {
-  thoughts: readonly Thought[];
-  createThought: (draft: {
-    id?: string;
-    title: string;
-    body: string;
-    readWhen: string;
-    linkedEmotions: string[];
-    linkedTriggers: string[];
-    topics: string[];
-    tinyStep: string;
-  }) => Promise<Thought> | Thought;
-  updateThought: (id: string, patch: Partial<Omit<Thought, 'id' | 'createdAt'>>) => Promise<void> | void;
-  deleteThought: (id: string) => Promise<void> | void;
-  markHelpful: (id: string) => Promise<void> | void;
-  appendPostscript: (id: string, text: string) => Promise<void> | void;
-}
-
 interface JournalEditorProps {
   session?: React.RefObject<JournalSession | null>;
   dark?: boolean;
   subView?: 'entries' | 'thoughts' | 'map';
   onSubViewChange?: (next: 'entries' | 'thoughts' | 'map') => void;
+  selectedThoughtId?: string | null;
+  onSelectThoughtId?: (id: string | null) => void;
+  thoughtsState?: ThoughtsWorkspaceState;
   createEntryRequestKey?: number;
   onContinueInChat?: (context: JournalChatContext) => void;
 }
-export function JournalEditor({ dark = true, subView, onSubViewChange, createEntryRequestKey, onContinueInChat, session }: JournalEditorProps) {
+export function JournalEditor({
+  dark = true, subView, onSubViewChange, selectedThoughtId, onSelectThoughtId,
+  thoughtsState, createEntryRequestKey, onContinueInChat, session,
+}: JournalEditorProps) {
   const state = useJournal(session);
-  return <JournalWorkspace assistantName="Demo" demo hasConfiguredModel runChat={demoAnalysis} state={state} dark={dark} subView={subView} onSubViewChange={onSubViewChange} createEntryRequestKey={createEntryRequestKey} onContinueInChat={onContinueInChat} />;
+  return (
+    <JournalWorkspace
+      assistantName="Demo" demo hasConfiguredModel runChat={demoAnalysis}
+      state={state} dark={dark} subView={subView} onSubViewChange={onSubViewChange}
+      selectedThoughtId={selectedThoughtId} onSelectThoughtId={onSelectThoughtId}
+      thoughtsState={thoughtsState} createEntryRequestKey={createEntryRequestKey}
+      onContinueInChat={onContinueInChat}
+    />
+  );
 }
 
 type WorkspaceState = Omit<ReturnType<typeof useJournal>, 'selectedEntry'> & {
@@ -61,27 +56,16 @@ type WorkspaceState = Omit<ReturnType<typeof useJournal>, 'selectedEntry'> & {
 };
 
 export function JournalWorkspace({
-  state,
-  subView: controlledSubView,
-  onSubViewChange,
-  dark,
-  onContinueInChat,
-  renderOpinion,
-  empty,
-  customTriggerTags,
-  onCreateTriggerTag,
-  assistantName,
-  assistantTone,
-  runChat,
-  hasConfiguredModel,
-  demo = false,
-  thoughtsState,
-  onOpenSettings,
-  createEntryRequestKey = 0,
+  state, subView: controlledSubView, onSubViewChange, selectedThoughtId, onSelectThoughtId,
+  dark, onContinueInChat, renderOpinion, empty, customTriggerTags, onCreateTriggerTag,
+  assistantName, assistantTone, runChat, hasConfiguredModel, demo = false,
+  thoughtsState, onOpenSettings, createEntryRequestKey = 0,
 }: {
   state: WorkspaceState;
   subView?: 'entries' | 'thoughts' | 'map';
   onSubViewChange?: (next: 'entries' | 'thoughts' | 'map') => void;
+  selectedThoughtId?: string | null;
+  onSelectThoughtId?: (id: string | null) => void;
   dark: boolean;
   onContinueInChat?: JournalEditorProps['onContinueInChat'];
   renderOpinion?: EntryCanvasProps['renderOpinion'];
@@ -99,10 +83,13 @@ export function JournalWorkspace({
 }) {
   const [localSubView, setLocalSubView] = useState<'entries' | 'thoughts' | 'map'>('entries');
   const subView = controlledSubView ?? localSubView;
-  const setSubView = (next: 'entries' | 'thoughts' | 'map') => {
-    setLocalSubView(next);
-    onSubViewChange?.(next);
-  };
+  const setSubView = useCallback(
+    (next: 'entries' | 'thoughts' | 'map') => {
+      setLocalSubView(next);
+      onSubViewChange?.(next);
+    },
+    [onSubViewChange],
+  );
   useBackHandler(
     !onSubViewChange && subView !== 'entries',
     () => setLocalSubView('entries'),
@@ -112,10 +99,16 @@ export function JournalWorkspace({
   const activeThoughts = thoughtsState ?? demoThoughts;
   const [thoughtDetailOpen, setThoughtDetailOpen] = useState(false);
   const [createThoughtKey, setCreateThoughtKey] = useState(0);
-  const [modalThoughtId, setModalThoughtId] = useState<string | null>(null);
-  const modalThought = modalThoughtId
-    ? activeThoughts.thoughts.find((item) => item.id === modalThoughtId) ?? null
-    : null;
+  const [localSelectedThoughtId, setLocalSelectedThoughtId] = useState<string | null>(null);
+  const [initialThoughtDraft, setInitialThoughtDraft] = useState<Partial<Thought> | null>(null);
+  const activeSelectedThoughtId = selectedThoughtId !== undefined ? selectedThoughtId : localSelectedThoughtId;
+  const handleSelectThought = useCallback(
+    (id: string | null) => {
+      setLocalSelectedThoughtId(id);
+      onSelectThoughtId?.(id);
+    },
+    [onSelectThoughtId],
+  );
   const {
     isDesktop,
     entries,
@@ -139,31 +132,14 @@ export function JournalWorkspace({
   }, [createEntryRequestKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useWorkspaceHeader(
-    subView === 'thoughts'
+    subView === 'map'
       ? {
           breadcrumbs: [
             { id: 'journal', label: 'Diario', onClick: () => setSubView('entries') },
-            { id: 'thoughts', label: 'Escritos' },
+            { id: 'map', label: 'Mapa' },
           ],
-          actions: !thoughtDetailOpen ? (
-            <Button
-              type="button"
-              variant="primary"
-              onClick={() => setCreateThoughtKey((prev) => prev + 1)}
-              className="inline-flex h-8 items-center gap-1.5 rounded-full px-3.5 text-xs font-medium"
-            >
-              <Plus size={14} /> Nuevo escrito
-            </Button>
-          ) : null,
         }
-      : subView === 'map'
-        ? {
-            breadcrumbs: [
-              { id: 'journal', label: 'Diario', onClick: () => setSubView('entries') },
-              { id: 'map', label: 'Mapa' },
-            ],
-          }
-        : null,
+      : null,
   );
 
   useBackHandler(
@@ -176,6 +152,35 @@ export function JournalWorkspace({
     handleSelectEntry(entryId);
     setSubView('entries');
   };
+
+  const handleSaveEntryAsThought = useCallback(
+    (entry: JournalEntry) => {
+      const sanitizedHtml = entry.contentHtml.replace(
+        /<div[^>]*data-private-block[^>]*>[\s\S]*?<\/div>/gi,
+        '',
+      );
+      const emotionLabels = entry.emotions
+        .map((id) => emotions.find((item) => item.id === id)?.label ?? id)
+        .filter(Boolean);
+      const plain = thoughtBodyToPlainText(sanitizedHtml).trim();
+      setInitialThoughtDraft({
+        title: entry.title.trim(),
+        body: plain ? sanitizedHtml : '',
+        linkedEmotions: emotionLabels,
+      });
+      handleSelectThought(null);
+      setSubView('thoughts');
+    },
+    [emotions, handleSelectThought, setSubView],
+  );
+
+  const handleOpenThoughtInShell = useCallback(
+    (thought: Thought) => {
+      handleSelectThought(thought.id);
+      setSubView('thoughts');
+    },
+    [handleSelectThought, setSubView],
+  );
 
   const handleAddHelpedBy = (entryId: string, emotionLabel: string, item: string) => {
     const target = entries.find((e) => e.id === entryId);
@@ -217,7 +222,7 @@ export function JournalWorkspace({
           tabs={['entries', 'thoughts', 'map'] as const}
           active={subView}
           onChange={setSubView}
-          disabled={Boolean(thoughtDetailOpen || modalThought)}
+          disabled={thoughtDetailOpen}
         >
           {subView === 'thoughts' ? (
             <LoadSurface key="journal-thoughts" kind="thoughts">
@@ -225,6 +230,11 @@ export function JournalWorkspace({
                 thoughts={activeThoughts.thoughts}
                 emotions={emotions}
                 recentEntries={entries}
+                selectedThoughtId={activeSelectedThoughtId}
+                onSelectThoughtId={handleSelectThought}
+                initialWriteDraft={initialThoughtDraft}
+                onClearInitialWriteDraft={() => setInitialThoughtDraft(null)}
+                onNavigateToEntries={() => setSubView('entries')}
                 onCreateEmotion={handleCreateEmotion}
                 onCreate={activeThoughts.createThought}
                 onUpdate={activeThoughts.updateThought}
@@ -266,16 +276,11 @@ export function JournalWorkspace({
               hasConfiguredModel={hasConfiguredModel}
               onContinueInChat={onContinueInChat}
               thoughts={activeThoughts.thoughts}
-              onOpenThought={(thought) => setModalThoughtId(thought.id)}
+              onOpenThought={handleOpenThoughtInShell}
+              onSaveAsThought={handleSaveEntryAsThought}
             />
           )}
         </SwipeableSubTabs>
-        <ThoughtReadModal
-          thought={modalThought}
-          onClose={() => setModalThoughtId(null)}
-          onMarkHelpful={activeThoughts.markHelpful}
-          onAppendPostscript={activeThoughts.appendPostscript}
-        />
       </div>
     </MotionConfig>
   );

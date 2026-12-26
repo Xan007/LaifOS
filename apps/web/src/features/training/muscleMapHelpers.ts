@@ -8,6 +8,8 @@ import {
   type WorkoutTemplate,
 } from '@laifos/core';
 
+export type BodyMapMode = 'readiness' | 'routine';
+
 export interface RoutineMuscleHighlight {
   primary: readonly MuscleGroup[];
   secondary: readonly MuscleGroup[];
@@ -65,13 +67,13 @@ export function collectTemplateMuscles(
   return { primary: [...primary], secondary: [...secondary] };
 }
 
-function recededFatigueColor(baseColor: string, strengthPct: number): string {
-  // Cartesian OKLAB interpolation avoids polar rainbow hue swings (amber -> green, orange -> purple)
+function recededColor(baseColor: string, strengthPct: number): string {
   return `color-mix(in oklab, ${baseColor} ${strengthPct}%, var(--tr-muscle-fresh))`;
 }
 
 export function buildAnatomicalBodyData({
   muscleMap,
+  mode = 'readiness',
   routineMuscles,
   focusedMuscles,
   previewMuscles = [],
@@ -79,6 +81,7 @@ export function buildAnatomicalBodyData({
   hoveredMuscle = null,
 }: {
   muscleMap: MuscleReadinessMap;
+  mode?: BodyMapMode;
   routineMuscles?: RoutineMuscleHighlight;
   focusedMuscles?: RoutineMuscleHighlight | null;
   previewMuscles?: readonly MuscleGroup[];
@@ -98,7 +101,6 @@ export function buildAnatomicalBodyData({
   const routineSecondary = new Set<MuscleGroup>(
     (routineMuscles?.secondary ?? []).filter((m) => !routinePrimary.has(m)),
   );
-  const hasRoutine = routinePrimary.size > 0 || routineSecondary.size > 0;
 
   const focusPrimary = new Set<MuscleGroup>(focusedMuscles?.primary ?? []);
   const focusSecondary = new Set<MuscleGroup>(
@@ -108,7 +110,7 @@ export function buildAnatomicalBodyData({
 
   const muscles = MUSCLE_GROUPS.map<ExtendedBodyPart>((slug) => {
     const state = muscleMap[slug].state;
-    const baseColor = colorForState(state);
+    const fatigueColor = colorForState(state);
     const isFatigued = state !== 'fresh';
     const isActive = activeMuscle === slug;
     const isHovered = hoveredMuscle === slug;
@@ -116,7 +118,7 @@ export function buildAnatomicalBodyData({
     const inRoutineSecondary = !inRoutinePrimary && routineSecondary.has(slug);
     const inRoutine = inRoutinePrimary || inRoutineSecondary;
 
-    let color = baseColor;
+    let color = mode === 'readiness' ? fatigueColor : 'var(--tr-muscle-fresh)';
     let stroke: string | undefined;
     let strokeWidth: number | undefined;
 
@@ -124,39 +126,40 @@ export function buildAnatomicalBodyData({
       const inFocusPrimary = focusPrimary.has(slug);
       const inFocusSecondary = !inFocusPrimary && focusSecondary.has(slug);
       if (inFocusPrimary) {
-        color = isFatigued ? baseColor : 'var(--tr-muscle-primary)';
+        color = mode === 'readiness' && isFatigued ? fatigueColor : 'var(--tr-muscle-primary)';
         stroke = 'var(--tr-routine-ring)';
         strokeWidth = 1.75;
       } else if (inFocusSecondary) {
-        color = isFatigued ? recededFatigueColor(baseColor, 68) : 'var(--tr-muscle-secondary)';
+        color =
+          mode === 'readiness' && isFatigued
+            ? recededColor(fatigueColor, 72)
+            : 'var(--tr-muscle-secondary)';
         stroke = 'color-mix(in oklab, var(--tr-routine-ring) 70%, var(--bg-canvas))';
         strokeWidth = 1.15;
-      } else if (inRoutine) {
-        color = isFatigued
-          ? recededFatigueColor(baseColor, 32)
-          : 'color-mix(in oklab, var(--accent) 16%, var(--tr-muscle-fresh))';
-      } else if (isFatigued) {
-        color = recededFatigueColor(baseColor, 26);
+      } else if (mode === 'routine' && inRoutine) {
+        color = 'color-mix(in oklab, var(--accent) 16%, var(--tr-muscle-fresh))';
+      } else if (mode === 'readiness' && isFatigued) {
+        color = recededColor(fatigueColor, 34);
       }
-    } else if (hasRoutine) {
-      if (inRoutinePrimary) {
-        color = isFatigued ? baseColor : 'var(--tr-muscle-primary)';
-      } else if (inRoutineSecondary) {
-        color = isFatigued ? recededFatigueColor(baseColor, 66) : 'var(--tr-muscle-secondary)';
-      } else if (isFatigued) {
-        // Non-routine fatigued zones recede calmly in pure OKLAB so active routine muscles read first
-        color = recededFatigueColor(baseColor, 34);
-      }
+    } else if (mode === 'routine') {
+      if (inRoutinePrimary) color = 'var(--tr-muscle-primary)';
+      else if (inRoutineSecondary) color = 'var(--tr-muscle-secondary)';
     }
 
     if (isHovered && !isActive) {
-      color = isFatigued ? baseColor : `color-mix(in oklab, var(--accent) 76%, ${color})`;
+      color =
+        mode === 'readiness' && isFatigued
+          ? fatigueColor
+          : `color-mix(in oklab, var(--accent) 76%, ${color})`;
       stroke = 'var(--tr-routine-ring)';
       strokeWidth = 1.65;
     }
 
     if (isActive) {
-      color = isFatigued ? baseColor : `color-mix(in oklab, var(--accent) 84%, ${baseColor})`;
+      color =
+        mode === 'readiness' && isFatigued
+          ? fatigueColor
+          : `color-mix(in oklab, var(--accent) 84%, ${color})`;
       stroke = 'var(--tr-routine-ring)';
       strokeWidth = 1.9;
     }

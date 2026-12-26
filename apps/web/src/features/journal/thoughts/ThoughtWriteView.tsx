@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { EditorContent } from '@tiptap/react';
 import { motion, useReducedMotion } from 'motion/react';
 import { ArrowLeft } from 'lucide-react';
@@ -7,30 +7,17 @@ import { Button, Chip } from '../../../components/ui/Controls';
 import { MediaPickerModal } from '../../../components/ui/MediaPickerModal';
 import { springs } from '../../../lib/motion';
 import { useJournalEditor, type MediaRequest } from '../hooks/useJournalEditor';
-import {
-  LOCAL_AUTOSAVE_DEBOUNCE_MS,
-  LOCAL_AUTOSAVE_MAX_WAIT_MS,
-  useDebouncedEntitySave,
-} from '../../../hooks/useDebouncedEntitySave';
 import { JournalToolbar } from '../JournalToolbar';
 import { SlashMenu } from '../SlashMenu';
 import { EmotionExplorerPopover } from '../emotions/EmotionExplorerPopover';
 import { canonicalEmotionKey } from '../emotions/emotionCheckIn';
 import type { JournalEmotion, JournalEntry } from '../types';
-import { isThoughtBodyEmpty, thoughtBodyToHtml } from './thoughtContent';
+import { thoughtBodyToHtml } from './thoughtContent';
 import type { ThoughtRunChat, ThoughtSuggestionResult } from './thoughtAi';
 import { ThoughtContextChips } from './ThoughtContextChips';
+import { useThoughtDraftSaver, type ThoughtDraft } from './useThoughtDraftSaver';
 
-export interface ThoughtDraft {
-  id?: string;
-  title: string;
-  body: string;
-  readWhen: string;
-  linkedEmotions: string[];
-  linkedTriggers: string[];
-  topics: string[];
-  tinyStep: string;
-}
+export type { ThoughtDraft };
 
 const CLOSED_MEDIA: MediaRequest = { open: false, mode: 'inline-image' };
 
@@ -45,17 +32,29 @@ export function ThoughtWriteView({
   hasConfiguredModel = false,
   demo = false,
   onOpenSettings,
+  hideDesktopHeader = false,
+  showFormat: controlledShowFormat,
+  onToggleFormat,
+  onTitleChange,
+  onSaveStateChange,
+  finishRef,
 }: {
   initial?: Partial<Thought>;
   emotions: JournalEmotion[];
   onCreateEmotion: (label: string) => JournalEmotion;
   onCreate: (draft: ThoughtDraft) => Promise<Thought> | Thought;
   onUpdate: (id: string, patch: Partial<Omit<Thought, 'id' | 'createdAt'>>) => Promise<void> | void;
-  onDone: (savedId: string | null) => void;
+  onDone: (savedId: string | null, target?: 'read' | 'list') => void;
   runChat?: ThoughtRunChat;
   hasConfiguredModel?: boolean;
   demo?: boolean;
   onOpenSettings?: () => void;
+  hideDesktopHeader?: boolean;
+  showFormat?: boolean;
+  onToggleFormat?: () => void;
+  onTitleChange?: (title: string) => void;
+  onSaveStateChange?: (state: 'idle' | 'saving' | 'saved') => void;
+  finishRef?: React.MutableRefObject<((target?: 'read' | 'list') => Promise<void>) | null>;
 }) {
   const reduced = useReducedMotion();
   const [title, setTitle] = useState(initial?.title ?? '');
@@ -65,65 +64,26 @@ export function ThoughtWriteView({
   const [linkedTriggers, setLinkedTriggers] = useState<string[]>(initial?.linkedTriggers ?? []);
   const [topics, setTopics] = useState<string[]>(initial?.topics ?? []);
   const [tinyStep, setTinyStep] = useState(initial?.tinyStep ?? '');
-  const [saveState, setSaveState] = useState<'idle' | 'saving' | 'saved'>(initial?.id ? 'saved' : 'idle');
 
-  const [showFormat, setShowFormat] = useState(false);
+  const [localShowFormat, setLocalShowFormat] = useState(false);
+  const showFormat = controlledShowFormat ?? localShowFormat;
+  const toggleFormat = onToggleFormat ?? (() => setLocalShowFormat((prev) => !prev));
+
   const [mediaModal, setMediaModal] = useState<MediaRequest>(CLOSED_MEDIA);
   const [readWhenOpen, setReadWhenOpen] = useState(false);
   const [tinyStepOpen, setTinyStepOpen] = useState(false);
   const [emotionsOpen, setEmotionsOpen] = useState(false);
   const [aiOpen, setAiOpen] = useState(false);
 
-  const stableIdRef = useRef<string>(initial?.id ?? `tho-${crypto.randomUUID()}`);
-  const persistedRef = useRef<boolean>(Boolean(initial?.id));
-  const draftRef = useRef<ThoughtDraft>({
-    id: stableIdRef.current,
-    title: initial?.title ?? '',
-    body: thoughtBodyToHtml(initial?.body ?? ''),
-    readWhen: initial?.readWhen ?? '',
-    linkedEmotions: initial?.linkedEmotions ?? [],
-    linkedTriggers: initial?.linkedTriggers ?? [],
-    topics: initial?.topics ?? [],
-    tinyStep: initial?.tinyStep ?? '',
+  const { stableId, saveState, updateDraft, handleFinish } = useThoughtDraftSaver({
+    initial,
+    onCreate,
+    onUpdate,
+    onDone,
+    onTitleChange,
+    onSaveStateChange,
+    finishRef,
   });
-
-  const hasContent = (d: ThoughtDraft) => Boolean(d.title.trim() || d.readWhen.trim() || !isThoughtBodyEmpty(d.body));
-  const thoughtFingerprint = (d: ThoughtDraft) => JSON.stringify({
-    title: d.title, body: d.body, readWhen: d.readWhen,
-    linkedEmotions: d.linkedEmotions, linkedTriggers: d.linkedTriggers, topics: d.topics, tinyStep: d.tinyStep,
-  });
-
-  const saver = useDebouncedEntitySave<ThoughtDraft>({
-    debounceMs: LOCAL_AUTOSAVE_DEBOUNCE_MS,
-    maxWaitMs: LOCAL_AUTOSAVE_MAX_WAIT_MS,
-    save: async (id, snapshot) => {
-      if (!hasContent(snapshot) && !persistedRef.current) return;
-      if (persistedRef.current) {
-        await onUpdate(id, snapshot);
-        return;
-      }
-      const created = await onCreate({ ...snapshot, id });
-      stableIdRef.current = created.id;
-      persistedRef.current = true;
-    },
-    onStateChange: (next) => setSaveState(next),
-  });
-
-  useEffect(() => {
-    if (initial?.id) {
-      saver.markSaved(initial.id, thoughtFingerprint(draftRef.current));
-    }
-  }, [initial?.id, saver]);
-
-  const updateDraft = useCallback((patch: Partial<ThoughtDraft>) => {
-    const next = { ...draftRef.current, ...patch, id: stableIdRef.current };
-    draftRef.current = next;
-    if (!persistedRef.current && !hasContent(next)) {
-      setSaveState('idle');
-      return;
-    }
-    saver.schedule(stableIdRef.current, next, thoughtFingerprint(next));
-  }, [saver]);
 
   const { editor, slashMenu } = useJournalEditor(
     body,
@@ -133,11 +93,6 @@ export function ThoughtWriteView({
     },
     setMediaModal,
   );
-
-  const handleFinish = async () => {
-    await saver.flush(stableIdRef.current);
-    onDone(persistedRef.current ? stableIdRef.current : null);
-  };
 
   const emotionByKey = useMemo(() => {
     const map = new Map<string, JournalEmotion>();
@@ -149,10 +104,10 @@ export function ThoughtWriteView({
     const ids = linkedEmotions.map((label) => emotionByKey.get(canonicalEmotionKey(label))?.id ?? `custom:${label}`);
     const now = new Date().toISOString();
     return {
-      id: stableIdRef.current, title, date: now.slice(0, 10), updatedAt: now,
+      id: stableId, title, date: now.slice(0, 10), updatedAt: now,
       templateId: 'libre', emotions: ids, contentHtml: body, forReread: false, concepts: [],
     };
-  }, [linkedEmotions, emotionByKey, title, body]);
+  }, [linkedEmotions, emotionByKey, stableId, title, body]);
 
   const handleApplySuggestion = (suggestion: ThoughtSuggestionResult) => {
     const next = {
@@ -176,13 +131,17 @@ export function ThoughtWriteView({
       animate={{ opacity: 1, y: 0 }}
       exit={reduced ? { opacity: 0 } : { opacity: 0, y: -4 }}
       transition={springs.gentle}
-      className="journal mx-auto w-full max-w-[680px] pb-12"
+      className="journal mx-auto w-full max-w-2xl pb-12"
     >
-      <header className="mb-5 flex items-center justify-between gap-3">
+      <header
+        className={`mb-5 flex items-center justify-between gap-3 ${
+          hideDesktopHeader ? 'md:hidden' : ''
+        }`}
+      >
         <Button
           type="button"
           variant="quiet"
-          onClick={() => void handleFinish()}
+          onClick={() => void handleFinish('list')}
           className="inline-flex items-center gap-1.5 whitespace-nowrap px-2.5 py-2 text-[13px]"
         >
           <ArrowLeft className="h-4 w-4 shrink-0" aria-hidden="true" />
@@ -195,7 +154,7 @@ export function ThoughtWriteView({
           </span>
           <Chip
             type="button"
-            onClick={() => setShowFormat((prev) => !prev)}
+            onClick={toggleFormat}
             aria-label="Formato de texto"
             aria-pressed={showFormat}
             className={`inline-flex h-11 min-w-11 cursor-pointer items-center justify-center rounded-full px-2.5 text-xs font-semibold transition-colors sm:h-8 sm:min-w-8 ${
@@ -217,17 +176,27 @@ export function ThoughtWriteView({
         </div>
       </header>
 
-      <input
-        value={title}
-        onChange={(event) => {
-          const next = event.target.value;
-          setTitle(next);
-          updateDraft({ title: next });
-        }}
-        placeholder="Título (opcional)"
-        aria-label="Título del escrito"
-        className="mb-3 w-full bg-transparent text-2xl font-semibold tracking-[-0.025em] text-[var(--ink)] placeholder:text-[var(--ink-faint)] focus-visible:outline-none sm:text-[26px]"
-      />
+      <div className="pb-3 pt-1">
+        <textarea
+          rows={1}
+          value={title}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
+              e.preventDefault();
+              editor?.commands.focus('start');
+            }
+          }}
+          onChange={(event) => {
+            const next = event.target.value;
+            setTitle(next);
+            onTitleChange?.(next);
+            updateDraft({ title: next });
+          }}
+          placeholder="Título del escrito..."
+          aria-label="Título del escrito"
+          className="block w-full resize-none [field-sizing:content] rounded-lg bg-transparent text-xl font-semibold leading-tight tracking-[-0.025em] text-[var(--ink)] placeholder:text-[var(--ink-faint)] sm:text-2xl"
+        />
+      </div>
 
       {editor && <JournalToolbar editor={editor} showFormat={showFormat} setMediaModal={setMediaModal} />}
 

@@ -20,6 +20,8 @@ import { ChatView } from '../chat/ChatView';
 import { useChat } from '../chat/hooks/useChat';
 import type { JournalSession } from '../journal/types';
 import { JournalEditor } from '../journal/JournalEditor';
+import { useDemoThoughts } from '../journal/thoughts/mocks/thoughts';
+import { pickTodaySuggestedThought } from '../journal/thoughts/thoughtContent';
 import { LabPlansView, useLabPlans } from '../plans/LabPlansView';
 import type { PlansTabId } from '../plans/PlansHeader';
 import type { JournalChatContext } from '../journal/journal';
@@ -62,6 +64,7 @@ export function DevUI() {
   const [habitsSubView, setHabitsSubView] = useState<'trees' | 'training'>('trees');
   const [trainingSection, setTrainingSection] = useState<TrainingSidebarSection>('routines');
   const [journalSubView, setJournalSubView] = useState<'entries' | 'thoughts' | 'map'>('entries');
+  const [selectedThoughtId, setSelectedThoughtId] = useState<string | null>(null);
   const [plansSubView, setPlansSubView] = useState<PlansTabId>('plans');
   const [selectedPlanId, setSelectedPlanId] = useState<string | undefined>(undefined);
   const [newTreeKey, setNewTreeKey] = useState(0);
@@ -70,6 +73,20 @@ export function DevUI() {
   const [incomingShare, setIncomingShare] = useState<SharedTrainingLink | null>(null);
   const labTraining = useLabTraining();
   const labPlans = useLabPlans();
+  const demoThoughts = useDemoThoughts();
+  const suggestedThought = useMemo(
+    () => pickTodaySuggestedThought(demoThoughts.thoughts, []),
+    [demoThoughts.thoughts],
+  );
+  const openThoughtInShell = useCallback(
+    (id: string) => {
+      setSelectedThoughtId(id);
+      setSimpleView(false);
+      setJournalSubView('thoughts');
+      setView('journal');
+    },
+    [setView],
+  );
 
   const onLabShare = useCallback((link: SharedTrainingLink) => {
     setIncomingShare(link); setSimpleView(false); setHabitsSubView('training'); setView('habits');
@@ -128,7 +145,15 @@ export function DevUI() {
     themeOpen,
     onSelectToday: () => { setSimpleView(false); setView('today'); },
     onOpenSearch: () => { setSimpleView(false); navigate('chat'); },
-    onSelectJournal: (sub) => { setSimpleView(false); setJournalSubView(sub); setView('journal'); },
+    onSelectJournal: (sub) => {
+      setSimpleView(false);
+      if (sub === 'thoughts') {
+        setSelectedThoughtId(null);
+        window.dispatchEvent(new CustomEvent('laifos:thoughts-go-list'));
+      }
+      setJournalSubView(sub);
+      setView('journal');
+    },
     onNewJournalEntry: () => { setSimpleView(false); setJournalSubView('entries'); setView('journal'); setNewJournalKey((n) => n + 1); },
     onSelectTrees: (id) => { if (id) setSelectedHabitId(id); setSimpleView(false); setHabitsSubView('trees'); setView('habits'); },
     onNewTree: () => { setSimpleView(false); setHabitsSubView('trees'); setView('habits'); setNewTreeKey((n) => n + 1); },
@@ -167,6 +192,8 @@ export function DevUI() {
                   onLogPositive={handleLogPositive} onLogNegative={handleLogNegative}
                   onOpenJournal={() => { setSimpleView(false); setJournalSubView('entries'); setView('journal'); }}
                   onOpenHabits={(habitId) => { if (habitId) setSelectedHabitId(habitId); setSimpleView(false); setHabitsSubView('trees'); setView('habits'); }}
+                  suggestedThought={suggestedThought}
+                  onOpenThought={(thought) => openThoughtInShell(thought.id)}
                 />
               </ViewTransition>
             ) : view === 'habits' ? (
@@ -187,7 +214,17 @@ export function DevUI() {
               </ViewTransition>
             ) : view === 'journal' ? (
               <ViewTransition key="journal-view" className="flex flex-1 flex-col">
-                <JournalEditor session={journal} dark={dark} subView={journalSubView} onSubViewChange={setJournalSubView} createEntryRequestKey={newJournalKey} onContinueInChat={handleContinueJournalInChat} />
+                <JournalEditor
+                  session={journal}
+                  dark={dark}
+                  subView={journalSubView}
+                  onSubViewChange={setJournalSubView}
+                  selectedThoughtId={selectedThoughtId}
+                  onSelectThoughtId={setSelectedThoughtId}
+                  thoughtsState={demoThoughts}
+                  createEntryRequestKey={newJournalKey}
+                  onContinueInChat={handleContinueJournalInChat}
+                />
               </ViewTransition>
             ) : view === 'plans' ? (
               <ViewTransition key="plans-view" className="flex w-full flex-1 flex-col">

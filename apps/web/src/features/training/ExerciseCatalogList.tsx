@@ -51,7 +51,7 @@ export function groupExercisesByCategory(
   });
 }
 
-function ExerciseRow({
+function ExerciseTile({
   exercise,
   onSelect,
 }: {
@@ -66,26 +66,27 @@ function ExerciseRow({
       <button
         type="button"
         onClick={() => onSelect(exercise.id)}
-        className="group flex min-h-14 w-full cursor-pointer items-center justify-between gap-3 py-2.5 text-left"
+        className="tr-press group flex h-full min-h-[4.25rem] w-full cursor-pointer items-center justify-between gap-3 rounded-2xl bg-[var(--bg-elevated)] px-3.5 py-3 text-left transition-colors hover:bg-[var(--bg-inset)]"
       >
-        <div className="min-w-0 flex-1">
-          <p className="truncate text-sm font-medium text-[var(--ink)] transition-colors group-hover:text-[var(--accent)]">
-            {exercise.name}
-          </p>
-          {(muscleText || isHold) && (
-            <div className="mt-0.5 flex items-center gap-2">
-              {muscleText && (
-                <span className="truncate text-xs text-[var(--ink-faint)]">{muscleText}</span>
-              )}
-              {isHold && (
-                <span className="shrink-0 rounded-full bg-[var(--bg-inset)] px-2 py-0.5 text-[10px] font-medium text-[var(--ink-soft)]">
-                  Tiempo
-                </span>
-              )}
-            </div>
+        <div className="min-w-0 flex-1 space-y-1">
+          <div className="flex items-center gap-2">
+            <p className="truncate text-sm font-medium text-[var(--ink)] transition-colors group-hover:text-[var(--accent)]">
+              {exercise.name}
+            </p>
+            {isHold && (
+              <span className="shrink-0 rounded-full bg-[var(--bg-inset)] px-2 py-0.5 text-[10px] font-medium text-[var(--ink-soft)] group-hover:bg-[var(--bg-elevated)]">
+                Tiempo
+              </span>
+            )}
+          </div>
+          {muscleText && (
+            <p className="truncate text-xs text-[var(--ink-faint)]">{muscleText}</p>
           )}
         </div>
-        <ChevronRight size={16} className="shrink-0 text-[var(--ink-faint)]" />
+        <ChevronRight
+          size={15}
+          className="shrink-0 text-[var(--ink-faint)] transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-[var(--ink-soft)]"
+        />
       </button>
     </li>
   );
@@ -131,58 +132,60 @@ export function ExerciseCatalogList({
   }, [exercises, deferredQuery, effectiveCategory]);
 
   return (
-    <div className="space-y-4">
-      <div className="relative">
-        <Search
-          size={14}
-          className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-[var(--ink-faint)]"
-        />
-        <Input
-          type="search"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder="Buscar ejercicio o músculo"
-          className="min-h-10 w-full rounded-xl bg-[var(--bg-inset)] pr-3 pl-9 text-sm text-[var(--ink)] placeholder:text-[var(--ink-faint)]"
-        />
-      </div>
-
-      {availableCategories.length > 0 && (
-        <div
-          data-no-swipe="true"
-          role="group"
-          aria-label="Filtrar ejercicios por categoría"
-          className="flex min-w-0 items-center gap-1.5 overflow-x-auto pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-        >
-          {[
-            { key: 'all' as const, label: 'Todos' },
-            ...availableCategories,
-          ].map((chip) => {
-            const active = effectiveCategory === chip.key;
-            return (
-              <button
-                key={chip.key}
-                type="button"
-                aria-pressed={active}
-                onClick={() => setSelectedCategory(chip.key)}
-                className={`relative inline-flex h-8 shrink-0 cursor-pointer items-center whitespace-nowrap rounded-full px-3 text-xs font-medium transition-colors ${
-                  active
-                    ? 'text-[var(--ink)]'
-                    : 'text-[var(--ink-soft)] hover:bg-[var(--bg-elevated)] hover:text-[var(--ink)]'
-                }`}
-              >
-                {active && (
-                  <motion.span
-                    layoutId="exercise-category-chip"
-                    transition={SPRING_TACTILE}
-                    className="absolute inset-0 -z-10 rounded-full bg-[var(--bg-inset)]"
-                  />
-                )}
-                <span>{chip.label}</span>
-              </button>
-            );
-          })}
+    <div className="space-y-6">
+      <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+        <div className="relative md:w-72 md:shrink-0">
+          <Search
+            size={14}
+            className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-[var(--ink-faint)]"
+          />
+          <Input
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Buscar ejercicio o músculo"
+            className="min-h-10 w-full rounded-xl bg-[var(--bg-inset)] pr-3 pl-9 text-sm text-[var(--ink)] placeholder:text-[var(--ink-faint)]"
+          />
         </div>
-      )}
+
+        {availableCategories.length > 0 && (
+          <div
+            data-no-swipe="true"
+            role="group"
+            aria-label="Filtrar ejercicios por categoría"
+            className="flex min-w-0 items-center gap-1.5 overflow-x-auto pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          >
+            {[
+              { key: 'all' as const, label: 'Todos' },
+              ...availableCategories,
+            ].map((chip) => {
+              const active = effectiveCategory === chip.key;
+              return (
+                <button
+                  key={chip.key}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => setSelectedCategory(chip.key)}
+                  className={`relative inline-flex h-8 shrink-0 cursor-pointer items-center whitespace-nowrap rounded-full px-3 text-xs font-medium transition-colors ${
+                    active
+                      ? 'text-[var(--ink)]'
+                      : 'text-[var(--ink-soft)] hover:bg-[var(--bg-elevated)] hover:text-[var(--ink)]'
+                  }`}
+                >
+                  {active && (
+                    <motion.span
+                      layoutId="exercise-category-chip"
+                      transition={SPRING_TACTILE}
+                      className="absolute inset-0 -z-10 rounded-full bg-[var(--bg-inset)]"
+                    />
+                  )}
+                  <span>{chip.label}</span>
+                </button>
+              );
+            })}
+          </div>
+        )}
+      </div>
 
       {filteredSections.length === 0 ? (
         <p className="py-10 text-center text-sm text-[var(--ink-faint)]">
@@ -194,9 +197,9 @@ export function ExerciseCatalogList({
             <section
               key={group.key}
               aria-labelledby={`exercise-group-${group.key}`}
-              className="space-y-1.5"
+              className="space-y-2.5"
             >
-              <div className="flex items-baseline justify-between gap-2">
+              <div className="flex items-baseline justify-between gap-2 border-b border-[var(--line)] pb-1.5">
                 <h3
                   id={`exercise-group-${group.key}`}
                   className="text-xs font-medium text-[var(--ink-soft)]"
@@ -207,9 +210,9 @@ export function ExerciseCatalogList({
                   {group.items.length}
                 </span>
               </div>
-              <ul className="divide-y divide-[var(--line)] border-t border-[var(--line)]">
+              <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
                 {group.items.map((ex) => (
-                  <ExerciseRow key={ex.id} exercise={ex} onSelect={onSelectExercise} />
+                  <ExerciseTile key={ex.id} exercise={ex} onSelect={onSelectExercise} />
                 ))}
               </ul>
             </section>

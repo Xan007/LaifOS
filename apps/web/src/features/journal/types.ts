@@ -115,6 +115,7 @@ export interface EntryCanvasProps {
   onContinueInChat?: (context: JournalChatContext) => void;
   thoughts?: readonly Thought[];
   onOpenThought?: (thought: Thought) => void;
+  onSaveAsThought?: (entry: JournalEntry) => void;
 }
 
 export interface JournalSession {
@@ -139,4 +140,22 @@ export interface JournalHistoryProps {
   onSelectEntry: (id: string) => void;
   onNewEntry: () => void;
   onPickRandom: (pool: JournalEntry[]) => void;
+}
+
+export interface ThoughtsWorkspaceState {
+  thoughts: readonly Thought[];
+  createThought: (draft: {
+    id?: string;
+    title: string;
+    body: string;
+    readWhen: string;
+    linkedEmotions: string[];
+    linkedTriggers: string[];
+    topics: string[];
+    tinyStep: string;
+  }) => Promise<Thought> | Thought;
+  updateThought: (id: string, patch: Partial<Omit<Thought, 'id' | 'createdAt'>>) => Promise<void> | void;
+  deleteThought: (id: string) => Promise<void> | void;
+  markHelpful: (id: string) => Promise<void> | void;
+  appendPostscript: (id: string, text: string) => Promise<void> | void;
 }

@@ -1,4 +1,4 @@
-import { parseJournalAnalysisResponse, type JournalSuggestedEmotion } from "./journal-response.ts";
+import { formatRelevantThoughtsForAi, parseJournalAnalysisResponse, type JournalRelevantThought, type JournalSuggestedEmotion } from "./journal-response.ts";
 import { cleanStringList, stripThinkBlocks, extractJsonObject, tryParseJsonRecord, looksLikeJsonFragment } from "./journal-json.ts";
 export * from "./journal-response.ts";
 import { z } from "zod";
@@ -36,6 +36,7 @@ export interface AnalyzeJournalEntryParams {
   readonly mode: JournalAiMode;
   readonly assistantConfig?: JournalAssistantConfig;
   readonly existingEmotions?: readonly string[];
+  readonly relevantThoughts?: readonly JournalRelevantThought[];
   readonly abortSignal?: AbortSignal;
   /** Optional runner (e.g. `useVaultAi().runChat`). Falls back to `runWithFallback`. */
   readonly runChat?: (request: AiChatRequest) => Promise<AiChatResponse>;
@@ -139,9 +140,14 @@ export async function analyzeJournalEntry(
     isBrief: isShortOrBlockedEntry(params.entryPayload.body),
   });
 
+  const thoughtsBlock = formatRelevantThoughtsForAi(params.relevantThoughts);
+  const userContent = thoughtsBlock
+    ? `${params.entryPayload.formattedText}\n\n${thoughtsBlock}`
+    : params.entryPayload.formattedText;
+
   const request: AiChatRequest = {
     systemPrompt,
-    messages: [{ role: "user", content: params.entryPayload.formattedText }],
+    messages: [{ role: "user", content: userContent }],
     temperature: params.mode === "organize" ? 0.35 : 0.65,
     signal: params.abortSignal,
   };

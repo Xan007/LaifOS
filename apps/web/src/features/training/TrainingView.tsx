@@ -211,8 +211,9 @@ export function TrainingView({
     equipmentOpen || swapOpen || gentleOpen || editingExercise || editingTemplate || incomingShare || aiSheet,
   );
   const showList = section !== 'routines' && !editingNote && (isDesktop ? !desktopDetailOpen : mobileSubView === 'list');
+  const wideLayout = section === 'routines' || (section === 'exercises' && showList);
   return (
-    <div className={`training-scope mx-auto w-full ${section === 'routines' ? 'max-w-5xl' : 'max-w-3xl'}`}>
+    <div className={`training-scope mx-auto w-full ${wideLayout ? 'max-w-5xl' : 'max-w-3xl'}`}>
       {store.writeFailed && <p role="alert" className="mb-3 text-xs text-[var(--tr-muscle-pain)]">No se pudo guardar el cambio de entrenamiento.</p>}
       {section === 'routines' ? (
         <TrainingHomeSection

@@ -2,11 +2,14 @@ import { useMemo, useState } from 'react';
 import { useJournalAnalysis } from './hooks/useJournalAnalysis';
 import {
   analyzeJournalEntry,
+  formatRelevantThoughtsForAi,
   isShortOrBlockedEntry,
+  matchWritingsForMoment,
   serializeJournalForAi,
   type JournalAiMode,
   type JournalAnalysisResult,
   type JournalEntry,
+  type Thought,
 } from '@laifos/core';
 import { AnimatePresence, motion } from 'motion/react';
 import { ChevronRight, X } from 'lucide-react';
@@ -32,6 +35,7 @@ interface VaultJournalAiModalProps {
   demo?: boolean;
   entry: JournalEntry;
   allEntries?: readonly Pick<JournalEntry, 'id' | 'createdAt' | 'emotionCheckIns'>[];
+  thoughts?: readonly Thought[];
   existingEmotions: readonly string[];
   customTriggerTags?: readonly string[];
   onCreateTriggerTag?: (tag: string) => void;
@@ -44,6 +48,7 @@ export function VaultJournalAiModal({
   open, settings, runChat, hasConfiguredModel, demo,
   entry,
   allEntries = [],
+  thoughts = [],
   existingEmotions,
   customTriggerTags = [],
   onCreateTriggerTag,
@@ -53,6 +58,7 @@ export function VaultJournalAiModal({
 }: VaultJournalAiModalProps) {
   const [mode, setMode] = useState<JournalAiMode>('opinion');
   const [previewOpen, setPreviewOpen] = useState(false);
+  const [includeThoughts, setIncludeThoughts] = useState(true);
   const [notice, setNotice] = useState<string | null>(null);
   const { loading, error, result, stop, run, setError, setResult } = useJournalAnalysis<JournalAnalysisResult>();
 
@@ -60,6 +66,22 @@ export function VaultJournalAiModal({
     () => serializeJournalForAi(entry, { excludePrivateBlocks: true }),
     [entry],
   );
+  const matchedThoughts = useMemo(() => {
+    if (thoughts.length === 0) return [];
+    return matchWritingsForMoment(
+      { emotions: entryPayload.emotions, queryText: entryPayload.title || undefined, limit: 2 },
+      thoughts,
+    ).map(({ thought }) => ({
+      title: thought.title,
+      anchorQuote: thought.anchorQuote,
+      readWhen: thought.readWhen,
+      tinyStep: thought.tinyStep,
+    }));
+  }, [thoughts, entryPayload.emotions, entryPayload.title]);
+  const outboundPreview = useMemo(() => {
+    const block = includeThoughts ? formatRelevantThoughtsForAi(matchedThoughts) : '';
+    return block ? `${entryPayload.formattedText}\n\n${block}` : entryPayload.formattedText;
+  }, [entryPayload.formattedText, includeThoughts, matchedThoughts]);
   const isBrief = isShortOrBlockedEntry(entryPayload.body);
   const isEmpty = !entryPayload.body.trim();
   const heading = getJournalAssistantHeading(settings.assistantName);
@@ -71,6 +93,7 @@ export function VaultJournalAiModal({
     setNotice(null);
     return run((abortSignal) => analyzeJournalEntry({
       entryPayload, mode, existingEmotions, abortSignal, runChat,
+      relevantThoughts: includeThoughts ? matchedThoughts : undefined,
       assistantConfig: { name: settings.assistantName, tone: settings.assistantTone },
     }));
   };
@@ -182,6 +205,20 @@ export function VaultJournalAiModal({
               </p>
             )}
 
+            {matchedThoughts.length > 0 && (
+              <label className="flex cursor-pointer items-center gap-2 text-xs text-[var(--ink-soft)]">
+                <input
+                  type="checkbox"
+                  checked={includeThoughts}
+                  onChange={(e) => setIncludeThoughts(e.target.checked)}
+                  className="size-3.5 accent-[var(--accent)]"
+                />
+                <span>
+                  Incluir {matchedThoughts.length === 1 ? '1 escrito relevante tuyo' : `${matchedThoughts.length} escritos relevantes tuyos`}
+                </span>
+              </label>
+            )}
+
             {/* Collapsed-by-default transparent payload disclosure */}
             <div className="border-t border-[var(--line)] pt-3">
               <button
@@ -209,7 +246,7 @@ export function VaultJournalAiModal({
                   >
                     <div className="mt-2.5 space-y-2.5 border-l border-[var(--line)] pl-3.5">
                       <p className="max-h-48 overflow-y-auto overscroll-contain whitespace-pre-wrap break-words text-[12.5px] leading-relaxed text-[var(--ink-soft)]">
-                        {entryPayload.formattedText}
+                        {outboundPreview}
                       </p>
                       <p className="text-[11px] text-[var(--ink-faint)]">
                         {demo ? 'Simulación local. No se envía nada.' : 'Se enviará a tu proveedor configurado.'}

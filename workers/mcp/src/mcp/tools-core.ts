@@ -174,12 +174,13 @@ export const CORE_OVERVIEW_AND_TODO_TOOLS: readonly McpToolDef[] = [
         }
       }
       for (const t of thoughts) {
-        const hay = `${t.data.title}\n${t.data.body}\n${t.data.topics.join(" ")}\n${t.data.readWhen ?? ""}`.toLowerCase();
+        const postscriptsText = (t.data.postscripts ?? []).map((p) => p.text).join(" ");
+        const hay = `${t.data.title}\n${t.data.body}\n${t.data.topics.join(" ")}\n${t.data.readWhen ?? ""}\n${t.data.anchorQuote ?? ""}\n${postscriptsText}`.toLowerCase();
         if (hay.includes(q)) {
           hits.push({
             type: "thought",
             id: t.data.id,
-            title: t.data.title || "Pensamiento",
+            title: t.data.title || "Escrito",
             snippet: t.data.body.slice(0, 200),
             updatedAt: t.data.updatedAt,
           });

@@ -14,6 +14,7 @@ import { dayKey, type Habit, type RecordAction, MAX_PINNED_IN_HOY } from '../hab
 import { HabitTreeQuickModal, type QuickLeafAdded } from './HabitTreeQuickModal';
 import { PinnedHabits } from './PinnedHabits';
 import { useWorkspaceHeader } from '../../components/layout/WorkspaceHeaderContext';
+import { getThoughtHeadline } from '../journal/thoughts/thoughtContent';
 import { TODAY_PHRASE, SELF_LIMIT, OTHERS_LIMIT } from './mocks/today';
 
 interface TodayViewProps {
@@ -30,6 +31,7 @@ interface TodayViewProps {
   othersLimit?: string | null;
   isVaultMode?: boolean;
   rescueThought?: Thought | null;
+  suggestedThought?: Thought | null;
   onOpenThought?: (thought: Thought) => void;
 }
 
@@ -44,7 +46,7 @@ function formatTodayLabel(date: Date): string {
 
 export function TodayView({
   habits, simpleView, onExitSimpleView, onLogPositive, onLogNegative, onOpenJournal, onOpenHabits,
-  phrase, selfLimit, othersLimit, isVaultMode = false, rescueThought, onOpenThought,
+  phrase, selfLimit, othersLimit, isVaultMode = false, rescueThought, suggestedThought, onOpenThought,
 }: TodayViewProps) {
   const today = useToday();
   const date = local(today);
@@ -161,13 +163,13 @@ export function TodayView({
             <QuietStep key={today} habits={[...pinnedHabits, ...available]} date={date.toDateString()} record={onLogPositive} />
             {rescueThought && onOpenThought && (
               <p className="text-sm text-[var(--ink-soft)]">
-                Algo tuyo para este momento:{' '}
+                Algo que te dejaste escrito:{' '}
                 <button
                   type="button"
                   onClick={() => onOpenThought(rescueThought)}
                   className="cursor-pointer font-medium text-[var(--accent)] hover:underline"
                 >
-                  {rescueThought.title || rescueThought.readWhen || 'Leer escrito'}
+                  {getThoughtHeadline(rescueThought, 64)}
                 </button>
               </p>
             )}
@@ -187,6 +189,18 @@ export function TodayView({
               onOpenHabits={onOpenHabits}
               onInspectHabit={openHabitTree}
             />
+            {suggestedThought && onOpenThought && (
+              <p className="mt-7 border-t border-[var(--line)] pt-5 text-sm text-[var(--ink-soft)]">
+                Algo que te dejaste escrito:{' '}
+                <button
+                  type="button"
+                  onClick={() => onOpenThought(suggestedThought)}
+                  className="cursor-pointer font-medium text-[var(--accent)] hover:underline"
+                >
+                  {getThoughtHeadline(suggestedThought, 64)}
+                </button>
+              </p>
+            )}
           </motion.div>
         )}
         </AnimatePresence>

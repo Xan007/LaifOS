@@ -38,6 +38,8 @@ export function ThoughtsMomentHero({
   onNextOption: () => void;
   onOpenAiPicker: () => void;
 }) {
+  if (thoughtsCount > 0 && !recommended) return null;
+
   return (
     <section className="rounded-3xl bg-[var(--bg-elevated)] p-4 sm:p-6">
       {thoughtsCount === 0 ? (

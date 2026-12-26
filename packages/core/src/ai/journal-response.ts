@@ -2,6 +2,32 @@ import { z } from "zod";
 import type { JournalAiMode } from "./journal-assistant.ts";
 import { cleanStringList, stripThinkBlocks, extractJsonObject, tryParseJsonRecord, extractArrayField, extractStringField, looksLikeJsonFragment } from "./journal-json.ts";
 
+export interface JournalRelevantThought {
+  readonly title: string;
+  readonly anchorQuote?: string;
+  readonly readWhen?: string;
+  readonly tinyStep?: string;
+}
+
+export function formatRelevantThoughtsForAi(
+  thoughts?: readonly JournalRelevantThought[],
+): string {
+  if (!thoughts || thoughts.length === 0) return "";
+  const lines = thoughts
+    .slice(0, 2)
+    .map((item) => {
+      const parts = [
+        item.title.trim() || item.readWhen?.trim() || "Escrito propio",
+        item.anchorQuote?.trim() ? `«${item.anchorQuote.trim().slice(0, 180)}»` : "",
+        item.tinyStep?.trim() ? `Paso: ${item.tinyStep.trim().slice(0, 120)}` : "",
+      ].filter(Boolean);
+      return `- ${parts.join(" — ")}`;
+    })
+    .filter(Boolean);
+  if (lines.length === 0) return "";
+  return `Escritos propios del usuario relevantes para este momento (úsalos con respeto solo si encajan):\n${lines.join("\n")}`;
+}
+
 export const journalSuggestedEmotionSchema = z.object({
   label: z.string().trim().min(1).max(60),
   clue: z.string().trim().min(1).max(180).optional(),

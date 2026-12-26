@@ -6,8 +6,10 @@ import { Maximize2, MessageCircle, X } from 'lucide-react';
 import { IconButton } from '../../components/ui/Controls';
 import { LoadSurface } from '../../components/ui/LoadSurface';
 import { springs, timing } from '../../lib/motion';
+import type { Thought } from '@laifos/core';
 import { useViewportState } from '../shell/hooks/useKeyboardVisible';
 import { VaultChatView, prepareView } from '../shell/viewModules';
+import { QuickThoughtsSearch } from './QuickThoughtsSearch';
 
 const mobileQuery = '(max-width: 639px)';
 const subscribeMobile = (cb: () => void) => {
@@ -40,6 +42,8 @@ type Props = ComponentProps<typeof VaultChatView> & {
   setOpen: (value: boolean) => void;
   hideTrigger?: boolean;
   quickActions?: readonly QuickAssistantAction[];
+  thoughts?: readonly Thought[];
+  onOpenThought?: (id: string) => void;
 };
 
 export function QuickAssistantDrawer({
@@ -48,6 +52,8 @@ export function QuickAssistantDrawer({
   onExpand,
   hideTrigger = false,
   quickActions,
+  thoughts,
+  onOpenThought,
   ...props
 }: Props) {
   const isMobile = useSyncExternalStore(subscribeMobile, getIsMobile, () => false);
@@ -211,6 +217,15 @@ export function QuickAssistantDrawer({
                       </button>
                     ))}
                   </div>
+                )}
+                {thoughts && thoughts.length > 0 && onOpenThought && (
+                  <QuickThoughtsSearch
+                    thoughts={thoughts}
+                    onSelect={(id) => {
+                      close();
+                      onOpenThought(id);
+                    }}
+                  />
                 )}
                 <LoadSurface kind="chat" loading={props.chat.loading} failed={props.chat.loadFailed}>
                   <FocusDesktopInput />

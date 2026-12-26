@@ -1,9 +1,9 @@
 import { AnimatePresence, motion } from 'motion/react';
-import { ArrowUpRight, Search, X } from 'lucide-react';
+import { ArrowUpRight, Pin, Search, X } from 'lucide-react';
 import type { Thought } from '@laifos/core';
 import { IconButton } from '../../../components/ui/Controls';
 import { springs, timing } from '../../../lib/motion';
-import { getThoughtExcerpt, getThoughtHeadline } from './thoughtContent';
+import { formatThoughtDate, getThoughtExcerpt, getThoughtHeadline } from './thoughtContent';
 
 export function ThoughtsListSection({
   filtered,
@@ -89,7 +89,7 @@ export function ThoughtsListSection({
               type="text"
               value={query}
               onChange={(event) => setQuery(event.target.value)}
-              placeholder="Buscar por título, frase o contenido..."
+              placeholder="Buscar por título, contenido o posdata..."
               aria-label="Buscar en tus escritos"
               autoFocus
               className="mb-2 w-full rounded-xl border border-[var(--line)] bg-[var(--bg-elevated)] px-3.5 py-2.5 text-base text-[var(--ink)] placeholder:text-[var(--ink-faint)] focus-visible:outline-none sm:py-2 sm:text-sm"
@@ -106,7 +106,11 @@ export function ThoughtsListSection({
         <div className="divide-y divide-[var(--line)] border-t border-[var(--line)]">
           {filtered.map((item) => {
             const headline = getThoughtHeadline(item);
-            const subline = getThoughtExcerpt(item) || item.readWhen?.trim() || '';
+            const subline = getThoughtExcerpt(item);
+            const dateLabel = formatThoughtDate(item.updatedAt || item.createdAt);
+            const postscriptsCount = item.postscripts?.length ?? 0;
+            const visibleTopics = (item.topics ?? []).slice(0, 3);
+
             return (
               <motion.button
                 key={item.id}
@@ -115,16 +119,50 @@ export function ThoughtsListSection({
                 whileTap={reduced ? undefined : { scale: 0.99 }}
                 transition={springs.snappy}
                 onClick={() => onSelectThought(item.id)}
-                className="group flex w-full cursor-pointer items-center justify-between gap-4 py-4 text-left"
+                className="group flex w-full cursor-pointer items-start justify-between gap-4 py-4 text-left"
               >
-                <div className="min-w-0 flex-1 space-y-0.5">
-                  <p className="truncate text-[15px] font-medium text-[var(--ink)]">{headline}</p>
+                <div className="min-w-0 flex-1 space-y-1">
+                  <div className="flex items-center gap-2">
+                    <p className="truncate text-[15px] font-medium text-[var(--ink)] transition-colors group-hover:text-[var(--accent)]">
+                      {headline}
+                    </p>
+                    {item.pinned && (
+                      <Pin
+                        size={12}
+                        aria-label="Fijado"
+                        className="shrink-0 text-[var(--accent)]"
+                      />
+                    )}
+                  </div>
+
                   {subline && subline !== headline && (
-                    <p className="truncate text-sm text-[var(--ink-soft)]">{subline}</p>
+                    <p className="line-clamp-2 text-sm leading-relaxed text-[var(--ink-soft)]">
+                      {subline}
+                    </p>
+                  )}
+
+                  {(dateLabel || postscriptsCount > 0 || visibleTopics.length > 0) && (
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 pt-0.5 text-[11px] text-[var(--ink-faint)]">
+                      {dateLabel && <span className="tabular-nums">{dateLabel}</span>}
+                      {postscriptsCount > 0 && (
+                        <span className="tabular-nums">
+                          {postscriptsCount === 1 ? '1 posdata' : `${postscriptsCount} posdatas`}
+                        </span>
+                      )}
+                      {visibleTopics.map((topic) => (
+                        <span
+                          key={topic}
+                          className="rounded-full bg-[var(--bg-inset)] px-2 py-0.5 text-[10px] text-[var(--ink-soft)]"
+                        >
+                          {topic}
+                        </span>
+                      ))}
+                    </div>
                   )}
                 </div>
+
                 <ArrowUpRight
-                  className="h-4 w-4 shrink-0 text-[var(--ink-faint)] opacity-0 transition-opacity group-hover:opacity-100"
+                  className="mt-1 h-4 w-4 shrink-0 text-[var(--ink-faint)] opacity-0 transition-opacity group-hover:opacity-100"
                   aria-hidden="true"
                 />
               </motion.button>

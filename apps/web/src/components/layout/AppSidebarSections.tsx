@@ -6,6 +6,7 @@ import {
   Compass,
   Dumbbell,
   FileText,
+  History,
   Leaf,
   ListChecks,
   NotebookPen,
@@ -52,21 +53,45 @@ export function AppSidebarSections({
             onFocus={() => prepareView('journal')}
             data-active={inJournal && journalSubView === 'entries'}
             aria-current={inJournal && journalSubView === 'entries' ? 'page' : undefined}
-            onClick={() => { onNavigate(); data.onSelectJournal('entries'); }}
-            className="sidebar-row pr-8"
+            title={inJournal && journalSubView === 'entries' ? 'Mostrar u ocultar historial (Alt+H)' : undefined}
+            onClick={() => {
+              onNavigate();
+              if (inJournal && journalSubView === 'entries') {
+                window.dispatchEvent(new CustomEvent('laifos:toggle-journal-history'));
+              } else {
+                data.onSelectJournal('entries');
+              }
+            }}
+            className={`sidebar-row ${inJournal && journalSubView === 'entries' ? 'pr-14' : 'pr-8'}`}
           >
             <BookOpen size={15} className="shrink-0" />
             <span className="min-w-0 flex-1 truncate">Entradas</span>
           </button>
-          <button
-            type="button"
-            aria-label="Nueva entrada"
-            title="Nueva entrada"
-            onClick={(e) => { e.stopPropagation(); onNavigate(); data.onNewJournalEntry(); }}
-            className="sidebar-row-quick-add absolute right-1 grid size-6 cursor-pointer place-items-center rounded-md text-[var(--ink-soft)] hover:bg-[var(--bg-inset)] hover:text-[var(--ink)]"
-          >
-            <Plus size={13} />
-          </button>
+          <div className="absolute right-1 flex items-center gap-0.5">
+            {inJournal && journalSubView === 'entries' && (
+              <button
+                type="button"
+                aria-label="Alternar historial de entradas"
+                title="Historial de entradas (Alt+H)"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  window.dispatchEvent(new CustomEvent('laifos:toggle-journal-history'));
+                }}
+                className="grid size-6 cursor-pointer place-items-center rounded-md text-[var(--ink-soft)] hover:bg-[var(--bg-inset)] hover:text-[var(--ink)]"
+              >
+                <History size={13} />
+              </button>
+            )}
+            <button
+              type="button"
+              aria-label="Nueva entrada"
+              title="Nueva entrada"
+              onClick={(e) => { e.stopPropagation(); onNavigate(); data.onNewJournalEntry(); }}
+              className="sidebar-row-quick-add grid size-6 cursor-pointer place-items-center rounded-md text-[var(--ink-soft)] hover:bg-[var(--bg-inset)] hover:text-[var(--ink)]"
+            >
+              <Plus size={13} />
+            </button>
+          </div>
         </div>
 
         <button

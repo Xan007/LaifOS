@@ -1,11 +1,11 @@
 import { useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
-import { ArrowLeft, Heart, MoreHorizontal, Plus, Trash2 } from 'lucide-react';
+import { ArrowLeft, Heart, Plus } from 'lucide-react';
 import type { Thought } from '@laifos/core';
-import { Button, IconButton, Input } from '../../../components/ui/Controls';
-import { Popover } from '../../../components/ui/Popover';
+import { Button, Input } from '../../../components/ui/Controls';
 import { EASE_EDITORIAL, SPRING_GENTLE, SPRING_TACTILE, timing } from '../../../lib/motion';
-import { formatThoughtDate, isThoughtBodyEmpty } from './thoughtContent';
+import { formatThoughtDate, getThoughtHeadline, isThoughtBodyEmpty } from './thoughtContent';
+import { ThoughtActionsMenu } from './ThoughtActionsMenu';
 import { ThoughtBodyReader } from './ThoughtBodyReader';
 import { ThoughtStepCheck } from './ThoughtStepCheck';
 
@@ -13,25 +13,29 @@ export function ThoughtReadView({
   thought,
   onBack,
   onEdit,
+  onTogglePin,
+  onDuplicate,
   onDelete,
   onMarkHelpful,
   onAppendPostscript,
   compact = false,
+  hideDesktopHeader = false,
 }: {
   thought: Thought;
   onBack?: () => void;
   onEdit?: () => void;
+  onTogglePin?: (thought: Thought) => void | Promise<void>;
+  onDuplicate?: (thought: Thought) => void | Promise<void>;
   onDelete?: (id: string) => void | Promise<void>;
   onMarkHelpful: (id: string) => void | Promise<void>;
   onAppendPostscript: (id: string, text: string) => void | Promise<void>;
   compact?: boolean;
+  hideDesktopHeader?: boolean;
 }) {
   const reduced = useReducedMotion();
   const [helpfulDone, setHelpfulDone] = useState(false);
   const [psOpen, setPsOpen] = useState(false);
   const [psDraft, setPsDraft] = useState('');
-  const [menuOpen, setMenuOpen] = useState(false);
-  const [confirmDelete, setConfirmDelete] = useState(false);
 
   const handleHelpful = () => {
     void onMarkHelpful(thought.id);
@@ -47,6 +51,7 @@ export function ThoughtReadView({
     setPsOpen(false);
   };
 
+  const headline = getThoughtHeadline(thought);
   const readWhenText = thought.readWhen?.trim();
   const dateLabel = formatThoughtDate(thought.createdAt);
   const emptyBody = isThoughtBodyEmpty(thought.body);
@@ -57,10 +62,14 @@ export function ThoughtReadView({
       animate={{ opacity: 1, y: 0 }}
       exit={reduced ? { opacity: 0 } : { opacity: 0, y: -4 }}
       transition={{ duration: reduced ? 0 : 0.24, ease: EASE_EDITORIAL }}
-      className={compact ? 'mx-auto w-full max-w-[640px] py-1' : 'mx-auto w-full max-w-[640px] pb-12'}
+      className={compact ? 'mx-auto w-full max-w-2xl py-1' : 'mx-auto w-full max-w-2xl pb-12'}
     >
       {!compact && (
-        <header className="mb-6 flex items-center justify-between gap-3">
+        <header
+          className={`mb-6 flex items-center justify-between gap-3 ${
+            hideDesktopHeader ? 'md:hidden' : ''
+          }`}
+        >
           {onBack ? (
             <Button
               type="button"
@@ -75,7 +84,7 @@ export function ThoughtReadView({
             <span />
           )}
 
-          <div className="relative flex items-center gap-1.5">
+          <div className="flex items-center gap-1.5">
             {onEdit && (
               <Button
                 type="button"
@@ -86,43 +95,12 @@ export function ThoughtReadView({
                 <span>Editar</span>
               </Button>
             )}
-            {onDelete && (
-              <>
-                <IconButton
-                  type="button"
-                  onClick={() => {
-                    setConfirmDelete(false);
-                    setMenuOpen((prev) => !prev);
-                  }}
-                  aria-label="Más opciones"
-                  aria-expanded={menuOpen}
-                  className="inline-flex size-9 items-center justify-center rounded-full text-[var(--ink-soft)] transition-colors hover:bg-[var(--bg-elevated)] hover:text-[var(--ink)]"
-                >
-                  <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
-                </IconButton>
-                <Popover open={menuOpen} onClose={() => setMenuOpen(false)} label="Opciones del escrito">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (!confirmDelete) {
-                        setConfirmDelete(true);
-                        return;
-                      }
-                      setMenuOpen(false);
-                      void onDelete(thought.id);
-                    }}
-                    className={`flex w-full cursor-pointer items-center gap-2 rounded-xl px-3 py-2 text-left text-xs font-medium transition-colors ${
-                      confirmDelete
-                        ? 'bg-[var(--danger-soft)] text-[var(--danger)]'
-                        : 'text-[var(--ink)] hover:bg-[var(--bg-inset)]'
-                    }`}
-                  >
-                    <Trash2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                    <span className="whitespace-nowrap">{confirmDelete ? 'Confirmar eliminar' : 'Eliminar'}</span>
-                  </button>
-                </Popover>
-              </>
-            )}
+            <ThoughtActionsMenu
+              thought={thought}
+              onTogglePin={onTogglePin}
+              onDuplicate={onDuplicate}
+              onDelete={onDelete}
+            />
           </div>
         </header>
       )}
@@ -131,12 +109,10 @@ export function ThoughtReadView({
         <p className="text-xs text-[var(--ink-faint)]">
           De mí para mí{dateLabel ? ` — ${dateLabel}` : ''}
         </p>
-        {thought.title && (
-          <h2 className="text-2xl font-semibold tracking-[-0.025em] text-[var(--ink)] sm:text-[26px]">
-            {thought.title}
-          </h2>
-        )}
-        {readWhenText && (
+        <h1 className="text-2xl font-semibold leading-tight tracking-[-0.025em] text-[var(--ink)] sm:text-[26px]">
+          {headline}
+        </h1>
+        {readWhenText && readWhenText !== headline && (
           <p className="text-sm text-[var(--accent)]">
             Para leer {readWhenText.charAt(0).toLowerCase() + readWhenText.slice(1)}
           </p>
@@ -154,7 +130,7 @@ export function ThoughtReadView({
       {thought.tinyStep && <ThoughtStepCheck step={thought.tinyStep} />}
 
       {(thought.postscripts?.length ?? 0) > 0 && (
-        <section className="space-y-4 border-t border-[var(--line)] py-5">
+        <section aria-label="Posdatas" className="space-y-4 border-t border-[var(--line)] py-5">
           {thought.postscripts?.map((ps) => (
             <div key={ps.id} className="space-y-1">
               <p className="text-xs text-[var(--ink-faint)]">Posdata — {formatThoughtDate(ps.createdAt)}</p>

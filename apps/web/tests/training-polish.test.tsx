@@ -44,34 +44,42 @@ describe('Entreno 4-point surgical polish', () => {
       updatedAt: daysAgoIso(0.4),
     };
     const muscleMap = computeMuscleReadiness([recentPush], exercises, [], NOW);
-    const data = buildAnatomicalBodyData({ muscleMap, routineMuscles });
 
-    const chest = data.find((d) => d.slug === 'chest');
-    expect(chest?.color).not.toBe('var(--tr-muscle-primary)');
-    expect(chest?.styles?.stroke).toBeUndefined();
+    // Readiness mode (default): pure 100% fatigue map without routine dimming or borders
+    const readinessData = buildAnatomicalBodyData({
+      muscleMap,
+      mode: 'readiness',
+      routineMuscles,
+    });
+    const chestReadiness = readinessData.find((d) => d.slug === 'chest');
+    expect(chestReadiness?.color).not.toBe('var(--tr-muscle-primary)');
+    expect(chestReadiness?.styles?.stroke).toBeUndefined();
 
     // Hovering a muscle adds the subtle border only on hover
     const hoveredData = buildAnatomicalBodyData({
       muscleMap,
+      mode: 'readiness',
       routineMuscles,
       hoveredMuscle: 'chest',
     });
     expect(hoveredData.find((d) => d.slug === 'chest')?.styles?.stroke).toBe('var(--tr-routine-ring)');
 
-    // Fresh primary muscle in Legs routine gets primary accent fill, while non-routine fatigued chest recedes calmly
+    // Routine mode: pure routine footprint (primary/secondary accent, rest neutral fresh, zero fatigue noise)
     const legsTemplate = templates.find((t) => t.id === 'tpl-starter-legs')!;
     const legsMuscles = collectTemplateMuscles(legsTemplate, exercises);
-    const legsData = buildAnatomicalBodyData({ muscleMap, routineMuscles: legsMuscles });
-    const quads = legsData.find((d) => d.slug === 'quadriceps');
-    const calves = legsData.find((d) => d.slug === 'calves');
-    const recededChest = legsData.find((d) => d.slug === 'chest');
-    expect(quads?.color).toBe('var(--tr-muscle-primary)');
-    expect(calves?.color).toBe('var(--tr-muscle-secondary)');
-    expect(recededChest?.color).toContain('34%');
+    const legsRoutineData = buildAnatomicalBodyData({
+      muscleMap,
+      mode: 'routine',
+      routineMuscles: legsMuscles,
+    });
+    expect(legsRoutineData.find((d) => d.slug === 'quadriceps')?.color).toBe('var(--tr-muscle-primary)');
+    expect(legsRoutineData.find((d) => d.slug === 'calves')?.color).toBe('var(--tr-muscle-secondary)');
+    expect(legsRoutineData.find((d) => d.slug === 'chest')?.color).toBe('var(--tr-muscle-fresh)');
 
     // Hovering a specific exercise highlights its muscles with a subtle border and dims the rest
     const focusedData = buildAnatomicalBodyData({
       muscleMap,
+      mode: 'routine',
       routineMuscles: legsMuscles,
       focusedMuscles: { primary: ['gluteal', 'hamstring'], secondary: ['lower-back'] },
     });
@@ -79,14 +87,21 @@ describe('Entreno 4-point surgical polish', () => {
     expect(focusedData.find((d) => d.slug === 'gluteal')?.styles?.stroke).toBe('var(--tr-routine-ring)');
     expect(focusedData.find((d) => d.slug === 'quadriceps')?.color).toContain('16%');
 
-    const legsHtml = renderToStaticMarkup(
+    const readinessHtml = renderToStaticMarkup(
       <AnatomicalBodyMap muscleMap={muscleMap} routineMuscles={legsMuscles} />,
     );
-    expect(legsHtml).toContain('Trabaja hoy');
-    expect(legsHtml).toContain('Recuperando');
-    expect(legsHtml).toContain('Cansado');
-    expect(legsHtml).toContain('Molestia');
-    expect(legsHtml).not.toContain('>Listo<');
+    expect(readinessHtml).toContain('Mi estado');
+    expect(readinessHtml).toContain('Esta rutina');
+    expect(readinessHtml).toContain('Listo');
+    expect(readinessHtml).toContain('Recuperando');
+    expect(readinessHtml).toContain('Cansado');
+    expect(readinessHtml).toContain('Molestia');
+
+    const routineHtml = renderToStaticMarkup(
+      <AnatomicalBodyMap muscleMap={muscleMap} routineMuscles={legsMuscles} defaultMode="routine" />,
+    );
+    expect(routineHtml).toContain('Principal');
+    expect(routineHtml).toContain('Apoyo');
   });
 
   it('renders WarmupStepRow accordion cleanly (collapsed readable row vs expanded textarea) and human subtitles', () => {
@@ -187,6 +202,7 @@ describe('Entreno 4-point surgical polish', () => {
     expect(html).not.toContain('>Otros<');
     expect(html).toContain('Pecho, Tríceps');
     expect(html).toContain('Tiempo');
+    expect(html).toContain('lg:grid-cols-3');
     expect(html).not.toContain('Repeticiones');
   });
 });

@@ -1,11 +1,12 @@
 import { Button } from '../../components/ui/Controls';
-import { Bookmark, Calendar, Check, EyeOff, Focus, Trash2 } from 'lucide-react';
+import { Bookmark, Calendar, Check, EyeOff, FileText, Focus, Trash2 } from 'lucide-react';
 
 interface MoreMenuItemsProps {
   forReread: boolean;
   focused: boolean;
   onEditDate: () => void;
   onToggleReread: () => void;
+  onSaveAsThought?: () => void;
   onToggleFocus: () => void;
   onInsertPrivate: () => void;
   onDelete: () => void;
@@ -16,6 +17,7 @@ export function MoreMenuItems({
   focused,
   onEditDate,
   onToggleReread,
+  onSaveAsThought,
   onToggleFocus,
   onInsertPrivate,
   onDelete,
@@ -44,6 +46,17 @@ export function MoreMenuItems({
         </span>
         {forReread && <Check className="h-3.5 w-3.5 text-[var(--accent)]" />}
       </Button>
+
+      {onSaveAsThought && (
+        <Button
+          type="button"
+          onClick={onSaveAsThought}
+          className="flex w-full cursor-pointer items-center gap-2.5 rounded-lg px-3 py-3 sm:py-2 text-left text-xs text-[var(--ink)] transition-colors hover:bg-[var(--bg-inset)]"
+        >
+          <FileText className="h-3.5 w-3.5 text-[var(--ink-soft)]" />
+          <span>Guardar como escrito</span>
+        </Button>
+      )}
 
       <Button
         type="button"

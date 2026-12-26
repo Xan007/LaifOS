@@ -56,7 +56,7 @@ function BreadcrumbSwitcher({ item }: { item: BreadcrumbItem }) {
 
 export function WorkspaceTopHeader() {
   const { isDesktop, effectiveCollapsed, immersive, toggleCollapsed } = useWorkspaceShell();
-  const { breadcrumbs, actions } = useWorkspaceHeaderSnapshot();
+  const { breadcrumbs, leadingActions, actions } = useWorkspaceHeaderSnapshot();
 
   if (!isDesktop || immersive) return null;
 
@@ -73,6 +73,10 @@ export function WorkspaceTopHeader() {
           >
             <PanelLeftOpen size={16} />
           </IconButton>
+        )}
+
+        {leadingActions && (
+          <div className="mr-1 flex shrink-0 items-center gap-1">{leadingActions}</div>
         )}
 
         <nav aria-label="Ubicación actual" className="flex min-w-0 items-center gap-1">

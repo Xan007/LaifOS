@@ -314,7 +314,8 @@ describe("LaifOS Gemini MCP Worker", () => {
 
     const listedTools = await callMcp("tools/list");
     const toolsList = listedTools.json.result?.tools as Array<{ name: string; inputSchema: { properties?: Record<string, unknown> } }>;
-    expect(toolsList.length).toBe(29);
+    expect(toolsList.length).toBe(30);
+    expect(toolsList.some((t) => t.name === "laifos_thought_get")).toBe(true);
     expect(toolsList.some((t) => t.name === "laifos_training_warmup")).toBe(true);
     const mutateTool = toolsList.find((t) => t.name === "laifos_training_mutate")!;
     expect(mutateTool.inputSchema.properties?.globalWarmup).toBeDefined();
@@ -343,7 +344,50 @@ describe("LaifOS Gemini MCP Worker", () => {
       name: "laifos_thought_upsert",
       arguments: { title: "Ancla calma", body: "Respira lento antes de decidir.", pinned: true, topics: ["calma"] },
     });
-    expect((createdThought.json.result?.structuredContent as { created: { pinned: boolean } }).created.pinned).toBe(true);
+    const thoughtCreated = (createdThought.json.result?.structuredContent as { created: { id: string; pinned: boolean } }).created;
+    expect(thoughtCreated.pinned).toBe(true);
+
+    // Add postscript, mark helpful, read full thought, search by postscript, unpin and verify
+    await callMcp("tools/call", {
+      name: "laifos_thought_postscript",
+      arguments: { id: thoughtCreated.id, text: "Me ayudó tras la reunión difícil." },
+    });
+    await callMcp("tools/call", {
+      name: "laifos_thought_upsert",
+      arguments: { id: thoughtCreated.id, markHelpful: true, pinned: false },
+    });
+    const fetchedThought = await callMcp("tools/call", {
+      name: "laifos_thought_get",
+      arguments: { id: thoughtCreated.id },
+    });
+    const fullThought = (fetchedThought.json.result?.structuredContent as {
+      thought: { pinned: boolean; helpfulCount?: number; postscripts?: Array<{ text: string }> };
+    }).thought;
+    expect(fullThought.pinned).toBe(false);
+    expect(fullThought.helpfulCount).toBe(1);
+    expect(fullThought.postscripts?.[0]?.text).toContain("reunión difícil");
+
+    const searchedThoughts = await callMcp("tools/call", {
+      name: "laifos_thoughts_list",
+      arguments: { query: "reunión difícil" },
+    });
+    expect((searchedThoughts.json.result?.structuredContent as { count: number }).count).toBe(1);
+
+    const thoughtGlobalSearch = await callMcp("tools/call", {
+      name: "laifos_search",
+      arguments: { query: "reunión difícil" },
+    });
+    expect(
+      (thoughtGlobalSearch.json.result?.structuredContent as { results: Array<{ type: string; id: string }> }).results.some(
+        (r) => r.type === "thought" && r.id === thoughtCreated.id,
+      ),
+    ).toBe(true);
+
+    // Re-pin so downstream assertions expecting a pinned thought stay unaffected
+    await callMcp("tools/call", {
+      name: "laifos_thought_upsert",
+      arguments: { id: thoughtCreated.id, pinned: true },
+    });
 
     const mutatedShop = await callMcp("tools/call", {
       name: "laifos_shopping_mutate",

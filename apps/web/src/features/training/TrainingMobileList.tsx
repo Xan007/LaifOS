@@ -28,8 +28,9 @@ export function TrainingMobileList({
   onNewNote: () => void;
   onBackToHome: () => void;
 }) {
+  const desktopWidth = desktop ? (kind === 'exercises' ? 'w-full' : 'mx-auto w-full max-w-2xl') : '';
   return (
-    <div className={`space-y-4 pb-8 ${desktop ? 'mx-auto w-full max-w-2xl' : ''}`}>
+    <div className={`space-y-5 pb-8 ${desktopWidth}`}>
       {!desktop && (
         <>
           <button
