@@ -8,7 +8,7 @@ import android.view.WindowManager;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
-import app.laifos.vault.widget.LaifosWidgetPlugin;
+import app.laifos.vault.widget.LaifosWidgetBridge;
 import com.getcapacitor.BridgeActivity;
 
 public class MainActivity extends BridgeActivity {
@@ -23,7 +23,7 @@ public class MainActivity extends BridgeActivity {
     @Override
     public void onCreate(Bundle savedInstanceState) {
         ShareReceiverPlugin.handleIntent(getIntent());
-        registerPlugin(LaifosWidgetPlugin.class);
+        registerPlugin(LaifosWidgetBridge.class);
         registerPlugin(SystemBarsPlugin.class);
         registerPlugin(UpdatesPlugin.class);
         registerPlugin(ShareReceiverPlugin.class);

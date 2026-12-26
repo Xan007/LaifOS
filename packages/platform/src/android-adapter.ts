@@ -71,8 +71,8 @@ export interface AndroidKeyboardBridge {
 }
 
 export interface LaifosWidgetBridge {
-  syncWidget(payload: HomeWidgetPayload): Promise<void>;
-  clearWidget(): Promise<void>;
+  updateSnapshot(payload: HomeWidgetPayload): Promise<void>;
+  clearSnapshot(): Promise<void>;
 }
 
 export interface AndroidKeepAwakeBridge { keepAwake(): Promise<void>; allowSleep(): Promise<void>; }
@@ -113,7 +113,7 @@ const defaultDeps: AndroidBridgeDeps = {
     pluginValue((await import('@capacitor/keyboard')).Keyboard) as unknown as AndroidKeyboardBridge,
   loadWidgetPlugin: async () => {
     const { registerPlugin } = await import('@capacitor/core');
-    return pluginValue(registerPlugin<LaifosWidgetBridge>('LaifosWidget'));
+    return pluginValue(registerPlugin<LaifosWidgetBridge>('LaifosWidgetBridge'));
   },
   loadSharePlugin: async () => {
     const { registerPlugin } = await import('@capacitor/core');
@@ -140,10 +140,12 @@ export function parseAppActionUrl(rawUrl: string): PlatformAppAction | null {
     parsed.password ||
     parsed.pathname ||
     parsed.hash ||
-    parsed.searchParams.getAll('action').length !== 1
+    Array.from(parsed.searchParams.keys()).length !== 1
   ) {
     return null;
   }
+  const tab = parsed.searchParams.get('tab');
+  if (tab === 'hoy' || tab === 'arboles' || tab === 'entreno') return tab;
   const action = parsed.searchParams.get('action');
   if (action === 'ugly-entry' || action === 'gentle-return') {
     return action;
@@ -280,9 +282,9 @@ export function createAndroidAdapter(overrides?: Partial<AndroidBridgeDeps>): Pl
     homeWidget: {
       async syncHomeWidget(payload: HomeWidgetPayload) {
         const clean = sanitizeHomeWidgetPayload(payload);
-        await widgetUpdate((widget) => widget.syncWidget(clean));
+        await widgetUpdate((widget) => widget.updateSnapshot(clean));
       },
-      async clearHomeWidget() { await widgetUpdate((widget) => widget.clearWidget()); },
+      async clearHomeWidget() { await widgetUpdate((widget) => widget.clearSnapshot()); },
     },
     screenWake: {
       async keepAwake() { await (await deps.loadKeepAwake?.())?.keepAwake().catch(() => undefined); },

@@ -5,35 +5,36 @@ import com.getcapacitor.PluginCall
 import com.getcapacitor.PluginMethod
 import com.getcapacitor.annotation.CapacitorPlugin
 
-@CapacitorPlugin(name = "LaifosWidget")
-class LaifosWidgetPlugin : Plugin() {
-    @PluginMethod
-    fun syncWidget(call: PluginCall) {
-        val phrase = call.getString("phrase")?.trim()?.takeIf { it.isNotEmpty() }?.take(140)
-        val entityName = call.getString("entityName")?.trim()?.takeIf { it.isNotEmpty() }?.take(40)
-        val entityPreview = call.getString("entityPreviewPngBase64")?.takeIf { WidgetImage.decode(it) != null }
-        val accentHex = call.getString("accentHex")?.trim()?.takeIf { it.matches(Regex("^#[0-9a-fA-F]{6}$")) }
-        val theme = if (call.getString("theme") == "light") "light" else "dark"
+@CapacitorPlugin(name = "LaifosWidgetBridge")
+class LaifosWidgetBridge : Plugin() {
+    override fun load() {
+        refreshWidgets(context)
+    }
 
-        LaifosWidgetStore.save(
-            context,
-            LaifosWidgetData(
-                synced = true,
-                phrase = phrase,
-                entityName = entityName,
-                entityPreviewPngBase64 = entityPreview,
-                accentHex = accentHex,
-                theme = theme,
-            ),
-        )
-        LaifosWidgetProvider.updateAllWidgets(context)
+    @PluginMethod
+    fun updateSnapshot(call: PluginCall) {
+        LaifosWidgetStore.save(context, call)
+        refreshWidgets(context)
         call.resolve()
     }
 
     @PluginMethod
-    fun clearWidget(call: PluginCall) {
-        LaifosWidgetStore.clear(context)
-        LaifosWidgetProvider.updateAllWidgets(context)
+    fun updateSession(call: PluginCall) {
+        val prefs = LaifosWidgetStore.load(context)
+        if (prefs.contains("date")) {
+            prefs.edit().putInt("step", LaifosWidgetStore.count(call, "step"))
+                .putInt("steps", LaifosWidgetStore.count(call, "steps"))
+                .putBoolean("circuit", call.getBoolean("circuit") == true)
+                .putLong("updated", System.currentTimeMillis()).apply()
+            refreshWidgets(context)
+        }
         call.resolve()
+    }
+
+    @PluginMethod
+    fun clearSnapshot(call: PluginCall) {
+        val saved = LaifosWidgetStore.load(context).edit().clear().commit()
+        refreshWidgets(context)
+        if (saved) call.resolve() else call.reject("Widget storage unavailable")
     }
 }

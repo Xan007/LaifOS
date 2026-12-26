@@ -2,7 +2,9 @@ import { it, expect } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { calendar, mergeGroupsIntoShoppingList, priceBookSchema, shoppingItemSchema } from '@laifos/core';
 import { demo } from '../src/features/compras/mocks/demo';
-import { GroupEditor } from '../src/features/compras/Groups';
+import { Groups, GroupEditor } from '../src/features/compras/Groups';
+import { Budget } from '../src/features/compras/Budget';
+import { ShoppingRow } from '../src/features/compras/ShoppingRow';
 import { RecipeDetail } from '../src/features/compras/RecipeDetail';
 import { ProductQuickSheet } from '../src/features/compras/Product';
 import { InlinePrice } from '../src/features/compras/InlinePrice';
@@ -51,7 +53,7 @@ it('edits structured products, keeping quantities and package weights separate',
   expect(measure(fromBook(data.book[1]), data.book)).toBe('300 g');
 });
 
-it('preloads web and store prices in ProductQuickSheet and renders 1-tap confirm in InlinePrice', () => {
+it('preloads formatted price, 4 essential fields, + Más detalles collapsed, and Borrar in ProductQuickSheet', () => {
   const { data, prefs } = demo;
   const item = shoppingItemSchema.parse({
     id: 'test-row',
@@ -61,14 +63,26 @@ it('preloads web and store prices in ProductQuickSheet and renders 1-tap confirm
     aisle: 'lacteos',
     store: 'exito',
     estimatedPriceCop: 6392,
+    note: 'Preferir caja pequeña',
     priceSource: 'none',
   });
   const bookStub = priceBookSchema.parse({ id: 'stub', name: item.name, store: 'exito' });
   const html = renderToStaticMarkup(
     <ProductQuickSheet data={data} prefs={prefs} save={async () => true} close={() => {}} product={bookStub} row={item} />,
   );
-  expect(html).toContain('value="6392"');
-  expect(html).toContain('Ej. 500');
+  expect(html).toContain('value="6.392"');
+  expect(html).toContain('Nombre del producto');
+  expect(html).toContain('Precio estimado (COP)');
+  expect(html).toContain('Pasillo');
+  expect(html).toContain('Nota breve');
+  expect(html).toContain('Preferir caja pequeña');
+  expect(html).toContain('+ Más detalles');
+  expect(html).toContain('aria-expanded="false"');
+  expect(html).toContain('Borrar');
+  expect(html).toContain('Guardar');
+  // Advanced fields remain hidden until + Más detalles is expanded
+  expect(html).not.toContain('Código PLU');
+  expect(html).not.toContain('Tamaño del paquete');
 
   const popoverHtml = renderToStaticMarkup(
     <InlinePrice name="Crema de leche" amount={6392} priceSource="web" save={() => {}} close={() => {}} />,
@@ -131,4 +145,68 @@ it('renders CompareSheet and NutritionScanSheet cleanly', () => {
     <NutritionScanSheet data={data} prefs={prefs} save={async () => true} show={() => {}} />,
   );
   expect(scanHtml).toContain('Open Food Facts');
+});
+
+it('keeps ShoppingRow clean (max 2 lines, no PLU, no repetitive Web tag) and simplifies Groups & Budget', () => {
+  const { data, prefs } = demo;
+  const avocado = data.list.items[1];
+  const rowHtml = renderToStaticMarkup(
+    <ShoppingRow
+      x={avocado}
+      book={data.book}
+      prefs={prefs}
+      fresh={false}
+      delay={0}
+      selecting={false}
+      selected={false}
+      priceOpen={false}
+      onToggleMark={() => {}}
+      onEdit={() => {}}
+      onTogglePrice={() => {}}
+      onConfirmPrice={() => {}}
+      onSwap={() => {}}
+    />,
+  );
+  expect(rowHtml).toContain('Aguacate hass');
+  expect(rowHtml).toContain('300 g');
+  expect(rowHtml).toContain('$3.800');
+  expect(rowHtml).toContain('$4.500');
+  expect(rowHtml).not.toContain('PLU');
+  expect(rowHtml).not.toContain('>Web<');
+
+  // Groups omit $0 for unpriced groups and never show technical (caché) jargon
+  const unpricedData = {
+    ...data,
+    groups: [
+      ...data.groups,
+      { id: 'unpriced', name: 'Básicos sin precio', kind: 'group' as const, items: [{ name: 'Sal', quantity: 1, unit: 'und' as const, aisle: 'despensa' as const }] },
+    ],
+  };
+  const groupsHtml = renderToStaticMarkup(
+    <Groups data={unpricedData} prefs={prefs} save={async () => true} edit={() => {}} inspect={() => {}} loaded={() => {}} />,
+  );
+  expect(groupsHtml).toContain('Nueva receta o grupo');
+  expect(groupsHtml).toContain('Guardar lista actual');
+  expect(groupsHtml).toContain('~$27.000');
+  expect(groupsHtml).not.toContain('$0');
+  expect(groupsHtml).not.toContain('·');
+
+  // GroupEditor has Grupo/Receta switcher, no (caché) jargon, and steps editor for recipes
+  const recipeHtml = renderToStaticMarkup(
+    <GroupEditor data={data} prefs={prefs} save={async () => true} close={() => {}} group={data.groups[0]} onDelete={() => {}} />,
+  );
+  expect(recipeHtml).toContain('Grupo de compras');
+  expect(recipeHtml).toContain('Receta');
+  expect(recipeHtml).toContain('Pasos de preparación');
+  expect(recipeHtml).toContain('Guardar receta');
+  expect(recipeHtml).toContain('Borrar');
+  expect(recipeHtml).not.toContain('caché');
+
+  // Budget renders clean total + remaining without squashed editor
+  const budgetHtml = renderToStaticMarkup(
+    <Budget data={data} prefs={prefs} save={async () => true} store={false} toggle={() => {}} open={() => {}} count={0} offers={0} />,
+  );
+  expect(budgetHtml).toContain('$85.000');
+  expect(budgetHtml).toContain('Quedan');
+  expect(budgetHtml).toContain('Editar presupuesto');
 });

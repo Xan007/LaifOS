@@ -139,10 +139,12 @@ export const SHOPPING_GROUPS_TOOLS: readonly McpToolDef[] = [
       const now = new Date().toISOString();
 
       if (args.action === "list") {
+        const lists = await repo.list("shopping_list", shoppingListSchema);
+        const listItems = lists[0]?.data.items ?? [];
         const enriched = groupRecords.map((g) => ({
           ...g.data,
           kind: g.data.kind ?? (g.data.steps?.length ? "recipe" : "group"),
-          estimatedTotalCop: calculateGroupTotalCop(g.data, bookEntries),
+          estimatedTotalCop: calculateGroupTotalCop(g.data, bookEntries, listItems),
         }));
         return { count: enriched.length, groups: enriched };
       }
@@ -191,7 +193,10 @@ export const SHOPPING_GROUPS_TOOLS: readonly McpToolDef[] = [
           steps: args.steps
             ? args.steps.map((s) => ({
                 id: s.id ?? crypto.randomUUID(),
+                ...(s.title ? { title: s.title } : {}),
                 text: s.text,
+                ...(s.ingredients?.length ? { ingredients: s.ingredients } : {}),
+                ...(s.visualCue ? { visualCue: s.visualCue } : {}),
                 ...(s.tip ? { tip: s.tip } : {}),
                 ...(s.durationMinutes !== undefined ? { durationMinutes: s.durationMinutes } : {}),
               }))

@@ -66,18 +66,25 @@ textarea {
   scrollbar-width: none;
 }
 
+html {
+  background-color: var(--bg-canvas);
+}
+
 html,
 body {
   margin: 0;
   padding: 0;
   min-height: 100%;
   font-family: var(--font-sans);
-  background-color: var(--bg-canvas);
   color: var(--ink);
   -webkit-font-smoothing: antialiased;
   -webkit-tap-highlight-color: transparent;
   -webkit-text-size-adjust: 100%;
   overscroll-behavior: none;
+}
+
+body {
+  background-color: transparent;
 }
 
 button,
@@ -120,105 +127,6 @@ summary:focus-visible,
 a:focus-visible {
   outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
-}
-
-/* Layered Raycast-style matte ambient auras */
-.aura-layer {
-  position: fixed;
-  inset: 0;
-  z-index: 0;
-  pointer-events: none;
-  opacity: var(--grad-intensity);
-
-  background-image:
-    radial-gradient(
-      62vw 55vh at 10% -8%,
-      oklch(0.78 0.11 var(--hue-a) / 0.72),
-      transparent 68%
-    ),
-    radial-gradient(
-      54vw 50vh at 92% 6%,
-      oklch(0.76 0.12 var(--hue-b) / 0.58),
-      transparent 66%
-    ),
-    radial-gradient(
-      70vw 45vh at 50% 108%,
-      oklch(0.82 0.08 calc((var(--hue-a) + var(--hue-b)) / 2) / 0.45),
-      transparent 70%
-    );
-}
-
-:root.dark .aura-layer {
-  background-image:
-    radial-gradient(
-      65vw 58vh at 8% -10%,
-      oklch(0.42 0.12 var(--hue-a) / 0.65),
-      transparent 68%
-    ),
-    radial-gradient(
-      56vw 52vh at 92% 8%,
-      oklch(0.38 0.13 var(--hue-b) / 0.55),
-      transparent 66%
-    ),
-    radial-gradient(
-      68vw 46vh at 48% 108%,
-      oklch(0.32 0.09 calc((var(--hue-a) + var(--hue-b)) / 2) / 0.5),
-      transparent 70%
-    );
-}
-
-/* Deep matte radial backdrop + ultra-subtle analog grain for vault access screens */
-.access-aura {
-  position: fixed;
-  inset: 0;
-  z-index: 0;
-  pointer-events: none;
-  background-image:
-    radial-gradient(
-      ellipse 78% 58% at 50% 18%,
-      oklch(0.86 0.045 var(--hue-a) / 0.48),
-      transparent 72%
-    ),
-    radial-gradient(
-      ellipse 62% 52% at 80% 82%,
-      oklch(0.88 0.038 var(--hue-b) / 0.34),
-      transparent 74%
-    ),
-    radial-gradient(
-      ellipse 55% 48% at 16% 86%,
-      oklch(0.9 0.03 var(--hue-a) / 0.32),
-      transparent 70%
-    );
-}
-
-:root.dark .access-aura {
-  background-image:
-    radial-gradient(
-      ellipse 74% 56% at 50% 16%,
-      oklch(0.28 0.055 var(--hue-a) / 0.55),
-      transparent 72%
-    ),
-    radial-gradient(
-      ellipse 60% 48% at 82% 84%,
-      oklch(0.26 0.052 var(--hue-b) / 0.38),
-      transparent 74%
-    ),
-    radial-gradient(
-      ellipse 52% 46% at 15% 86%,
-      oklch(0.22 0.04 var(--hue-a) / 0.35),
-      transparent 70%
-    );
-}
-
-.access-grain {
-  position: fixed;
-  inset: 0;
-  z-index: 0;
-  pointer-events: none;
-  opacity: 0.025;
-  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E");
-  background-repeat: repeat;
-  background-size: 220px 220px;
 }
 
 /* Single calm border on mouse focus; crisp rounded ring strictly on keyboard :focus-visible */
@@ -434,22 +342,6 @@ a,
 .theme-choice[aria-pressed='true'] .theme-swatch {
   outline: 2px solid var(--ink);
   outline-offset: 2px;
-}
-
-@keyframes ambient-drift {
-  0%, 100% { transform: scale(1.02); }
-  35% { transform: translate3d(4%, 2%, 0) scale(1.13); }
-  70% { transform: translate3d(-4%, 4%, 0) scale(1.16); }
-}
-@media (prefers-reduced-motion: no-preference) {
-  .aura-layer[data-moving='true'] {
-    animation-name: ambient-drift;
-    animation-timing-function: ease-in-out;
-    animation-iteration-count: infinite;
-  }
-  body:has(:is(input, textarea, [contenteditable='true']):focus, canvas:active, .pl-focus) .aura-layer {
-    animation-play-state: paused;
-  }
 }
 
 @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {

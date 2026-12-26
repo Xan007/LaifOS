@@ -13,6 +13,7 @@ import {
 } from '@laifos/crypto';
 import { useEffect, useState, type FormEvent } from 'react';
 import { Button } from '../../components/ui/Controls';
+import { PremiumAtmosphere } from '../../components/layout/PremiumAtmosphere';
 import { authorize, ids } from '../sync/oauth';
 
 interface ConsentDetails {
@@ -173,7 +174,9 @@ export function McpConsentScreen() {
   };
 
   return (
-    <main className="mx-auto flex min-h-dvh max-w-md flex-col justify-center px-6 py-12 text-[var(--ink)]">
+    <div className="relative isolate min-h-dvh overflow-x-clip">
+      <PremiumAtmosphere />
+      <main className="relative z-10 mx-auto flex min-h-dvh max-w-md flex-col justify-center px-6 py-12 text-[var(--ink)]">
       <header className="space-y-2 border-b border-[var(--line)] pb-6">
         <p className="text-xs font-medium uppercase tracking-wider text-[var(--ink-faint)]">
           LaifOS MCP
@@ -253,6 +256,7 @@ export function McpConsentScreen() {
           )}
         </div>
       )}
-    </main>
+      </main>
+    </div>
   );
 }

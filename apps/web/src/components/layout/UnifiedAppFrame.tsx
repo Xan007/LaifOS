@@ -12,6 +12,7 @@ import { WorkspaceTopHeader } from './WorkspaceTopHeader';
 import { MobileWorkspaceHeader } from './MobileWorkspaceHeader';
 import { MobileSidebarDrawer } from './MobileSidebarDrawer';
 import { AppSidebar } from './AppSidebar';
+import { PremiumAtmosphere } from './PremiumAtmosphere';
 import type { AppSidebarData } from './AppSidebarTypes';
 
 function WorkspaceLeftPanelSlot() {
@@ -54,8 +55,8 @@ export function UnifiedAppFrame({
 
   return (
     <WorkspaceShellContext.Provider value={shellValue}>
-      <div className="relative min-h-svh overflow-x-clip">
-        <div className="aura-layer" aria-hidden="true" />
+      <div className="relative isolate min-h-svh overflow-x-clip">
+        <PremiumAtmosphere paused={immersive} />
 
         <div className="relative z-10 flex min-h-svh w-full">
           <AppSidebar

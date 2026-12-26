@@ -89,6 +89,7 @@ export function ShoppingList({
         x={x}
         book={book}
         prefs={prefs}
+        store={store}
         fresh={fresh}
         delay={delay}
         selecting={selecting}

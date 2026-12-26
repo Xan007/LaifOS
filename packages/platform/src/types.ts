@@ -3,7 +3,7 @@ export type PlatformRuntime = 'web' | 'desktop' | 'android';
 
 export type LocalReminderMode = 'inactivity' | 'daily' | 'both';
 
-export type PlatformAppAction = 'ugly-entry' | 'gentle-return';
+export type PlatformAppAction = 'ugly-entry' | 'gentle-return' | 'hoy' | 'entreno' | 'arboles';
 
 export interface SharedTextPayload {
   readonly text: string;
@@ -12,9 +12,13 @@ export interface SharedTextPayload {
 }
 
 export interface HomeWidgetPayload {
-  readonly phrase?: string | null;
-  readonly entityName?: string | null;
-  readonly entityPreviewPngBase64?: string | null;
+  readonly total?: number;
+  readonly done?: number;
+  readonly rest?: boolean;
+  readonly routine?: string;
+  readonly exercises?: number;
+  readonly discrete?: boolean;
+  readonly primaryHex?: string;
   readonly accentHex?: string;
   readonly theme: 'dark' | 'light';
 }

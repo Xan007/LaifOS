@@ -1,400 +1,94 @@
 .market:is(section, div) {
-  & .line.grocery {
-    display: grid;
-    grid-template-columns: 40px minmax(0, 1fr) auto;
-    gap: 0 9px;
-    padding: 10px 0;
-    align-items: center;
-  }
-  & .grocery :is(.mark, .price, .item, .swap) {
-    padding: 0;
-    background: none;
-    border-radius: 10px;
-    text-align: left;
-    min-height: 48px;
-  }
-  & .mark {
-    align-self: stretch;
-  }
-  & .mark > span,
-  .check {
-    display: grid;
-    place-items: center;
-    border: 1.5px solid var(--ink-faint);
-    border-radius: 50%;
-    width: 23px;
-    height: 23px;
-    flex-shrink: 0;
+  & .line.grocery { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; gap: 0 10px; padding: 12px 0; align-items: center; }
+  & .line.grocery:has(> .row-thumb) { grid-template-columns: 34px 36px minmax(0, 1fr) auto; }
+  & .grocery :is(.mark, .price, .item, .swap) { padding: 0; background: none; border-radius: 10px; text-align: left; min-height: 40px; }
+  & .mark { align-self: center; justify-content: center; }
+  & .mark > span, & .check {
+    display: grid; place-items: center; border: 1.5px solid var(--ink-faint);
+    border-radius: 50%; width: 22px; height: 22px; flex-shrink: 0;
   }
   & .mark[aria-pressed='true'] > span,
   & .ingredient[aria-pressed='true'] .check,
   & .recipe-step-btn[aria-pressed='true'] .check,
-  & .quick-pick-chip[aria-pressed='true'] .check {
-    background: var(--accent);
-    color: var(--accent-ink);
-    border-color: transparent;
+  & .quick-pick-chip[aria-pressed='true'] .check { background: var(--accent); color: var(--accent-ink); border-color: transparent; }
+  & .check.check-sm { width: 16px; height: 16px; }
+  & .item { width: 100%; flex-direction: column; gap: 2px; align-items: flex-start; justify-content: center; font-size: 15px; font-weight: 500; }
+  & .product-name { display: grid; position: relative; max-width: 100%; line-height: 1.3; }
+  & .product-name span { grid-area: 1 / 1; }
+  & .product-name i { position: absolute; top: 53%; height: 1px; left: 0; right: 0; background: currentColor; transform-origin: left; }
+  & .row-subline {
+    display: flex; align-items: center; gap: 8px; max-width: 100%; min-width: 0;
+    font-size: 12.5px; line-height: 1.35; color: var(--ink-soft); font-weight: 450;
   }
-  & .check.check-sm {
-    width: 17px;
-    height: 17px;
-  }
-  & .item {
-    width: 100%;
-    flex-direction: column;
-    gap: 3px;
-    align-items: flex-start;
-    font-size: 15px;
-  }
-  & .product-name {
-    display: grid;
-    position: relative;
-  }
-  & .product-name span {
-    grid-area: 1/1;
-  }
-  & .product-name i {
-    position: absolute;
-    top: 53%;
-    height: 1px;
-    left: 0;
-    right: 0;
-    background: currentColor;
-    transform-origin: left;
-  }
+  & .row-qty { flex-shrink: 0; }
+  & .row-note { min-width: 0; color: var(--ink-faint); }
   & .price {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-end;
-    justify-content: center;
-    font-weight: 550;
-    font-size: 15px;
-    min-width: 74px;
-    gap: 1px;
-    white-space: nowrap;
-    line-height: 1.2;
+    display: flex; flex-direction: column; align-items: flex-end; justify-content: center;
+    font-weight: 550; font-size: 14.5px; min-width: 64px; gap: 1px; white-space: nowrap; line-height: 1.25;
   }
-  & .price.is-web {
-    color: var(--ink-soft);
-  }
-  & .price.is-store {
-    color: var(--ink);
-  }
-  & .price-list {
-    font-size: 11px;
-    color: var(--ink-soft);
-    opacity: 0.72;
-    font-weight: 450;
-  }
-  & .price-main {
-    font-variant-numeric: tabular-nums;
-  }
-  & .price-tag {
-    display: inline-flex;
-    align-items: center;
-    gap: 2px;
-    font-size: 10px;
-    font-weight: 600;
-    letter-spacing: 0.01em;
-    color: var(--ink-soft);
-  }
-  & .price.is-store .price-tag {
-    color: var(--accent);
-  }
-  & .grocery:has(.mark[aria-pressed='true']) .price {
-    color: var(--ink-soft);
-  }
+  & .price.is-web, & .price.is-none { color: var(--ink-soft); }
+  & .price.is-store { color: var(--ink); }
+  & .price-list { font-size: 11px; color: var(--ink-faint); opacity: 0.78; font-weight: 450; }
+  & .price-main { display: inline-flex; align-items: center; gap: 3px; font-variant-numeric: tabular-nums; }
+  & .price-check { color: var(--accent); }
+  & .grocery:has(.mark[aria-pressed='true']) .price { color: var(--ink-faint); }
   & .sodium {
-    font-size: 11px;
-    font-weight: 550;
-    border-radius: 24px;
-    line-height: 1.5;
-    padding: 2px 8px;
-    background: color-mix(in oklch, currentColor 10%, transparent);
+    flex-shrink: 0; font-size: 11px; font-weight: 550; border-radius: 999px;
+    line-height: 1.4; padding: 1px 7px; background: color-mix(in oklch, currentColor 11%, transparent);
   }
-  & .grocery .swap {
-    grid-column: 2/-1;
-    justify-self: start;
-    min-height: 30px;
-    color: var(--accent);
-    font-size: 12px;
-    font-weight: 550;
-    line-height: 1.4;
-  }
+  & .grocery .swap { grid-column: 2 / -1; justify-self: start; min-height: 30px; color: var(--accent); font-size: 12px; font-weight: 550; }
   & .price-popover {
-    grid-column: 1 / -1;
-    margin-top: 8px;
-    padding: 12px;
-    border-radius: 14px;
-    background: var(--bg-inset);
-    border: 1px solid var(--line);
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
+    grid-column: 1 / -1; margin-top: 8px; padding: 12px; border-radius: 12px;
+    background: var(--bg-inset); border: 1px solid var(--line); display: flex; flex-direction: column; gap: 10px;
   }
-  & .price-popover-head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-  }
-  & .price-popover-ref {
-    font-size: 12px;
-    font-weight: 600;
-    color: var(--ink-soft);
-  }
-  & .price-popover-close {
-    min-height: 30px;
-    width: 30px;
-    padding: 0;
-    border-radius: 99px;
-    background: var(--bg-canvas);
-  }
-  & .price-confirm-tap {
-    width: 100%;
-    min-height: 42px;
-  }
-  & .price-popover-form {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr) auto;
-    gap: 6px;
-    align-items: center;
-  }
-  & .price-popover-form input {
-    margin: 0;
-    min-height: 40px;
-    padding: 6px 10px;
-    font-size: 15px;
-    background: var(--bg-canvas);
-  }
-  & .price-currency-toggle {
-    min-height: 40px;
-    padding: 0 10px;
-    border-radius: 11px;
-    font-size: 12px;
-    background: var(--bg-canvas);
-  }
-  & .price-save-btn {
-    min-height: 40px;
-    padding: 0 12px;
-    font-size: 12px;
-    white-space: nowrap;
-  }
+  & .price-popover-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  & .price-popover-ref { font-size: 12px; font-weight: 600; color: var(--ink-soft); }
+  & .price-popover-close { min-height: 28px; width: 28px; padding: 0; border-radius: 999px; background: var(--bg-canvas); }
+  & .price-confirm-tap { width: 100%; min-height: 40px; }
+  & .price-popover-form { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 6px; align-items: center; }
+  & .price-popover-form input { margin: 0; min-height: 38px; padding: 6px 10px; font-size: 14px; background: var(--bg-canvas); }
+  & .price-currency-toggle { min-height: 38px; padding: 0 10px; border-radius: 10px; font-size: 12px; background: var(--bg-canvas); }
+  & .price-save-btn { min-height: 38px; padding: 0 12px; font-size: 12px; white-space: nowrap; }
   & .list-group-header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-    margin: 18px 0 4px;
-    padding-bottom: 4px;
-    border-bottom: 1px solid var(--line);
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    margin: 20px 0 4px; padding-bottom: 6px; border-bottom: 1px solid var(--line);
   }
   & .list-group-toggle {
-    background: none;
-    padding: 0;
-    min-height: 34px;
-    border-radius: 8px;
-    font-size: 13px;
-    font-weight: 650;
-    color: var(--ink);
+    background: none; padding: 0; min-height: 32px; border-radius: 8px;
+    font-size: 13.5px; font-weight: 600; color: var(--ink); min-width: 0; text-align: left;
   }
-  & .list-group-toggle[aria-expanded='false'] svg {
-    transform: rotate(-90deg);
-  }
-  & .list-group-steps {
-    min-height: 32px;
-    padding: 0 10px;
-    font-size: 12px;
-    background: var(--wash);
-    color: var(--accent);
-  }
+  & .list-group-toggle[aria-expanded='false'] svg { transform: rotate(-90deg); }
+  & .list-group-steps { flex-shrink: 0; min-height: 30px; padding: 0 11px; font-size: 12px; background: var(--wash); color: var(--accent); }
   & .select-bar {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    flex-wrap: wrap;
-    gap: 8px;
-    padding: 10px 12px;
-    margin-bottom: 10px;
-    border-radius: 14px;
-    background: var(--bg-inset);
-    font-size: 13px;
-    font-weight: 550;
+    display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px;
+    padding: 10px 12px; margin-bottom: 10px; border-radius: 12px; background: var(--bg-inset); font-size: 13px; font-weight: 500;
   }
-  & .aisle {
-    font-size: 12px;
-    color: var(--ink-soft);
-    font-weight: 600;
-    margin: 24px 0 2px;
-  }
-  & .in-store .grocery :is(.mark, .item, .price) {
-    min-height: 56px;
-  }
-  & .in-store .mark > span {
-    width: 28px;
-    height: 28px;
-  }
-  & .in-store .price.is-store {
-    color: var(--accent);
-    font-size: 16px;
-  }
-  & .in-store .price.is-web {
-    color: var(--ink-soft);
-    font-size: 15px;
-  }
-  & .cart-heading,
-  .checkout,
-  .counter {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-  }
-  & .cart-heading {
-    color: var(--ink-soft);
-    font-size: 13px;
-    font-weight: 550;
-  }
-  & .cart-heading button,
-  .checkout button:first-child,
-  .review {
-    padding: 0;
-    color: var(--ink-soft);
-    background: none;
-    border-radius: 8px;
-  }
-  & .cart-heading button[aria-expanded='false'] svg {
-    transform: rotate(-90deg);
-  }
-  & .checkout {
-    gap: 8px;
-    flex-wrap: wrap;
-  }
+  & .aisle { font-size: 12px; color: var(--ink-faint); font-weight: 600; margin: 22px 0 2px; }
+  & .in-store .grocery :is(.mark, .item, .price) { min-height: 52px; }
+  & .in-store .mark > span { width: 26px; height: 26px; }
+  & .cart-heading, & .checkout, & .counter { display: flex; justify-content: space-between; align-items: center; }
+  & .cart-heading { margin-top: 14px; color: var(--ink-soft); font-size: 13px; font-weight: 550; }
+  & .cart-heading button, & .checkout button:first-child, & .review { padding: 0; color: var(--ink-soft); background: none; border-radius: 8px; }
+  & .cart-heading button[aria-expanded='false'] svg { transform: rotate(-90deg); }
+  & .checkout { margin-top: 16px; gap: 10px; flex-wrap: wrap; }
   &.checkout-fixed {
-    position: fixed;
-    z-index: 12;
-    bottom: calc(88px + env(safe-area-inset-bottom));
-    width: min(720px, calc(100% - 32px));
-    left: 50%;
-    transform: translateX(-50%);
-    padding: 8px 0;
-    background: var(--bg-canvas);
-    border-radius: 26px;
+    position: fixed; z-index: 12; bottom: calc(84px + env(safe-area-inset-bottom));
+    width: min(768px, calc(100% - 32px)); left: 50%; transform: translateX(-50%);
+    padding: 8px 0; background: var(--bg-canvas); border-radius: 20px;
   }
-  &.checkout-fixed button {
-    width: 100%;
-    min-height: 52px;
-    font-size: 15px;
-    justify-content: space-between;
-    padding-inline: 22px;
-  }
-  &.market-page:has(.in-store) {
-    padding-bottom: calc(192px + env(safe-area-inset-bottom));
-  }
-  & :not(.in-store) > .line.grocery {
-    padding-block: 8px;
-  }
-  & .cart-heading,
-  & .checkout {
-    margin-top: 10px;
-  }
-  & .empty-list {
-    color: var(--ink-soft);
-    padding: 24px 4px;
-  }
-  & .counter {
-    background: var(--bg-inset);
-    border-radius: 16px;
-  }
-  & .counter input {
-    width: 50px;
-    min-height: 38px;
-    margin: 0;
-    text-align: center;
-    padding: 2px;
-    background: none;
-  }
-  & .counter button {
-    min-width: 36px;
-    padding: 0;
-    background: none;
-  }
-  & .group-item .modes button {
-    min-width: 0;
-    padding-inline: 4px;
-  }
-  & .group-row .load-group,
-  & .quick-add,
-  & button[aria-pressed='true'].future {
-    background: var(--wash);
-    color: var(--accent);
-  }
-  & .review {
-    color: var(--accent);
-  }
-  & .group-row {
-    gap: 10px;
-    padding-block: 18px;
-  }
-  & .group-row small {
-    margin-top: 5px;
-    gap: 10px;
-  }
-  & .group-row strong {
-    font-weight: 600;
-    color: var(--ink);
-  }
+  &.checkout-fixed button { width: 100%; min-height: 50px; font-size: 15px; justify-content: space-between; padding-inline: 20px; }
+  &.market-page:has(.in-store) { padding-bottom: calc(180px + env(safe-area-inset-bottom)); }
+  & .empty-list { color: var(--ink-soft); padding: 28px 0; font-size: 14px; }
+  & .counter { background: var(--bg-inset); border-radius: 10px; height: 40px; padding: 0 2px; }
+  & .counter input { width: 44px; min-height: 36px; margin: 0; text-align: center; padding: 2px; background: none; border: 0; font-size: 14px; }
+  & .counter button { min-width: 34px; min-height: 36px; padding: 0; background: none; }
+  & .group-row .load-group, & .quick-add { background: var(--wash); color: var(--accent); min-height: 34px; padding: 0 12px; font-size: 12.5px; }
+  & .review { color: var(--accent); }
   & .book-row {
-    width: 100%;
-    justify-content: space-between;
-    padding: 16px 0;
-    border-radius: 0;
-    background: transparent;
-    border-bottom: 1px solid var(--line);
-    text-align: left;
-    font-size: 14px;
-  }
-  & .book-row .meta {
-    margin-top: 5px;
-  }
-  & .book-row .meta span:empty {
-    display: none;
-  }
-  & .book-row .meta span:nth-child(2) {
-    font-weight: 650;
-    color: var(--ink);
-  }
-  & .quick-add {
-    display: flex;
-    align-items: center;
-    gap: 3px;
-    border-radius: 24px;
-    padding: 9px 12px;
-    font-size: 12px;
+    width: 100%; justify-content: space-between; padding: 12px 0; border-radius: 0;
+    background: transparent; border-bottom: 1px solid var(--line); text-align: left; font-size: 14px;
   }
 }
-
 @media (min-width: 768px) {
-  .market.checkout-fixed {
-    bottom: 20px;
-  }
-}
-@media (max-width: 540px) {
-  .market.market-form .load-group {
-    font-size: 12px;
-    padding-inline: 8px;
-  }
-  .market.market-form .group-row {
-    gap: 6px;
-  }
-  .market.market-form .group-item .modes button {
-    min-width: 0;
-  }
-  .market.market-form .counter button {
-    min-width: 36px;
-  }
-  .market.market-page .line.grocery {
-    grid-template-columns: 36px minmax(0, 1fr) auto;
-  }
-  .market.market-page .grocery .swap {
-    min-height: 34px;
-  }
+  .market.checkout-fixed { bottom: 20px; }
 }

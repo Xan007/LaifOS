@@ -5,8 +5,10 @@ import {
   recordPrice,
   priceBookSchema,
   shoppingGroupSchema,
+  shoppingItemSchema,
   mergeGroupsIntoShoppingList,
   computeShoppingSummary,
+  calculateGroupTotalCop,
   finalizeShoppingTrip,
   upsertPriceBookFromItem,
   createGroupFromItems,
@@ -210,4 +212,57 @@ it('creates deduplicated groups from current shopping list items', () => {
   const grouped = createGroupFromItems(duplicated, { name: 'Sofrito', kind: 'group' });
   expect(grouped.items).toHaveLength(2);
   expect(grouped.items.find((i) => i.name === 'Tomate')?.quantity).toBe(5);
+});
+
+it('calculates accurate group and recipe totals across unit mismatches and active list fallback without false $0', () => {
+  const book = [
+    priceBookSchema.parse({
+      id: 'pasta-1',
+      name: 'Pasta espagueti',
+      unit: 'g',
+      packageSize: 500,
+      onlinePriceCop: 4800,
+    }),
+    priceBookSchema.parse({
+      id: 'cerdo-1',
+      name: 'Cerdo en trozos',
+      unit: 'g',
+      packageSize: 500,
+      confirmedStorePriceCop: 14500,
+    }),
+  ];
+  const activeListItems = [
+    shoppingItemSchema.parse({
+      id: 'li-tomate',
+      name: 'Tomate chonto',
+      quantity: 2,
+      unit: 'und',
+      estimatedPriceCop: 1200,
+      priceSource: 'web',
+    }),
+  ];
+
+  // Recipe uses grams (250g -> 1 pack of 500g) and an item whose price only exists in activeListItems
+  const recipe = shoppingGroupSchema.parse({
+    id: 'pasta-cerdo',
+    name: 'Pasta con cerdo',
+    kind: 'recipe',
+    steps: [{ id: 's1', text: 'Sofríe el cerdo.' }],
+    items: [
+      { name: 'Pasta espagueti', quantity: 250, unit: 'g' },
+      { name: 'Cerdo en trozos', quantity: 500, unit: 'g' },
+      { name: 'Tomate chonto', quantity: 3, unit: 'und' },
+    ],
+  });
+
+  // 1 pack pasta (4800) + 1 pack cerdo (14500) + 3 * 1200 tomate (3600) = 22900
+  expect(calculateGroupTotalCop(recipe, book, activeListItems)).toBe(22900);
+
+  // Truly unpriced group returns 0 so UI omits price instead of displaying $0
+  const unpriced = shoppingGroupSchema.parse({
+    id: 'empty-price',
+    name: 'Básicos sin precio',
+    items: [{ name: 'Especia rara', quantity: 1, unit: 'und' }],
+  });
+  expect(calculateGroupTotalCop(unpriced, book, activeListItems)).toBe(0);
 });

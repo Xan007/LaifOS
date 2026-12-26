@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { PremiumAtmosphere } from '../../../components/layout/PremiumAtmosphere';
 import { AccessShell } from './AccessShell';
 import { WelcomeScreen } from './WelcomeScreen';
 import { UnlockScreen } from './UnlockScreen';
@@ -7,9 +8,8 @@ export function AccessPreview() {
   const [mode, setMode] = useState('windows');
   const reset = () => setMode('windows');
   return (
-    <main className="relative mx-auto max-w-5xl px-5">
-      <div className="access-aura" />
-      <div className="access-grain" />
+    <main className="relative isolate mx-auto max-w-5xl px-5">
+      <PremiumAtmosphere />
       <nav className="relative z-20 flex justify-center gap-4 py-2 text-xs">
         <a href="/dev/ui">Salir</a>
         {['windows', 'android', 'unlock'].map((key) => (

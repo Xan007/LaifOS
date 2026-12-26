@@ -9,11 +9,13 @@ import {
   recordPrice,
   type PriceBookEntry,
 } from '@laifos/core';
-import { Button, Input, Measure } from './Controls';
+import { Button, Input } from './Controls';
+import { ProductMoreDetails } from './ProductMoreDetails';
 import { useCurrency } from './currency';
-import { allowedUnitsForItem } from './presentation';
-import { labels, verdicts, type Controls } from './types';
+import { labels, type Controls } from './types';
+
 export const storeName = { exito: 'Éxito', ara: 'Ara', fruver: 'Fruver', d1: 'D1', otro: 'Otro' };
+
 export const hundred = (p: PriceBookEntry, money: (n: number) => string) => {
   const v = getEffectivePrice(p).pricePer100Unit;
   return v == null ? '' : money(v) + ' por 100 ' + (['g', 'kg'].includes(p.unit) ? 'g' : 'ml');
@@ -28,120 +30,185 @@ export function ProductQuickSheet({
   save,
   compare,
   close,
-}: Controls & { row?: ShoppingItem; product: PriceBookEntry; compare?: (p: PriceBookEntry) => void; close: () => void }) {
+}: Controls & {
+  row?: ShoppingItem;
+  product: PriceBookEntry;
+  compare?: (p: PriceBookEntry) => void;
+  close: () => void;
+}) {
   const fx = useCurrency();
   const [editing] = useState(fx);
   const { money } = editing;
-  const originalPrice =
+
+  const originalStore =
     row?.confirmedPriceCop ??
     (row?.priceSource === 'store' ? row.estimatedPriceCop : undefined) ??
     p.confirmedStorePriceCop;
   const originalWeb =
     p.onlinePriceCop ?? (row?.priceSource !== 'store' ? row?.estimatedPriceCop : undefined);
-  const [scanning, scan] = useState(false),
-    [source, review] = useState(p);
-  const [name, rename] = useState(row?.name ?? p.name),
-    [quantity, count] = useState(row?.quantity ?? 1),
-    [aisle, setAisle] = useState(row?.aisle ?? p.aisle);
-  const [web, setWeb] = useState(editing.input(originalWeb));
-  const [sodium, set] = useState(String(p.nutrition?.sodiumMgPer100g ?? '')),
-    [price, change] = useState(editing.input(originalPrice)),
-    [size, pack] = useState(String(p.packageSize ?? row?.packageSize ?? '')),
-    [plu, setPlu] = useState(p.plu ?? row?.plu ?? ''),
-    [unit, choose] = useState(p.unit);
+  const initialPrimary = originalStore ?? originalWeb;
+
+  const [scanning, scan] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
+  const [confirmRemove, setConfirmRemove] = useState(false);
+  const [source, review] = useState(p);
+  const [name, rename] = useState(row?.name ?? p.name);
+  const [quantity, count] = useState(row?.quantity ?? 1);
+  const [aisle, setAisle] = useState(row?.aisle ?? p.aisle);
+  const [note, setNote] = useState(row?.note ?? '');
+  const [primaryPrice, setPrimaryPrice] = useState(editing.formattedInput(initialPrimary));
+  const [web, setWeb] = useState(editing.formattedInput(originalWeb));
+  const [sodium, setSodium] = useState(String(p.nutrition?.sodiumMgPer100g ?? ''));
+  const [size, setSize] = useState(String(p.packageSize ?? row?.packageSize ?? ''));
+  const [plu, setPlu] = useState(p.plu ?? row?.plu ?? '');
+  const [unit, chooseUnit] = useState(p.unit);
   const n = source.nutrition ?? row?.nutrition;
-  if (scanning)
+
+  if (scanning) {
     return (
       <>
-        <Button onClick={() => scan(false)}>Volver a la ficha</Button>
+        <Button onClick={() => scan(false)}>Volver al producto</Button>
         <Scanner
-          vault={vault}
-          prefs={prefs}
-          data={{ list, book, groups: [] }}
-          save={save}
-          initial={source}
+          vault={vault} prefs={prefs} data={{ list, book, groups: [] }} save={save} initial={source}
           show={(hit) => {
             review({ ...source, ean: hit.ean ?? source.ean, nutrition: hit.nutrition });
-            set(String(hit.nutrition?.sodiumMgPer100g ?? ''));
+            setSodium(String(hit.nutrition?.sodiumMgPer100g ?? ''));
             scan(false);
           }}
         />
       </>
     );
-  const storeValue = editing.parse(price, originalPrice),
-    webValue = editing.parse(web, originalWeb);
+  }
+
+  const parsedPrimary = editing.parse(primaryPrice, initialPrimary);
+  const parsedWeb = editing.parse(web, originalWeb);
   const mg = sodium ? Number(sodium.replace(',', '.')) : undefined;
   const verdict = classifySodium(mg, n?.sodiumMgPerServing);
+
+  const canSave =
+    (!primaryPrice.trim() || parsedPrimary != null) &&
+    (!web.trim() || parsedWeb != null) &&
+    quantity > 0 &&
+    Boolean(name.trim()) &&
+    (!size.trim() || Number(size.replace(',', '.')) > 0) &&
+    (mg == null || (Number.isFinite(mg) && mg >= 0));
+
+  async function handleSave() {
+    if (!canSave) return;
+    const primaryChanged = parsedPrimary !== initialPrimary;
+    const webChanged = parsedWeb !== originalWeb;
+    const targetSource: 'store' | 'web' =
+      originalStore != null || row?.priceSource === 'store' ? 'store' : 'web';
+
+    let nextEntry = source;
+    if (webChanged && parsedWeb != null) {
+      nextEntry = recordPrice(nextEntry, parsedWeb, 'web');
+    }
+    if (primaryChanged && parsedPrimary != null) {
+      nextEntry = recordPrice(nextEntry, parsedPrimary, targetSource);
+    }
+
+    const entry: PriceBookEntry = {
+      ...nextEntry,
+      name: name.trim(),
+      aisle,
+      unit,
+      plu: plu.trim() || undefined,
+      listPriceCop: row?.listPriceCop ?? source.listPriceCop,
+      packageSize: size.trim() ? Number(size.replace(',', '.')) : undefined,
+      nutrition:
+        mg === n?.sodiumMgPer100g
+          ? n
+          : {
+              ...n,
+              sodiumMgPer100g: mg,
+              healthVerdict: verdict,
+              source: 'manual',
+              updatedAt: new Date().toISOString(),
+            },
+    };
+
+    const effective = getEffectivePrice(entry);
+    const cleanedNote = note.trim() || undefined;
+    const ok = await save({
+      book: [entry, ...book.filter((x) => x.id !== p.id)],
+      list: {
+        ...list,
+        items: list.items.map((x) =>
+          x.id === row?.id || x.priceBookId === entry.id
+            ? {
+                ...x,
+                priceBookId: entry.id,
+                name: entry.name,
+                aisle,
+                ean: entry.ean,
+                plu: entry.plu,
+                packageSize: entry.packageSize,
+                quantity: x.id === row?.id ? quantity : x.quantity,
+                unit: entry.packageSize ? 'paq' : entry.unit,
+                note: x.id === row?.id ? cleanedNote : x.note,
+                nutrition: entry.nutrition,
+                estimatedPriceCop: parsedPrimary ?? effective.priceCop ?? x.estimatedPriceCop,
+                priceSource:
+                  parsedPrimary != null
+                    ? targetSource
+                    : effective.source,
+                confirmedPriceCop:
+                  targetSource === 'store' && parsedPrimary != null
+                    ? parsedPrimary
+                    : entry.confirmedStorePriceCop,
+              }
+            : x,
+        ),
+      },
+    });
+    if (ok) close();
+  }
+
   return (
     <>
       <div className="fields">
-        <div>
-          {row ? (
-            <>
-              <Input
-                placeholder="Nombre del producto"
-                value={name}
-                maxLength={160}
-                onChange={(e) => rename(e.target.value)}
-              />
-              <div className="line">
-                <span>{size ? 'Paquetes de ' + size + ' ' + unit : 'Cantidad (' + unit + ')'}</span>
-                <Counter value={quantity} change={count} name={name} />
-              </div>
-            </>
-          ) : (
-            <h3 className="product-title">{p.name}</h3>
+        {/* Field 1: Product name */}
+        {row ? (
+          <label>
+            Nombre del producto
+            <Input
+              placeholder="Ej. Pechuga de pollo"
+              value={name}
+              maxLength={160}
+              onChange={(e) => rename(e.target.value)}
+            />
+          </label>
+        ) : (
+          <h3 className="product-title">{p.name}</h3>
+        )}
+
+        {/* Field 2: Quantity + Estimated price in one balanced row */}
+        <div className="product-qty-price">
+          {row && (
+            <div className="product-qty-col">
+              <span className="field-label">Cantidad</span>
+              <Counter value={quantity} change={count} name={name} />
+            </div>
           )}
-          <div className="meta">
-            <span>{storeName[p.store]}</span>
-            {(plu || source.plu) && <span>PLU {plu || source.plu}</span>}
-            {source.ean && <span>EAN {source.ean}</span>}
-            {((row?.listPriceCop ?? p.listPriceCop) ?? 0) > (originalPrice ?? originalWeb ?? 0) && (
-              <span>Lista {money(row?.listPriceCop ?? p.listPriceCop)}</span>
-            )}
-            <span>{hundred(p, money)}</span>
-          </div>
-        </div>
-        <div className="price-pair">
-          <label>
-            Precio de tienda ({editing.code})
-            <Input
-              inputMode="decimal"
-              placeholder={editing.code}
-              value={price}
-              onChange={(e) => change(e.target.value)}
-            />
-          </label>
-          <label>
-            Precio web ({editing.code})
-            <Input
-              placeholder={editing.code}
-              inputMode="decimal"
-              maxLength={16}
-              value={web}
-              onChange={(e) => setWeb(e.target.value)}
-            />
+          <label className="product-price-col">
+            Precio estimado ({editing.code})
+            <div className="currency-input-wrap">
+              <span className="currency-prefix" aria-hidden="true">
+                {editing.symbol}
+              </span>
+              <Input
+                inputMode="numeric"
+                placeholder="Ej. 8.500"
+                maxLength={16}
+                value={primaryPrice}
+                onChange={(e) => setPrimaryPrice(editing.formatDraft(e.target.value))}
+              />
+            </div>
           </label>
         </div>
-        <Measure
-          label="Tamaño del paquete (opcional)"
-          placeholder="Ej. 500"
-          value={size}
-          change={pack}
-          unit={unit}
-          choose={choose}
-          options={allowedUnitsForItem({ name, aisle, unit })}
-        />
-        <label>
-          PLU (opcional)
-          <Input
-            placeholder="Ej. 123456"
-            inputMode="numeric"
-            maxLength={32}
-            value={plu}
-            onChange={(e) => setPlu(e.target.value)}
-          />
-        </label>
+
+        {/* Field 3: Aisle chips */}
         <div>
           <h3>Pasillo</h3>
           <div className="aisles">
@@ -152,139 +219,53 @@ export function ProductQuickSheet({
             ))}
           </div>
         </div>
-        {!!p.priceHistory.length && (
-          <section>
-            <h3>Historial de precios</h3>
-            {[...p.priceHistory].reverse().map((x, i) => (
-              <div className="history-line" key={i}>
-                <time>
-                  {new Date(x.date).toLocaleDateString('es-CO', { day: 'numeric', month: 'short', year: 'numeric' })}
-                </time>
-                <span>{x.source === 'store' ? 'Tienda' : 'Web'}</span>
-                <strong>{money(x.priceCop)}</strong>
-              </div>
-            ))}
-          </section>
-        )}
-        <section>
-          <h3>
-            Nutrición {verdict !== 'unknown' && <span className={'sodium ' + verdict}>{verdicts[verdict]}</span>}
-          </h3>
-          <label>
-            Sodio en mg por 100 g
-            <Input inputMode="decimal" placeholder="Sin datos" value={sodium} onChange={(e) => set(e.target.value)} />
-          </label>
-          <div className="bar">
-            <Button className="review" onClick={() => scan(true)}>
-              Escanear / Revisar sodio
-            </Button>
-            {compare && (
-              <Button className="review" onClick={() => compare(source)}>
-                Comparar con otro
-              </Button>
-            )}
-          </div>
-          <dl>
-            {(
-              [
-                ['Sodio por porción', n?.sodiumMgPerServing, 'mg'],
-                ['Azúcares por 100 g', n?.sugarsGPer100g, 'g'],
-                ['Grasa saturada por 100 g', n?.saturatedFatGPer100g, 'g'],
-                ['Grupo NOVA', n?.novaGroup],
-                ['Nutri-Score', n?.nutriScore?.toUpperCase()],
-              ] as const
-            ).map(
-              ([label, v, u]) =>
-                v != null && (
-                  <div className="line" key={label}>
-                    <dt>{label}</dt>
-                    <dd>
-                      {v} {u}
-                    </dd>
-                  </div>
-                ),
-            )}
-          </dl>
-          {n?.ingredients && <small>{n.ingredients}</small>}
-        </section>
+
+        {/* Field 4: Short note */}
         {row && (
-          <Button
-            className="remove"
-            onClick={async () => {
-              if (await save({ list: { ...list, items: list.items.filter((x) => x.id !== row.id) } })) close();
-            }}
-          >
-            Quitar de la lista
-          </Button>
+          <label>
+            Nota breve
+            <textarea
+              rows={2}
+              maxLength={160}
+              placeholder="Marca, alternativa o tip de compra..."
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+            />
+          </label>
         )}
+
+        <ProductMoreDetails
+          open={moreOpen} onToggle={() => setMoreOpen((v) => !v)}
+          name={name} aisle={aisle} unit={unit} chooseUnit={chooseUnit}
+          size={size} setSize={setSize} web={web} setWeb={setWeb}
+          plu={plu} setPlu={setPlu} sodium={sodium} setSodium={setSodium}
+          verdict={verdict} nutrition={n} priceHistory={p.priceHistory}
+          currencyCode={editing.code} formatDraft={editing.formatDraft} money={money}
+          onScan={() => scan(true)} onCompare={compare ? () => compare(source) : undefined}
+        />
       </div>
-      <Button
-        variant="primary"
-        disabled={
-          (!!price && storeValue == null) ||
-          (!!web && webValue == null) ||
-          !quantity ||
-          !name.trim() ||
-          (!!size && !(Number(size.replace(',', '.')) > 0)) ||
-          (mg != null && (!Number.isFinite(mg) || mg < 0))
-        }
-        onClick={async () => {
-          const withWeb =
-            webValue != null && webValue !== source.onlinePriceCop ? recordPrice(source, webValue, 'web') : source;
-          const entry: PriceBookEntry = {
-            ...(storeValue != null && storeValue !== source.confirmedStorePriceCop
-              ? recordPrice(withWeb, storeValue, 'store')
-              : withWeb),
-            name: name.trim(),
-            aisle,
-            unit,
-            plu: plu.trim() || undefined,
-            listPriceCop: row?.listPriceCop ?? source.listPriceCop,
-            packageSize: size ? Number(size.replace(',', '.')) : undefined,
-            nutrition:
-              mg === n?.sodiumMgPer100g
-                ? n
-                : {
-                    ...n,
-                    sodiumMgPer100g: mg,
-                    healthVerdict: verdict,
-                    source: 'manual',
-                    updatedAt: new Date().toISOString(),
-                  },
-          };
-          const effective = getEffectivePrice(entry);
-          if (
-            await save({
-              book: [entry, ...book.filter((x) => x.id !== p.id)],
-              list: {
-                ...list,
-                items: list.items.map((x) =>
-                  x.id === row?.id || x.priceBookId === entry.id
-                    ? {
-                        ...x,
-                        priceBookId: entry.id,
-                        name: entry.name,
-                        aisle,
-                        ean: entry.ean,
-                        plu: entry.plu,
-                        packageSize: entry.packageSize,
-                        quantity: x.id === row?.id ? quantity : x.quantity,
-                        unit: entry.packageSize ? 'paq' : entry.unit,
-                        nutrition: entry.nutrition,
-                        estimatedPriceCop: effective.priceCop ?? x.estimatedPriceCop,
-                        priceSource: effective.source,
-                        confirmedPriceCop: entry.confirmedStorePriceCop,
-                      }
-                    : x,
-                ),
-              },
-            })
-          )
-            close();
-        }}
-      >
-        {row ? 'Guardar cambios' : 'Guardar en mi libro'}
-      </Button>
+
+      <div className="sheet-footer-actions">
+        {row &&
+          (confirmRemove ? (
+            <div className="confirm-inline-group">
+              <Button onClick={() => setConfirmRemove(false)}>Cancelar</Button>
+              <Button
+                className="remove"
+                onClick={async () => {
+                  if (await save({ list: { ...list, items: list.items.filter((x) => x.id !== row.id) } })) close();
+                }}
+              >
+                Sí, borrar
+              </Button>
+            </div>
+          ) : (
+            <Button className="remove" onClick={() => setConfirmRemove(true)}>Borrar</Button>
+          ))}
+        <Button variant="primary" className="sheet-save-btn" disabled={!canSave} onClick={() => void handleSave()}>
+          Guardar
+        </Button>
+      </div>
     </>
   );
 }

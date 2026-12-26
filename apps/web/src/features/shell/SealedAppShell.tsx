@@ -1,6 +1,9 @@
 import { startTransition, useMemo, useState, type FormEvent } from 'react';
 import { BookOpen, CheckSquare, Home, Lock, PenLine, Plus } from 'lucide-react';
 import { Button, IconButton } from '../../components/ui/Controls';
+import { PremiumAtmosphere } from '../../components/layout/PremiumAtmosphere';
+import { SidebarMotionProvider, SidebarRow } from '../../components/layout/SidebarRow';
+import '../../components/layout/app-sidebar.css';
 import type { TiptapChangePayload } from '../journal/VaultTiptapBody';
 import { useVault } from '../vault/VaultContext';
 import { buildDefaultEmotions, buildDefaultTemplates } from '../vault/vaultSeeds';
@@ -93,39 +96,40 @@ export function SealedAppShell() {
   const pageLabel = view === 'journal' ? 'Diario (sellado)' : view === 'plans' ? 'Pendientes (sellado)' : 'Modo sellado';
 
   return (
-    <div className="relative min-h-svh overflow-x-clip">
-      <div className="aura-layer" aria-hidden="true" />
+    <div className="relative isolate min-h-svh overflow-x-clip">
+      <PremiumAtmosphere />
 
       <div className="relative z-10 flex min-h-svh w-full">
         {/* Unified left sidebar on desktop (>= 768px) */}
         <aside aria-label="Navegación en modo sellado" className="app-sidebar-shell sticky top-0 hidden h-svh shrink-0 flex-col md:flex">
-          <div className="flex h-12 shrink-0 items-center justify-between px-4">
-            <button type="button" onClick={() => navigate('today')} className="cursor-pointer text-[15px] font-semibold tracking-[-0.02em] text-[var(--ink)]">
-              LaifOS
-            </button>
-            <span className="text-[11px] text-[var(--ink-faint)]">Sellado</span>
-          </div>
-          <nav className="flex-1 space-y-1 px-2.5 py-2">
-            {SEALED_ITEMS.map(({ id, label, icon: Icon }) => (
-              <button
-                key={id}
-                type="button"
-                data-active={view === id}
-                aria-current={view === id ? 'page' : undefined}
-                onClick={() => navigate(id)}
-                className="sidebar-row sidebar-row--primary"
-              >
-                <Icon size={16} className="shrink-0" />
-                <span>{label}</span>
+          <SidebarMotionProvider mode="sealed">
+            <div className="flex h-12 shrink-0 items-center justify-between px-4">
+              <button type="button" onClick={() => navigate('today')} className="cursor-pointer text-[15px] font-semibold tracking-[-0.02em] text-[var(--ink)]">
+                LaifOS
               </button>
-            ))}
-          </nav>
-          <div className="border-t border-[var(--line)] p-3">
-            <Button type="button" variant="primary" onClick={vault.requestUnlock} className="flex h-9 w-full items-center justify-center gap-2 rounded-lg text-xs font-medium">
-              <Lock className="h-3.5 w-3.5" aria-hidden="true" />
-              Desbloquear bóveda
-            </Button>
-          </div>
+              <span className="text-[11px] text-[var(--ink-faint)]">Sellado</span>
+            </div>
+            <nav className="flex-1 space-y-1 px-2.5 py-2">
+              {SEALED_ITEMS.map(({ id, label, icon: Icon }) => (
+                <SidebarRow
+                  key={id}
+                  rowId={`sealed:${id}`}
+                  active={view === id}
+                  onClick={() => navigate(id)}
+                  icon={<Icon size={16} className="shrink-0" />}
+                  className="sidebar-row--primary"
+                >
+                  <span>{label}</span>
+                </SidebarRow>
+              ))}
+            </nav>
+            <div className="border-t border-[var(--line)] p-3">
+              <Button type="button" variant="primary" onClick={vault.requestUnlock} className="flex h-9 w-full items-center justify-center gap-2 rounded-lg text-xs font-medium">
+                <Lock className="h-3.5 w-3.5" aria-hidden="true" />
+                Desbloquear bóveda
+              </Button>
+            </div>
+          </SidebarMotionProvider>
         </aside>
 
         <div className="flex min-h-svh min-w-0 flex-1 flex-col">

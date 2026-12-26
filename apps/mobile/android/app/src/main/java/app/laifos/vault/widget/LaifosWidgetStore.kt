@@ -1,56 +1,39 @@
 package app.laifos.vault.widget
 
 import android.content.Context
-
-data class LaifosWidgetData(
-    val synced: Boolean,
-    val phrase: String?,
-    val entityName: String?,
-    val entityPreviewPngBase64: String?,
-    val accentHex: String?,
-    val theme: String,
-)
+import android.content.SharedPreferences
+import com.getcapacitor.PluginCall
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 object LaifosWidgetStore {
-    private const val PREFS_NAME = "laifos_home_widget_prefs"
-    private const val KEY_VERSION = "consent_version"
-    private const val KEY_SYNCED = "synced"
-    private const val KEY_PHRASE = "phrase"
-    private const val KEY_ENTITY_NAME = "entityName"
-    private const val KEY_ENTITY_PNG = "entityPreviewPngBase64"
-    private const val KEY_ACCENT_HEX = "accentHex"
-    private const val KEY_THEME = "theme"
+    private val labels = setOf("Empuje", "Tirón", "Pierna", "Piernas", "Pierna y Cuerda", "Movilidad", "Torso", "Cuerpo completo")
+    private val hex = Regex("#[a-fA-F0-9]{6}")
+    fun today() = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
 
-    fun save(context: Context, data: LaifosWidgetData) {
-        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            .edit()
-            .putInt(KEY_VERSION, 2)
-            .putBoolean(KEY_SYNCED, data.synced)
-            .putString(KEY_PHRASE, data.phrase)
-            .putString(KEY_ENTITY_NAME, data.entityName)
-            .putString(KEY_ENTITY_PNG, data.entityPreviewPngBase64)
-            .putString(KEY_ACCENT_HEX, data.accentHex)
-            .putString(KEY_THEME, if (data.theme == "light") "light" else "dark")
+    fun load(context: Context): SharedPreferences {
+        val prefs = context.getSharedPreferences("laifos_home_widget_prefs", Context.MODE_PRIVATE)
+        // Remove legacy phrases, names and custom drawings on upgrade.
+        if (!prefs.contains("v3")) prefs.edit().clear().putBoolean("v3", true).apply()
+        return prefs
+    }
+
+    fun save(context: Context, call: PluginCall) {
+        val total = count(call, "total")
+        val label = call.getString("routine")?.takeIf { it in labels && call.getBoolean("discrete") == false }
+        load(context).edit()
+            .putString("date", today())
+            .putBoolean("light", call.getString("theme") == "light")
+            .putString("primary", call.getString("primaryHex")?.takeIf(hex::matches))
+            .putString("accent", call.getString("accentHex")?.takeIf(hex::matches))
+            .putBoolean("rest", call.getBoolean("rest") == true)
+            .putInt("total", total)
+            .putInt("done", count(call, "done").coerceAtMost(total))
+            .putInt("exercises", count(call, "exercises"))
+            .putString("routine", label)
             .apply()
     }
 
-    fun load(context: Context): LaifosWidgetData {
-        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        if (prefs.getInt(KEY_VERSION, 0) != 2 && prefs.contains(KEY_SYNCED)) clear(context)
-        return LaifosWidgetData(
-            synced = prefs.getBoolean(KEY_SYNCED, false),
-            phrase = prefs.getString(KEY_PHRASE, null),
-            entityName = prefs.getString(KEY_ENTITY_NAME, null),
-            entityPreviewPngBase64 = prefs.getString(KEY_ENTITY_PNG, null),
-            accentHex = prefs.getString(KEY_ACCENT_HEX, null),
-            theme = prefs.getString(KEY_THEME, "dark") ?: "dark",
-        )
-    }
-
-    fun clear(context: Context) {
-        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            .edit()
-            .clear()
-            .apply()
-    }
+    fun count(call: PluginCall, key: String) = (call.getInt(key) ?: 0).coerceIn(0, 999)
 }

@@ -16,14 +16,7 @@ import {
 } from './shopping-price-book.ts';
 
 export {
-  classifySodium,
-  findPrice,
-  getEffectivePrice,
-  purchaseUnit,
-  recordPrice,
-  same,
-  updateBook,
-  upsertPriceBookFromItem,
+  classifySodium, findPrice, getEffectivePrice, purchaseUnit, recordPrice, same, updateBook, upsertPriceBookFromItem,
 } from './shopping-price-book.ts';
 
 export const activeId = 'shopping-active';
@@ -49,22 +42,11 @@ export function createGroupFromItems(
   const merged: Line[] = [];
   for (const x of items) {
     const line: Line = {
-      name: x.name,
-      quantity: x.quantity,
-      unit: x.unit,
-      aisle: x.aisle,
-      store: x.store,
-      ean: x.ean,
-      plu: x.plu,
-      brand: x.brand,
-      packageSize: x.packageSize,
-      imageUrl: x.imageUrl,
-      imageThumbUrl: x.imageThumbUrl,
-      priceBookId: x.priceBookId,
+      name: x.name, quantity: x.quantity, unit: x.unit, aisle: x.aisle, store: x.store,
+      ean: x.ean, plu: x.plu, brand: x.brand, packageSize: x.packageSize,
+      imageUrl: x.imageUrl, imageThumbUrl: x.imageThumbUrl, priceBookId: x.priceBookId,
       estimatedPriceCop: x.confirmedPriceCop ?? x.estimatedPriceCop,
-      listPriceCop: x.listPriceCop,
-      note: x.note,
-      lowSodiumSwap: x.lowSodiumSwap,
+      listPriceCop: x.listPriceCop, note: x.note, lowSodiumSwap: x.lowSodiumSwap,
     };
     const match = merged.find((m) => same(m, line));
     if (match) match.quantity += line.quantity;
@@ -166,11 +148,77 @@ export function computeShoppingSummary(items: ShoppingItem[], budgetCop?: number
   };
 }
 
-export function calculateGroupTotalCop(g: ShoppingGroup, book: PriceBookEntry[]) {
-  return g.items.reduce((sum, item) => {
-    const p = findPrice({ ...item, store: item.store ?? g.store }, book);
-    return sum + Math.round(item.quantity * ((p && getEffectivePrice(p).priceCop) ?? item.estimatedPriceCop ?? 0));
-  }, 0);
+export function resolveGroupItemPriceCop(
+  item: Line,
+  groupStore: ShoppingGroup['store'] | undefined,
+  book: PriceBookEntry[],
+  fallbackListItems?: readonly ShoppingItem[],
+): { unitPriceCop?: number; totalCop: number; source: 'store' | 'web' | 'none' } {
+  const itemKey = key(item.name);
+  const store = item.store ?? groupStore;
+
+  let bookMatch = findPrice({ ...item, store }, book);
+  if (!bookMatch || getEffectivePrice(bookMatch).priceCop == null) {
+    const relaxed =
+      (item.ean ? book.find((p) => p.ean === item.ean && getEffectivePrice(p).priceCop != null) : undefined) ??
+      (item.plu ? book.find((p) => p.plu === item.plu && getEffectivePrice(p).priceCop != null) : undefined) ??
+      book.find(
+        (p) =>
+          key(p.name) === itemKey &&
+          (!store || p.store === store) &&
+          getEffectivePrice(p).priceCop != null,
+      ) ??
+      book.find((p) => key(p.name) === itemKey && getEffectivePrice(p).priceCop != null);
+    if (relaxed) bookMatch = relaxed;
+  }
+
+  const bookEff = bookMatch ? getEffectivePrice(bookMatch) : undefined;
+  let unitPriceCop = bookEff?.priceCop ?? item.estimatedPriceCop;
+  let source: 'store' | 'web' | 'none' =
+    bookEff?.priceCop != null ? bookEff.source : unitPriceCop != null ? 'web' : 'none';
+
+  if (unitPriceCop == null && fallbackListItems?.length) {
+    const listMatch = fallbackListItems.find(
+      (li) =>
+        (li.confirmedPriceCop != null || li.estimatedPriceCop != null) &&
+        ((item.priceBookId && li.priceBookId === item.priceBookId) ||
+          (item.ean && li.ean === item.ean) ||
+          (item.plu && li.plu === item.plu) ||
+          key(li.name) === itemKey),
+    );
+    if (listMatch) {
+      unitPriceCop = listMatch.confirmedPriceCop ?? listMatch.estimatedPriceCop;
+      source = listMatch.confirmedPriceCop != null ? 'store' : 'web';
+    }
+  }
+
+  if (unitPriceCop == null) {
+    return { unitPriceCop: undefined, totalCop: 0, source: 'none' };
+  }
+
+  const packSize = bookMatch?.packageSize ?? item.packageSize;
+  const packUnit = bookMatch?.unit;
+  const effectiveQty =
+    packSize && packUnit && item.unit === packUnit && item.unit !== 'paq' && item.quantity > 0
+      ? Math.max(1, Math.ceil(item.quantity / packSize))
+      : item.quantity;
+
+  return {
+    unitPriceCop,
+    totalCop: Math.round(effectiveQty * unitPriceCop),
+    source,
+  };
+}
+
+export function calculateGroupTotalCop(
+  g: ShoppingGroup,
+  book: PriceBookEntry[],
+  fallbackListItems?: readonly ShoppingItem[],
+) {
+  return g.items.reduce(
+    (sum, item) => sum + resolveGroupItemPriceCop(item, g.store, book, fallbackListItems).totalCop,
+    0,
+  );
 }
 
 export function finalizeShoppingTrip(

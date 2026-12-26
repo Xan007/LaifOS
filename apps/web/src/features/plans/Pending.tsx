@@ -124,7 +124,7 @@ export function Pending({ state }: { state: PendingState }) {
 
   return (
     <>
-      <div className="min-w-0 max-w-3xl">
+      <div className="mx-auto w-full min-w-0 max-w-3xl">
         {state.active ? (
           <TaskFocus state={state} />
         ) : (

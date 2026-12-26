@@ -2,6 +2,7 @@ import { Palette, Settings } from 'lucide-react';
 import { IconButton } from '../ui/Controls';
 import { prepareView } from '../../features/shell/viewModules';
 import type { AppSidebarData } from './AppSidebarTypes';
+import { SidebarRow } from './SidebarRow';
 
 export function AppSidebarFooter({
   data,
@@ -30,32 +31,33 @@ export function AppSidebarFooter({
         <div className="mb-2 flex items-center justify-between gap-2 px-1">{data.devFooter}</div>
       )}
       <div className="flex items-center justify-between gap-2">
-        <button
-          type="button"
+        <SidebarRow
+          rowId="settings"
           title={settingsTooltip}
+          active={settingsActive}
           onPointerEnter={() => prepareView('settings')}
           onFocus={() => prepareView('settings')}
           onClick={() => {
             onNavigate();
             data.onOpenSettings();
           }}
-          aria-current={settingsActive ? 'page' : undefined}
-          data-active={settingsActive}
-          className="sidebar-row min-w-0 flex-1 px-2.5 text-[13px]"
+          className="min-w-0 flex-1 px-2.5 text-[13px]"
+          icon={
+            <span className="relative inline-flex shrink-0 items-center justify-center">
+              <Settings size={15} className="hover-gear" />
+              {(isSyncing || hasSyncError) && (
+                <span
+                  aria-label={syncIndicator?.label}
+                  className={`absolute -top-0.5 -right-0.5 size-1.5 rounded-full ${
+                    hasSyncError ? 'bg-[var(--danger)]' : 'animate-pulse bg-[var(--accent)]'
+                  }`}
+                />
+              )}
+            </span>
+          }
         >
-          <span className="relative inline-flex shrink-0 items-center justify-center">
-            <Settings size={15} className="hover-gear" />
-            {(isSyncing || hasSyncError) && (
-              <span
-                aria-label={syncIndicator?.label}
-                className={`absolute -top-0.5 -right-0.5 size-1.5 rounded-full ${
-                  hasSyncError ? 'bg-[var(--danger)]' : 'animate-pulse bg-[var(--accent)]'
-                }`}
-              />
-            )}
-          </span>
           <span className="truncate">Ajustes</span>
-        </button>
+        </SidebarRow>
 
         <IconButton
           type="button"
@@ -66,7 +68,7 @@ export function AppSidebarFooter({
           title="Apariencia"
           aria-label="Apariencia"
           aria-expanded={themeOpen}
-          className={`grid size-8 shrink-0 cursor-pointer place-items-center rounded-lg ${
+          className={`grid size-8 shrink-0 cursor-pointer place-items-center rounded-lg active:scale-[0.96] ${
             themeOpen
               ? 'bg-[var(--bg-inset)] text-[var(--ink)]'
               : 'text-[var(--ink-soft)] hover:bg-[var(--bg-elevated)] hover:text-[var(--ink)]'

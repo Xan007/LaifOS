@@ -65,8 +65,8 @@ function createMockDeps() {
   };
 
   const widget: LaifosWidgetBridge = {
-    syncWidget: vi.fn(async () => undefined),
-    clearWidget: vi.fn(async () => undefined),
+    updateSnapshot: vi.fn(async () => undefined),
+    clearSnapshot: vi.fn(async () => undefined),
   };
 
   const deps: AndroidBridgeDeps = {
@@ -187,18 +187,11 @@ describe('@laifos/platform android adapter', () => {
     } as HomeWidgetPayload;
 
     const clean = sanitizeHomeWidgetPayload(unsafePayload);
-    expect(Object.keys(clean).sort()).toEqual([
-      'accentHex',
-      'entityName',
-      'entityPreviewPngBase64',
-      'phrase',
-      'theme',
-    ]);
-    expect(clean.entityPreviewPngBase64).toBeNull();
+    expect(clean).toEqual({ theme: 'dark', accentHex: '#8d9bb8', total: 0, done: 0, exercises: 0, rest: false, discrete: true });
     await adapter.homeWidget.syncHomeWidget(unsafePayload);
-    expect(mock.widget.syncWidget).toHaveBeenCalledWith(clean);
+    expect(mock.widget.updateSnapshot).toHaveBeenCalledWith(clean);
     await adapter.homeWidget.clearHomeWidget();
-    expect(mock.widget.clearWidget).toHaveBeenCalledTimes(1);
+    expect(mock.widget.clearSnapshot).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -277,18 +270,14 @@ it('handles only valid widget and notification actions until disposal', async ()
   expect(mock.listeners.size).toBe(0);
 });
 
-it('rejects oversized PNG data and strips fields at the widget boundary', () => {
-  const payload = {
-    theme: 'dark' as const,
-    entityName: 'a'.repeat(100),
-    phrase: 'b'.repeat(200),
-    accentHex: 'wrong',
-  };
-  const safe = sanitizeHomeWidgetPayload({ ...payload, entityPreviewPngBase64: 'a'.repeat(100000) });
-  expect(safe.entityName).toHaveLength(40);
-  expect(safe.phrase).toHaveLength(140);
-  expect(safe.accentHex).toBeUndefined();
-  expect(safe.entityPreviewPngBase64).toBeNull();
+it('allows only known tabs and public routine names with explicit consent', () => {
+  for (const tab of ['hoy', 'arboles', 'entreno']) expect(parseAppActionUrl('laifos://open?tab=' + tab)).toBe(tab);
+  expect(parseAppActionUrl('laifos://open?tab=hoy&tab=entreno')).toBeNull();
+  const input = { theme: 'dark' as const, routine: 'Empuje', accentHex: 'wrong', phrase: 'private' };
+  expect(sanitizeHomeWidgetPayload(input).routine).toBeUndefined();
+  expect(sanitizeHomeWidgetPayload(input).accentHex).toBeUndefined();
+  expect(sanitizeHomeWidgetPayload({...input, discrete:false}).routine).toBe('Empuje');
+  expect(sanitizeHomeWidgetPayload({...input, discrete:false, routine:'private'}).routine).toBeUndefined();
 });
 
 it('captures cold-start getLaunchUrl OAuth callback once and deduplicates by code', async () => {

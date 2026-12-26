@@ -4,6 +4,10 @@ const spring = (stiffness: number, damping: number, mass = 1) =>
 export const SPRING_TACTILE = spring(460, 32, 0.8);
 export const SPRING_GENTLE = spring(280, 28, 0.9);
 export const SPRING_SHEET = spring(360, 34, 0.85);
+export const SPRING_SIDEBAR_PILL = spring(460, 36, 0.75);
+export const SPRING_SIDEBAR_HOVER = spring(520, 38, 0.65);
+export const SPRING_SIDEBAR_CHEVRON = spring(420, 30, 0.8);
+export const SPRING_SIDEBAR_PANEL = spring(380, 34, 0.85);
 export const EASE_EDITORIAL = [0.22, 1, 0.36, 1] as const;
 
 export function staggerDelay(index: number, step = 0.025, max = 0.18): number {

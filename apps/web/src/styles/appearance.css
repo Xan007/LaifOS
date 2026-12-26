@@ -62,51 +62,6 @@
   color: var(--ink);
 }
 
-/* Calm static matte atmosphere derived directly from the 2 OKLCH colors */
-.aura-layer {
-  position: fixed;
-  inset: 0;
-  z-index: 0;
-  pointer-events: none;
-  opacity: calc(0.32 * var(--chroma-a) + 0.14 * var(--chroma-b));
-  background-image:
-    radial-gradient(
-      62vw 54vh at 10% -8%,
-      oklch(0.8 calc(0.11 * var(--chroma-a)) var(--hue-a) / 0.65),
-      transparent 68%
-    ),
-    radial-gradient(
-      54vw 48vh at 92% 6%,
-      oklch(0.78 calc(0.12 * var(--chroma-b)) var(--hue-b) / 0.5),
-      transparent 66%
-    ),
-    radial-gradient(
-      68vw 44vh at 50% 108%,
-      oklch(0.82 calc(0.08 * var(--chroma-a)) calc((var(--hue-a) + var(--hue-b)) / 2) / 0.36),
-      transparent 70%
-    );
-}
-
-:root.dark .aura-layer {
-  opacity: calc(0.36 * var(--chroma-a) + 0.14 * var(--chroma-b));
-  background-image:
-    radial-gradient(
-      65vw 56vh at 8% -10%,
-      oklch(0.42 calc(0.12 * var(--chroma-a)) var(--hue-a) / 0.6),
-      transparent 68%
-    ),
-    radial-gradient(
-      56vw 50vh at 92% 8%,
-      oklch(0.38 calc(0.13 * var(--chroma-b)) var(--hue-b) / 0.48),
-      transparent 66%
-    ),
-    radial-gradient(
-      68vw 44vh at 48% 108%,
-      oklch(0.32 calc(0.09 * var(--chroma-a)) calc((var(--hue-a) + var(--hue-b)) / 2) / 0.42),
-      transparent 70%
-    );
-}
-
 /* ==========================================================================
    2. Local Typography Pairings (@fontsource) & Reading Scale
    ========================================================================== */

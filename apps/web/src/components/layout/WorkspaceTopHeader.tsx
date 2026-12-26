@@ -1,6 +1,8 @@
 import { Fragment, useState } from 'react';
 import { Menu } from '@base-ui/react/menu';
 import { Check, ChevronDown, PanelLeftOpen } from 'lucide-react';
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
+import { EASE_EDITORIAL } from '../../lib/motion';
 import { IconButton } from '../ui/Controls';
 import {
   useWorkspaceHeaderSnapshot,
@@ -57,23 +59,35 @@ function BreadcrumbSwitcher({ item }: { item: BreadcrumbItem }) {
 export function WorkspaceTopHeader() {
   const { isDesktop, effectiveCollapsed, immersive, toggleCollapsed } = useWorkspaceShell();
   const { breadcrumbs, leadingActions, actions } = useWorkspaceHeaderSnapshot();
+  const reduced = useReducedMotion();
 
   if (!isDesktop || immersive) return null;
 
   return (
     <header className="workspace-top-header sticky top-0 z-20 hidden min-h-[52px] shrink-0 items-center justify-between gap-4 border-b border-[var(--line)] bg-[var(--bg-canvas)] px-6 py-2 md:flex lg:px-8">
       <div className="flex min-w-0 items-center gap-1.5">
-        {effectiveCollapsed && (
-          <IconButton
-            type="button"
-            onClick={toggleCollapsed}
-            aria-label="Mostrar barra lateral"
-            title="Mostrar barra lateral (Ctrl+\)"
-            className="mr-1 grid size-8 shrink-0 cursor-pointer place-items-center rounded-lg text-[var(--ink-soft)] hover:bg-[var(--bg-inset)] hover:text-[var(--ink)]"
-          >
-            <PanelLeftOpen size={16} />
-          </IconButton>
-        )}
+        <AnimatePresence initial={false}>
+          {effectiveCollapsed && (
+            <motion.div
+              key="sidebar-open-trigger"
+              initial={reduced ? { opacity: 0 } : { opacity: 0, x: -6, scale: 0.94 }}
+              animate={{ opacity: 1, x: 0, scale: 1 }}
+              exit={reduced ? { opacity: 0 } : { opacity: 0, x: -6, scale: 0.94 }}
+              transition={reduced ? { duration: 0.01 } : { duration: 0.16, ease: EASE_EDITORIAL }}
+              className="mr-1 shrink-0"
+            >
+              <IconButton
+                type="button"
+                onClick={toggleCollapsed}
+                aria-label="Mostrar barra lateral"
+                title="Mostrar barra lateral (Ctrl+\)"
+                className="grid size-8 shrink-0 cursor-pointer place-items-center rounded-lg text-[var(--ink-soft)] hover:bg-[var(--bg-inset)] hover:text-[var(--ink)] active:scale-[0.96]"
+              >
+                <PanelLeftOpen size={16} />
+              </IconButton>
+            </motion.div>
+          )}
+        </AnimatePresence>
 
         {leadingActions && (
           <div className="mr-1 flex shrink-0 items-center gap-1">{leadingActions}</div>

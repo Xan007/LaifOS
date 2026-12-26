@@ -54,7 +54,17 @@ export function exchange(code: Currency, rates: Rates) {
   function money(v?: number) {
     return v == null ? 'Sin precio' : factor ? symbols[code] + format.format(v * factor) : 'Sin tasa';
   }
-  return { code, input, parse, money, available: !!factor };
+  function formattedInput(cop?: number) {
+    if (cop == null || !factor) return '';
+    return digits === 0 ? format.format(Math.round(cop * factor)) : (cop * factor).toFixed(digits);
+  }
+  function formatDraft(raw: string) {
+    if (digits !== 0) return raw;
+    const cleaned = raw.replace(/[^\d]/g, '').slice(0, 9);
+    if (!cleaned) return '';
+    return format.format(Number(cleaned));
+  }
+  return { code, symbol: symbols[code], input, formattedInput, formatDraft, parse, money, available: !!factor };
 }
 export const CurrencyContext = createContext({
   ...exchange('COP', {}),
