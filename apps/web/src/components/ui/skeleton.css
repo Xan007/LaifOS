@@ -8,25 +8,14 @@
   animation-delay: 0ms;
 }
 
-/* Matte OKLCH-tinted skeleton surfaces harmonized with Ambiente (--bg-inset / --bg-elevated) */
 .skeleton-bar {
   position: relative;
   overflow: hidden;
-  background-color: color-mix(in oklch, var(--bg-inset) 78%, var(--bg-canvas) 22%);
-}
-
-:root.dark .skeleton-bar {
-  background-color: color-mix(in oklch, var(--bg-inset) 58%, var(--bg-elevated) 42%);
+  background-color: color-mix(in oklch, var(--ink) 9%, transparent);
 }
 
 .skeleton-bar--soft {
-  background-color: color-mix(in oklch, var(--bg-elevated) 62%, transparent);
-  border: 1px solid var(--line);
-}
-
-:root.dark .skeleton-bar--soft {
-  background-color: color-mix(in oklch, var(--bg-elevated) 48%, transparent);
-  border: 1px solid var(--line);
+  background-color: color-mix(in oklch, var(--ink) 5%, transparent);
 }
 
 @keyframes skeleton-in {
@@ -52,8 +41,7 @@
       transparent 100%
     );
     transform: translate3d(-100%, 0, 0);
-    animation: skeleton-sweep 1.85s cubic-bezier(0.4, 0, 0.2, 1) var(--loading-delay) infinite;
-    will-change: transform;
+    animation: skeleton-sweep var(--loading-sweep, 1.85s) cubic-bezier(0.4, 0, 0.2, 1) var(--loading-delay) infinite;
   }
 
   :root.dark .skeleton-bar::after {
@@ -83,7 +71,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   .skeleton {
-    animation-duration: 140ms !important;
+    animation: none;
   }
   .skeleton-bar::after {
     display: none;

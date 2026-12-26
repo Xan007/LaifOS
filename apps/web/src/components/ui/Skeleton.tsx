@@ -33,7 +33,7 @@ export type SkeletonKind =
 
 function Rows({ actions = false }: { actions?: boolean }) {
   return (
-    <div className="divide-y divide-[var(--line)]">
+    <div>
       {['w-3/5', 'w-2/5', 'w-1/2'].map((width) => (
         <div key={width} className="flex min-h-16 items-center gap-4 py-3.5">
           <div className="flex-1 space-y-2.5">
@@ -67,7 +67,7 @@ function Geometry({ kind, label }: { kind: SkeletonKind; label?: string }) {
         <div className="mx-auto w-full max-w-2xl space-y-5">
           <div className="relative pb-6">
             <SkeletonBar shape="h-40 w-full rounded-2xl" soft />
-            <div className="absolute bottom-0 left-4 rounded-2xl bg-[var(--bg-canvas)] p-1">
+            <div className="absolute bottom-0 left-4 rounded-2xl p-1">
               <SkeletonBar shape="size-14 rounded-xl" />
             </div>
           </div>
@@ -77,7 +77,7 @@ function Geometry({ kind, label }: { kind: SkeletonKind; label?: string }) {
             <SkeletonBar shape="h-7 w-24 rounded-full" />
             <SkeletonBar shape="h-7 w-24 rounded-full" />
           </div>
-          <div className="flex items-center justify-between border-y border-[var(--line)] py-3">
+          <div className="flex items-center justify-between py-3">
             <SkeletonBar shape="h-7 w-36 rounded-lg" />
             <div className="flex items-center gap-2">
               <SkeletonBar shape="h-4 w-6" />
@@ -114,7 +114,7 @@ function Geometry({ kind, label }: { kind: SkeletonKind; label?: string }) {
     case 'plans':
       return (
         <div className="mx-auto w-full max-w-2xl">
-          <div className="space-y-5 rounded-[22px] border border-[var(--line)] bg-[color-mix(in_oklch,var(--bg-elevated)_48%,transparent)] p-6">
+          <div className="space-y-5 rounded-[22px] p-6">
             <div className="flex items-center justify-between gap-3">
               <div className="space-y-2">
                 <SkeletonBar shape="h-6 w-48" />
@@ -122,7 +122,7 @@ function Geometry({ kind, label }: { kind: SkeletonKind; label?: string }) {
               </div>
               <SkeletonBar shape="size-8 rounded-lg" />
             </div>
-            <div className="divide-y divide-[var(--line)] border-t border-[var(--line)]">
+            <div>
               {['w-3/5', 'w-1/2', 'w-2/3', 'w-2/5'].map((w, i) => (
                 <div key={i} className="flex items-center gap-3.5 py-3.5">
                   <SkeletonBar shape="size-9 shrink-0 rounded-xl" soft />
@@ -133,7 +133,7 @@ function Geometry({ kind, label }: { kind: SkeletonKind; label?: string }) {
                 </div>
               ))}
             </div>
-            <div className="flex items-center justify-between border-t border-[var(--line)] pt-4">
+            <div className="flex items-center justify-between pt-4">
               <SkeletonBar shape="h-3 w-24" />
               <SkeletonBar shape="h-8 w-24 rounded-full" />
             </div>
@@ -182,7 +182,7 @@ function Geometry({ kind, label }: { kind: SkeletonKind; label?: string }) {
             </div>
             <SkeletonBar shape="h-10 w-full rounded-xl" />
             <SkeletonBar shape="h-36 w-full rounded-2xl" soft />
-            <div className="border-t border-[var(--line)] pt-4">
+            <div className="pt-4">
               <SkeletonBar shape="h-9 w-full rounded-xl" />
             </div>
           </div>
@@ -199,7 +199,7 @@ function Geometry({ kind, label }: { kind: SkeletonKind; label?: string }) {
             </div>
           </div>
           <div className="flex flex-col items-center py-3">
-            <div className="relative grid size-52 place-items-center rounded-full border border-[var(--line)] bg-[color-mix(in_oklch,var(--bg-elevated)_32%,transparent)] sm:size-60">
+            <div className="relative grid size-52 place-items-center rounded-full sm:size-60">
               <div className="flex flex-col items-center">
                 <div className="relative h-24 w-32">
                   <SkeletonBar shape="absolute bottom-2 left-1/2 h-16 w-20 -translate-x-1/2 rounded-full" soft />
@@ -221,7 +221,7 @@ function Geometry({ kind, label }: { kind: SkeletonKind; label?: string }) {
           </div>
           <SkeletonBar shape="mx-auto mt-3 h-3 w-52" />
           <SkeletonBar shape="mx-auto mt-2.5 h-3 w-28" />
-          <div className="mt-7 space-y-4 border-t border-[var(--line)] pt-5">
+          <div className="mt-7 space-y-4 pt-5">
             <div className="flex items-center justify-between">
               <SkeletonBar shape="h-4 w-20" />
               <SkeletonBar shape="h-3 w-40" />

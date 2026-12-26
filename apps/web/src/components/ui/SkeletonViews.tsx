@@ -31,7 +31,7 @@ export function TodaySkeletonGeometry() {
         <SkeletonBar shape="h-6 w-11/12" />
         <SkeletonBar shape="h-6 w-3/5" />
       </div>
-      <div className="space-y-4 border-t border-[var(--line)] pt-6">
+      <div className="space-y-4 pt-6">
         <SkeletonBar shape="h-4 w-24" />
         <div className="grid gap-5 sm:grid-cols-2 sm:gap-9">
           <div className="space-y-2">
@@ -44,7 +44,7 @@ export function TodaySkeletonGeometry() {
           </div>
         </div>
       </div>
-      <div className="space-y-3.5 border-t border-[var(--line)] pt-6">
+      <div className="space-y-3.5 pt-6">
         <div className="flex items-center justify-between">
           <SkeletonBar shape="h-4 w-20" />
           <SkeletonBar shape="h-3 w-16" />
@@ -55,7 +55,7 @@ export function TodaySkeletonGeometry() {
           <SkeletonBar shape="h-10 w-52 rounded-full" />
         </div>
       </div>
-      <div className="border-t border-[var(--line)] pt-5">
+      <div className="pt-5">
         <SkeletonBar shape="h-3.5 w-72 max-w-full" />
       </div>
     </div>
@@ -65,7 +65,7 @@ export function TodaySkeletonGeometry() {
 export function ThoughtsSkeletonGeometry() {
   return (
     <div className="mx-auto w-full max-w-[720px] space-y-8">
-      <div className="space-y-4 rounded-2xl border border-[var(--line)] bg-[color-mix(in_oklch,var(--bg-elevated)_48%,transparent)] p-6">
+      <div className="space-y-4 rounded-2xl p-6">
         <SkeletonBar shape="h-3 w-36" />
         <SkeletonBar shape="h-6 w-4/5" />
         <SkeletonBar shape="h-3.5 w-2/3" />
@@ -84,7 +84,7 @@ export function ThoughtsSkeletonGeometry() {
           <SkeletonBar shape="size-8 rounded-lg" />
         </div>
         {['w-3/5', 'w-1/2', 'w-2/3'].map((w) => (
-          <div key={w} className="space-y-2 border-t border-[var(--line)] py-4">
+          <div key={w} className="space-y-2 py-4">
             <SkeletonBar shape={`h-4 ${w}`} />
             <SkeletonBar shape="h-3 w-5/6" />
             <div className="flex items-center gap-2 pt-0.5">
@@ -110,7 +110,7 @@ export function MapSkeletonGeometry() {
           <SkeletonBar key={i} shape="aspect-square rounded-xl" soft />
         ))}
       </div>
-      <div className="space-y-3 border-t border-[var(--line)] pt-4">
+      <div className="space-y-3 pt-4">
         <SkeletonBar shape="h-4 w-40" />
         <SkeletonBar shape="h-3 w-3/4" />
         <SkeletonBar shape="h-3 w-1/2" />
@@ -137,7 +137,7 @@ export function TrainingSkeletonGeometry() {
             </div>
             <SkeletonBar shape="size-8 rounded-lg" />
           </div>
-          <div className="divide-y divide-[var(--line)] border-t border-[var(--line)]">
+          <div>
             {['w-2/5', 'w-1/2', 'w-1/3'].map((w) => (
               <div key={w} className="flex items-center justify-between py-3.5">
                 <SkeletonBar shape={`h-3.5 ${w}`} />
@@ -162,7 +162,7 @@ export function TrainingSkeletonGeometry() {
           </div>
         </div>
       </div>
-      <div className="space-y-3 border-t border-[var(--line)] pt-5">
+      <div className="space-y-3 pt-5">
         <div className="flex items-center justify-between">
           <SkeletonBar shape="h-3.5 w-36" />
           <SkeletonBar shape="h-3 w-28" />
@@ -195,7 +195,7 @@ export function ShoppingSkeletonGeometry() {
       </div>
       <SkeletonBar shape="h-1.5 w-full" />
       <SkeletonBar shape="h-11 w-full rounded-xl" soft />
-      <div className="divide-y divide-[var(--line)]">
+      <div>
         {['w-3/5', 'w-1/2', 'w-2/5', 'w-1/2'].map((w, i) => (
           <div key={i} className="flex min-h-16 items-center gap-3 py-3">
             <SkeletonBar shape="size-5 shrink-0 rounded-md" />
@@ -236,7 +236,7 @@ export function OffSearchSkeletonGeometry() {
 
 export function OffersSkeletonGeometry() {
   return (
-    <div className="divide-y divide-[var(--line)]">
+    <div>
       {['w-4/5', 'w-2/3', 'w-3/4'].map((w, i) => (
         <div key={i} className="space-y-2 py-3.5">
           <SkeletonBar shape="h-2.5 w-24" />

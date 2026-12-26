@@ -32,7 +32,7 @@ export function LoadSurface({ kind, loading = false, failed = false, children }:
         {showSkeleton && (
           <motion.div
             key="placeholder"
-            className="pointer-events-none absolute inset-x-0 top-0 z-10 min-h-48 overflow-clip bg-[var(--bg-canvas)]"
+            className="pointer-events-none absolute inset-x-0 top-0 z-10 min-h-48 overflow-clip"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}

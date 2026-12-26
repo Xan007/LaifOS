@@ -31,6 +31,7 @@ describe('Skeleton', () => {
       expect(html).toContain(`data-skeleton="${kind}"`);
       expect(html).toContain('aria-hidden="true"');
       expect(html).toContain('skeleton-bar');
+      expect(html).not.toMatch(/\b(?:bg|border|divide|shadow)-/);
     }
   });
 
