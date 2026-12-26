@@ -16,19 +16,14 @@ import { SPRING_TACTILE } from '../../lib/motion';
 import { triggerHaptic } from '../../lib/sound-haptics';
 import { TrainingConfirmDeleteSheet, type ConfirmDeleteSpec } from './TrainingConfirmDeleteSheet';
 import { TrainingSheet } from './TrainingSheet';
-import { WarmupStepRow } from './WarmupStepRow';
+import {
+  WarmupStepRow,
+  cloneWarmupSteps,
+  resolveWarmupSubtitle,
+  warmupMatchesSuggested,
+} from './WarmupStepRow';
 
 type WarmupScopeTab = 'routine' | 'global';
-
-function cloneSteps(steps: readonly WarmupStep[]): WarmupStep[] {
-  return steps.map((s) => ({
-    id: s.id || crypto.randomUUID(),
-    name: s.name,
-    durationSeconds: s.durationSeconds,
-    cue: s.cue ?? '',
-    transitionSeconds: s.transitionSeconds ?? 5,
-  }));
-}
 
 export function WarmupEditorSheet({
   template,
@@ -47,6 +42,7 @@ export function WarmupEditorSheet({
 }) {
   const canEditRoutine = Boolean(template && template.kind !== 'mobility');
   const [scope, setScope] = useState<WarmupScopeTab>(canEditRoutine ? 'routine' : 'global');
+  const [expandedId, setExpandedId] = useState<string | null>(null);
   const [confirmSpec, setConfirmSpec] = useState<ConfirmDeleteSpec | null>(null);
 
   const resolved = useMemo(
@@ -55,21 +51,29 @@ export function WarmupEditorSheet({
   );
 
   const [routineDraft, setRoutineDraft] = useState<WarmupStep[]>(() =>
-    template?.customWarmup?.length ? cloneSteps(template.customWarmup) : cloneSteps(resolved.steps),
+    template?.customWarmup?.length ? cloneWarmupSteps(template.customWarmup) : cloneWarmupSteps(resolved.steps),
   );
   const [globalDraft, setGlobalDraft] = useState<WarmupStep[]>(() =>
     settings.globalWarmup?.length
-      ? cloneSteps(settings.globalWarmup)
-      : cloneSteps(buildWarmupSequence(null, exercises).steps),
+      ? cloneWarmupSteps(settings.globalWarmup)
+      : cloneWarmupSteps(buildWarmupSequence(null, exercises).steps),
   );
 
   const activeSteps = scope === 'routine' ? routineDraft : globalDraft;
   const setActiveSteps = scope === 'routine' ? setRoutineDraft : setGlobalDraft;
 
+  const suggestedSteps = useMemo(
+    () => buildWarmupSequence(scope === 'routine' ? template : null, exercises).steps,
+    [scope, template, exercises],
+  );
+
   const hasSavedForScope =
     scope === 'routine'
       ? Boolean(template?.customWarmup && template.customWarmup.length > 0)
       : Boolean(settings.globalWarmup && settings.globalWarmup.length > 0);
+
+  const showUseSuggested =
+    activeSteps.length === 0 || !warmupMatchesSuggested(activeSteps, suggestedSteps);
 
   const previewDuration = useMemo(() => {
     const valid = activeSteps.filter((s) => s.name.trim().length > 0);
@@ -77,16 +81,7 @@ export function WarmupEditorSheet({
     return buildWarmupTimerConfig(valid).totalSeconds;
   }, [activeSteps]);
 
-  const originLabel =
-    scope === 'routine'
-      ? resolved.source === 'routine'
-        ? `Origen actual: propio de esta rutina (${formatWarmupMinutes(resolved.totalSeconds)} min)`
-        : resolved.source === 'global'
-          ? `Origen actual: global (${formatWarmupMinutes(resolved.totalSeconds)} min)`
-          : `Origen actual: automático (${formatWarmupMinutes(resolved.totalSeconds)} min)`
-      : settings.globalWarmup?.length
-        ? `Calentamiento global activo (${formatWarmupMinutes(buildWarmupTimerConfig(settings.globalWarmup).totalSeconds)} min)`
-        : 'Sin calentamiento global guardado (se usa el automático)';
+  const subtitle = resolveWarmupSubtitle(scope, resolved.source, Boolean(settings.globalWarmup?.length));
 
   const updateStep = (idx: number, patch: Partial<WarmupStep>) => {
     setActiveSteps((prev) => prev.map((step, i) => (i === idx ? { ...step, ...patch } : step)));
@@ -106,16 +101,18 @@ export function WarmupEditorSheet({
 
   const addStep = () => {
     triggerHaptic('selection');
+    const id = crypto.randomUUID();
     setActiveSteps((prev) => [
       ...prev,
-      { id: crypto.randomUUID(), name: '', durationSeconds: 35, cue: '', transitionSeconds: 5 },
+      { id, name: '', durationSeconds: 35, cue: '', transitionSeconds: 5 },
     ]);
+    setExpandedId(id);
   };
 
   const loadSuggested = () => {
     triggerHaptic('selection');
-    const suggested = buildWarmupSequence(scope === 'routine' ? template : null, exercises);
-    setActiveSteps(suggested.steps.map((s) => ({ ...s, id: crypto.randomUUID() })));
+    setActiveSteps(suggestedSteps.map((s) => ({ ...s, id: crypto.randomUUID() })));
+    setExpandedId(null);
   };
 
   const handleSave = () => {
@@ -147,7 +144,7 @@ export function WarmupEditorSheet({
       setConfirmSpec({
         title: '¿Borrar calentamiento propio?',
         description: `Esta rutina volverá a usar ${fallback}.`,
-        confirmLabel: 'Borrar calentamiento',
+        confirmLabel: 'Borrar',
         onConfirm: () => {
           onSaveRoutineWarmup({ ...template, customWarmup: undefined, warmupMode: undefined });
           onClose();
@@ -158,7 +155,7 @@ export function WarmupEditorSheet({
     setConfirmSpec({
       title: '¿Borrar calentamiento global?',
       description: 'Las rutinas sin calentamiento propio volverán al calentamiento automático.',
-      confirmLabel: 'Borrar calentamiento',
+      confirmLabel: 'Borrar',
       onConfirm: () => {
         onSaveGlobalWarmup(undefined);
         onClose();
@@ -176,19 +173,31 @@ export function WarmupEditorSheet({
         size="lg"
         footer={
           <div className="flex flex-wrap items-center justify-between gap-3">
-            {hasSavedForScope ? (
-              <button
-                type="button"
-                onClick={requestClearWarmup}
-                className="cursor-pointer text-xs font-medium text-[var(--tr-muscle-pain)] hover:underline"
-              >
-                Borrar calentamiento
-              </button>
-            ) : (
-              <span className="text-xs tabular-nums text-[var(--ink-faint)]">
-                {previewDuration > 0 ? `Duración estimada: ${formatWarmupMinutes(previewDuration)} min` : ''}
-              </span>
-            )}
+            <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1 text-xs">
+              {previewDuration > 0 && (
+                <span className="font-medium tabular-nums text-[var(--ink-soft)]">
+                  {formatWarmupMinutes(previewDuration)} min
+                </span>
+              )}
+              {showUseSuggested && (
+                <button
+                  type="button"
+                  onClick={loadSuggested}
+                  className="cursor-pointer text-[var(--ink-faint)] transition-colors hover:text-[var(--ink)] hover:underline"
+                >
+                  Usar sugerido
+                </button>
+              )}
+              {hasSavedForScope && (
+                <button
+                  type="button"
+                  onClick={requestClearWarmup}
+                  className="cursor-pointer font-medium text-[var(--tr-muscle-pain)] hover:underline"
+                >
+                  Borrar
+                </button>
+              )}
+            </div>
             <div className="flex gap-2">
               <Button type="button" variant="quiet" onClick={onClose}>Cancelar</Button>
               <Button type="button" variant="primary" disabled={!hasValidStep} onClick={handleSave}>Guardar</Button>
@@ -208,7 +217,11 @@ export function WarmupEditorSheet({
                     key={id}
                     type="button"
                     aria-pressed={scope === id}
-                    onClick={() => { triggerHaptic('selection'); setScope(id); }}
+                    onClick={() => {
+                      triggerHaptic('selection');
+                      setScope(id);
+                      setExpandedId(null);
+                    }}
                     className={`relative z-10 cursor-pointer rounded-full px-3.5 py-1.5 font-medium transition-colors ${
                       scope === id ? 'text-[var(--ink)]' : 'text-[var(--ink-faint)]'
                     }`}
@@ -224,40 +237,46 @@ export function WarmupEditorSheet({
                   </button>
                 ))}
               </div>
-              <p className="text-xs text-[var(--ink-faint)]">{originLabel}</p>
+              <p className="text-xs text-[var(--ink-faint)]">{subtitle}</p>
             </div>
           )}
 
-          {!canEditRoutine && <p className="text-xs text-[var(--ink-faint)]">{originLabel}</p>}
+          {!canEditRoutine && <p className="text-xs text-[var(--ink-faint)]">{subtitle}</p>}
 
-          <ul className="divide-y divide-[var(--line)] border-y border-[var(--line)]">
-            {activeSteps.map((step, idx) => (
-              <WarmupStepRow
-                key={step.id}
-                step={step}
-                index={idx}
-                total={activeSteps.length}
-                onUpdate={(patch) => updateStep(idx, patch)}
-                onMove={(dir) => moveStep(idx, dir)}
-                onRemove={() => setActiveSteps((prev) => prev.filter((_, i) => i !== idx))}
-              />
-            ))}
-          </ul>
+          {activeSteps.length === 0 ? (
+            <p className="border-y border-[var(--line)] py-6 text-center text-xs text-[var(--ink-faint)]">
+              Sin pasos todavía. Añade uno o carga el sugerido.
+            </p>
+          ) : (
+            <ul className="divide-y divide-[var(--line)] border-y border-[var(--line)]">
+              {activeSteps.map((step, idx) => (
+                <WarmupStepRow
+                  key={step.id}
+                  step={step}
+                  index={idx}
+                  total={activeSteps.length}
+                  expanded={expandedId === step.id}
+                  onToggleExpand={() =>
+                    setExpandedId((prev) => (prev === step.id ? null : step.id))
+                  }
+                  onUpdate={(patch) => updateStep(idx, patch)}
+                  onMove={(dir) => moveStep(idx, dir)}
+                  onRemove={() => {
+                    setActiveSteps((prev) => prev.filter((_, i) => i !== idx));
+                    if (expandedId === step.id) setExpandedId(null);
+                  }}
+                />
+              ))}
+            </ul>
+          )}
 
-          <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+          <div className="pt-0.5">
             <button
               type="button"
               onClick={addStep}
               className="tr-press inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-full bg-[var(--bg-inset)] px-3.5 text-xs font-medium text-[var(--ink)] hover:bg-[var(--bg-elevated)]"
             >
               <Plus size={13} /> Añadir paso
-            </button>
-            <button
-              type="button"
-              onClick={loadSuggested}
-              className="cursor-pointer text-xs text-[var(--ink-faint)] hover:text-[var(--ink)] hover:underline"
-            >
-              Cargar base sugerida
             </button>
           </div>
         </div>

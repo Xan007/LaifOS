@@ -10,19 +10,44 @@ const PATTERN_ROWS: ReadonlyArray<{ key: WeeklyPatternKey; label: string }> = [
   { key: 'core', label: 'Core' },
 ];
 
-export function WeeklyBalanceStrip({ balance }: { balance: WeeklyPatternBalance }) {
+export function WeeklyBalanceStrip({
+  balance,
+  onOpenHistory,
+}: {
+  balance: WeeklyPatternBalance;
+  onOpenHistory?: () => void;
+}) {
   const reduced = useReducedMotion();
 
-  if (!balance.hasActivity) return null;
+  const historyLink = onOpenHistory ? (
+    <button
+      type="button"
+      onClick={onOpenHistory}
+      className="inline-flex shrink-0 cursor-pointer items-center gap-1 text-xs font-medium text-[var(--ink-soft)] transition-colors hover:text-[var(--ink)] hover:underline"
+    >
+      <span>Historial</span>
+      <span aria-hidden="true">→</span>
+    </button>
+  ) : null;
+
+  if (!balance.hasActivity) {
+    if (!historyLink) return null;
+    return (
+      <section aria-label="Historial de entreno" className="flex justify-end border-t border-[var(--line)] pt-3">
+        {historyLink}
+      </section>
+    );
+  }
 
   if (balance.totalStrengthSets === 0) {
     return (
-      <section aria-label="Balance semanal" className="border-t border-[var(--line)] pt-3">
+      <section aria-label="Balance semanal" className="flex items-baseline justify-between gap-3 border-t border-[var(--line)] pt-3">
         <p className="text-xs tabular-nums text-[var(--ink-faint)]">
           {balance.mobilitySessions === 1
             ? '1 sesión de movilidad en los últimos 7 días'
             : `${balance.mobilitySessions} sesiones de movilidad en los últimos 7 días`}
         </p>
+        {historyLink}
       </section>
     );
   }
@@ -33,13 +58,7 @@ export function WeeklyBalanceStrip({ balance }: { balance: WeeklyPatternBalance 
     <section aria-label="Balance semanal" className="space-y-2.5 border-t border-[var(--line)] pt-4">
       <div className="flex items-baseline justify-between gap-3">
         <h3 className="text-xs font-medium text-[var(--ink-faint)]">Series en los últimos 7 días</h3>
-        {balance.mobilitySessions > 0 && (
-          <span className="text-xs tabular-nums text-[var(--ink-faint)]">
-            {balance.mobilitySessions === 1
-              ? '1 sesión de movilidad'
-              : `${balance.mobilitySessions} sesiones de movilidad`}
-          </span>
-        )}
+        {historyLink}
       </div>
 
       <div className="grid grid-cols-2 gap-x-6 gap-y-2 sm:grid-cols-4">
@@ -67,6 +86,14 @@ export function WeeklyBalanceStrip({ balance }: { balance: WeeklyPatternBalance 
           );
         })}
       </div>
+
+      {balance.mobilitySessions > 0 && (
+        <p className="text-[11px] tabular-nums text-[var(--ink-faint)]">
+          {balance.mobilitySessions === 1
+            ? '1 sesión de movilidad'
+            : `${balance.mobilitySessions} sesiones de movilidad`}
+        </p>
+      )}
     </section>
   );
 }

@@ -1,41 +1,18 @@
 import { memo, useCallback, useMemo, useRef, useState } from 'react';
-import Body, { type ExtendedBodyPart, type Slug } from 'react-muscle-highlighter';
+import Body, { type ExtendedBodyPart } from 'react-muscle-highlighter';
 import { motion, useReducedMotion } from 'motion/react';
 import {
-  MUSCLE_GROUPS,
   MUSCLE_LABELS_ES,
   type MuscleGroup,
   type MuscleReadinessMap,
-  type MuscleReadinessState,
 } from '@laifos/core';
 import { SPRING_TACTILE, timing } from '../../lib/motion';
-
-const VALID_MUSCLES = new Set<string>(MUSCLE_GROUPS);
-const SILHOUETTE_SLUGS: readonly Slug[] = [
-  'head',
-  'hair',
-  'neck',
-  'hands',
-  'feet',
-  'knees',
-  'ankles',
-  'tibialis',
-  'adductors',
-];
-
-function colorForState(state: MuscleReadinessState): string {
-  if (state === 'pain') return 'var(--tr-muscle-pain)';
-  if (state === 'fatigued') return 'var(--tr-muscle-fatigued)';
-  if (state === 'recovering') return 'var(--tr-muscle-recovering)';
-  return 'var(--tr-muscle-fresh)';
-}
-
-function stateLabelEs(state: MuscleReadinessState): string {
-  if (state === 'pain') return 'Molestia';
-  if (state === 'fatigued') return 'Cansado';
-  if (state === 'recovering') return 'Recuperando';
-  return 'Listo';
-}
+import {
+  VALID_MUSCLES,
+  buildAnatomicalBodyData,
+  stateLabelEs,
+  type RoutineMuscleHighlight,
+} from './muscleMapHelpers';
 
 const BodySilhouette = memo(function BodySilhouette({
   data,
@@ -65,6 +42,8 @@ const BodySilhouette = memo(function BodySilhouette({
   );
 });
 
+export type { RoutineMuscleHighlight } from './muscleMapHelpers';
+
 export interface MuscleClickAnchor {
   x: number;
   y: number;
@@ -72,6 +51,8 @@ export interface MuscleClickAnchor {
 
 export interface AnatomicalBodyMapProps {
   muscleMap: MuscleReadinessMap;
+  routineMuscles?: RoutineMuscleHighlight;
+  focusedMuscles?: RoutineMuscleHighlight | null;
   previewMuscles?: readonly MuscleGroup[];
   activeMuscle?: MuscleGroup | null;
   bodyModel?: 'male' | 'female';
@@ -81,6 +62,8 @@ export interface AnatomicalBodyMapProps {
 
 export function AnatomicalBodyMap({
   muscleMap,
+  routineMuscles,
+  focusedMuscles = null,
   previewMuscles = [],
   activeMuscle = null,
   bodyModel = 'male',
@@ -95,32 +78,18 @@ export function AnatomicalBodyMap({
   const lastClickAnchorRef = useRef<MuscleClickAnchor | undefined>(undefined);
   const reduced = useReducedMotion();
 
-  const previewSet = useMemo(() => new Set<MuscleGroup>(previewMuscles), [previewMuscles]);
-
-  const bodyData = useMemo<ExtendedBodyPart[]>(() => {
-    const silhouette = SILHOUETTE_SLUGS.map<ExtendedBodyPart>((slug) => ({
-      slug,
-      color: 'var(--tr-silhouette-base)',
-    }));
-    const muscles = MUSCLE_GROUPS.map<ExtendedBodyPart>((slug) => {
-      const isActive = activeMuscle === slug;
-      const isHovered = hovered === slug;
-      const isPreview = previewSet.has(slug);
-      const baseColor = colorForState(muscleMap[slug].state);
-      return {
-        slug: slug as Slug,
-        color: isActive
-          ? `color-mix(in oklch, var(--accent) 82%, ${baseColor})`
-          : isHovered
-            ? `color-mix(in oklch, var(--accent) 78%, ${baseColor})`
-            : isPreview
-              ? `color-mix(in oklch, var(--accent) 68%, ${baseColor})`
-              : baseColor,
-        ...(isActive ? { styles: { stroke: 'var(--accent)', strokeWidth: 1.45 } } : {}),
-      };
-    });
-    return [...silhouette, ...muscles];
-  }, [muscleMap, activeMuscle, hovered, previewSet]);
+  const bodyData = useMemo<ExtendedBodyPart[]>(
+    () =>
+      buildAnatomicalBodyData({
+        muscleMap,
+        routineMuscles,
+        focusedMuscles,
+        previewMuscles,
+        activeMuscle,
+        hoveredMuscle: hovered,
+      }),
+    [muscleMap, routineMuscles, focusedMuscles, previewMuscles, activeMuscle, hovered],
+  );
 
   const handlePress = useCallback(
     (part: ExtendedBodyPart) => {
@@ -167,6 +136,14 @@ export function AnatomicalBodyMap({
   };
 
   const hoveredInfo = hovered && hovered !== activeMuscle ? muscleMap[hovered] : null;
+  const hoveredRole =
+    hovered && routineMuscles
+      ? routineMuscles.primary.includes(hovered)
+        ? 'Trabaja hoy'
+        : routineMuscles.secondary.includes(hovered)
+          ? 'Apoyo hoy'
+          : null
+      : null;
   const desktopScale = compact ? 0.96 : 1.24;
   const mobileScale = compact ? 0.96 : 1.18;
 
@@ -217,8 +194,15 @@ export function AnatomicalBodyMap({
       >
         {hoveredInfo && (
           <>
-            <span className="font-semibold">{MUSCLE_LABELS_ES[hoveredInfo.muscle]}</span>
-            <span className="ml-2 text-[var(--ink-soft)]">{stateLabelEs(hoveredInfo.state)}</span>
+            <div className="flex items-center gap-2">
+              <span className="font-semibold">{MUSCLE_LABELS_ES[hoveredInfo.muscle]}</span>
+              <span className="text-[var(--ink-soft)]">{stateLabelEs(hoveredInfo.state)}</span>
+            </div>
+            {hoveredRole && (
+              <span className="block text-[11px] font-medium text-[var(--accent)]">
+                {hoveredRole}
+              </span>
+            )}
             {hoveredInfo.nextTransitionEs && (
               <span className="block text-[11px] text-[var(--ink-soft)]">
                 {hoveredInfo.nextTransitionEs}
@@ -260,11 +244,16 @@ export function AnatomicalBodyMap({
         </motion.div>
       </div>
 
-      {/* Ultra-minimal 1-line legend */}
+      {/* Minimal 4-item legend */}
       <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-1.5 text-[11px] text-[var(--ink-faint)]">
         <span className="inline-flex items-center gap-1.5">
-          <span className="size-2 rounded-full bg-[var(--tr-muscle-fresh)]" aria-hidden="true" />
-          Listo
+          <span
+            className={`size-2 rounded-full ${
+              compact && !routineMuscles ? 'bg-[var(--tr-muscle-fresh)]' : 'bg-[var(--accent)]'
+            }`}
+            aria-hidden="true"
+          />
+          {compact && !routineMuscles ? 'Listo' : 'Trabaja hoy'}
         </span>
         <span className="inline-flex items-center gap-1.5">
           <span className="size-2 rounded-full bg-[var(--tr-muscle-recovering)]" aria-hidden="true" />

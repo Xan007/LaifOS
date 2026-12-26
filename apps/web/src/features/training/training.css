@@ -1,23 +1,27 @@
 .training-scope {
-  --tr-silhouette-base: color-mix(in oklch, var(--ink-soft) 18%, var(--bg-canvas));
-  --tr-muscle-stroke: color-mix(in oklch, var(--bg-canvas) 78%, var(--ink) 22%);
-  --tr-muscle-fresh: oklch(0.325 calc(0.018 * var(--chroma-a, 0.52)) var(--hue-a, 255));
-  --tr-muscle-recovering: oklch(0.73 0.115 74);
-  --tr-muscle-fatigued: oklch(0.63 0.135 34);
-  --tr-muscle-pain: oklch(0.56 0.155 20);
+  --tr-silhouette-base: oklch(0.215 calc(0.01 * var(--chroma-a, 0.52)) var(--hue-a, 255));
+  --tr-body-outline: color-mix(in oklab, var(--ink) 30%, var(--bg-canvas));
+  --tr-muscle-stroke: var(--bg-canvas);
+  --tr-muscle-fresh: oklch(0.278 calc(0.012 * var(--chroma-a, 0.52)) var(--hue-a, 255));
+  --tr-muscle-recovering: oklch(0.76 0.1 78);
+  --tr-muscle-fatigued: oklch(0.65 0.125 38);
+  --tr-muscle-pain: oklch(0.58 0.148 20);
   --tr-muscle-primary: var(--accent);
-  --tr-muscle-secondary: color-mix(in oklch, var(--accent) 52%, var(--tr-muscle-fresh));
+  --tr-muscle-secondary: color-mix(in oklab, var(--accent) 44%, var(--tr-muscle-fresh));
+  --tr-routine-ring: color-mix(in oklab, var(--accent) 82%, white);
 }
 
 :root:not(.dark) .training-scope {
-  --tr-silhouette-base: color-mix(in oklch, var(--ink-soft) 16%, var(--bg-canvas));
-  --tr-muscle-stroke: color-mix(in oklch, var(--bg-canvas) 75%, var(--ink) 25%);
-  --tr-muscle-fresh: oklch(0.83 calc(0.02 * var(--chroma-a, 0.52)) var(--hue-a, 255));
-  --tr-muscle-recovering: oklch(0.74 0.115 74);
-  --tr-muscle-fatigued: oklch(0.63 0.135 34);
-  --tr-muscle-pain: oklch(0.54 0.15 20);
+  --tr-silhouette-base: oklch(0.9 calc(0.01 * var(--chroma-a, 0.52)) var(--hue-a, 255));
+  --tr-body-outline: color-mix(in oklab, var(--ink) 28%, var(--bg-canvas));
+  --tr-muscle-stroke: var(--bg-canvas);
+  --tr-muscle-fresh: oklch(0.848 calc(0.012 * var(--chroma-a, 0.52)) var(--hue-a, 255));
+  --tr-muscle-recovering: oklch(0.77 0.105 78);
+  --tr-muscle-fatigued: oklch(0.66 0.13 38);
+  --tr-muscle-pain: oklch(0.55 0.15 20);
   --tr-muscle-primary: var(--accent);
-  --tr-muscle-secondary: color-mix(in oklch, var(--accent) 48%, var(--tr-muscle-fresh));
+  --tr-muscle-secondary: color-mix(in oklab, var(--accent) 42%, var(--tr-muscle-fresh));
+  --tr-routine-ring: color-mix(in oklab, var(--accent) 92%, black);
 }
 
 .training-body-svg svg {
@@ -26,6 +30,7 @@
   max-height: 372px;
   display: block;
   margin-inline: auto;
+  overflow: visible;
 }
 
 @media (min-width: 768px) {
@@ -36,10 +41,20 @@
 
 .training-body-svg path {
   cursor: pointer;
+  vector-effect: non-scaling-stroke;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  paint-order: fill stroke;
+}
+
+.training-body-svg g > path[aria-label*='outline'] {
+  stroke-width: 1.15px;
+  pointer-events: none;
+  cursor: default;
 }
 
 .training-body-svg path:not([id='head']):not([id='hair']):not([id='hands']):not([id='feet']):not([id='knees']):not([id='ankles']):not([id='neck']):not([id='tibialis']):not([id='adductors']) {
-  transition: fill 110ms ease-out;
+  transition: fill 170ms ease-out, stroke 170ms ease-out, stroke-width 170ms ease-out;
 }
 
 /* Disable SVG fill transitions during live OKLCH color dragging so 120+ paths never queue CPU repaints */
@@ -53,7 +68,9 @@
 .training-body-svg path[id='feet'],
 .training-body-svg path[id='knees'],
 .training-body-svg path[id='ankles'],
-.training-body-svg path[id='neck'] {
+.training-body-svg path[id='neck'],
+.training-body-svg path[id='tibialis'],
+.training-body-svg path[id='adductors'] {
   cursor: default;
 }
 
@@ -79,6 +96,9 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .training-body-svg path {
+    transition: none;
+  }
   .tr-press {
     transition: none;
   }

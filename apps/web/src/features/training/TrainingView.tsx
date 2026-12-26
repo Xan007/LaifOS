@@ -2,7 +2,7 @@ import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import {
   buildFreeSessionTemplate, buildMobilityPresetFromTemplate,
   buildShortSessionTemplate, buildTodayAdjustedTemplate,
-  createDailyWellbeing, createMobilityPresetData, getTemplatePrimaryMuscles, resolveTodayWellbeing,
+  createDailyWellbeing, createMobilityPresetData, resolveTodayWellbeing,
   resolveWarmupForRoutine,
   type CalisthenicsExercise, type MuscleGroup,
   type TrainingMediaLink, type TrainingWikiNote, type WorkoutKind, type WorkoutTemplate,
@@ -22,6 +22,7 @@ import {
   type ActiveWorkoutState,
   type FinishedWorkoutState,
 } from './TrainingFocusSurface';
+import { collectTemplateMuscles, type RoutineMuscleHighlight } from './muscleMapHelpers';
 import { TrainingHomeSection } from './TrainingHomeSection';
 import { TrainingMobileList } from './TrainingMobileList';
 import { TrainingMobileSheet, useTrainingHeader } from './TrainingShellChrome';
@@ -64,7 +65,7 @@ export function TrainingView({
   const [mobileSubView, setMobileSubView] = useState<'list' | 'detail'>('detail');
   const [selectedTplId, setSelectedTplId] = useState<string>();
   const [hoveredTplId, setHoveredTplId] = useState<string | null>(null);
-  const [hoveredExMuscles, setHoveredExMuscles] = useState<MuscleGroup[]>([]);
+  const [hoveredEx, setHoveredEx] = useState<CalisthenicsExercise | null>(null);
   const [selectedExId, setSelectedExId] = useState<string>();
   const [selectedNoteId, setSelectedNoteId] = useState<string>();
   const [editingNote, setEditingNote] = useState<TrainingWikiNote | 'new' | null>(null);
@@ -99,7 +100,7 @@ export function TrainingView({
   });
 
   const setSection = (next: TrainingSidebarSection) => {
-    setLocalSection(next); onSectionChange?.(next); setEditingNote(null); setHoveredTplId(null); setHoveredExMuscles([]); setDesktopDetailOpen(false);
+    setLocalSection(next); onSectionChange?.(next); setEditingNote(null); setHoveredTplId(null); setHoveredEx(null); setDesktopDetailOpen(false);
   };
   useEffect(() => {
     if (controlledSection) { setLocalSection(controlledSection); setDesktopDetailOpen(false); setEditingNote(null); }
@@ -121,13 +122,17 @@ export function TrainingView({
   );
   const selectedExercise = useMemo(() => store.exercises.find((e) => e.id === selectedExId) ?? store.exercises[0] ?? null, [store.exercises, selectedExId]);
   const selectedNote = useMemo(() => store.wikiNotes.find((n) => n.id === selectedNoteId) ?? store.wikiNotes[0] ?? null, [store.wikiNotes, selectedNoteId]);
-  const previewMuscles = useMemo<MuscleGroup[]>(() => {
-    if (hoveredExMuscles.length > 0) return hoveredExMuscles;
-    if (!hoveredTplId) return [];
-    const tpl = store.templates.find((t) => t.id === hoveredTplId);
-    return tpl && tpl.kind !== 'mobility' ? getTemplatePrimaryMuscles(tpl, store.exercises) : [];
-  }, [hoveredExMuscles, hoveredTplId, store.templates, store.exercises]);
   const currentOverrides = getOverridesForTemplate(selectedTemplate?.id);
+  const routineMuscles = useMemo<RoutineMuscleHighlight>(() => {
+    const activeTpl = hoveredTplId
+      ? (store.templates.find((t) => t.id === hoveredTplId) ?? selectedTemplate)
+      : selectedTemplate;
+    return collectTemplateMuscles(activeTpl, store.exercises, getOverridesForTemplate(activeTpl?.id));
+  }, [hoveredTplId, selectedTemplate, store.templates, store.exercises, getOverridesForTemplate]);
+  const focusedMuscles = useMemo<RoutineMuscleHighlight | null>(
+    () => (hoveredEx ? { primary: hoveredEx.primaryMuscles, secondary: hoveredEx.secondaryMuscles } : null),
+    [hoveredEx],
+  );
 
   useTrainingHeader({
     inFocus, section, setSection, store, selectedExercise, selectedNote,
@@ -211,17 +216,17 @@ export function TrainingView({
       {store.writeFailed && <p role="alert" className="mb-3 text-xs text-[var(--tr-muscle-pain)]">No se pudo guardar el cambio de entrenamiento.</p>}
       {section === 'routines' ? (
         <TrainingHomeSection
-          store={store} selectedTemplate={selectedTemplate} previewMuscles={previewMuscles}
+          store={store} selectedTemplate={selectedTemplate}
+          routineMuscles={routineMuscles} focusedMuscles={focusedMuscles}
           todayWellbeing={todayWellbeing} todayEquipment={todayEquipment} todayOverrides={currentOverrides}
           warmupChecked={warmupChecked} onToggleWarmup={toggleWarmupChecked} onOpenWarmup={() => setWarmupEditorOpen(true)}
           onClearTodayEquipment={() => setTodayEquipment(null)}
           desktopSelection={desktopSelection} onClearDesktopMuscle={() => setDesktopSelection(null)}
           onOpenEquipment={() => setEquipmentOpen(true)} onOpenSwap={() => setSwapOpen(true)}
-          onSelectTemplate={(id) => { setHoveredTplId(null); setHoveredExMuscles([]); setSelectedTplId(id); }}
-          onHoverTemplate={setHoveredTplId} onHoverExercise={(ex) => setHoveredExMuscles(ex ? ex.primaryMuscles : [])}
+          onSelectTemplate={(id) => { setHoveredTplId(null); setHoveredEx(null); setSelectedTplId(id); }}
+          onHoverTemplate={setHoveredTplId} onHoverExercise={setHoveredEx}
           onSelectExercise={(id) => { setSelectedExId(id); setSection('exercises'); setDesktopDetailOpen(true); setMobileSubView('detail'); }}
           onOpenMobileSheet={() => setMobileSheetOpen(true)} onStartWorkout={handlePrimaryStart}
-          onStartFreeSession={() => setActiveWorkout({ template: buildFreeSessionTemplate(), warmedUp: false })}
           onOpenGentleDay={() => setGentleOpen(true)} onStartMobilityQuick={startMobilityQuick}
           onClearRestDay={() => store.updateSettings({ dailyWellbeing: createDailyWellbeing('normal') })}
           onEditTemplate={(tpl) => { setPrefill(null); setEditingTemplate(tpl); }}
@@ -234,7 +239,7 @@ export function TrainingView({
             if (!isDesktop) { setMuscleSheet(m); return; }
             setDesktopSelection((prev) => prev?.muscle === m ? null : { muscle: m, x: anchor?.x ?? Math.round(window.innerWidth / 2), y: anchor?.y ?? Math.round(window.innerHeight / 2) });
           }}
-          onSaveMuscleFeel={store.logMuscleFeel} onOpenAdaptAi={(tpl) => setAiSheet({ mode: 'adapt', tpl })}
+          onSaveMuscleFeel={store.logMuscleFeel}
           onOpenHistory={() => setHistoryOpen(true)} onOpenTimerSetup={() => setTimerSetupOpen(true)}
         />
       ) : showList ? (

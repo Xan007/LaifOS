@@ -11,7 +11,11 @@ import {
 } from '@laifos/core';
 import { Button } from '../../components/ui/Controls';
 import { useWorkspaceShell } from '../../components/layout/WorkspaceHeaderContext';
-import { AnatomicalBodyMap, type MuscleClickAnchor } from './AnatomicalBodyMap';
+import {
+  AnatomicalBodyMap,
+  type MuscleClickAnchor,
+  type RoutineMuscleHighlight,
+} from './AnatomicalBodyMap';
 import { MuscleFeelPopover, type DesktopMuscleSelection } from './MuscleFeelPopover';
 import { TrainingRoutineHeader } from './TrainingRoutineHeader';
 import { TrainingRoutineStrip } from './TrainingRoutineStrip';
@@ -21,7 +25,8 @@ import type { TrainingStore } from './types';
 export function TrainingHomeSection({
   store,
   selectedTemplate,
-  previewMuscles,
+  routineMuscles,
+  focusedMuscles,
   todayWellbeing,
   todayEquipment,
   todayOverrides,
@@ -39,7 +44,6 @@ export function TrainingHomeSection({
   onSelectExercise,
   onOpenMobileSheet,
   onStartWorkout,
-  onStartFreeSession,
   onOpenGentleDay,
   onStartMobilityQuick,
   onClearRestDay,
@@ -48,13 +52,13 @@ export function TrainingHomeSection({
   onNewTemplate,
   onSelectMuscle,
   onSaveMuscleFeel,
-  onOpenAdaptAi,
   onOpenHistory,
   onOpenTimerSetup,
 }: {
   store: TrainingStore;
   selectedTemplate: WorkoutTemplate | null;
-  previewMuscles: readonly MuscleGroup[];
+  routineMuscles: RoutineMuscleHighlight;
+  focusedMuscles: RoutineMuscleHighlight | null;
   todayWellbeing: DailyWellbeingStatus;
   todayEquipment: TodayEquipmentSelection;
   todayOverrides: Readonly<Record<number, string>>;
@@ -72,7 +76,6 @@ export function TrainingHomeSection({
   onSelectExercise?: (id: string) => void;
   onOpenMobileSheet?: () => void;
   onStartWorkout: (tpl: WorkoutTemplate) => void;
-  onStartFreeSession: () => void;
   onOpenGentleDay: () => void;
   onStartMobilityQuick: () => void;
   onClearRestDay: () => void;
@@ -81,7 +84,6 @@ export function TrainingHomeSection({
   onNewTemplate: () => void;
   onSelectMuscle: (muscle: MuscleGroup, anchor?: MuscleClickAnchor) => void;
   onSaveMuscleFeel: (muscle: MuscleGroup, status: MuscleFeelStatus, note?: string) => void;
-  onOpenAdaptAi: (tpl: WorkoutTemplate) => void;
   onOpenHistory: () => void;
   onOpenTimerSetup: () => void;
 }) {
@@ -123,14 +125,11 @@ export function TrainingHomeSection({
             onOpenEquipment={onOpenEquipment}
             onOpenSwap={onOpenSwap}
             onStartWorkout={onStartWorkout}
-            onStartFreeSession={onStartFreeSession}
             onOpenGentleDay={onOpenGentleDay}
             onStartMobilityQuick={onStartMobilityQuick}
             onClearRestDay={onClearRestDay}
             onEditTemplate={onEditTemplate}
             onRequestDeleteTemplate={onRequestDeleteTemplate}
-            onOpenAdaptAi={onOpenAdaptAi}
-            onOpenHistory={onOpenHistory}
             onOpenTimerSetup={onOpenTimerSetup}
             onHoverExercise={onHoverExercise}
             onSelectExercise={onSelectExercise}
@@ -157,14 +156,15 @@ export function TrainingHomeSection({
 
         <AnatomicalBodyMap
           muscleMap={muscleMap}
-          previewMuscles={previewMuscles}
+          routineMuscles={routineMuscles}
+          focusedMuscles={focusedMuscles}
           activeMuscle={isDesktop ? (desktopSelection?.muscle ?? null) : null}
           bodyModel={settings.bodyModel}
           onSelectMuscle={onSelectMuscle}
         />
       </div>
 
-      <WeeklyBalanceStrip balance={weeklyBalance} />
+      <WeeklyBalanceStrip balance={weeklyBalance} onOpenHistory={onOpenHistory} />
 
       {isDesktop && (
         <MuscleFeelPopover

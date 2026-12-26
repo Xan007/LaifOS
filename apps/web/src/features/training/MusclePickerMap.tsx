@@ -66,6 +66,7 @@ export function MusclePickerMap({
     const out: ExtendedBodyPart[] = SILHOUETTE_SLUGS.map((slug) => ({
       slug,
       color: 'var(--tr-silhouette-base)',
+      styles: { stroke: 'none', strokeWidth: 0 },
     }));
     for (const m of MUSCLE_GROUPS) {
       const isPrimary = primaryMuscles.includes(m);

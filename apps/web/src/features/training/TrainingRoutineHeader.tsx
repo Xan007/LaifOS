@@ -1,4 +1,4 @@
-import { Check, ChevronDown, Play, X } from 'lucide-react';
+import { Check, ChevronDown, Pencil, Play, X } from 'lucide-react';
 import { useMemo } from 'react';
 import {
   TRAINING_EQUIPMENT_LABELS_ES,
@@ -12,7 +12,7 @@ import {
   type TodayEquipmentSelection,
   type WorkoutTemplate,
 } from '@laifos/core';
-import { Button } from '../../components/ui/Controls';
+import { Button, IconButton } from '../../components/ui/Controls';
 import { TrainingExercisePreviewList } from './TrainingExercisePreviewList';
 import { TrainingRoutineMenu } from './TrainingRoutineMenu';
 import type { TrainingStore } from './types';
@@ -32,14 +32,11 @@ export function TrainingRoutineHeader({
   onOpenEquipment,
   onOpenSwap,
   onStartWorkout,
-  onStartFreeSession,
   onOpenGentleDay,
   onStartMobilityQuick,
   onClearRestDay,
   onEditTemplate,
   onRequestDeleteTemplate,
-  onOpenAdaptAi,
-  onOpenHistory,
   onOpenTimerSetup,
   onHoverExercise,
   onSelectExercise,
@@ -58,14 +55,11 @@ export function TrainingRoutineHeader({
   onOpenEquipment: () => void;
   onOpenSwap: () => void;
   onStartWorkout: (tpl: WorkoutTemplate) => void;
-  onStartFreeSession: () => void;
   onOpenGentleDay: () => void;
   onStartMobilityQuick: () => void;
   onClearRestDay: () => void;
   onEditTemplate: (tpl: WorkoutTemplate) => void;
   onRequestDeleteTemplate: (tpl: WorkoutTemplate) => void;
-  onOpenAdaptAi: (tpl: WorkoutTemplate) => void;
-  onOpenHistory: () => void;
   onOpenTimerSetup: () => void;
   onHoverExercise?: (ex: CalisthenicsExercise | null) => void;
   onSelectExercise?: (id: string) => void;
@@ -143,17 +137,12 @@ export function TrainingRoutineHeader({
 
           <TrainingRoutineMenu
             template={template}
-            isMobility={isMobility}
-            isNext={isNext}
             strengthCount={strengthCount}
             settings={settings}
+            todayEquipment={todayEquipment}
             onEditTemplate={onEditTemplate}
-            onOpenWarmup={onOpenWarmup}
             onOpenEquipment={onOpenEquipment}
             onOpenTimerSetup={onOpenTimerSetup}
-            onOpenHistory={onOpenHistory}
-            onStartFreeSession={onStartFreeSession}
-            onOpenAdaptAi={onOpenAdaptAi}
             onUpdateSettings={updateSettings}
             onRequestDeleteTemplate={onRequestDeleteTemplate}
           />
@@ -229,7 +218,7 @@ export function TrainingRoutineHeader({
             <Play size={15} /> Empezar
           </Button>
           {!isMobility && (
-            <div className="inline-flex items-center gap-2.5">
+            <div className="inline-flex items-center gap-1.5">
               <button
                 type="button"
                 role="checkbox"
@@ -248,13 +237,15 @@ export function TrainingRoutineHeader({
                 </span>
                 <span className="tabular-nums">Calentar {warmupMinutes} min</span>
               </button>
-              <button
+              <IconButton
                 type="button"
+                aria-label="Editar calentamiento"
+                title="Editar calentamiento"
                 onClick={onOpenWarmup}
-                className="cursor-pointer text-[11px] text-[var(--ink-faint)] transition-colors hover:text-[var(--ink)] hover:underline"
+                className="grid size-7 place-items-center rounded-full text-[var(--ink-faint)] transition-colors hover:bg-[var(--bg-inset)] hover:text-[var(--ink)]"
               >
-                Editar
-              </button>
+                <Pencil size={13} />
+              </IconButton>
             </div>
           )}
         </div>

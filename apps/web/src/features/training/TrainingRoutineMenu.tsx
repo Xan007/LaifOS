@@ -1,42 +1,42 @@
 import { useState } from 'react';
+import { motion, useReducedMotion } from 'motion/react';
 import { MoreHorizontal } from 'lucide-react';
-import type { TrainingSettings, WorkoutTemplate } from '@laifos/core';
+import {
+  formatTodayEquipmentLabel,
+  type TodayEquipmentSelection,
+  type TrainingSettings,
+  type WorkoutTemplate,
+} from '@laifos/core';
 import { IconButton } from '../../components/ui/Controls';
 import { Popover } from '../../components/ui/Popover';
+import { SPRING_TACTILE } from '../../lib/motion';
+import { triggerHaptic } from '../../lib/sound-haptics';
 
 export function TrainingRoutineMenu({
   template,
-  isMobility,
-  isNext,
   strengthCount,
   settings,
+  todayEquipment,
   onEditTemplate,
-  onOpenWarmup,
   onOpenEquipment,
   onOpenTimerSetup,
-  onOpenHistory,
-  onStartFreeSession,
-  onOpenAdaptAi,
   onUpdateSettings,
   onRequestDeleteTemplate,
 }: {
   template: WorkoutTemplate;
-  isMobility: boolean;
-  isNext: boolean;
   strengthCount: number;
   settings: TrainingSettings;
+  todayEquipment: TodayEquipmentSelection;
   onEditTemplate: (tpl: WorkoutTemplate) => void;
-  onOpenWarmup: () => void;
   onOpenEquipment: () => void;
   onOpenTimerSetup: () => void;
-  onOpenHistory: () => void;
-  onStartFreeSession: () => void;
-  onOpenAdaptAi: (tpl: WorkoutTemplate) => void;
   onUpdateSettings: (patch: Partial<Omit<TrainingSettings, 'id'>>) => void;
   onRequestDeleteTemplate: (tpl: WorkoutTemplate) => void;
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
+  const reduced = useReducedMotion();
   const isRotation = settings.schedulingMode === 'rotation';
+  const equipmentBadge = todayEquipment !== null ? formatTodayEquipmentLabel(todayEquipment) : null;
 
   const run = (fn: () => void) => {
     setMenuOpen(false);
@@ -57,59 +57,71 @@ export function TrainingRoutineMenu({
 
       <Popover open={menuOpen} onClose={() => setMenuOpen(false)} label="Opciones de entreno">
         <div className="flex min-w-52 flex-col gap-0.5 text-xs">
-          <button type="button" onClick={() => run(() => onEditTemplate(template))} className="cursor-pointer rounded-xl px-3 py-2 text-left text-[var(--ink)] hover:bg-[var(--bg-inset)]">
+          <button
+            type="button"
+            onClick={() => run(() => onEditTemplate(template))}
+            className="cursor-pointer rounded-xl px-3 py-2 text-left text-[var(--ink)] transition-colors hover:bg-[var(--bg-inset)]"
+          >
             Editar rutina
           </button>
-          {!isMobility && (
-            <button type="button" onClick={() => run(onOpenWarmup)} className="cursor-pointer rounded-xl px-3 py-2 text-left text-[var(--ink)] hover:bg-[var(--bg-inset)]">
-              Editar calentamiento
-            </button>
-          )}
-          <button type="button" onClick={() => run(onOpenEquipment)} className="cursor-pointer rounded-xl px-3 py-2 text-left text-[var(--ink)] hover:bg-[var(--bg-inset)]">
-            Equipo de hoy
+
+          <button
+            type="button"
+            onClick={() => run(onOpenEquipment)}
+            className="flex cursor-pointer items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-[var(--ink)] transition-colors hover:bg-[var(--bg-inset)]"
+          >
+            <span>Equipo de hoy</span>
+            {equipmentBadge && (
+              <span className="max-w-28 truncate text-[11px] font-medium text-[var(--accent)]">
+                {equipmentBadge}
+              </span>
+            )}
           </button>
-          <button type="button" onClick={() => run(onOpenTimerSetup)} className="cursor-pointer rounded-xl px-3 py-2 text-left text-[var(--ink)] hover:bg-[var(--bg-inset)]">
-            Timer libre
-          </button>
+
           {strengthCount > 1 && (
             <button
               type="button"
-              onClick={() => run(() => onUpdateSettings({ schedulingMode: isRotation ? 'free' : 'rotation' }))}
-              className="flex cursor-pointer items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-[var(--ink)] hover:bg-[var(--bg-inset)]"
+              role="switch"
+              aria-checked={isRotation}
+              onClick={() => {
+                triggerHaptic('selection');
+                onUpdateSettings({ schedulingMode: isRotation ? 'free' : 'rotation' });
+              }}
+              className="flex cursor-pointer items-center justify-between gap-3 rounded-xl px-3 py-2 text-left text-[var(--ink)] transition-colors hover:bg-[var(--bg-inset)]"
             >
-              <span>Modo rotación</span>
-              <span className="text-[11px] text-[var(--ink-faint)]">{isRotation ? 'Sí' : 'No'}</span>
+              <span>Rotación</span>
+              <span
+                aria-hidden="true"
+                className={`inline-flex h-5 w-9 shrink-0 items-center rounded-full p-0.5 transition-colors ${
+                  isRotation ? 'bg-[var(--accent)]' : 'bg-[var(--bg-inset)]'
+                }`}
+              >
+                <motion.span
+                  initial={false}
+                  animate={{ x: isRotation ? 16 : 0 }}
+                  transition={reduced ? { duration: 0 } : SPRING_TACTILE}
+                  className={`block size-4 rounded-full ${
+                    isRotation ? 'bg-[var(--accent-ink)]' : 'bg-[var(--ink-faint)]'
+                  }`}
+                />
+              </span>
             </button>
           )}
-          <button type="button" onClick={() => run(onOpenHistory)} className="cursor-pointer rounded-xl px-3 py-2 text-left text-[var(--ink)] hover:bg-[var(--bg-inset)]">
-            Historial
-          </button>
-          <div className="my-1 border-t border-[var(--line)]" />
-          <button type="button" onClick={() => run(onStartFreeSession)} className="cursor-pointer rounded-xl px-3 py-2 text-left text-[var(--ink-soft)] hover:bg-[var(--bg-inset)] hover:text-[var(--ink)]">
-            Sesión libre
-          </button>
-          {!isMobility && isRotation && !isNext && (
-            <button type="button" onClick={() => run(() => onUpdateSettings({ nextTemplateId: template.id }))} className="cursor-pointer rounded-xl px-3 py-2 text-left text-[var(--ink-soft)] hover:bg-[var(--bg-inset)] hover:text-[var(--ink)]">
-              Dejar como siguiente
-            </button>
-          )}
-          {!isMobility && (
-            <button type="button" onClick={() => run(() => onOpenAdaptAi(template))} className="cursor-pointer rounded-xl px-3 py-2 text-left text-[var(--accent)] hover:bg-[var(--bg-inset)]">
-              Adaptar hoy con IA
-            </button>
-          )}
+
           <button
             type="button"
-            onClick={() => run(() => onUpdateSettings({ bodyModel: settings.bodyModel === 'female' ? 'male' : 'female' }))}
-            className="cursor-pointer rounded-xl px-3 py-2 text-left text-[var(--ink-soft)] hover:bg-[var(--bg-inset)] hover:text-[var(--ink)]"
+            onClick={() => run(onOpenTimerSetup)}
+            className="cursor-pointer rounded-xl px-3 py-2 text-left text-[var(--ink)] transition-colors hover:bg-[var(--bg-inset)]"
           >
-            Silueta: {settings.bodyModel === 'female' ? 'Femenina' : 'Masculina'}
+            Timer libre
           </button>
+
           <div className="my-1 border-t border-[var(--line)]" />
+
           <button
             type="button"
             onClick={() => run(() => onRequestDeleteTemplate(template))}
-            className="cursor-pointer rounded-xl px-3 py-2 text-left font-medium text-[var(--tr-muscle-pain)] hover:bg-[var(--bg-inset)]"
+            className="cursor-pointer rounded-xl px-3 py-2 text-left font-medium text-[var(--tr-muscle-pain)] transition-colors hover:bg-[var(--bg-inset)]"
           >
             Borrar rutina
           </button>
