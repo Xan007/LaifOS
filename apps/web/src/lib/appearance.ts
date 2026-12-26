@@ -1,7 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import type { AppearanceSettings, PaletteSettings, ThemeMode } from '@laifos/core';
 import { ensureTypographyFont } from '../styles/fonts';
-
 export type AppearanceMode = 'light' | 'dark' | 'system';
 export type AppearanceFontId = 'clean' | 'editorial' | 'soft' | 'precise';
 export type AppearanceScaleId = 'compact' | 'normal' | 'large';
@@ -182,7 +181,9 @@ export function readStoredAppearance(): AppearanceConfig {
 export function writeStoredAppearance(config: AppearanceConfig): void {
   if (typeof window === 'undefined') return;
   try {
-    window.localStorage.setItem(APPEARANCE_STORAGE_KEY, JSON.stringify(config));
+    window.localStorage.setItem(APPEARANCE_STORAGE_KEY, JSON.stringify({
+      mode: config.mode, primary: config.primary, accentColor: config.accentColor,
+    }));
   } catch {
     // Storage quota or private browsing
   }

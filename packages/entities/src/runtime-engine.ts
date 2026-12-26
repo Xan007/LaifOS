@@ -204,18 +204,12 @@ export class RuntimeEngine {
   get available() {
     return !this.quiet && !this.held && !this.inactive;
   }
-  get supportId() {
-    return this.body.support?.id;
-  }
+  get supportId() { return this.body.support?.id; }
   get resting() {
     return this.available && !this.wander.climbing && this.body.grounded && this.until <= this.time;
   }
-  get debugPlan() {
-    return this.wander.debugPlan;
-  }
-  get idleFor() {
-    return this.time - this.lastAction;
-  }
+  get debugPlan() { return this.wander.debugPlan; }
+  get idleFor() { return this.time - this.lastAction; }
   get ambientLines() {
     const rule = this.profile.dialogues.find((d) => d.trigger === 'ambient');
     if (rule) return rule.lines;

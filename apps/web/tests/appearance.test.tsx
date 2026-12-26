@@ -185,7 +185,9 @@ describe('2-color OKLCH appearance system, OklchColorPad & FontSelectDropdown', 
       typography: 'precise',
     });
     writeStoredAppearance(saved);
-    expect(readStoredAppearance()).toEqual(saved);
+    const { mode, primary, accentColor } = saved;
+    expect(JSON.parse(window.localStorage.getItem(APPEARANCE_STORAGE_KEY)!)).toEqual({mode, primary, accentColor});
+    expect(readStoredAppearance()).toEqual({...DEFAULT_APPEARANCE, mode, primary, accentColor});
 
     const vaultFields = toLegacyVaultFields(saved);
     expect(vaultFields.palette.primaryHue).toBe(190);

@@ -54,8 +54,8 @@ export function VaultProvider({ children }: { children: ReactNode }) {
   const [sealedSummary, setSealedSummary] = useState<SealedImportSummary | null>(null);
 
   useLayoutEffect(() => {
-    applyThemeToDocument(settings);
-  }, [settings]);
+    if (status === 'unlocked') applyThemeToDocument(settings);
+  }, [settings, status]);
 
   useEffect(() => {
     let active = true;

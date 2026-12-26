@@ -5,6 +5,7 @@ import { vaultEase, vaultMotion } from '../../../lib/motion';
 
 function getStrengthLevel(value: string): 0 | 1 | 2 | 3 {
   if (!value) return 0;
+  if (new Set(value).size < 5 || /^(password|contraseña|123456|qwerty)/i.test(value)) return 1;
   let score = 0;
   if (value.length >= 8) score += 1;
   if (value.length >= 12) score += 1;
@@ -50,7 +51,7 @@ export function PasswordField({
   matched?: boolean | null;
 }) {
   const [visible, setVisible] = useState(false);
-  const [focused, setFocused] = useState(false);
+  const [caps, setCaps] = useState(false);
   const reduce = useReducedMotion();
   const lastShakeRef = useRef(shakeKey);
   const shouldShake = shakeKey > 0 && shakeKey !== lastShakeRef.current;
@@ -67,6 +68,10 @@ export function PasswordField({
         <label htmlFor={id} className="block text-xs font-medium text-[var(--ink-soft)]">
           {label}
         </label>
+        {caps && <span role="status" className="text-xs text-[var(--ink-soft)]">Bloq Mayús activo</span>}
+        {showStrength && !!strength && <span className="text-xs text-[var(--ink-soft)]">
+          {['', 'Débil', 'Media', 'Alta'][strength]}
+        </span>}
         {showStrength && (
           <span
             className="flex items-center gap-1.5"
@@ -94,7 +99,7 @@ export function PasswordField({
       <motion.div
         animate={
           shouldShake && !reduce
-            ? { x: vaultMotion.shake.x, transition: vaultMotion.shake.transition }
+            ? { x: [-6, 6, -4, 4, 0], transition: vaultMotion.shake.transition }
             : { x: 0 }
         }
         className="relative flex items-center"
@@ -107,8 +112,9 @@ export function PasswordField({
             onTypePulse?.();
             onChange(event.target.value);
           }}
-          onFocus={() => setFocused(true)}
-          onBlur={() => setFocused(false)}
+          onKeyDown={e => setCaps(e.getModifierState('CapsLock'))}
+          onKeyUp={e => setCaps(e.getModifierState('CapsLock'))}
+          onBlur={() => setCaps(false)}
           placeholder={placeholder}
           autoComplete={autoComplete}
           autoFocus={autoFocus}
@@ -117,11 +123,9 @@ export function PasswordField({
           style={{
             borderColor: invalid
               ? 'var(--danger)'
-              : focused
-                ? 'color-mix(in oklch, var(--ink) 28%, transparent)'
-                : 'var(--line)',
+              : 'var(--line)',
           }}
-          className="access-input h-12 w-full rounded-[14px] border bg-[var(--bg-elevated)] pl-4 pr-12 text-[15px] text-[var(--ink)] placeholder:text-[var(--ink-faint)] transition-[border-color,background-color] duration-150 disabled:opacity-60"
+          className="access-input h-12 w-full rounded-[14px] border bg-[var(--bg-elevated)] pl-4 pr-12 text-base focus-visible:outline-2 focus-visible:outline-[var(--focus-ring)] text-[var(--ink)] placeholder:text-[var(--ink-faint)] transition-[border-color,background-color] duration-150 disabled:opacity-60"
         />
 
         <div className="absolute right-1.5 flex items-center gap-0.5">

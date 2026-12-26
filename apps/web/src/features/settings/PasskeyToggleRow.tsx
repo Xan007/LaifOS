@@ -5,18 +5,18 @@ import { Button } from '../../components/ui/Controls';
 import { useVault } from '../vault/VaultContext';
 
 export function PasskeyToggleRow() {
-  const { passkeySupported, passkeyEnabled, enablePasskeyUnlock, disablePasskeyUnlock } = useVault();
+  const { automaticBiometrics, setAutomaticBiometrics, passkeySupported, passkeyEnabled, enablePasskeyUnlock, disablePasskeyUnlock } = useVault();
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
 
-  if (usePlatform().runtime==='android')return null;
+  const android = usePlatform().runtime === 'android';
   if (!passkeySupported) {
     return (
       <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--line)] pt-5">
         <div className="space-y-1">
-          <span className="block text-sm font-medium text-[var(--ink)]">Huella / Passkey local</span>
+          <span className="block text-sm font-medium text-[var(--ink)]">Desbloqueo con huella o rostro</span>
           <span className="block text-xs text-[var(--ink-soft)]">
-            Este navegador o dispositivo no soporta desbloqueo biométrico WebAuthn PRF.
+            {android ? 'Configura una huella o un rostro compatible en Android.' : 'Este equipo necesita una passkey compatible con PRF.'}
           </span>
         </div>
       </div>
@@ -28,7 +28,7 @@ export function PasskeyToggleRow() {
     setMessage(null);
     try {
       if (passkeyEnabled) {
-        disablePasskeyUnlock();
+        await disablePasskeyUnlock();
         setMessage('Desbloqueo biométrico desactivado en este dispositivo.');
       } else {
         await enablePasskeyUnlock();
@@ -45,7 +45,7 @@ export function PasskeyToggleRow() {
     <div className="space-y-2 border-t border-[var(--line)] pt-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="space-y-1">
-          <span className="block text-sm font-medium text-[var(--ink)]">Huella / Passkey local</span>
+          <span className="block text-sm font-medium text-[var(--ink)]">Desbloqueo con huella o rostro</span>
           <span className="block text-xs text-[var(--ink-soft)]">
             Acceso rápido en este equipo. Tu contraseña maestra sigue siendo necesaria para respaldos .laifos.
           </span>
@@ -61,6 +61,12 @@ export function PasskeyToggleRow() {
           {busy ? 'Configurando…' : passkeyEnabled ? 'Desactivar' : 'Activar'}
         </Button>
       </div>
+      {android && passkeyEnabled && <label className="flex min-h-11 items-center gap-3 text-sm">
+        <input type="checkbox" checked={automaticBiometrics} onChange={e => {
+          void setAutomaticBiometrics(e.currentTarget.checked).catch(() => setMessage('No se pudo guardar la preferencia.'));
+        }}/>
+        Pedir la huella al abrir LaifOS
+      </label>}
       {message && (
         <p role="status" className="text-xs text-[var(--ink-soft)]">
           {message}

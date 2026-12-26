@@ -12,6 +12,7 @@ export function RestoreBackupScreen({
   onRestore: (password: string, fileBytes: Uint8Array) => Promise<void>;
   onBack: () => void;
 }) {
+  const [confirmed, setConfirmed] = useState(false);
   const inputRef = useRef<HTMLInputElement | null>(null);
   const [file, setFile] = useState<File | null>(null);
   const [password, setPassword] = useState('');
@@ -22,12 +23,14 @@ export function RestoreBackupScreen({
   const handleFilePicked = (picked: File | null) => {
     setFile(picked);
     setError(null);
+    setConfirmed(false);
     setPassword('');
   };
 
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
     if (submitStatus !== 'idle') return;
+    if (!confirmed) { setError('Confirma la restauración para continuar.'); return; }
     if (!file) {
       setError('Selecciona un archivo .laifos.');
       setErrorKey((prev) => prev + 1);
@@ -123,6 +126,10 @@ export function RestoreBackupScreen({
           )}
         </div>
 
+        <label className="flex items-center gap-3 text-sm">
+          <input type="checkbox" checked={confirmed} onChange={e => setConfirmed(e.target.checked)}/>
+          Entiendo que esta copia reemplazará la bóveda local si existe.
+        </label>
         <VaultSubmitButton
           status={submitStatus}
           idleLabel="Restaurar y entrar"

@@ -89,7 +89,9 @@ describe('AppSidebar state, persistence, immersive mode & WorkspaceTopHeader', (
       />,
     );
 
-    expect(html).toContain('Buscar o preguntar');
+    expect(html).toContain('Buscar');
+    expect(html).toContain('Asistente');
+    expect(html).not.toContain('Buscar o preguntar');
     expect(html).toContain('Ctrl+K');
     expect(html).toContain('Tomar agua');
     expect(html).not.toContain('Sexto árbol');

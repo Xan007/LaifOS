@@ -12,20 +12,16 @@ import { formatAiError, useVaultAi } from '../useVaultAi';
 import { useVault } from '../VaultContext';
 import {
   buildChatSystemPrompt,
-  buildJournalSeedMessage,
+  journalContext, isLegacySeed,
   type StartChatFromEntryParams,
 } from './vaultChatHelpers';
-
 export type { StartChatFromEntryParams } from './vaultChatHelpers';
-
 export function useVaultChat(ui: LaifosAgentContext['ui']) {
   const agent = useAgentTurn(ui);
-
   const [loadFailed, setLoadFailed] = useState(false);
   const [loading, setLoading] = useState(true);
   const { status, settings, getRepo } = useVault();
   const { hasConfiguredModel, runChat } = useVaultAi();
-
   const [threads, setThreads] = useState<ChatThread[]>([]);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [activeThreadId, setActiveThreadId] = useState<string | null>(null);
@@ -41,10 +37,10 @@ export function useVaultChat(ui: LaifosAgentContext['ui']) {
   }, [activeThreadId]);
   const [generating, setGenerating] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  useEffect(() => setError(null), [activeThreadId]);
   const [lastModelInfo, setLastModelInfo] = useState<string | null>(null);
   const pendingThreads = useRef(new Map<string, Promise<unknown>>());
   const abortRef = useRef<AbortController | null>(null);
-
   useEffect(() => {
     if (status !== 'unlocked') {
       abortRef.current?.abort();
@@ -56,7 +52,6 @@ export function useVaultChat(ui: LaifosAgentContext['ui']) {
       setLastModelInfo(null);
       return;
     }
-
     let active = true;
     const repo = getRepo();
     Promise.all([
@@ -79,9 +74,9 @@ export function useVaultChat(ui: LaifosAgentContext['ui']) {
     });
     return () => {
       active = false;
+      abortRef.current?.abort();
     };
   }, [getRepo, status]);
-
   const createThread = useCallback(
     (title = 'Nueva conversación', sourceEntryId?: string): ChatThread => {
       const nowIso = new Date().toISOString();
@@ -99,12 +94,11 @@ export function useVaultChat(ui: LaifosAgentContext['ui']) {
       pendingThreads.current.set(thread.id, saved);
       void saved
         .catch(() => setError('No se pudo guardar la conversación.'))
-        .finally(() => pendingThreads.current.delete(thread.id));
+        .finally(() => { if (pendingThreads.current.get(thread.id) === saved) pendingThreads.current.delete(thread.id); });
       return thread;
     },
     [getRepo],
   );
-
   const startFromJournalEntry = useCallback(
     (params: StartChatFromEntryParams) => {
       if (params.initialDraft !== undefined) {
@@ -119,51 +113,47 @@ export function useVaultChat(ui: LaifosAgentContext['ui']) {
           setActiveThreadId(existing.id);
         }
       }
-
-      const thread = existing ?? createThread(params.title || 'Entrada del Diario', params.entryId);
-      const nowIso = new Date().toISOString();
-      const seedMessage = buildJournalSeedMessage(thread.id, params, nowIso);
-      const lastSeed = messages.findLast((message) =>
-        message.role === 'user' && message.threadId === thread.id &&
-        message.citedRefs?.some((ref) => ref.kind === 'journal' && ref.id === params.entryId),
-      );
-      if (lastSeed?.content === seedMessage.content) return thread;
-      setMessages((prev) => [...prev, seedMessage]);
-      void getRepo().put('chat_message', chatMessageSchema, seedMessage, { updatedAt: nowIso });
+      const context = journalContext(params);
+      const base = existing ?? createThread(context.title, params.entryId);
+      const thread = { ...base, ...context, updatedAt: new Date().toISOString() };
+      setThreads(prev => [thread, ...prev.filter(t => t.id !== thread.id)]);
+      const repo = getRepo();
+      const saved = Promise.resolve(pendingThreads.current.get(thread.id)).then(() =>
+        repo.put('chat_thread', chatThreadSchema, thread, {updatedAt: thread.updatedAt}));
+      pendingThreads.current.set(thread.id, saved);
+      void saved.catch(() => setError('No se pudo vincular la entrada.')).finally(() => {
+        if (pendingThreads.current.get(thread.id) === saved) pendingThreads.current.delete(thread.id);
+      });
       return thread;
     },
-    [activeThreadId, createThread, getRepo, messages, threads],
+    [activeThreadId, createThread, getRepo, threads],
   );
-
   const deleteThread = useCallback(
-    (id: string) => {
-      setThreads((prev) => {
-        const next = prev.filter((t) => t.id !== id);
-        if (activeThreadId === id) setActiveThreadId(next[0]?.id ?? null);
-        return next;
-      });
-      agent.forget(id);
-      void getRepo().softDelete('chat_thread', chatThreadSchema, id);
+    async (id: string) => {
+      const repo = getRepo();
+      try {
+        await pendingThreads.current.get(id);
+        await repo.softDelete('chat_thread', chatThreadSchema, id);
+        setThreads(prev => prev.filter(t => t.id !== id));
+        setActiveThreadId(current => current === id ? threads.find(t => t.id !== id)?.id ?? null : current);
+        agent.forget(id);
+      } catch { setError('No se pudo eliminar la conversación.'); }
     },
-    [activeThreadId, getRepo, agent],
+    [threads, getRepo, agent],
   );
-
   const stopGenerating = useCallback(() => {
     abortRef.current?.abort();
   }, []);
-
   const sendMessage = useCallback(
-    async (text: string, citedRefs?: ChatCitedRef[]) => {
+    async (text: string, citedRefs?: ChatCitedRef[], retry?: ChatMessage) => {
       const trimmed = text.trim();
       if (!trimmed || generating || abortRef.current) return;
       setError(null);
-
       const targetThread = activeThreadId
         ? (threads.find((t) => t.id === activeThreadId) ?? createThread(trimmed.slice(0, 48)))
         : createThread(trimmed.slice(0, 48));
-
       const nowIso = new Date().toISOString();
-      const userMsg: ChatMessage = {
+      const userMsg: ChatMessage = retry ?? {
         id: crypto.randomUUID(),
         threadId: targetThread.id,
         role: 'user',
@@ -171,10 +161,9 @@ export function useVaultChat(ui: LaifosAgentContext['ui']) {
         citedRefs,
         createdAt: nowIso,
       };
-      const threadHistory = [...messages.filter((m) => m.threadId === targetThread.id), userMsg];
-      setMessages((prev) => [...prev, userMsg]);
+      const threadHistory = [...messages.filter((m) => m.threadId === targetThread.id && m.id !== retry?.id && !(targetThread.journalContext && isLegacySeed(m))), userMsg];
+      if (!retry) setMessages((prev) => [...prev, userMsg]);
       const repo = getRepo();
-
       const controller = new AbortController();
       abortRef.current = controller;
       setGenerating(true);
@@ -201,10 +190,9 @@ export function useVaultChat(ui: LaifosAgentContext['ui']) {
           ];
         });
       };
-
       try {
         await pendingThreads.current.get(targetThread.id);
-        await repo.put('chat_message', chatMessageSchema, userMsg, { updatedAt: nowIso });
+        if (!retry) await repo.put('chat_message', chatMessageSchema, userMsg, { updatedAt: nowIso });
         controller.signal.throwIfAborted();
         if (!hasConfiguredModel) {
           setError('No hay ningún modelo de IA activo. Configura uno en Ajustes.');
@@ -215,13 +203,16 @@ export function useVaultChat(ui: LaifosAgentContext['ui']) {
           targetThread.id,
           {
             systemPrompt: buildChatSystemPrompt(settings.assistantName, settings.assistantTone),
-            messages: threadHistory.map((m) => ({ role: m.role, content: m.content })),
+            messages: [
+              ...(targetThread.journalContext ? [{role:'user' as const,content:'Entrada vinculada (solo contexto)\n' + targetThread.journalContext}] : []),
+              ...(targetThread.reading ? [{role:'assistant' as const,content:targetThread.reading}] : []),
+              ...threadHistory.map(({role,content}) => ({role,content})),
+            ],
             signal: controller.signal,
             onToken,
           },
           runChat,
         );
-
         const replyIso = new Date().toISOString();
         const assistantMsg: ChatMessage = {
           id: streamId,
@@ -229,9 +220,6 @@ export function useVaultChat(ui: LaifosAgentContext['ui']) {
           role: 'assistant',
           content: response.content,
           actions: response.actions,
-          citedRefs: targetThread.sourceEntryId
-            ? [{ kind: 'journal', id: targetThread.sourceEntryId, label: targetThread.title }]
-            : undefined,
           createdAt: replyIso,
         };
         setMessages((prev) => [...prev.filter((m) => m.id !== streamId), assistantMsg]);
@@ -241,7 +229,6 @@ export function useVaultChat(ui: LaifosAgentContext['ui']) {
             : `${response.provider} / ${response.model}`,
         );
         await repo.put('chat_message', chatMessageSchema, assistantMsg, { updatedAt: replyIso });
-
         const updatedThread: ChatThread = { ...targetThread, updatedAt: replyIso };
         setThreads((prev) =>
           prev
@@ -251,7 +238,7 @@ export function useVaultChat(ui: LaifosAgentContext['ui']) {
         await repo.put('chat_thread', chatThreadSchema, updatedThread, { updatedAt: replyIso });
       } catch (err) {
         setMessages((prev) => prev.filter((m) => m.id !== streamId));
-        setError(formatAiError(err));
+        setError(controller.signal.aborted ? 'Respuesta detenida.' : formatAiError(err));
       } finally {
         abortRef.current = null;
         setGenerating(false);
@@ -271,9 +258,16 @@ export function useVaultChat(ui: LaifosAgentContext['ui']) {
       threads,
     ],
   );
-
   return {
     draft, setDraft,
+    prepareQuestion: (text: string) => {
+      if (!activeThreadId || generating) {
+        setDraft(prev => prev ? prev + '\n' + text : text);
+        return;
+      }
+      pendingDraftRef.current = text;
+      createThread(text.slice(0,48));
+    },
     loadFailed,
     loading,
     agent,
@@ -289,6 +283,10 @@ export function useVaultChat(ui: LaifosAgentContext['ui']) {
     startFromJournalEntry,
     deleteThread,
     sendMessage,
+    retry: () => {
+      const msg = messages.findLast(m => m.threadId === activeThreadId && m.role === 'user');
+      if (msg) return sendMessage(msg.content, msg.citedRefs, msg);
+    },
     stopGenerating,
   };
 }

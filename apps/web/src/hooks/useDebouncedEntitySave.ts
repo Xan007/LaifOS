@@ -169,6 +169,11 @@ export class DebouncedEntitySaver<T> {
     this.dirtyIds.clear();
   }
 
+  // StrictMode replays effect setup after cleanup with the same memoized saver.
+  activate(): void {
+    this.disposed = false;
+  }
+
   dispose(): void {
     this.disposed = true;
     this.cancelAll();
@@ -192,6 +197,7 @@ export function useDebouncedEntitySave<T>(options: DebouncedEntitySaveOptions<T>
   );
 
   useEffect(() => {
+    saver.activate();
     const onVisibility = () => {
       if (document.visibilityState === 'hidden') void saver.flush();
     };

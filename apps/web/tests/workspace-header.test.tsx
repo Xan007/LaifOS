@@ -44,7 +44,9 @@ describe('AppSidebar state, persistence, immersive mode & WorkspaceTopHeader', (
     expect(headerHtml).toContain('Abrir menú');
     expect(headerHtml).toContain('Hábitos');
     expect(headerHtml).toContain('Apariencia');
-    expect(headerHtml).toContain('Buscar o preguntar');
+    expect(headerHtml).toContain('Buscar');
+    expect(headerHtml).toContain('Asistente');
+    expect(headerHtml).not.toContain('Buscar o preguntar');
 
     const hiddenImmersive = renderToStaticMarkup(
       <MobileWorkspaceHeader data={data} immersive={true} onOpenDrawer={vi.fn()} />,
@@ -64,7 +66,9 @@ describe('AppSidebar state, persistence, immersive mode & WorkspaceTopHeader', (
       />,
     );
     expect(mobileDrawerContent).toContain('Cerrar menú');
-    expect(mobileDrawerContent).toContain('Buscar o preguntar');
+    expect(mobileDrawerContent).toContain('Buscar');
+    expect(mobileDrawerContent).toContain('Asistente');
+    expect(mobileDrawerContent).not.toContain('Buscar o preguntar');
     expect(mobileDrawerContent).not.toContain('Ctrl+K');
   });
 

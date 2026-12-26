@@ -6,7 +6,7 @@ import { WelcomeScreen } from './WelcomeScreen';
 import { OpeningFrame } from '../../shell/AppFrame';
 import { PremiumAtmosphere } from '../../../components/layout/PremiumAtmosphere';
 import { Skeleton } from '../../../components/ui/Skeleton';
-import { lazy, Suspense, useEffect, useLayoutEffect, useState, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { vaultEase } from '../../../lib/motion';
 import { useBackHandler } from '../../../lib/navigation-history';
@@ -29,16 +29,10 @@ const SealedAppShell = lazy(() =>
 const LockedWorkoutShell = lazy(() =>
   import('../../training/LockedWorkoutShell').then((m) => ({ default: m.LockedWorkoutShell })),
 );
-const ACCESS_THEME_KEY = 'laifos-access-theme';
+import { getResolvedDarkSnapshot, updateAppearance } from '../../../lib/appearance';
 
-function readInitialAccessTheme(): 'dark' | 'light' {
-  try {
-    const stored = window.localStorage.getItem(ACCESS_THEME_KEY);
-    if (stored === 'light' || stored === 'dark') return stored;
-  } catch {
-    // Ignore storage errors (private browsing, etc.).
-  }
-  return 'dark';
+function readInitialAccessTheme() {
+  return document.documentElement.classList.contains('dark') ? 'dark' : 'light';
 }
 
 export function VaultGate({ children, prepare }: { children: ReactNode; prepare: () => void }) {
@@ -56,6 +50,8 @@ export function VaultGate({ children, prepare }: { children: ReactNode; prepare:
   );
   const [exitedLockedWorkout, setExitedLockedWorkout] = useState(false);
   const platform = usePlatform();
+  const hasOpened = useRef(false);
+  useEffect(() => { if (vault.status === 'unlocked') hasOpened.current = true; }, [vault.status]);
 
   useEffect(() => {
     const refresh = () => {
@@ -102,7 +98,10 @@ export function VaultGate({ children, prepare }: { children: ReactNode; prepare:
       void platform.windowControl.syncSystemBars(accessTheme, accessTheme === 'dark' ? '#1c1d22' : '#f3f1ec');
   }, [inAccessFlow, platform, accessTheme]);
   useLayoutEffect(() => {
-    if (!inAccessFlow) return;
+    if (!inAccessFlow) {
+      setAccessTheme(getResolvedDarkSnapshot() ? 'dark' : 'light');
+      return;
+    }
     document.documentElement.classList.toggle('dark', accessTheme === 'dark');
   }, [inAccessFlow, accessTheme, vault.settings.theme]);
 
@@ -124,19 +123,13 @@ export function VaultGate({ children, prepare }: { children: ReactNode; prepare:
   );
 
   const toggleAccessTheme = () => {
-    setAccessTheme((prev) => {
-      const next = prev === 'dark' ? 'light' : 'dark';
-      try {
-        window.localStorage.setItem(ACCESS_THEME_KEY, next);
-      } catch {
-        // Ignore storage errors.
-      }
-      return next;
-    });
+    const next = accessTheme === 'dark' ? 'light' : 'dark';
+    updateAppearance({mode: next}, false);
+    setAccessTheme(next);
   };
 
   if (vault.status === 'unlocked') {
-    return <>{children}</>;
+    return <motion.div initial={{ opacity: 0.75 }} animate={{ opacity: 1 }} transition={{ duration: 0.16 }}>{children}</motion.div>;
   }
 
   if (vault.status === 'sealed') {
@@ -179,13 +172,12 @@ export function VaultGate({ children, prepare }: { children: ReactNode; prepare:
 
   return (
     <>
-      {vault.opening && <OpeningFrame />}
-      <div hidden={vault.opening} onSubmitCapture={prepare} className="relative isolate min-h-svh overflow-x-clip">
+      <div aria-busy={vault.opening} onSubmitCapture={prepare} className="relative isolate min-h-svh overflow-x-clip">
         <PremiumAtmosphere />
 
         <main className="relative z-10 mx-auto flex min-h-svh w-full max-w-5xl flex-col px-5 pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] sm:px-6 md:px-8">
           <AccessShell
-            existing={screenKey === 'welcome' ? () => enter('existing') : undefined}
+            centered={screenKey === 'unlock'}
             theme={accessTheme}
             onToggleTheme={toggleAccessTheme}
           >
@@ -200,11 +192,12 @@ export function VaultGate({ children, prepare }: { children: ReactNode; prepare:
                 className="w-full"
               >
                 {screenKey === 'welcome' ? (
-                  <WelcomeScreen start={() => enter('new')} />
+                  <WelcomeScreen native={platform.runtime !== 'web'} existing={() => enter('existing')} start={() => enter('new')} />
                 ) : screenKey === 'checking' ? (
                   <Skeleton kind="access" />
                 ) : screenKey === 'unlock' ? (
                   <UnlockScreen
+                    automatic={!hasOpened.current && vault.automaticBiometrics}
                     onUnlock={vault.unlockVault}
                     onUnlockWithPasskey={vault.passkeyEnabled ? vault.unlockWithPasskey : undefined}
                     onEnterSealed={vault.enterSealedMode}

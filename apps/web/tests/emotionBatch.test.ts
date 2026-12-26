@@ -55,18 +55,18 @@ describe('batch emotion analysis', () => {
       [{ id: 'tired', label: 'Cansado' }], actions)).toBe(1);
     expect(actions.createEmotion).not.toHaveBeenCalled();
     expect(actions.updateEntry).toHaveBeenCalledWith('a', {
-      emotions: ['tired'], emotionCheckIns: [{ emotion: 'Cansado', inferred: true, signals: [],
+      analysisHash: candidates[0].hash, emotions: ['tired'], emotionCheckIns: [{ emotion: 'Cansado', inferred: true, signals: [],
         evidence: { emotion: 'estoy cansado', triggerTags: 'Dormí mal' },
         confirmedAt: expect.any(String), triggerTags: ['Dormí mal'] }],
     });
     expect(applyBatch(results, [], [], actions)).toBe(0);
   });
 
-  it('keeps earlier results and stops after consecutive failures', async () => {
+  it('keeps earlier results and continues after consecutive failures', async () => {
     const run = vi.fn(chat).mockResolvedValueOnce(await chat()).mockRejectedValue(new Error());
     const results = await analyzeBatch([...candidates, ...candidates], run, signal, vi.fn());
-    expect(results.map((r) => r.failed)).toEqual([undefined, true, true]);
-    expect(run).toHaveBeenCalledTimes(3);
+    expect(results.map((r) => r.failed)).toEqual([undefined, true, true, true]);
+    expect(run).toHaveBeenCalledTimes(7);
   });
 
   it('cancels before sending the next text and skips empty text', async () => {
@@ -102,7 +102,7 @@ describe('revisiting existing entries', () => {
     const actions = { updateEntry: vi.fn(), createEmotion: vi.fn() };
     expect(applyBatch(results, current, catalog, actions)).toBe(1);
     const evidence = { emotion: 'estoy cansado', triggerTags: 'Dormí mal', action: 'Me quedé en casa', impact: 'Perdí la clase' };
-    expect(actions.updateEntry).toHaveBeenCalledWith('a', { emotionCheckIns: [{ ...before, evidence }, other] });
+    expect(actions.updateEntry).toHaveBeenCalledWith('a', { analysisHash: current[0].hash, emotionCheckIns: [{ ...before, evidence }, other] });
     expect(actions.createEmotion).not.toHaveBeenCalled();
     const saved = reviewEntries([{ ...tagged, emotionCheckIns: [{ ...before, evidence }, other] }], 'all', catalog);
     expect((await analyzeBatch(saved, run, signal, vi.fn()))[0].predictions).toEqual([]);

@@ -18,7 +18,6 @@ import {
   pickTodaySuggestedThought,
   searchThoughts,
 } from '../src/features/journal/thoughts/thoughtContent';
-import { QuickThoughtsSearch } from '../src/features/chat/QuickThoughtsSearch';
 import { TodayView } from '../src/features/today/TodayView';
 import { MoreMenuItems } from '../src/features/journal/MoreMenuItems';
 import { JournalHistoryDockedPanel } from '../src/features/journal/JournalHistoryDrawer';
@@ -162,10 +161,7 @@ describe('Bloque 2 — Cross-app integrations (Ctrl+K, Entradas, Hoy, AI)', () =
     expect(searchThoughts(SAMPLE_THOUGHTS, 'problemas imaginarios').map((t) => t.id)).toEqual(['tho-2']);
     expect(searchThoughts(SAMPLE_THOUGHTS, 'foco').map((t) => t.id)).toEqual(['tho-1']);
 
-    const searchHtml = renderToStaticMarkup(
-      <QuickThoughtsSearch thoughts={SAMPLE_THOUGHTS} onSelect={vi.fn()} />,
-    );
-    expect(searchHtml).toContain('Buscar escritos');
+    expect(searchThoughts(SAMPLE_THOUGHTS, 'sin coincidencias')).toEqual([]);
   });
 
   it('offers discreet Guardar como escrito inside Entradas ... menu', () => {

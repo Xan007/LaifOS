@@ -42,6 +42,7 @@ export interface JournalEntry {
   stickerLabel?: string;
   templateId: string;
   emotions: string[];
+  analysisHash?: string;
   emotionCheckIns?: EmotionCheckIn[];
   contentHtml: string;
   forReread: boolean;

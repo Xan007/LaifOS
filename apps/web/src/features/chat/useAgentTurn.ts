@@ -1,3 +1,4 @@
+import { withDeadline } from '../../lib/requestDeadline';
 import { ChatConsent, recipients } from './chatConsent';
 import { useState } from 'react';
 import {
@@ -91,7 +92,6 @@ export function useAgentTurn(ui: LaifosAgentContext['ui']) {
     const destinations = chain.map((e) => e.provider + ' / ' + e.model).join(', ');
     const reviewed = new Set<string>();
     if (
-      !fullAuto &&
       !consent.covers(threadId, route, history) &&
       !(await review(
         'Compartir este hilo con ' + destinations,
@@ -128,7 +128,8 @@ export function useAgentTurn(ui: LaifosAgentContext['ui']) {
         trace,
         run: (r) => {
           guard([r.messages, r.systemPrompt]);
-          return run(r)
+          return withDeadline(signal, 30_000, timed => run({...r, signal:timed,
+          onToken: delta => { if (!timed.aborted) r.onToken?.(delta); }}))
             .then((reply) => {
               if (!lastReply) consent.remember(threadId, route, request.messages);
               lastReply = reply;

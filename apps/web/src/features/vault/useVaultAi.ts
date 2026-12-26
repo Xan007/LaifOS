@@ -52,6 +52,7 @@ const REASON_LABELS: Record<string, string> = {
 };
 
 export function formatAiError(error: unknown): string {
+  if (error instanceof DOMException && error.name === 'TimeoutError') return 'El proveedor tardó más de 30 segundos.';
   if (error instanceof AiRouterError) {
     if (error.code === 'NO_MODELS_CONFIGURED') {
       return 'No hay ningún modelo de IA activo con llave válida. Configúralo en Ajustes.';

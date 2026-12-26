@@ -3,16 +3,18 @@ import {
   ArrowUp,
   Check,
   History,
-  MessageCirclePlus,
-  MoreHorizontal,
+  Plus,
+  ArrowLeft,
   Search,
   Trash2,
-  X,
+  ArrowUpRight,
 } from 'lucide-react';
+import { isLegacySeed } from '../vault/hooks/vaultChatHelpers';
 import { hover } from '../../lib/motion';
-import { Button, IconButton, SearchInput } from '../../components/ui/Controls';
+import { Button, IconButton } from '../../components/ui/Controls';
 import { useWorkspaceHeader } from '../../components/layout/WorkspaceHeaderContext';
-import { ModalClose, ModalTitle, PanelModal } from '../../components/ui/Modal';
+import { motion } from 'motion/react';
+import { useBackHandler } from '../../lib/navigation-history';
 import { useViewportState } from '../shell/hooks/useKeyboardVisible';
 import type { useVaultChat } from '../vault/hooks/useVaultChat';
 import { ChatComposer } from './ChatComposer';
@@ -22,23 +24,28 @@ import { prompts } from './mocks/conversations';
 import './chat.css';
 
 type ChatState = ReturnType<typeof useVaultChat>;
-type PanelKind = 'history' | 'options' | null;
+const suggestions: Record<string,string> = {
+  journal: 'Ayúdame a poner en palabras lo de hoy', pending: '¿Qué pendiente puedo resolver primero?',
+  training: 'Organiza mi próximo entreno', shopping: 'Ordena mi lista de compras',
+  plans: 'Divide mi plan en pasos pequeños', trees: 'Quiero ajustar un hábito',
+};
 
 export function VaultChatView({
   chat,
   onOpenSettings,
   onOpenJournalEntry,
   compact = false,
-  headerActions,
+  headerActions, wide = false, section = 'today',
 }: {
   chat: ChatState;
   onOpenSettings: () => void;
   onOpenJournalEntry: (entryId: string) => void;
   compact?: boolean;
+  wide?: boolean; section?: string;
   headerActions?: ReactNode;
 }) {
   const { draft, setDraft } = chat;
-  const [panel, setPanel] = useState<PanelKind>(null);
+  const [panel, setPanel] = useState<'history' | null>(null);
   const [query, setQuery] = useState('');
   const [feedback, setFeedback] = useState('');
   const input = useRef<HTMLTextAreaElement>(null);
@@ -46,17 +53,20 @@ export function VaultChatView({
   const pinned = useRef(true);
   const feedbackTimer = useRef<number>(undefined);
   const activeThread = chat.threads.find((t) => t.id === chat.activeThreadId);
-  const activeMessages = chat.messages.filter((m) => m.threadId === chat.activeThreadId);
+  const activeMessages = chat.messages.filter((m) => m.threadId === chat.activeThreadId && !isLegacySeed(m));
+  if (activeThread?.reading) activeMessages.unshift({
+    role:'assistant', id:'reading', threadId:activeThread.id, content:activeThread.reading, createdAt:activeThread.createdAt,
+  });
   const { logs, prompt, notice } = chat.agent;
   const statusText = feedback || notice || '';
   const viewport = useViewportState();
 
-  useWorkspaceHeader(!compact ? { breadcrumbs: [{ id: 'chat', label: activeThread?.title || 'Chat' }] } : null);
+  useWorkspaceHeader(!compact && !wide ? { breadcrumbs: [{ id: 'chat', label: activeThread?.title || 'Chat' }] } : null);
 
   useEffect(() => {
     const el = log.current;
-    if (el && (prompt || pinned.current)) el.scrollTop = el.scrollHeight;
-  }, [activeMessages.length, prompt, logs, chat.generating, viewport.height]);
+    if (el && pinned.current) el.scrollTop = el.scrollHeight;
+  }, [activeMessages.at(-1)?.content, activeMessages.length, prompt, logs, chat.generating, viewport.height]);
 
   useEffect(() => () => window.clearTimeout(feedbackTimer.current), []);
 
@@ -89,9 +99,49 @@ export function VaultChatView({
     item.title.toLowerCase().includes(query.trim().toLowerCase()),
   );
 
+  useBackHandler(!!panel && !wide, closePanel, 'conversation-history');
+  useEffect(() => {
+    if (!panel || wide) return;
+    const back = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !document.querySelector('[role="dialog"]')) { e.preventDefault(); closePanel(); }
+    };
+    document.addEventListener('keydown', back);
+    return () => document.removeEventListener('keydown', back);
+  }, [panel, wide]);
+  useEffect(() => {
+    pinned.current = true;
+    if (log.current) log.current.scrollTop = log.current.scrollHeight;
+    if (matchMedia('(pointer:fine)').matches) input.current?.focus();
+  }, [chat.activeThreadId, panel, wide]);
+  const history = <motion.section data-history initial={{x:-16,opacity:0}} animate={{x:0,opacity:1}}
+    className={'flex min-h-0 flex-col text-sm ' + (wide ? 'w-64 shrink-0 border-r border-[var(--line)] pr-4' : 'w-full')}>
+    <div className="flex h-[52px] shrink-0 items-center gap-3 font-semibold">
+      {!wide && <IconButton aria-label="Volver" onClick={closePanel}><ArrowLeft/></IconButton>}Conversaciones
+    </div>
+    <label className="mb-3 flex items-center gap-2 rounded-xl bg-[var(--bg-inset)] px-3 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-[var(--focus-ring)]">
+      <Search size={16}/><input autoFocus={!wide} className="h-11 min-w-0 flex-1 rounded-lg text-base focus-visible:outline-none" placeholder="Buscar conversaciones"
+        value={query} onChange={e=>setQuery(e.target.value)}/>
+    </label>
+    <div className="flex-1 overflow-y-auto">
+      {filteredThreads.map(item => <div key={item.id} className="flex items-center gap-1">
+        <button disabled={chat.generating} className="flex min-h-11 min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-xl px-2 text-left hover:bg-[var(--bg-inset)]"
+          onClick={() => {chat.setActiveThreadId(item.id); closePanel();}}>
+          <span className="flex-1 truncate">{item.title}</span>{item.id === chat.activeThreadId && <Check size={15}/>}
+        </button>
+        <IconButton aria-label="Eliminar conversación" disabled={chat.generating} onClick={() => chat.deleteThread(item.id)}><Trash2 size={16}/></IconButton>
+      </div>)}
+      {!filteredThreads.length && <p className="py-3 text-[var(--ink-soft)]">Sin conversaciones</p>}
+    </div>
+    {chat.error && <p role="alert" className="text-xs">{chat.error}</p>}
+    <Button variant="quiet" onClick={onOpenSettings}>Configurar modelos de IA</Button>
+  </motion.section>;
+  if (panel && !wide) return history;
+  const linked = activeThread?.sourceEntryId;
   return (
+    <div className="flex min-h-0 min-w-0 flex-1">
+    {wide && history}
     <div
-      className="chat"
+      className={'chat mx-auto w-full min-w-0 max-w-3xl' + (wide ? ' px-6' : '')}
       data-keyboard={viewport.keyboardOpen ? 'open' : undefined}
       style={
         !compact && viewport.height > 0
@@ -100,19 +150,16 @@ export function VaultChatView({
       }
     >
       <header className="chat-header">
-        <IconButton aria-label="Conversaciones" title="Conversaciones" onClick={() => setPanel('history')}>
+        {!wide && <IconButton aria-label="Conversaciones" title="Conversaciones" onClick={() => setPanel('history')}>
           <History />
-        </IconButton>
+        </IconButton>}
         <div className="min-w-0 flex-1 px-1">
           <h1 className={`${compact ? 'text-[15px] font-semibold tracking-[-0.02em]' : 'workspace-title'} truncate`}>
             {activeThread?.title || (compact ? 'Asistente' : 'Chat')}
           </h1>
-          <p className="truncate text-[11px] leading-tight text-[var(--ink-soft)]">
-            {chat.lastModelInfo || 'Cifrado local'}
-          </p>
         </div>
         <IconButton
-          aria-label="Nuevo chat"
+          aria-label="Nueva conversación"
           title="Nuevo chat"
           disabled={chat.generating}
           onClick={() => {
@@ -120,15 +167,9 @@ export function VaultChatView({
             input.current?.focus();
           }}
         >
-          <MessageCirclePlus />
+          <Plus /><span className="hidden sm:inline">Nueva</span>
         </IconButton>
-        <IconButton
-          aria-label="Opciones del chat"
-          title="Opciones del chat"
-          onClick={() => setPanel('options')}
-        >
-          <MoreHorizontal />
-        </IconButton>
+
         {headerActions}
       </header>
       <div
@@ -141,6 +182,9 @@ export function VaultChatView({
           pinned.current = el.scrollHeight - el.clientHeight - el.scrollTop < 70;
         }}
       >
+        {linked && <button className="mb-4 max-w-full self-start bg-[var(--bg-inset)] text-xs" onClick={() => onOpenJournalEntry(linked)}>
+          <span className="truncate">Entrada vinculada: {activeThread.title}</span><ArrowUpRight/>
+        </button>}
         {!chat.hasConfiguredModel && (
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-[var(--line)] pb-3 text-xs text-[var(--ink-soft)]">
             <span>Aún no tienes un proveedor de IA configurado.</span>
@@ -155,7 +199,7 @@ export function VaultChatView({
               ¿Qué tienes en mente?
             </h2>
             <div className="mt-4 flex flex-col items-start">
-              {prompts.map((item) => (
+              {(activeThread?.questions?.length ? activeThread.questions : [suggestions[section] || prompts[0], ...prompts.slice(1)]).map((item) => (
                 <Button
                   key={item}
                   whileHover={hover.list}
@@ -180,6 +224,8 @@ export function VaultChatView({
             }}
           />
         )}
+        {activeMessages.length === 1 && activeMessages[0].role === 'assistant' && activeThread?.questions?.map(q =>
+          <button key={q} className="mb-2 self-start border border-[var(--line)] text-left" onClick={() => {setDraft(q); input.current?.focus();}}>{q}</button>)}
         <TurnReview chat={chat} />
         {chat.error && (
           <p
@@ -187,6 +233,7 @@ export function VaultChatView({
             className="mt-2 text-xs text-[var(--ink)] underline decoration-[var(--accent)] underline-offset-4"
           >
             {chat.error}
+            {activeMessages.at(-1)?.role === 'user' && <button onClick={() => void chat.retry()}>Reintentar</button>}
           </p>
         )}
       </div>
@@ -201,86 +248,7 @@ export function VaultChatView({
         generating={chat.generating}
         onStop={chat.stopGenerating}
       />
-      <PanelModal
-        open={panel !== null}
-        onClose={closePanel}
-        backdrop="fixed inset-0 z-[130] bg-black/45"
-        className="chat-panel"
-      >
-        <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-[var(--line)] sm:hidden" />
-        <div className="mb-3 flex items-center justify-between">
-          <ModalTitle className="text-lg font-semibold">
-            {panel === 'history' ? 'Conversaciones' : 'Opciones del chat'}
-          </ModalTitle>
-          <ModalClose aria-label="Cerrar">
-            <X />
-          </ModalClose>
-        </div>
-        {panel === 'history' && (
-          <>
-            <label className="mb-2 flex items-center gap-2 rounded-xl bg-[var(--bg-inset)] px-3">
-              <Search />
-              <SearchInput
-                autoFocus
-                value={query}
-                onValueChange={setQuery}
-                placeholder="Buscar conversaciones"
-              />
-            </label>
-            {filteredThreads.map((item) => (
-              <div key={item.id} className="flex items-center gap-1">
-                <Button
-                  className="row flex-1"
-                  disabled={chat.generating}
-                  onClick={() => {
-                    chat.setActiveThreadId(item.id);
-                    closePanel();
-                  }}
-                >
-                  <span className="truncate">{item.title}</span>
-                  {item.id === chat.activeThreadId && <Check />}
-                </Button>
-                <IconButton
-                  aria-label="Eliminar conversación"
-                  disabled={chat.generating}
-                  onClick={() => void chat.deleteThread(item.id)}
-                >
-                  <Trash2 />
-                </IconButton>
-              </div>
-            ))}
-            {filteredThreads.length === 0 && (
-              <p className="py-3 text-sm text-[var(--ink-soft)]">No hay coincidencias.</p>
-            )}
-          </>
-        )}
-        {panel === 'options' && (
-          <>
-            <Button
-              className="row"
-              onClick={() => {
-                closePanel();
-                onOpenSettings();
-              }}
-            >
-              Configurar modelos de IA
-            </Button>
-            {activeThread && (
-              <Button
-                className="row"
-                disabled={chat.generating}
-                onClick={() => {
-                  void chat.deleteThread(activeThread.id);
-                  closePanel();
-                }}
-              >
-                Eliminar conversación
-                <Trash2 />
-              </Button>
-            )}
-          </>
-        )}
-      </PanelModal>
+    </div>
     </div>
   );
 }

@@ -3,6 +3,27 @@ import { getRangeCutoff, inferEmotions, isUnsureEmotion, serializeTiptapDoc, ver
 import type { JournalEmotion, JournalEntry } from '../types';
 import { canonicalEmotionKey, findEmotionCheckIn } from '../emotions/emotionCheckIn';
 
+import { withDeadline } from '../../../lib/requestDeadline';
+
+function contentHash(body: string) {
+  let hash = 2166136261;
+  for (let i = 0; i < body.length; i++) hash = Math.imul(hash ^ body.charCodeAt(i), 16777619);
+  return body.length + '-' + (hash >>> 0).toString(36);
+}
+
+export async function analyzeWithRetry<T>(signal: AbortSignal, request: (s: AbortSignal) => Promise<T>) {
+  try { return await withDeadline(signal, 25_000, request); }
+  catch {
+    signal.throwIfAborted();
+    await new Promise<void>((resolve, reject) => {
+      const cancel = () => { clearTimeout(timer); reject(signal.reason); };
+      const timer = setTimeout(() => { signal.removeEventListener('abort', cancel); resolve(); }, 350);
+      signal.addEventListener('abort', cancel, {once:true});
+    });
+    return withDeadline(signal, 25_000, request);
+  }
+}
+
 export interface BatchActions {
   updateEntry: (id: string, patch: Partial<JournalEntry>) => void;
   createEmotion: (label: string) => JournalEmotion;
@@ -20,7 +41,8 @@ export function reviewEntries(
     const labels = [...new Map(names.filter((name) => !isUnsureEmotion(name)).map((name) => [canonicalEmotionKey(name), name])).values()];
     if (names.length && !labels.length) return [];
     const body = serializeTiptapDoc({ ...entry.contentDoc, html: entry.contentHtml }, { excludePrivateBlocks: true }).trim();
-    return body ? [{ id: entry.id, date: entry.date, title: entry.title, updatedAt: entry.updatedAt, body, labels, checks }] : [];
+    const hash = contentHash(body);
+    return body ? [{ hash, pending: hash !== entry.analysisHash, id: entry.id, date: entry.date, title: entry.title, updatedAt: entry.updatedAt, body, labels, checks }] : [];
   }).sort((a, b) => b.date.localeCompare(a.date));
 }
 
@@ -36,7 +58,7 @@ export async function analyzeBatch(
   for (const entry of entries) {
     signal.throwIfAborted();
     try {
-      const candidates = await inferEmotions(entry.body, chat, signal, entry.labels);
+      const candidates = await analyzeWithRetry(signal, timed => inferEmotions(entry.body, chat, timed, entry.labels));
       const predictions = candidates.filter(({ label, evidence, details }) => {
         if (!entry.labels.length) return true;
         const existing = findEmotionCheckIn(entry.checks, label);
@@ -53,7 +75,6 @@ export async function analyzeBatch(
       results.push({ entry, predictions: [], failed: true });
     }
     progress([...results]);
-    if (results.length >= 2 && results.slice(-2).every((result) => result.failed)) break;
   }
   return results;
 }
@@ -65,9 +86,9 @@ export function applyBatch(
   const known = new Map(catalog.map((item) => [canonicalEmotionKey(item.label), item]));
   const confirmedAt = new Date().toISOString();
   let saved = 0;
-  for (const { entry, predictions } of results) {
+  for (const { entry, predictions, failed } of results) {
     const latest = lookup.get(entry.id);
-    if (!predictions.length || latest?.updatedAt !== entry.updatedAt || latest.body !== entry.body) continue;
+    if (failed || !latest || latest.updatedAt !== entry.updatedAt || latest.body !== entry.body) continue;
     if (JSON.stringify([latest.labels, latest.checks]) !== JSON.stringify([entry.labels, entry.checks])) continue;
     const emotions: string[] = [];
     const checks = [...latest.checks];
@@ -92,8 +113,12 @@ export function applyBatch(
       if (previous) checks[checks.indexOf(previous)] = next;
       else checks.push(next);
     }
-    if (checks.length === latest.checks.length && checks.every((item, i) => latest.checks[i] === item)) continue;
-    actions.updateEntry(entry.id, { ...(emotions.length ? { emotions } : {}), emotionCheckIns: checks });
+    if (!predictions.length) {
+      actions.updateEntry(entry.id, {analysisHash: entry.hash});
+      saved++;
+      continue;
+    }
+    actions.updateEntry(entry.id, { analysisHash: entry.hash, ...(emotions.length ? { emotions } : {}), emotionCheckIns: checks });
     saved++;
   }
   return saved;

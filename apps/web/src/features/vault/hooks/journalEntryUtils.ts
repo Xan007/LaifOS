@@ -33,6 +33,7 @@ export function journalEntryFingerprint(entry: JournalEntry): string {
     plainText: entry.content.plainText,
     html: typeof entry.content.doc.html === 'string' ? entry.content.doc.html : '',
     emotions: entry.emotions,
+    analysisHash: entry.analysisHash,
     emotionCheckIns: entry.emotionCheckIns ?? [],
     templateId: entry.templateId ?? '',
     toReread: entry.toReread,

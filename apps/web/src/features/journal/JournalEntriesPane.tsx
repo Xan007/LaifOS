@@ -46,9 +46,9 @@ export function JournalEntriesPane({
   onOpenThought: (thought: Thought) => void;
   onSaveAsThought?: (entry: JournalEntry) => void;
 }) {
-  const { isDesktop } = useWorkspaceShell();
+  const { isDesktop, assistantDocked } = useWorkspaceShell();
   const { isWideDesktop, historyOpen, setHistoryOpen, toggleHistory, closeHistory } =
-    useJournalHistoryPanel(isDesktop);
+    useJournalHistoryPanel(isDesktop, assistantDocked);
 
   const {
     entries,

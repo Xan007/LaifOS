@@ -1,132 +1,77 @@
-import { useMemo, useState } from 'react';
 import { ArrowUpRight, ChevronDown } from 'lucide-react';
-import { motion } from 'motion/react';
-import type { EmotionAnalyticsReport } from '@laifos/core';
-import { Button, Chip } from '../../../components/ui/Controls';
-import { EmotionVisual } from '../emotions/EmotionVisual';
 import { formatEntryDateShort } from '../format';
-import { momentStats, type Episode, type Moment } from './episodes';
-import type { Candidate } from './batchAnalysis';
-import { EvidenceLines } from './EmotionEvidence';
+import { type Episode, type Moment, momentStats } from './episodes';
+import type { EmotionMapViewProps } from './EmotionMapView';
 
-interface Props {
-  profiles: EmotionAnalyticsReport['emotionProfiles'];
-  moments: Moment[];
-  episodes: Episode[];
-  selected: string[];
-  select: (value: string[]) => void;
-  together: boolean;
-  setTogether: (value: boolean) => void;
-  openEntry: (id: string) => void;
-  analyze: (id?: string) => void;
-  candidates: Candidate[];
+export function Rankings({title,items}: {title:string; items: ReturnType<typeof momentStats>[number]['items']}) {
+  return <section className="min-w-0">
+    <h3 className="mb-3 text-sm font-semibold">{title}</h3>
+    {!items.length && <p className="text-sm text-[var(--ink-soft)]">Sin registros en estos días</p>}
+    {items.slice(0,4).map(item => <div className="mb-3" key={item.label}>
+      <div className="mb-1 flex justify-between gap-3 text-sm">
+        <span className="truncate">{item.label}</span>
+        <span className="shrink-0 text-xs text-[var(--ink-soft)]">{item.days} {item.days === 1 ? 'día' : 'días'}</span>
+      </div>
+      <div className="h-1 rounded-full bg-[var(--bg-inset)]">
+        <div className="h-full rounded-full bg-[var(--accent)] opacity-65" style={{width:100*item.days/items[0].days+'%'}}/>
+      </div>
+    </div>)}
+  </section>;
 }
 
-const chipStyle = 'inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-full border border-[var(--line)] px-3 text-xs text-[var(--ink)] aria-pressed:border-[var(--accent)] aria-pressed:bg-[var(--bg-inset)] aria-pressed:text-[var(--accent)]';
-
-export function EmotionMoments({ profiles, moments, episodes, selected, select, together, setTogether, openEntry, analyze, candidates }: Props) {
-  const [more, setMore] = useState(false);
-  const [expanded, setExpanded] = useState(false);
-  const [limit, setLimit] = useState(6);
-  const readable = useMemo(() => new Map(candidates.map((row) => [row.id, row.body])), [candidates]);
-  const days = new Set(moments.map((row) => row.date)).size;
-  const stats = useMemo(() => momentStats(moments, selected), [moments, selected]);
-  const byId = useMemo(() => {
-    const lookup = new Map<string, Episode[]>();
-    for (const item of episodes) lookup.set(item.id, [...(lookup.get(item.id) ?? []), item]);
-    return lookup;
-  }, [episodes]);
-  if (!profiles.length) return null;
-  const difficult = profiles.filter((item) => item.valence === 'draining').map((item) => item.label);
-  function choose(next: string[]) {
-    setTogether(false);
-    setLimit(6);
-    select(next);
+function detailRows(row: Moment, episodes: Episode[]) {
+  const used = new Set<string>();
+  function distinct(values: (string | undefined)[], limit=3) {
+    const parts: string[] = [];
+    for (const raw of values) {
+      const value = raw?.trim();
+      if (!value || used.has(value.toLowerCase())) continue;
+      parts.push(value);
+      used.add(value.toLowerCase());
+      if (parts.length === limit) break;
+    }
+    return parts.join(', ');
   }
-  return <section aria-label="Mis momentos" className="space-y-4 border-t border-[var(--line)] pt-5 text-[var(--ink)]">
-    <div className="flex flex-wrap items-center justify-between gap-2">
-      <h2 className="text-base font-semibold">Mis momentos</h2>
-      <span className="text-xs text-[var(--ink-soft)]">{moments.length} {moments.length === 1 ? 'entrada' : 'entradas'} en {days} {days === 1 ? 'día' : 'días'}</span>
-    </div>
-    <div className="flex flex-wrap items-center gap-2">
-      <Chip className={chipStyle} aria-pressed={!selected.length} onClick={() => choose([])}>Todas</Chip>
-      {difficult.length > 1 && <Chip className={chipStyle} aria-pressed={difficult.every((v) => selected.includes(v)) && selected.length === difficult.length}
-        onClick={() => { choose(difficult); setMore(true); }}>Días difíciles</Chip>}
-      {profiles.filter((item, i) => more || i < 6 || selected.includes(item.label)).map(({ id, label, count }) => (
-        <Chip key={id} className={chipStyle} aria-pressed={selected.includes(label)}
-          onClick={() => choose(selected.includes(label) ? selected.filter((v) => v !== label) : [...selected, label])}>
-          <EmotionVisual emotion={label} size={28} /> {label} <span className="opacity-70">{count}</span>
-        </Chip>
-      ))}
-      {profiles.length > 6 && <Button variant="quiet" onClick={() => setMore(!more)}>{more ? 'Ver menos' : 'Más emociones'}</Button>}
-    </div>
-    {selected.length > 1 && <div className="flex flex-wrap gap-2">
-      <Chip className={chipStyle} aria-pressed={!together} onClick={() => setTogether(false)}>Cualquiera</Chip>
-      <Chip className={chipStyle} aria-pressed={together} onClick={() => setTogether(true)}>Juntas en la misma entrada</Chip>
-    </div>}
-    {selected.length > 0 && candidates.length > 0 && <Button onClick={() => analyze()} variant="primary">
-      Analizar esta selección con IA
-    </Button>}
-    {stats.length > 0 && <dl className="space-y-2 text-[13px]">
-      {stats.map(({ title, items }) => <div key={title} className="flex flex-wrap gap-x-4 gap-y-1">
-        <dt className="w-36 text-[var(--ink-soft)]">{title}</dt>
-        <dd className="min-w-0 flex-auto basis-48 [overflow-wrap:anywhere]">{items.slice(0, 4).map(({ label, days }) =>
-          label + ' (' + days + (days === 1 ? ' día)' : ' días)')).join(', ')}</dd>
-      </div>)}
-    </dl>}
-    {!moments.length ? <p className="text-sm">Estas emociones no aparecen juntas en el periodo elegido.</p> : <>
-      <div className="flex items-center justify-between gap-2">
-        <h3 className="text-sm font-medium">Entrada por entrada</h3>
-        <Button variant="quiet" onClick={() => setExpanded(!expanded)}>{expanded ? 'Recoger detalles' : 'Desplegar detalles'}</Button>
-      </div>
-      <motion.div key={JSON.stringify([selected, together, expanded])} initial={{ opacity: 0.6 }} animate={{ opacity: 1 }}
-        className="divide-y divide-[var(--line)] border-y border-[var(--line)]">
-        {moments.slice(0, limit).map((row, index) => {
-          const related = byId.get(row.id) ?? [];
-          const example = related[0]?.evidence;
-          const excerpt = example?.triggerTags ?? example?.thought ?? example?.action ?? example?.impact ?? example?.signals;
-          return <details key={row.id} open={expanded || index === 0} className="group">
-            <summary className="flex min-h-14 cursor-pointer list-none items-center gap-3 py-3">
-              <span className="w-14 shrink-0 text-xs text-[var(--ink-soft)]">{formatEntryDateShort(row.date)}<br />{row.date.slice(0, 4)}</span>
-              <span className="min-w-0 flex-1 text-sm [overflow-wrap:anywhere]">
-                <span className="block font-medium">{row.title}</span>
-                <span className="block text-xs text-[var(--ink-soft)]">{row.labels.join(', ')}</span>
-                {excerpt && <span className="mt-1 block truncate text-xs group-open:hidden">«{excerpt}»</span>}
-              </span>
-              <ChevronDown className="size-4 shrink-0 text-[var(--accent)] motion-safe:transition-transform group-open:rotate-180" />
-            </summary>
-            <div className="space-y-4 pb-3 sm:pl-[68px]">
-              {row.matches.map((chip, i) => {
-                const episode = related.find((item) => item.label === chip.label);
-                return <div key={i} className="flex items-start gap-3 text-sm [overflow-wrap:anywhere]">
-                  <EmotionVisual emotion={chip.label} size={46} />
-                  <div className="min-w-0 flex-1 space-y-2">
-                    <h4 className="font-medium">{chip.label}{episode?.inferred ? ' (IA)' : ''}</h4>
-                    <EvidenceLines evidence={episode?.evidence ?? {}} tags={episode?.tags ?? {
-                      triggerTags: chip.triggerTags.join(', '), signals: chip.signals.join(', '), helpedBy: chip.helpedBy.join(', '),
-                    }} />
-                    {chip.triggerNote && <p>Antes — {chip.triggerNote}</p>}
-                    {chip.note && <p>Mi nota — {chip.note}</p>}
-                    {chip.helpedNote && <p>Me ayudó — {chip.helpedNote}</p>}
-                  </div>
-                </div>;
-              })}
-              {!related.length && readable.has(row.id) && (
-                <p className="line-clamp-3 text-[13px] text-[var(--ink-soft)] [overflow-wrap:anywhere]">{readable.get(row.id)?.slice(0, 350)}</p>
-              )}
-              <div className="flex flex-wrap items-center gap-1">
-              {readable.has(row.id) && <Button variant="quiet" className="text-[var(--accent)]" onClick={() => analyze(row.id)}>
-                Analizar este momento
-              </Button>}
-              <Button variant="quiet" onClick={() => openEntry(row.id)} className="inline-flex items-center gap-1">
-                Abrir entrada <ArrowUpRight className="size-4" />
-              </Button>
-              </div>
-            </div>
-          </details>;
-        })}
-      </motion.div>
-      {limit < moments.length && <Button variant="quiet" onClick={() => setLimit(limit + 12)}>Ver más entradas ({moments.length - limit})</Button>}
-    </>}
+  const evidence = episodes.filter(e => e.id === row.id && row.matches.some(c=>c.label.toLowerCase()===e.label.toLowerCase()))
+    .map(e => e.evidence);
+  return [
+    ['Detonante', distinct(row.matches.flatMap(c => [...c.triggerTags,c.triggerNote])) || distinct(evidence.map(e=>e.triggerTags),1)],
+    ['En tu cuerpo', distinct(row.matches.flatMap(c => [...c.signals,c.note])) || distinct(evidence.map(e=>e.signals),1)],
+    ['Qué te ayudó', distinct(row.matches.flatMap(c => [...c.helpedBy,c.helpedNote])) || distinct(evidence.map(e=>e.helpedBy),1)],
+    ['Idea clave', distinct(evidence.flatMap(e=>[e.thought,e.impact,e.action,e.worse,e.emotion,e.triggerTags,e.signals,e.helpedBy]),1)],
+  ].filter(([,value])=>value);
+}
+
+export function EmotionMoments({moments,episodes,onOpenEntry,onAddHelpedBy}: {
+  moments: Moment[]; episodes: Episode[];
+} & Pick<EmotionMapViewProps,'onOpenEntry'|'onAddHelpedBy'>) {
+  return <section className="border-t border-[var(--line)] pt-5">
+    <h2 className="mb-3 text-lg font-semibold tracking-tight">Entrada por entrada</h2>
+    {!moments.length && <p className="text-sm text-[var(--ink-soft)]">No hay momentos con este filtro.</p>}
+    {moments.map(row => <details key={row.id} className="group border-b border-[var(--line)]">
+      <summary className="grid min-h-14 cursor-pointer list-none grid-cols-[4rem_minmax(0,1fr)_1rem] items-center gap-x-3 rounded-lg py-2 text-sm sm:grid-cols-[6rem_minmax(0,1fr)_auto_1rem]">
+        <span className="text-xs text-[var(--ink-soft)]">{formatEntryDateShort(row.date)}</span>
+        <span className="truncate font-medium">{row.title}</span>
+        <span className="col-start-2 truncate text-xs text-[var(--accent)] sm:col-auto">{row.labels.join(', ')}</span>
+        <ChevronDown size={15} className="col-start-3 row-start-1 group-open:rotate-180 sm:col-auto sm:row-auto"/>
+      </summary>
+      <dl className="space-y-3 py-3 text-sm [overflow-wrap:anywhere]">
+        {detailRows(row,episodes).map(([title,value]) => <div key={title} className="grid gap-1 sm:grid-cols-[9rem_1fr]">
+          <dt className="text-[var(--ink-soft)]">{title}</dt><dd>{value}</dd>
+        </div>)}
+      </dl>
+      {onAddHelpedBy && row.matches.length === 1 && <form className="flex gap-2 text-sm" onSubmit={e=>{
+        e.preventDefault();
+        const value = String(new FormData(e.currentTarget).get('help')).trim();
+        if (value) onAddHelpedBy(row.id,row.matches[0].label,value);
+        e.currentTarget.reset();
+      }}>
+        <input className="min-w-0 flex-1 rounded-lg bg-[var(--bg-inset)] px-3 text-base" name="help" maxLength={60} placeholder="¿Qué te ayudó?"/>
+        <button className="min-h-11 cursor-pointer px-2">Añadir</button>
+      </form>}
+      <button className="mb-2 inline-flex min-h-11 cursor-pointer items-center gap-1 text-sm text-[var(--accent)]" onClick={()=>onOpenEntry(row.id)}>
+        Abrir entrada <ArrowUpRight size={15}/>
+      </button>
+    </details>)}
   </section>;
 }

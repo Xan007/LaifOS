@@ -75,6 +75,7 @@ export function createWorkspaceHeaderStore(): WorkspaceHeaderStore {
 export interface WorkspaceShellContextValue {
   isDesktop: boolean;
   collapsed: boolean;
+  assistantDocked?: boolean;
   effectiveCollapsed: boolean;
   immersive: boolean;
   toggleCollapsed: () => void;
@@ -118,6 +119,7 @@ export function useWorkspaceHeader(config: WorkspaceHeaderConfig | null): void {
 export function useCreateWorkspaceShellValue(params: {
   isDesktop: boolean;
   collapsed: boolean;
+  assistantDocked?: boolean;
   effectiveCollapsed: boolean;
   immersive: boolean;
   toggleCollapsed: () => void;
@@ -128,6 +130,7 @@ export function useCreateWorkspaceShellValue(params: {
     () => ({
       isDesktop: params.isDesktop ?? getIsDesktop(),
       collapsed: params.collapsed,
+      assistantDocked: params.assistantDocked,
       effectiveCollapsed: params.effectiveCollapsed,
       immersive: params.immersive,
       toggleCollapsed: params.toggleCollapsed,
@@ -137,7 +140,7 @@ export function useCreateWorkspaceShellValue(params: {
     [
       params.isDesktop,
       params.collapsed,
-      params.effectiveCollapsed,
+      params.assistantDocked, params.effectiveCollapsed,
       params.immersive,
       params.toggleCollapsed,
       params.setTempAutoCollapsed,

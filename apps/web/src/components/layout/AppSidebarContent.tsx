@@ -1,3 +1,4 @@
+import { MessageCircle } from 'lucide-react';
 import { Home, Loader2, PanelLeftClose, Search, X } from 'lucide-react';
 import { IconButton } from '../ui/Controls';
 import { AppSidebarFooter } from './AppSidebarFooter';
@@ -101,7 +102,7 @@ export function AppSidebarContent({
         >
           <span className="inline-flex min-w-0 items-center gap-2">
             <Search size={isMobile ? 15 : 13} className="shrink-0 text-[var(--ink-faint)]" />
-            <span className="truncate">Buscar o preguntar</span>
+            <span className="truncate">Buscar</span>
           </span>
           {!isMobile && (
             <kbd className="shrink-0 font-sans text-[10px] font-medium text-[var(--ink-faint)]">
@@ -110,6 +111,12 @@ export function AppSidebarContent({
           )}
         </button>
 
+        {data.onOpenAssistant && <SidebarRow rowId="assistant" active={false} icon={<MessageCircle size={16}/>}
+          className="sidebar-row--primary" onClick={() => { onNavigate(); data.onOpenAssistant?.(); }}>
+          <span className="flex flex-1 items-center justify-between">Asistente
+            {!isMobile && <kbd className="font-sans text-[10px] text-[var(--ink-faint)]">Ctrl+J</kbd>}
+          </span>
+        </SidebarRow>}
         <SidebarRow
           rowId="today"
           active={todayActive}

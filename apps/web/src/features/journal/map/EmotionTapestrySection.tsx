@@ -27,7 +27,7 @@ export function EmotionTapestrySection({ days, onOpenEntry }: EmotionTapestrySec
       </div>
 
       {/* Organic matte OKLCH day clusters (no numbers, no corporate calendar boxes) */}
-      <div className="flex flex-wrap gap-2.5">
+      <div className="flex max-h-32 flex-wrap gap-2 overflow-y-auto">
         {days.map((day) => {
           const isSelected = selected?.date === day.date;
           return (
@@ -38,8 +38,6 @@ export function EmotionTapestrySection({ days, onOpenEntry }: EmotionTapestrySec
               aria-pressed={isSelected}
               onClick={() => {
                 setActiveDate(day.date);
-                const ids = new Set(day.emotions.map((item) => item.entryId));
-                if (ids.size === 1) onOpenEntry(day.emotions[0].entryId);
               }}
               onPointerEnter={(e) => { if (e.pointerType === "mouse") setActiveDate(day.date); }}
               className={`flex min-h-11 min-w-11 cursor-pointer items-center justify-center gap-1 rounded-full px-2 py-1.5 transition-transform hover:scale-105 sm:min-h-9 sm:min-w-0 ${
@@ -87,7 +85,7 @@ export function EmotionTapestrySection({ days, onOpenEntry }: EmotionTapestrySec
               key={id} onClick={() => onOpenEntry(id)}
               className="inline-flex min-h-8 items-center gap-1 px-2.5 py-1 text-xs text-[var(--accent)]"
             >
-              <span className="max-w-48 truncate">Abrir {title}</span>
+              <span className="max-w-48 truncate">{new Set(selected.emotions.map(e=>e.entryId)).size === 1 ? 'Abrir entrada' : 'Abrir ' + title}</span>
               <ArrowUpRight className="h-3.5 w-3.5" />
             </Button>
           ))}

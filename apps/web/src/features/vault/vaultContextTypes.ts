@@ -29,10 +29,12 @@ export interface VaultContextValue {
   getMcpOwnerInfo: () => Promise<{ vaultId: string; authVerifierHash: string; authVerifierB64: string } | null>;
   createVault: (password: string) => Promise<void>;
   unlockVault: (password: string) => Promise<void>;
+  automaticBiometrics: boolean;
+  setAutomaticBiometrics: (enabled: boolean) => Promise<void>;
   passkeySupported: boolean;
   passkeyEnabled: boolean;
   enablePasskeyUnlock: () => Promise<void>;
-  disablePasskeyUnlock: () => void;
+  disablePasskeyUnlock: () => Promise<void>;
   unlockWithPasskey: () => Promise<void>;
   connectCloudVault: (params: {
     serverUrl: string;

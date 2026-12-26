@@ -1,3 +1,4 @@
+import { MessageCircle } from 'lucide-react';
 import { Loader2, Palette, PanelLeft, Search } from 'lucide-react';
 import { IconButton } from '../ui/Controls';
 import { triggerHaptic } from '../../lib/sound-haptics';
@@ -94,8 +95,8 @@ export function MobileWorkspaceHeader({
         </IconButton>
         <IconButton
           type="button"
-          aria-label="Buscar o preguntar"
-          title="Buscar o preguntar"
+          aria-label="Buscar"
+          title="Buscar"
           onPointerEnter={() => prepareView('chat')}
           onClick={() => {
             triggerHaptic('selection');
@@ -105,6 +106,9 @@ export function MobileWorkspaceHeader({
         >
           <Search size={18} />
         </IconButton>
+        {data.onOpenAssistant && <IconButton aria-label="Asistente" onClick={data.onOpenAssistant} className="size-10">
+          <MessageCircle size={19}/>
+        </IconButton>}
       </div>
     </header>
   );

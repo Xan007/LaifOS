@@ -50,6 +50,7 @@ export const journalEntrySchema = z.object({
   /** Simple emotion labels/ids — no numeric intensity sliders by design. */
   emotions: z.array(z.string().min(1).max(80)),
   /** Optional conscious check-ins explaining why each emotion was confirmed (signals/note). */
+  analysisHash: z.string().optional(),
   emotionCheckIns: z.array(emotionCheckInSchema).max(30).optional(),
   templateId: idSchema.optional(),
   toReread: z.boolean(),

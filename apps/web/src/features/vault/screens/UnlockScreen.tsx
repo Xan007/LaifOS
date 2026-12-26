@@ -1,16 +1,13 @@
-import { UpdateNotice } from '../../updates/UpdateNotice';
-import { NativeAccess } from './NativeDownloadModal';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
-import { ArrowRight, Fingerprint, LockOpen } from 'lucide-react';
-import { vaultEase, vaultMotion } from '../../../lib/motion';
+import { Fingerprint } from 'lucide-react';
+import { usePlatform } from '@laifos/platform';
 import { formatVaultError } from '../vaultErrors';
 import { PasswordField } from './PasswordField';
 import { VaultEmblem, type VaultEmblemState } from './VaultEmblem';
 import { VaultSubmitButton, type VaultSubmitStatus } from './VaultSubmitButton';
 
 export function UnlockScreen({
-  onUnlock,
+  onUnlock, automatic = false,
   onUnlockWithPasskey,
   onEnterSealed,
   onOpenRestore,
@@ -18,6 +15,7 @@ export function UnlockScreen({
   resumableWorkoutName,
   onResumeLockedWorkout,
 }: {
+  automatic?: boolean;
   onUnlock: (password: string) => Promise<void>;
   onUnlockWithPasskey?: () => Promise<void>;
   onEnterSealed: () => void;
@@ -26,7 +24,9 @@ export function UnlockScreen({
   resumableWorkoutName?: string | null;
   onResumeLockedWorkout?: () => void;
 }) {
-  const reduce = useReducedMotion();
+  const android = usePlatform().runtime === 'android';
+  const [manual, setManual] = useState(false);
+  const biometric = android && onUnlockWithPasskey && !manual;
   const [password, setPassword] = useState('');
   const [submitStatus, setSubmitStatus] = useState<VaultSubmitStatus>('idle');
   const [error, setError] = useState<string | null>(null);
@@ -84,139 +84,56 @@ export function UnlockScreen({
     }
   };
 
-  const enter = (delay: number, distance: number) =>
-    reduce
-      ? { initial: { opacity: 0 }, animate: { opacity: 1 }, transition: { duration: 0.16 } }
-      : vaultMotion.enter(delay, distance);
+  async function authenticate() {
+    if (!onUnlockWithPasskey || submitStatus !== 'idle') return;
+    setSubmitStatus('loading');
+    try { await onUnlockWithPasskey(); }
+    catch {
+      setManual(true);
+      setError('No se pudo verificar tu identidad. Usa tu contraseña o vuelve a intentarlo.');
+      setSubmitStatus('idle');
+    }
+  }
 
+  const attempted = useRef(false);
+  useEffect(() => {
+    if (!automatic || !biometric || attempted.current || password || document.hidden) return;
+    attempted.current = true;
+    void authenticate();
+  }, [automatic, biometric, password]);
+
+  const hour = new Date().getHours();
+  const greeting = hour < 6 || hour >= 19 ? 'Buenas noches' : hour < 12 ? 'Buenos días' : 'Buenas tardes';
+  const busy = submitStatus !== 'idle';
+  const link = 'min-h-11 cursor-pointer rounded-xl px-3 text-sm text-[var(--ink-soft)] hover:text-[var(--ink)]';
   return (
-    <div className="w-full space-y-7">
-      <motion.header {...enter(0, 8)} className="space-y-4 text-center">
-        <VaultEmblem state={emblemState} typePulse={typePulse} errorKey={errorKey} />
-        <div className="space-y-1.5">
-          <h1 className="text-[26px] font-semibold tracking-[-0.03em] text-[var(--ink)]">
-            {pendingWorkoutName ? 'Entreno listo' : 'Tu bóveda'}
-          </h1>
-          <p className="text-sm text-[var(--ink-soft)]">
-            {pendingWorkoutName
-              ? 'Desbloquea para guardarlo cifrado'
-              : 'Todo cifrado en este dispositivo'}
-          </p>
-        </div>
-      </motion.header>
-
-      <motion.form {...enter(0.05, 6)} onSubmit={handleUnlock} className="space-y-4">
-        <PasswordField
-          id="unlock-password"
-          label="Contraseña maestra"
-          value={password}
-          onChange={(next) => {
-            setPassword(next);
-            if (error) setError(null);
-          }}
-          onTypePulse={triggerTypingPulse}
-          placeholder="Escribe tu clave"
-          autoComplete="current-password"
-          autoFocus
-          disabled={submitStatus !== 'idle'}
-          invalid={Boolean(error)}
-          shakeKey={errorKey}
-        />
-
-        <div className="min-h-5 px-0.5" aria-live="polite">
-          <AnimatePresence initial={false}>
-            {error && (
-              <motion.p
-                key={errorKey}
-                role="alert"
-                initial={{ opacity: 0, y: reduce ? 0 : -4 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0 }}
-                transition={{ duration: 0.16, ease: vaultEase }}
-                className="text-xs font-medium text-[var(--danger)]"
-              >
-                {error}
-              </motion.p>
-            )}
-          </AnimatePresence>
-        </div>
-
-        <VaultSubmitButton
-          status={submitStatus}
-          idleLabel="Entrar"
-          loadingLabel="Abriendo"
-          successLabel="Lista"
-        />
-
-        {onUnlockWithPasskey && (
-          <button
-            type="button"
-            disabled={submitStatus !== 'idle'}
-            onClick={async () => {
-              setError(null);
-              setSubmitStatus('loading');
-              try {
-                await onUnlockWithPasskey();
-                setSubmitStatus('success');
-              } catch (err) {
-                setSubmitStatus('idle');
-                setError(formatVaultError(err, 'No se pudo desbloquear con huella.'));
-                setErrorKey((prev) => prev + 1);
-              }
-            }}
-            className="flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-[14px] border border-[var(--line)] bg-[var(--bg-elevated)] px-4 text-sm font-medium text-[var(--ink)] transition-colors hover:border-[color-mix(in_oklch,var(--ink)_20%,transparent)] focus-visible:outline-2 focus-visible:outline-[var(--focus-ring)] disabled:opacity-60"
-          >
-            <Fingerprint className="size-4" aria-hidden="true" />
-            Desbloquear con huella / Passkey
-          </button>
-        )}
-      </motion.form>
-
-      <motion.div {...enter(0.1, 0)} className="space-y-4 border-t border-[var(--line)] pt-5">
-        {resumableWorkoutName && onResumeLockedWorkout && (
-          <button
-            type="button"
-            onClick={onResumeLockedWorkout}
-            className="flex min-h-11 w-full cursor-pointer items-center justify-between gap-2 rounded-[14px] border border-[var(--line)] bg-[var(--bg-inset)] px-4 text-left text-xs font-medium text-[var(--ink)] transition-colors hover:bg-[var(--bg-elevated)]"
-          >
-            <span className="truncate">Volver al entreno en curso ({resumableWorkoutName})</span>
-            <ArrowRight className="size-3.5 shrink-0 text-[var(--accent)]" aria-hidden="true" />
-          </button>
-        )}
-        <button
-          type="button"
-          onClick={onEnterSealed}
-          onPointerEnter={() => setSealedHover(true)}
-          onPointerLeave={() => setSealedHover(false)}
-          onFocus={() => setSealedHover(true)}
-          onBlur={() => setSealedHover(false)}
-          className="group flex min-h-14 w-full cursor-pointer items-center gap-3.5 rounded-[14px] border border-[var(--line)] bg-[var(--bg-elevated)]/65 px-4 py-3 text-left transition-[background-color,border-color] duration-150 hover:border-[color-mix(in_oklch,var(--ink)_20%,transparent)] hover:bg-[var(--bg-elevated)] focus-visible:outline-2 focus-visible:outline-[var(--focus-ring)]"
-        >
-          <span className="grid size-9 shrink-0 place-items-center rounded-[10px] bg-[var(--bg-inset)] text-[var(--ink-soft)] transition-colors group-hover:text-[var(--ink)]">
-            <LockOpen className="size-4" aria-hidden="true" />
-          </span>
-          <span className="min-w-0 flex-1">
-            <span className="block text-sm font-medium text-[var(--ink)]">Modo sellado</span>
-            <span className="block text-xs text-[var(--ink-soft)]">Escribir sin abrir la bóveda</span>
-          </span>
-          <ArrowRight
-            className="size-4 shrink-0 text-[var(--ink-faint)] transition-transform duration-150 group-hover:translate-x-[3px] group-hover:text-[var(--ink)]"
-            aria-hidden="true"
-          />
+    <section className="mx-auto max-w-[352px] text-center text-[var(--ink)]">
+      <VaultEmblem state={emblemState} typePulse={typePulse} errorKey={errorKey}/>
+      <h1 className="mt-4 text-4xl font-semibold tracking-[-0.035em]">LaifOS</h1>
+      <p className="mt-2 mb-8 text-[var(--ink-soft)]">{pendingWorkoutName != null
+        ? 'Desbloquea para guardar tu entreno cifrado' : greeting}</p>
+      {!biometric && <form className="space-y-4 text-left" onSubmit={handleUnlock}>
+        <PasswordField id="unlock-password" label="Contraseña maestra" value={password}
+          onChange={v => { setPassword(v); setError(null); }} autoComplete="current-password"
+          autoFocus={manual || (typeof matchMedia !== 'undefined' && matchMedia('(min-width: 768px)').matches)} onTypePulse={triggerTypingPulse}
+          invalid={!!error} shakeKey={errorKey} disabled={busy}/>
+        <VaultSubmitButton status={submitStatus} idleLabel="Desbloquear" loadingLabel="Abriendo…"/>
+      </form>}
+      {error && <p role="alert" className="mt-3 text-sm text-[var(--danger)]">{error}</p>}
+      {onUnlockWithPasskey && <button disabled={busy} onClick={authenticate}
+        className={'mt-2 inline-flex w-full items-center justify-center gap-2 ' + (biometric
+          ? 'min-h-12 rounded-2xl bg-[var(--accent)] font-medium text-[var(--accent-ink)]' : link)}>
+        <Fingerprint size={19}/>{android ? 'Desbloquear con huella' : 'Usar passkey'}
+      </button>}
+      {biometric && <button disabled={busy} className={link} onClick={() => setManual(true)}>Usar contraseña</button>}
+      <div className="mt-5 flex flex-col items-center">
+        {onResumeLockedWorkout && <button className={link} onClick={onResumeLockedWorkout}>Retomar {resumableWorkoutName || 'entreno'}</button>}
+        <button disabled={busy} className={link} onClick={onEnterSealed}
+          onPointerEnter={e => setSealedHover(e.pointerType === 'mouse')} onPointerLeave={() => setSealedHover(false)}>
+          Escribir sin desbloquear
         </button>
-
-        <div className="text-center">
-          <button
-            type="button"
-            onClick={onOpenRestore}
-            className="inline-flex min-h-10 cursor-pointer items-center justify-center rounded-md px-3 text-xs text-[var(--ink-faint)] transition-colors hover:text-[var(--ink-soft)] focus-visible:outline-2 focus-visible:outline-[var(--focus-ring)]"
-          >
-            Restaurar respaldo .laifos
-          </button>
-        </div>
-      </motion.div>
-      {submitStatus === 'idle' && !password && <UpdateNotice />}
-      <NativeAccess/>
-    </div>
+        <button disabled={busy} className={link + ' text-xs'} onClick={onOpenRestore}>Cambiar o restaurar bóveda</button>
+      </div>
+    </section>
   );
 }

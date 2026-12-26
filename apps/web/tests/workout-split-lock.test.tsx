@@ -193,7 +193,7 @@ describe('Active workout scratchpad & E2EE Split-Lock', () => {
     expect(html).not.toContain('Ajustes');
   });
 
-  it('renders UnlockScreen with Entreno listo banner when pendingWorkoutName is set', () => {
+  it('renders UnlockScreen with a private workout reminder when pendingWorkoutName is set', () => {
     const html = renderToStaticMarkup(
       <UnlockScreen
         onUnlock={async () => {}}
@@ -202,7 +202,7 @@ describe('Active workout scratchpad & E2EE Split-Lock', () => {
         pendingWorkoutName="Circuito Full"
       />,
     );
-    expect(html).toContain('Entreno listo');
-    expect(html).toContain('Desbloquea para guardarlo cifrado');
+    expect(html).not.toContain('Circuito Full');
+    expect(html).toContain('Desbloquea para guardar tu entreno cifrado');
   });
 });

@@ -15,10 +15,14 @@ export const evidenceFields = [
 
 export function verifiedExcerpts(body: string, source?: Record<string, unknown>): EmotionEvidence {
   const result: EmotionEvidence = {};
-  for (const field of evidenceFields) {
+  const used = new Set<string>();
+  for (const field of ['triggerTags','signals','helpedBy','thought','action','impact','worse','emotion'] as const) {
     const raw = source?.[field];
     const text = typeof raw === "string" ? raw.trim() : "";
-    if (text.length >= 4 && text.length <= 180 && body.includes(text)) result[field] = text;
+    if (text.length >= 4 && text.length <= 180 && body.includes(text) && !used.has(text)) {
+      used.add(text);
+      result[field] = text;
+    }
   }
   return result;
 }
@@ -77,9 +81,10 @@ export async function inferEmotions(
       if (value && typeof value === "object" && "quote" in value) sources[field] = value.quote;
     }
     const evidence = verifiedExcerpts(body, sources);
-    if (!evidence.emotion) return [];
+    const quote = verifiedExcerpts(body, {emotion: item.quote}).emotion;
+    if (!quote) return [];
     seen.add(key);
     const details = verifiedDetails({ body, choices: { ...choices, signals: guide?.bodySignals ?? choices.signals } }, item);
-    return [{ label, quote: evidence.emotion, evidence, details }];
+    return [{ label, quote, evidence, details }];
   }).slice(0, labels.length || 2);
 }

@@ -7,15 +7,12 @@ import {
   journalEntrySchema,
   type CloudFolderAdapter,
 } from "../src/index.ts";
-
 class SimulatedDropboxAdapter implements CloudFolderAdapter {
   files = new Map<string, Uint8Array>();
   counts = { listFiles: 0, readFile: 0, writeFile: 0, deleteFile: 0, deleteFiles: 0 };
-
   resetCounts() {
     this.counts = { listFiles: 0, readFile: 0, writeFile: 0, deleteFile: 0, deleteFiles: 0 };
   }
-
   async listFiles(prefix = "") {
     this.counts.listFiles++;
     const now = new Date().toISOString();
@@ -24,30 +21,25 @@ class SimulatedDropboxAdapter implements CloudFolderAdapter {
       .reverse()
       .map(([path, bytes]) => ({ id: path, path, modifiedAt: now, size: bytes.length }));
   }
-
   async writeFile(path: string, bytes: Uint8Array) {
     this.counts.writeFile++;
     if (this.files.has(path)) throw new Error("Duplicate");
     this.files.set(path, bytes.slice());
     return { id: path, path, size: bytes.length, modifiedAt: new Date().toISOString() };
   }
-
   async readFile(path: string) {
     this.counts.readFile++;
     return this.files.get(path)!.slice();
   }
-
   async deleteFile(path: string) {
     this.counts.deleteFile++;
     this.files.delete(path);
   }
-
   async deleteFiles(paths: readonly string[]) {
     this.counts.deleteFiles++;
     for (const p of paths) this.files.delete(p);
   }
 }
-
 function makeDevice() {
   const storage = new IndexedDbVaultAdapter(crypto.randomUUID());
   const manager = new VaultManager(storage, {
@@ -56,7 +48,6 @@ function makeDevice() {
   const engine = new CloudFolderSyncEngine({ storage, manager });
   return { storage, manager, engine };
 }
-
 const password = "compaction-test-password";
 const mkEntry = (id: string, text: string, updatedAt = new Date().toISOString()) =>
   journalEntrySchema.parse({
@@ -68,24 +59,20 @@ const mkEntry = (id: string, text: string, updatedAt = new Date().toISOString())
     createdAt: "2026-01-01T00:00:00.000Z",
     updatedAt,
   });
-
 describe("Dropbox anti-explosion, no-op write guard, and safe compaction", () => {
   it("prevents no-op writes from changing IV or enqueuing outbox", async () => {
     const a = makeDevice();
     const folder = new SimulatedDropboxAdapter();
     await a.manager.createVault(password);
     await a.engine.registerCloudFolderVault(folder, "dropbox");
-
     const repo = a.manager.getRepo();
     const first = await repo.put("journal_entry", journalEntrySchema, mkEntry("e1", "hello", "2026-01-01T00:00:00.000Z"));
     await a.engine.syncNow(folder);
     expect(await a.storage.countSyncOutbox()).toBe(0);
-
     folder.resetCounts();
     const second = await repo.put("journal_entry", journalEntrySchema, mkEntry("e1", "hello", "2026-06-01T12:00:00.000Z"));
     expect(second.envelope.iv).toBe(first.envelope.iv);
     expect(await a.storage.countSyncOutbox()).toBe(0);
-
     await a.engine.syncNow(folder);
     expect(folder.counts.writeFile).toBe(0);
     // Single listFiles per sync (was 2 before optimization)
@@ -93,14 +80,12 @@ describe("Dropbox anti-explosion, no-op write guard, and safe compaction", () =>
     // Warm pull does 0 readFile for already-processed deltas (only reads vault-meta.json)
     expect(folder.counts.readFile).toBe(1);
   });
-
   it("keeps remote folder <= 3 files across 30 edits + no-op writes + 15 sync cycles with 100% restore integrity", async () => {
     const a = makeDevice();
     const folder = new SimulatedDropboxAdapter();
     await a.manager.createVault(password);
     await a.engine.registerCloudFolderVault(folder, "dropbox");
     const repo = a.manager.getRepo();
-
     for (let cycle = 0; cycle < 15; cycle++) {
       await repo.put("journal_entry", journalEntrySchema, mkEntry(`e-${cycle % 6}`, `v${cycle}-a`));
       await repo.put("journal_entry", journalEntrySchema, mkEntry(`e-${(cycle + 1) % 6}`, `v${cycle}-b`));
@@ -109,7 +94,6 @@ describe("Dropbox anti-explosion, no-op write guard, and safe compaction", () =>
       await a.engine.syncNow(folder);
       await a.engine.compactCloudFolder(folder, { minDeltas: 12, minBytes: 256 * 1024 });
     }
-
     // Final manual compaction
     await a.engine.compactCloudFolder(folder, { minDeltas: 1, minBytes: 0 });
 

@@ -24,8 +24,8 @@ function readPersistedHistoryOpen(): boolean {
   }
 }
 
-export function useJournalHistoryPanel(isDesktop: boolean) {
-  const isWideDesktop = useSyncExternalStore(subscribeWideDesktop, getIsWideDesktop, () => false);
+export function useJournalHistoryPanel(isDesktop: boolean, docked = false) {
+  const isWideDesktop = useSyncExternalStore(subscribeWideDesktop, getIsWideDesktop, () => false) && !docked;
   const [dockedOpen, setDockedOpen] = useState<boolean>(readPersistedHistoryOpen);
   const [overlayOpen, setOverlayOpen] = useState(false);
 

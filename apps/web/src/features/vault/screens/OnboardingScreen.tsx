@@ -111,7 +111,7 @@ export function OnboardingScreen({
           </h1>
           <p className="text-sm text-[var(--ink-soft)]">
             {tab === 'new'
-              ? 'Tu clave cifra todo aquí y nunca sale de tu dispositivo'
+              ? 'Tu contraseña cifra los datos en este dispositivo. Solo se sincronizan si tú lo eliges.'
               : 'Elige cómo quieres recuperar tu espacio cifrado'}
           </p>
         </div>

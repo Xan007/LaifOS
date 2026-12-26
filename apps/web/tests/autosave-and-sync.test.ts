@@ -4,6 +4,17 @@ import { SyncScheduler } from '../src/features/sync/syncScheduler';
 import { CloudRateLimitError } from '@laifos/core';
 
 describe('DebouncedEntitySaver', () => {
+  it('resumes persisting after a StrictMode effect replay', async () => {
+    const saved: string[] = [];
+    const saver = new DebouncedEntitySaver<string>({save: async (_, value) => { saved.push(value); }});
+    saver.dispose();
+    saver.schedule('entry', 'ignored', '1');
+    saver.activate();
+    saver.schedule('entry', 'reviewed', '2');
+    await saver.flush();
+    expect(saved).toEqual(['reviewed']);
+    saver.dispose();
+  });
   it('handles 25 rapid keystrokes on a new draft with 1 record and final text', async () => {
     vi.useFakeTimers();
     const saved = new Map<string, string>();

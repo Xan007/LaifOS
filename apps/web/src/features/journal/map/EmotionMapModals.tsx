@@ -1,13 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   compareEpisodes, comparisonPreview,
-  formatPeriodSummaryForNotes,
   type AiChatRequest,
   type AiChatResponse,
-  type EmotionAnalyticsReport,
 } from '@laifos/core';
 import { episodePayload } from './episodes';
-import type { Candidate } from './batchAnalysis';
+import { analyzeWithRetry, type Candidate } from './batchAnalysis';
 import { formatEntryDateShort } from '../format';
 import { ArrowUpRight } from 'lucide-react';
 import { demoAnalysis } from '../mocks/demoAnalysis';
@@ -18,19 +16,16 @@ import { useJournalAnalysis } from '../hooks/useJournalAnalysis';
 
 export function SessionSummaryModal({
   open,
-  report,
-  rangeLabel,
+  text,
   onClose,
 }: {
   open: boolean;
-  report: EmotionAnalyticsReport;
-  rangeLabel: string;
+  text: string;
   onClose: () => void;
 }) {
   const summary = useRef<HTMLPreElement>(null);
   const [manual, setManual] = useState(false);
   const [copied, setCopied] = useState(false);
-  const text = useMemo(() => formatPeriodSummaryForNotes(report, rangeLabel), [report, rangeLabel]);
 
   useEffect(() => {
     if (!open) { setCopied(false); setManual(false); }
@@ -80,7 +75,7 @@ export function SessionSummaryModal({
             className="inline-flex items-center gap-1.5"
           >
             {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
-            <span>{copied ? 'Copiado' : 'Copiar resumen'}</span>
+            <span>{copied ? 'Copiado' : 'Copiar texto'}</span>
           </Button>
         </div>
       </div>
@@ -94,9 +89,8 @@ const topics = {
   worse: 'Qué intensificó el malestar', help: 'Qué te ayudó y cuándo',
 };
 
-export function PatternsAiModal({ entries, review, openEntry, runChat, hasConfiguredModel, onClose }: {
+export function PatternsAiModal({ entries, openEntry, runChat, hasConfiguredModel, onClose }: {
   entries: Candidate[];
-  review?: (items: Candidate[]) => void;
   openEntry: (id: string) => void;
   runChat?: (request: AiChatRequest) => Promise<AiChatResponse>;
   hasConfiguredModel?: boolean;
@@ -162,9 +156,8 @@ export function PatternsAiModal({ entries, review, openEntry, runChat, hasConfig
         {error && <p role="alert">{error} Puedes probar con menos entradas.</p>}
         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--line)] pt-3">
           {loading ? <><span role="status">Leyendo tus momentos…</span><Button variant="quiet" onClick={stop}>Detener</Button></> : <>
-            {review && <Button variant="quiet" disabled={!selected.length} onClick={() => review(selected)}>Completar detalles</Button>}
             {!result && entries.length > 0 && runChat && hasConfiguredModel
-              ? <Button variant="primary" disabled={!rows.length} onClick={() => void run((signal) => compareEpisodes(rows, runChat, signal))}>Enviar y analizar</Button>
+              ? <Button variant="primary" disabled={!rows.length} onClick={() => void run((signal) => analyzeWithRetry(signal, timed => compareEpisodes(rows, runChat, timed)))}>Enviar y analizar</Button>
               : <Button variant="quiet" onClick={close}>Listo</Button>}
           </>}
         </div>

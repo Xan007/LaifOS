@@ -33,6 +33,7 @@ export interface AppSidebarData {
   showPetsButton?: boolean;
   themeOpen: boolean;
   onSelectToday: () => void;
+  onOpenAssistant?: () => void;
   onOpenSearch: () => void;
   onSelectJournal: (sub: JournalSubView) => void;
   onNewJournalEntry: () => void;

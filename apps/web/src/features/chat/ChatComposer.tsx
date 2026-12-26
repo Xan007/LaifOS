@@ -1,6 +1,6 @@
-import { useEffect, type FormEvent, type RefObject } from 'react';
+import { useState, useRef, useEffect, type FormEvent, type RefObject } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { ArrowUp, Square } from 'lucide-react';
+import { ArrowUp, Square, Paperclip } from 'lucide-react';
 import { timing } from '../../lib/motion';
 
 export function ChatComposer({
@@ -25,10 +25,31 @@ export function ChatComposer({
     el.style.height = `${Math.min(el.scrollHeight, 176)}px`;
   }, [value, inputRef]);
 
+  const [error, setError] = useState('');
+  const file = useRef<HTMLInputElement>(null);
   const canSend = Boolean(value.trim());
 
   return (
+    <>{error && <p role="alert" className="py-1 text-sm">{error}</p>}
     <form className="chat-composer" onSubmit={onSubmit}>
+      <input hidden ref={file} type="file" accept=".txt,.md,text/plain,text/markdown" onChange={async e => {
+        const selected = e.target.files?.[0];
+        e.target.value = '';
+        if (!selected) return;
+        setError('');
+        if (selected.size > 32000) { setError('Elige un texto de hasta 32 KB.'); return; }
+        try {
+          const text = await selected.text();
+          const el = inputRef.current;
+          if (el && el.value === value) {
+            onChange(value + (value ? '\n' : '') + text);
+            el.focus();
+          }
+        } catch { setError('No se pudo leer el archivo.'); }
+      }}/>
+      <button type="button" aria-label="Adjuntar texto" title="Añadir texto de un archivo .txt o .md" onClick={() => file.current?.click()}>
+        <Paperclip size={18}/>
+      </button>
       <textarea
         ref={inputRef}
         rows={1}
@@ -41,8 +62,7 @@ export function ChatComposer({
           if (
             e.key === 'Enter' &&
             !e.shiftKey &&
-            !e.nativeEvent.isComposing &&
-            matchMedia('(pointer:fine)').matches
+            !e.nativeEvent.isComposing
           ) {
             e.preventDefault();
             onSubmit();
@@ -83,6 +103,6 @@ export function ChatComposer({
           )}
         </AnimatePresence>
       </button>
-    </form>
+    </form></>
   );
 }

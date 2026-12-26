@@ -106,9 +106,9 @@ export function useAgentUI(
             (!next.entityId ? entities.profiles[0] : undefined);
           if (!profile || (entities.editingId && entities.editingId !== profile.id)) throw Error();
           await entities.open(profile);
-        } else setView(dest);
+        } else if (dest !== 'chat') setView(dest);
         go({ ...next });
-        open(dest !== 'chat');
+        open(true);
         return;
       }
       case 'media': {

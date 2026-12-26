@@ -52,11 +52,15 @@ export function filterMoments(report: EmotionAnalyticsReport, selected: string[]
 
 export type Moment = ReturnType<typeof filterMoments>[number];
 
+function normalized(s: string) {
+  return (findEmotionGuide(s)?.label ?? s).trim().toLowerCase().normalize('NFD').replace(/\p{Mark}/gu,'');
+}
+
 export function focusEntries(entries: Candidate[], moments: Moment[], selected: string[]) {
   if (!selected.length) return entries;
   const ids = new Set(moments.map((row) => row.id));
   return entries.filter((entry) => ids.has(entry.id)).map((entry) => ({
-    ...entry, labels: entry.labels.filter((label) => selected.includes(findEmotionGuide(label)?.label ?? label)),
+    ...entry, labels: entry.labels.filter((label) => selected.some(item => normalized(item) === normalized(label))),
   })).filter((entry) => entry.labels.length);
 }
 
@@ -72,9 +76,10 @@ export function momentStats(moments: Moment[], selected: string[]) {
     const dates = new Map<string, Set<string>>();
     for (const row of moments) {
       for (const value of values(row)) {
-        const days = dates.get(value) ?? new Set<string>();
+        const key = [...dates.keys()].find(item => normalized(item) === normalized(value)) ?? value;
+        const days = dates.get(key) ?? new Set<string>();
         days.add(row.date);
-        dates.set(value, days);
+        dates.set(key, days);
       }
     }
     const items = [...dates].map(([label, days]) => ({ label, days: days.size })).sort((a,b) => b.days - a.days);

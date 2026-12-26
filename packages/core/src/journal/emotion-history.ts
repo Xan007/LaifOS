@@ -46,7 +46,8 @@ export function canonicalEmotion(label: string): {
   const visualKind = getEmotionVisualKind(label);
   return {
     id: guide?.id ?? normalizeKey(label),
-    label: guide?.label ?? label.trim(),
+    label: guide?.label ?? (normalizeKey(label) === 'satisfaccion' ? 'Satisfacción'
+      : label.trim().charAt(0).toLocaleUpperCase('es') + label.trim().slice(1).toLocaleLowerCase('es')),
     visualKind,
     hue: profile.hue,
     valence: classifyEmotionValence(label),
@@ -54,7 +55,18 @@ export function canonicalEmotion(label: string): {
 }
 
 export function collectEntryCheckIns(entry: AnalyticsEntryLike): EmotionCheckIn[] {
-  const existing = entry.emotionCheckIns ?? [];
+  const unique = new Map<string, EmotionCheckIn>();
+  for (const item of entry.emotionCheckIns ?? []) {
+    const key = canonicalEmotion(item.emotion).id;
+    const previous = unique.get(key);
+    const merge = (a?: string[], b?: string[]) => [...new Set([...(a ?? []), ...(b ?? [])])];
+    unique.set(key, previous ? {
+      ...item, ...previous, signals: merge(previous.signals, item.signals),
+      triggerTags: merge(previous.triggerTags, item.triggerTags),
+      helpedBy: merge(previous.helpedBy, item.helpedBy),
+    } : item);
+  }
+  const existing = [...unique.values()];
   const covered = new Set(existing.map((c) => canonicalEmotion(c.emotion).id));
   const synthesized: EmotionCheckIn[] = [];
 

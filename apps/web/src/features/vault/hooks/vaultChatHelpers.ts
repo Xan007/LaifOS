@@ -10,26 +10,19 @@ export interface StartChatFromEntryParams {
   initialDraft?: string;
 }
 
-export function buildJournalSeedMessage(
-  threadId: string,
-  params: StartChatFromEntryParams,
-  nowIso: string,
-): ChatMessage {
-  const bodySummary = params.daySummary?.trim()
-    ? `Resumen breve: ${params.daySummary.trim()}`
-    : params.excerpt.trim();
-  const aiReading = params.aiSummary?.trim() ? `\n\nLectura previa: ${params.aiSummary.trim()}` : '';
-  const promptQuestions = params.questions?.length
-    ? `\n\nPreguntas para seguir:\n${params.questions.map((q) => `- ${q}`).join('\n')}`
-    : '';
+export function journalContext(params: StartChatFromEntryParams) {
   return {
-    id: crypto.randomUUID(),
-    threadId,
-    role: 'user',
-    content: `Quiero seguir hablando sobre esta entrada: "${params.title || 'Sin título'}".${bodySummary ? `\n\n${bodySummary}` : ''}${aiReading}${promptQuestions}`,
-    citedRefs: [{ kind: 'journal', id: params.entryId, label: params.title || 'Entrada del Diario' }],
-    createdAt: nowIso,
+    sourceEntryId: params.entryId,
+    title: (params.title.trim() || 'Entrada del Diario').slice(0,160),
+    journalContext: params.daySummary?.trim() || params.excerpt.trim(),
+    reading: params.aiSummary?.trim(),
+    questions: [...new Set(params.questions?.filter(Boolean))],
   };
+}
+
+export function isLegacySeed(message: ChatMessage) {
+  return message.role === 'user' && message.content.startsWith('Quiero seguir hablando sobre esta entrada: "') &&
+    message.citedRefs?.some(ref => ref.kind === 'journal');
 }
 
 export function buildChatSystemPrompt(assistantName: string, assistantTone: string): string {

@@ -29,7 +29,7 @@ function makeSidebarData(overrides: Partial<AppSidebarData> = {}): AppSidebarDat
     selectedPlanId: 'p1',
     themeOpen: false,
     onSelectToday: vi.fn(),
-    onOpenSearch: vi.fn(),
+    onOpenAssistant: vi.fn(), onOpenSearch: vi.fn(),
     onSelectJournal: vi.fn(),
     onNewJournalEntry: vi.fn(),
     onSelectTrees: vi.fn(),

@@ -4,11 +4,12 @@ import { Moon, Sun } from 'lucide-react';
 import { vaultEase } from '../../../lib/motion';
 
 export function AccessShell({
-  existing,
+  centered, existing,
   theme,
   onToggleTheme,
   children,
 }: {
+  centered?: boolean;
   existing?: () => void;
   theme: 'dark' | 'light';
   onToggleTheme: () => void;
@@ -21,7 +22,7 @@ export function AccessShell({
     <div className="relative flex min-h-[calc(100svh-env(safe-area-inset-top,0px)-env(safe-area-inset-bottom,0px))] flex-col">
       {/* Sober top bar: wordmark left, discreet theme toggle right */}
       <header className="relative z-10 flex h-14 shrink-0 items-center justify-between pt-2">
-        <span className="text-[15px] font-semibold tracking-[-0.02em] text-[var(--ink)] select-none">
+        <span aria-hidden={centered} className={(centered ? 'invisible ' : '') + "text-[15px] font-semibold tracking-[-0.02em] text-[var(--ink)] select-none"}>
           LaifOS
         </span>
 

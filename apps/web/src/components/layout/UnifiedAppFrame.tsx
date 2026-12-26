@@ -23,13 +23,14 @@ function WorkspaceLeftPanelSlot() {
 }
 
 export function UnifiedAppFrame({
-  sidebar,
+  sidebar, docked,
   mobileHeader,
   notices,
   outside,
   children,
 }: {
   sidebar: AppSidebarData;
+  docked?: boolean;
   mobileHeader?: ReactNode;
   notices?: ReactNode;
   outside?: ReactNode;
@@ -44,10 +45,12 @@ export function UnifiedAppFrame({
     if (isDesktop || immersive) setMobileDrawerOpen(false);
   }, [immersive, isDesktop]);
 
+  const collapsed = state.effectiveCollapsed || !!docked;
   const shellValue = useCreateWorkspaceShellValue({
     isDesktop,
+    assistantDocked: docked,
     collapsed: state.collapsed,
-    effectiveCollapsed: state.effectiveCollapsed,
+    effectiveCollapsed: collapsed,
     immersive,
     toggleCollapsed: state.toggleCollapsed,
     setTempAutoCollapsed: state.setTempAutoCollapsed,
@@ -58,10 +61,10 @@ export function UnifiedAppFrame({
       <div className="relative isolate min-h-svh overflow-x-clip">
         <PremiumAtmosphere paused={immersive} />
 
-        <div className="relative z-10 flex min-h-svh w-full">
+        <div className={'relative z-10 flex min-h-svh w-full' + (docked ? ' md:pr-[400px]' : '')}>
           <AppSidebar
             data={sidebar}
-            collapsed={state.effectiveCollapsed}
+            collapsed={collapsed}
             immersive={immersive}
             sectionsOpen={state.sectionsOpen}
             onToggleSection={state.toggleSection}

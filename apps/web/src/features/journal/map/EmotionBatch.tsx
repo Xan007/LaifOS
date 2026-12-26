@@ -1,6 +1,5 @@
 import { useState } from 'react';
-import { Check, ChevronRight, Layers, X } from 'lucide-react';
-import { motion } from 'motion/react';
+import { Check, X } from 'lucide-react';
 import { Button, IconButton } from '../../../components/ui/Controls';
 import { Modal } from '../../../components/ui/Modal';
 import { EmotionVisual } from '../emotions/EmotionVisual';
@@ -25,24 +24,13 @@ function count(n: number) {
 
 export function EmotionBatch(props: Props) {
   const { candidates, snapshot, setSnapshot } = props;
-  const pending = candidates.filter((entry) => !entry.labels.length).length;
   const [notice, setNotice] = useState('');
   return <>
-    {!!candidates.length && (
-      <Button onClick={() => { setSnapshot(candidates); setNotice(''); }} aria-haspopup="dialog"
-        className="flex min-h-14 w-full cursor-pointer items-center gap-3 rounded-2xl bg-[var(--bg-inset)] px-4 py-3 text-left text-[var(--accent)] hover:text-[var(--ink)]">
-        <Layers className="size-5" />
-        <span className="flex-1 text-sm font-medium">{pending === candidates.length ? 'Completar emociones con IA' : 'Volver a revisar emociones con IA'}
-          <span className="block text-xs font-normal text-[var(--ink-soft)]">{count(candidates.length)} con texto{pending ? ' — ' + pending + ' sin emociones' : ' — buscar detalles en el diario'}</span>
-        </span>
-        <ChevronRight className="size-4" />
-      </Button>
-    )}
     {notice && <p role="status" className="text-sm text-[var(--ink-soft)]">{notice}</p>}
     {snapshot && <BatchDialog items={snapshot} chat={props.chat} demo={props.demo}
       close={() => setSnapshot(null)} save={(results) => {
         const saved = applyBatch(results, candidates, props.emotions, props);
-        const skipped = results.filter((r) => r.predictions.length).length - saved;
+        const skipped = results.filter(r => !r.failed).length - saved;
         setNotice((saved ? 'Mapa actualizado con ' + count(saved) + '.' : '') +
           (skipped ? ' Se omitieron los registros que cambiaron durante el análisis.' : ''));
         setSnapshot(null);
@@ -59,7 +47,7 @@ function BatchDialog({ items, chat, demo, close, save }: {
   const [partial, setPartial] = useState<BatchResult[]>([]);
   const { run, loading, stop, result, setResult, error } = useJournalAnalysis<BatchResult[]>();
   const selected = items.filter((entry) => !excluded.has(entry.id));
-  const ready = result?.filter((row) => row.predictions.length && !excluded.has(row.entry.id)) ?? [];
+  const ready = result?.filter((row) => !row.failed && !excluded.has(row.entry.id)) ?? [];
   const proposed = result?.filter((row) => row.predictions.length) ?? [];
   const failures = result?.filter((row) => row.failed).length ?? 0;
   function toggle(id: string) {
@@ -81,6 +69,10 @@ function BatchDialog({ items, chat, demo, close, save }: {
       <span className="truncate">{entry.title || entry.body.slice(0, 70)}</span>
     </span>
   );
+  if (loading) return <div role="status" className="sticky top-14 z-10 flex items-center justify-between gap-3 border-y bg-[var(--bg-canvas)] border-[var(--line)] py-2 text-sm">
+    Analizando {Math.min(partial.length + 1, selected.length)} de {selected.length} entradas…
+    <Button variant="quiet" onClick={() => { stop(); if (partial.length) setResult(partial); else close(); }}>Cancelar</Button>
+  </div>;
   return (
     <Modal open label="Completar emociones" onClose={close} size="md">
       <div className="space-y-4 text-[var(--ink)]">
@@ -89,20 +81,11 @@ function BatchDialog({ items, chat, demo, close, save }: {
           <IconButton variant="close" aria-label="Cerrar sin guardar" onClick={close}><X className="size-4" /></IconButton>
         </div>
         {!chat ? <p className="text-sm">Configura un modelo de IA en Ajustes para analizar las entradas.</p>
-        : loading ? (
-          <div role="status" className="space-y-3">
-            <EmotionVisual emotion="Calma" size={68} />
-            <p className="text-sm">Analizando {partial.length + 1} de {selected.length}…</p>
-            <div className="h-1 overflow-hidden rounded-full bg-[var(--bg-inset)]">
-              <motion.div className="h-full origin-left bg-[var(--accent)]" animate={{ scaleX: partial.length / Math.max(1, selected.length) }} />
-            </div>
-            <Button variant="quiet" onClick={() => { stop(); setResult(partial); }}>Detener</Button>
-          </div>
-        ) : result ? (
+        : result ? (
           <>
             <p role="status" className="text-sm text-[var(--ink-soft)]">
-              {proposed.length ? 'La IA agrupó frases de tu diario. Desmarca las entradas que no encajen. Tus etiquetas y notas se conservan.'
-                : 'No hay sugerencias para guardar.'}
+              {failures === result.length ? 'Puedes volver a intentarlo desde el mapa.' : proposed.length ? 'La IA agrupó frases de tu diario. Desmarca las entradas que no encajen. Tus etiquetas y notas se conservan.'
+                : 'Sin detalles nuevos. Guarda la revisión para omitir estos textos la próxima vez.'}
               {failures > 0 && ' No se pudo analizar el texto de ' + count(failures) + '.'}
               {result.length < requested && ' Queda por analizar el texto de ' + count(requested - result.length) + '.'}
             </p>
@@ -127,8 +110,8 @@ function BatchDialog({ items, chat, demo, close, save }: {
               </div>)}
             </div>
             <div className="flex items-center justify-between gap-2">
-              <Button variant="quiet" onClick={close}>{proposed.length ? 'Descartar' : 'Cerrar'}</Button>
-              {!!proposed.length && <Button variant="primary" disabled={!ready.length} onClick={() => save(ready)}>Guardar {count(ready.length)}</Button>}
+              <Button variant="quiet" onClick={close}>{ready.length ? 'Descartar' : 'Cerrar'}</Button>
+              {!!ready.length && <Button variant="primary" disabled={!ready.length} onClick={() => save(ready)}>Guardar {count(ready.length)}</Button>}
             </div>
           </>
         ) : (
