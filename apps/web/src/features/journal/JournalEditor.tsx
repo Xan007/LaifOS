@@ -1,3 +1,4 @@
+import { ContextHistory } from './hooks/useContextTags';
 import { lazy, useCallback, useEffect, useRef, useState } from 'react';
 import { LoadSurface } from '../../components/ui/LoadSurface';
 import { SwipeableSubTabs } from '../../components/ui/SwipeableSubTabs';
@@ -11,7 +12,6 @@ import { type JournalChatContext } from './journal';
 import { JournalWorkspaceHeader } from './JournalWorkspaceHeader';
 import { JournalEntriesPane } from './JournalEntriesPane';
 import { useDemoThoughts } from './thoughts/mocks/thoughts';
-import { findEmotionCheckIn, upsertEmotionCheckIn } from './emotions/emotionCheckIn';
 import { thoughtBodyToPlainText } from './thoughts/thoughtContent';
 import './journal.css';
 import { demoAnalysis } from './mocks/demoAnalysis';
@@ -42,7 +42,7 @@ export function JournalEditor({
   const state = useJournal(session);
   return (
     <JournalWorkspace
-      assistantName="Demo" demo hasConfiguredModel runChat={demoAnalysis}
+      demo hasConfiguredModel runChat={demoAnalysis}
       state={state} dark={dark} subView={subView} onSubViewChange={onSubViewChange}
       selectedThoughtId={selectedThoughtId} onSelectThoughtId={onSelectThoughtId}
       thoughtsState={thoughtsState} createEntryRequestKey={createEntryRequestKey}
@@ -58,7 +58,7 @@ type WorkspaceState = Omit<ReturnType<typeof useJournal>, 'selectedEntry'> & {
 export function JournalWorkspace({
   state, subView: controlledSubView, onSubViewChange, selectedThoughtId, onSelectThoughtId,
   dark, onContinueInChat, renderOpinion, empty, customTriggerTags, onCreateTriggerTag,
-  assistantName, assistantTone, runChat, hasConfiguredModel, demo = false,
+  runChat, hasConfiguredModel, demo = false,
   thoughtsState, onOpenSettings, createEntryRequestKey = 0,
 }: {
   state: WorkspaceState;
@@ -72,8 +72,6 @@ export function JournalWorkspace({
   empty?: React.ReactNode;
   customTriggerTags?: readonly string[];
   onCreateTriggerTag?: (tag: string) => void;
-  assistantName?: string;
-  assistantTone?: string;
   runChat?: (request: AiChatRequest) => Promise<AiChatResponse>;
   hasConfiguredModel?: boolean;
   demo?: boolean;
@@ -115,8 +113,6 @@ export function JournalWorkspace({
     setMobileScreen,
     emotions,
     selectedEntry,
-    showNotice,
-    updateEntry,
     handleSelectEntry,
     handleNewEntry,
     handleCreateEmotion,
@@ -182,33 +178,9 @@ export function JournalWorkspace({
     [handleSelectThought, setSubView],
   );
 
-  const handleAddHelpedBy = (entryId: string, emotionLabel: string, item: string) => {
-    const target = entries.find((e) => e.id === entryId);
-    if (!target) return;
-    const prev = findEmotionCheckIn(target.emotionCheckIns ?? [], emotionLabel);
-    const nextHelped = [...new Set([...(prev?.helpedBy ?? []), item.trim()])];
-    if (nextHelped.length > 8) {
-      showNotice('Puedes editar las ayudas desde la entrada.');
-      return;
-    }
-    updateEntry(entryId, {
-      emotionCheckIns: upsertEmotionCheckIn(target.emotionCheckIns ?? [], {
-        ...prev,
-        emotion: prev?.emotion ?? emotionLabel,
-        signals: prev?.signals ?? [],
-        note: prev?.note,
-        triggerTags: prev?.triggerTags,
-        triggerNote: prev?.triggerNote,
-        helpedBy: nextHelped,
-        helpedNote: prev?.helpedNote,
-        confirmedAt: prev?.confirmedAt ?? new Date().toISOString(),
-      }),
-    });
-    showNotice('Añadido a tu botiquín');
-  };
-
   return (
     <MotionConfig reducedMotion="user">
+      <ContextHistory.Provider value={entries}>
       <div className="workspace-page">
         <JournalWorkspaceHeader
           subView={subView}
@@ -252,14 +224,10 @@ export function JournalWorkspace({
           ) : subView === 'map' ? (
             <LoadSurface key="journal-map" kind="map">
               <EmotionMapView
-                updateEntry={updateEntry}
-                createEmotion={handleCreateEmotion}
+                onOpenSettings={onOpenSettings}
                 entries={entries}
                 emotions={emotions}
                 onOpenEntry={handleOpenFromMap}
-                onAddHelpedBy={handleAddHelpedBy}
-                assistantName={assistantName}
-                assistantTone={assistantTone}
                 runChat={runChat}
                 hasConfiguredModel={hasConfiguredModel}
               />
@@ -282,6 +250,7 @@ export function JournalWorkspace({
           )}
         </SwipeableSubTabs>
       </div>
+      </ContextHistory.Provider>
     </MotionConfig>
   );
 }

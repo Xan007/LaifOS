@@ -5,8 +5,8 @@ import type {
   WorkoutSession,
   WorkoutTemplate,
 } from "../schemas/training.ts";
-import { MUSCLE_LABELS_ES } from "../schemas/training.ts";
 import type { MuscleReadinessMap } from "./fatigue.ts";
+import { formatFatiguedMusclesSentence, formatPainMusclesPhrase } from "./muscle-grammar.ts";
 
 export interface NextSessionRecommendation {
   mode: "rotation" | "free";
@@ -21,6 +21,14 @@ export interface NextSessionRecommendation {
 }
 
 const DAY_MS = 86_400_000;
+
+function isSameLocalCalendarDay(a: Date, b: Date): boolean {
+  return (
+    a.getFullYear() === b.getFullYear() &&
+    a.getMonth() === b.getMonth() &&
+    a.getDate() === b.getDate()
+  );
+}
 
 export function getTemplatePrimaryMuscles(
   template: WorkoutTemplate,
@@ -122,8 +130,17 @@ export function pickNextSession(
   const painTargetMuscles = targetMuscles.filter((m) => muscleMap[m].state === "pain");
   const fatiguedTargetMuscles = targetMuscles.filter((m) => muscleMap[m].state === "fatigued");
 
+  const completedTodayIds = new Set<string>();
+  for (const session of sortedSessions) {
+    if (!session.templateId) continue;
+    const finished = new Date(session.finishedAt);
+    if (Number.isFinite(finished.getTime()) && isSameLocalCalendarDay(finished, now)) {
+      completedTodayIds.add(session.templateId);
+    }
+  }
+
   const others = active
-    .filter((t) => t.id !== chosen.id)
+    .filter((t) => t.id !== chosen.id && !completedTodayIds.has(t.id))
     .sort(
       (a, b) =>
         templateReadinessPenalty(a, exercises, muscleMap) -
@@ -133,15 +150,15 @@ export function pickNextSession(
 
   let whisperEs: string | null = null;
   if (painTargetMuscles.length > 0) {
-    const names = painTargetMuscles.slice(0, 2).map((m) => MUSCLE_LABELS_ES[m].toLowerCase()).join(" y ");
+    const names = formatPainMusclesPhrase(painTargetMuscles);
     whisperEs = bestAlternative
       ? `Tienes molestia en ${names}. Si prefieres, hoy puedes pasar a ${bestAlternative.name} o ir muy suave.`
       : `Tienes molestia en ${names}. Escucha tu cuerpo y haz solo lo que no moleste.`;
   } else if (fatiguedTargetMuscles.length > 0) {
-    const names = fatiguedTargetMuscles.slice(0, 2).map((m) => MUSCLE_LABELS_ES[m].toLowerCase()).join(" y ");
+    const fatiguedLead = formatFatiguedMusclesSentence(fatiguedTargetMuscles);
     whisperEs = bestAlternative
-      ? `Tu ${names} sigue cansado. Si te provoca, puedes pasar a ${bestAlternative.name} hoy o hacer una versión suave.`
-      : `Tu ${names} sigue cansado. Puedes hacer menos series o descansar sin problema.`;
+      ? `${fatiguedLead}. Si te provoca, puedes pasar a ${bestAlternative.name} hoy o hacer una versión suave.`
+      : `${fatiguedLead}. Puedes hacer menos series o descansar sin problema.`;
   }
 
   return {

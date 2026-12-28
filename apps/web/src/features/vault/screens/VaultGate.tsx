@@ -2,6 +2,7 @@ import { UpdateNotice } from '../../updates/UpdateNotice';
 import { nativeActions } from '../../../lib/pending-actions';
 import { shouldWelcome } from './accessRouting';
 import { usePlatform } from '@laifos/platform';
+import { FirstBackup } from './FirstBackup';
 import { WelcomeScreen } from './WelcomeScreen';
 import { OpeningFrame } from '../../shell/AppFrame';
 import { PremiumAtmosphere } from '../../../components/layout/PremiumAtmosphere';
@@ -38,6 +39,8 @@ function readInitialAccessTheme() {
 export function VaultGate({ children, prepare }: { children: ReactNode; prepare: () => void }) {
   const vault = useVault();
   const reduce = useReducedMotion();
+  const [firstBackup, setFirstBackup] = useState(false);
+  useEffect(() => { if (vault.status === 'locked') setFirstBackup(false); }, [vault.status]);
   const [restoreMode, setRestoreMode] = useState(false);
   const [onboardingTab, setOnboardingTab] = useState<'new' | 'existing'>('new');
   const [invite] = useState(() => new URLSearchParams(window.location.search));
@@ -129,6 +132,7 @@ export function VaultGate({ children, prepare }: { children: ReactNode; prepare:
   };
 
   if (vault.status === 'unlocked') {
+    if (firstBackup) return <FirstBackup backup={vault.exportBackup} enter={() => setFirstBackup(false)} />;
     return <motion.div initial={{ opacity: 0.75 }} animate={{ opacity: 1 }} transition={{ duration: 0.16 }}>{children}</motion.div>;
   }
 
@@ -232,7 +236,11 @@ export function VaultGate({ children, prepare }: { children: ReactNode; prepare:
                       <OnboardingScreen
                         tab={onboardingTab}
                         onTabChange={setOnboardingTab}
-                        onCreate={vault.createVault}
+                        onCreate={async password => {
+                          setFirstBackup(true);
+                          try { await vault.createVault(password); }
+                          catch (error) { setFirstBackup(false); throw error; }
+                        }}
                         onOpenRestore={() => setRestoreMode(true)}
                         onOpenConnectCloud={() => setCloudMode(true)}
                       />

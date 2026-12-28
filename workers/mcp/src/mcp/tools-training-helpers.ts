@@ -1,13 +1,34 @@
 import {
   calisthenicsExerciseSchema,
+  defaultMusclesForPattern,
   normalizeSupersetGroups,
   trainingSettingsSchema,
   workoutTemplateSchema,
   type TrainingSettings,
   type WarmupStep,
+  type WorkoutEntryLog,
 } from "@laifos/core";
 import type { McpVaultRepo } from "../vault/mcp-repo.ts";
-import type { WarmupStepInput } from "./tools-training-schema.ts";
+import type { SessionEntryInput, WarmupStepInput } from "./tools-training-schema.ts";
+
+export function normalizeSessionEntries(entries: readonly SessionEntryInput[]): WorkoutEntryLog[] {
+  return entries.map((entry) => {
+    const exerciseId = entry.exerciseId?.trim() || `adhoc-${crypto.randomUUID()}`;
+    const hasExplicitMuscles = Boolean(entry.primaryMuscles?.length || entry.secondaryMuscles?.length);
+    const derived = !hasExplicitMuscles && entry.pattern ? defaultMusclesForPattern(entry.pattern) : undefined;
+    return {
+      exerciseId,
+      exerciseName: entry.exerciseName,
+      pattern: entry.pattern,
+      primaryMuscles: entry.primaryMuscles ?? (derived?.primary.length ? derived.primary : undefined),
+      secondaryMuscles: entry.secondaryMuscles ?? (derived?.secondary.length ? derived.secondary : undefined),
+      loadNote: entry.loadNote,
+      exerciseNote: entry.exerciseNote,
+      effort: entry.effort,
+      sets: entry.sets,
+    };
+  });
+}
 
 export function normalizeWarmupSteps(steps: readonly WarmupStepInput[] | null | undefined): WarmupStep[] | undefined {
   if (!steps || steps.length === 0) return undefined;

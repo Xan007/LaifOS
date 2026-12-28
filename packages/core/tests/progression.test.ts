@@ -199,7 +199,7 @@ describe("computeProgressionSuggestions", () => {
     expect(suggestions[0]!.suggestedExerciseId).toBe("ex-diamond");
   });
 
-  it("suggests controlled eccentric tempo when clearing top range twice with no harderId", () => {
+  it("reserves eccentric tempo for repeated movements, never static holds", () => {
     const prevSession: WorkoutSession = {
       id: "ses-prev-plank",
       templateId: TEMPLATE.id,
@@ -249,9 +249,14 @@ describe("computeProgressionSuggestions", () => {
       priorSessions: [prevSession],
     });
 
-    expect(suggestions).toHaveLength(1);
-    expect(suggestions[0]!.kind).toBe("add_tempo");
-    expect(suggestions[0]!.suggestedTempo).toBe("3-1-1");
+    expect(suggestions).toHaveLength(0);
+    const dynamic = computeProgressionSuggestions({
+      session: currentSession,
+      template: TEMPLATE,
+      exercises: [{ ...EX_PLANK, mode: "reps" }],
+      priorSessions: [prevSession],
+    });
+    expect(dynamic[0]).toMatchObject({ kind: "add_tempo", suggestedTempo: "3-1-1" });
   });
 
   it("protects joints/recovery: never suggests progression when effort='failure'", () => {

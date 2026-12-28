@@ -9,6 +9,7 @@ export interface Env {
   SERVER_ENC_KEY: string;
   ADMIN_ACCESS_KEY?: string;
   ALLOWED_ORIGINS?: string;
+  AI_PROXY_BASES?: string;
   SINGLE_USER_MODE?: string;
 }
 

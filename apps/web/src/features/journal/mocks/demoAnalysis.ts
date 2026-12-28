@@ -1,4 +1,4 @@
-import type { AiChatRequest, AiChatResponse } from '@laifos/core';
+import type { PeriodEntry, AiChatRequest, AiChatResponse } from '@laifos/core';
 
 export async function demoAnalysis(request: AiChatRequest): Promise<AiChatResponse> {
   const patterns = request.systemPrompt?.includes('"observations"');
@@ -11,8 +11,8 @@ export async function demoAnalysis(request: AiChatRequest): Promise<AiChatRespon
   const suggestThought = body.includes('De mí para mí');
   const rescueThought = Boolean(request.systemPrompt?.includes('thoughtId'));
   const firstCandidateId = /"thoughtId"\s*:\s*"([^"]+)"/.exec(body)?.[1];
-  const period = request.systemPrompt?.startsWith('Lee estos apuntes');
-  const output = period ? JSON.parse(body).entries[0] : rescueThought ? {
+  const period = request.systemPrompt?.includes('recurringPatterns');
+  const output = period ? demoPeriod(JSON.parse(body).entries) : request.systemPrompt?.includes('dos herramientas distintas') ? {tools:[0,1],situation:0,history:0} : rescueThought ? {
     recommendations: firstCandidateId ? [{
       thoughtId: firstCandidateId,
       reason: 'Tus propias palabras aquí te ayudan a bajar la presión de este momento.',
@@ -22,11 +22,6 @@ export async function demoAnalysis(request: AiChatRequest): Promise<AiChatRespon
     linkedEmotions: ['Agobio', 'Cansancio'],
     linkedTriggers: ['baja energía'],
     tinyStep: 'Toma un respiro y elige una sola cosa pequeña para hoy.',
-  } : request.systemPrompt?.includes('Compara episodios') ? {
-    findings: body.includes('Con el cuerpo pesado') && body.includes('la cabeza bastante más quieta') ? [{
-      topic: 'reading', text: 'El cansancio físico y la calma mental aparecen juntos. Describes que el cuerpo seguía pesado aunque la cabeza estaba más quieta.',
-      sources: [{ ref: 1, quote: 'Con el cuerpo pesado pero la cabeza bastante más quieta' }],
-    }] : [],
   } : batch ? {
     emotions: example ? [{ label: /en paz|tranquil/i.test(example[0]) ? 'Calma' : 'Cansancio', quote: example[0], triggerTags: { label: "Dormí mal", quote: "Dormí mal" }, action: "me quedé en casa" }] : [],
   } : details ? {
@@ -46,4 +41,18 @@ export async function demoAnalysis(request: AiChatRequest): Promise<AiChatRespon
   await new Promise<void>((resolve) => window.setTimeout(resolve, 450));
   request.signal?.throwIfAborted();
   return { content: JSON.stringify(output), provider: 'openai', model: 'demo', attempts: [], fallbackUsed: false };
+}
+
+function demoPeriod(entries:PeriodEntry[]) {
+  const source=entries.find(e=>e.text.includes('Con el cuerpo pesado pero la cabeza bastante más quieta'));
+  if (!source) return {};
+  const {entryId,date,title}=source;
+  return {
+    overview:'En una de las tardes distinguiste el cansancio del cuerpo del ruido en la cabeza. Pudiste bajar el ritmo aunque aún quedaran pendientes.',
+    overviewEvidence:[{entryId,date,title,shortQuote:'Con el cuerpo pesado pero la cabeza bastante más quieta'}],
+    recurringPatterns:[],practicalNextSteps:[],
+    whatActuallyHelps:[{text:'Te sirvió dejar parte de la lista para la semana siguiente.',
+      evidence:[{entryId,date,title,shortQuote:'Me sirvió recordar que no hace falta resolver toda la lista antes del lunes.'}]}],
+    blindSpotsOrQuestions:['¿Qué te permitió dejar el resto para la semana siguiente?'],
+  };
 }

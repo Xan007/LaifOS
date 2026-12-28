@@ -1,4 +1,5 @@
-import { motion } from 'motion/react';
+import { useId } from 'react';
+import { motion, useReducedMotion } from 'motion/react';
 import type { SchedulingMode, WorkoutTemplate } from '@laifos/core';
 import { SPRING_TACTILE } from '../../lib/motion';
 
@@ -17,12 +18,23 @@ export function TrainingRoutineStrip({
   onSelect: (id: string) => void;
   onHover?: (id: string | null) => void;
 }) {
+  const reduced = useReducedMotion();
+  const id = useId();
   if (templates.length === 0) return null;
 
   return (
     <div
       className="flex min-w-0 items-center gap-1.5 overflow-x-auto pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       role="tablist"
+      onKeyDown={(event) => {
+        const step = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0;
+        if (!step) return;
+        event.preventDefault();
+        const tabs = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]'));
+        const next = tabs[(tabs.indexOf(event.target as HTMLButtonElement) + step + tabs.length) % tabs.length];
+        next?.focus({ preventScroll: true });
+        next?.click();
+      }}
       aria-label="Rutinas"
     >
       {templates.map((tpl) => {
@@ -35,6 +47,7 @@ export function TrainingRoutineStrip({
             key={tpl.id}
             type="button"
             role="tab"
+            tabIndex={active || (!selectedId && tpl === templates[0]) ? 0 : -1}
             aria-selected={active}
             onPointerEnter={(e) => {
               if (e.pointerType === 'mouse' && window.matchMedia?.('(hover: hover)').matches) {
@@ -42,7 +55,8 @@ export function TrainingRoutineStrip({
               }
             }}
             onPointerLeave={() => onHover?.(null)}
-            onClick={() => {
+            onClick={(event) => {
+              event.currentTarget.scrollIntoView({ inline: 'nearest', block: 'nearest', behavior: reduced ? 'instant' : 'smooth' });
               onHover?.(null);
               onSelect(tpl.id);
             }}
@@ -54,8 +68,8 @@ export function TrainingRoutineStrip({
           >
             {active && (
               <motion.span
-                layoutId="training-routine-chip"
-                transition={SPRING_TACTILE}
+                layoutId={id}
+                transition={reduced ? { duration: 0 } : SPRING_TACTILE}
                 className="absolute inset-0 -z-10 rounded-full bg-[var(--bg-inset)]"
               />
             )}

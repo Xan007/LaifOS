@@ -49,6 +49,34 @@ describe("buildWarmupSequence", () => {
     expect(seq.totalSeconds).toBeGreaterThanOrEqual(180);
     expect(seq.totalSeconds).toBeLessThanOrEqual(240);
   });
+
+  it("generates pull-specific warmup steps without empuje copy for Tirón routines", () => {
+    const pullTpl = templates.find((t) => t.id === "tpl-starter-pull")!;
+    const seq = buildWarmupSequence(pullTpl, exercises);
+    expect(seq.focus).toBe("upper");
+    expect(seq.totalSeconds).toBeGreaterThanOrEqual(180);
+    expect(seq.totalSeconds).toBeLessThanOrEqual(240);
+    const allText = seq.steps.map((s) => `${s.name} ${s.cue ?? ""}`).join(" ").toLowerCase();
+    expect(allText).toContain("espalda");
+    expect(allText).toContain("escápul");
+    expect(allText).not.toContain("empuje");
+  });
+
+  it("generates core-specific warmup steps for core-only routines", () => {
+    const coreTpl = {
+      ...templates[0]!,
+      id: "tpl-core-only",
+      name: "Core",
+      exercises: [{ exerciseId: "ex-plank", targetSets: 3, targetRepsOrSec: 30, restSeconds: 60 }],
+    };
+    const seq = buildWarmupSequence(coreTpl, exercises);
+    expect(seq.focus).toBe("upper");
+    expect(seq.totalSeconds).toBeGreaterThanOrEqual(180);
+    expect(seq.totalSeconds).toBeLessThanOrEqual(240);
+    const allText = seq.steps.map((s) => `${s.name} ${s.cue ?? ""}`).join(" ").toLowerCase();
+    expect(allText).toContain("core");
+    expect(allText).not.toContain("empuje");
+  });
 });
 
 describe("mobility presets and guided timer config", () => {

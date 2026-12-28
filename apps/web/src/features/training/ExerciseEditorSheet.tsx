@@ -15,14 +15,17 @@ import {
 import { TrainingSheet } from './TrainingSheet';
 import { Button, Input } from '../../components/ui/Controls';
 import { SPRING_TACTILE } from '../../lib/motion';
+import { ExerciseAiAutofillRow } from './ExerciseAiAutofillRow';
 import { MusclePickerMap } from './MusclePickerMap';
 import { MediaLinksField } from './MediaLinksField';
 import { TrainingConfirmDeleteSheet } from './TrainingConfirmDeleteSheet';
+import type { TrainingAiContext } from './types';
 
 export function ExerciseEditorSheet({
   exercise,
   allExercises,
   bodyModel = 'male',
+  ai,
   initialMediaLinks = [],
   initialTitle = '',
   onSave,
@@ -32,6 +35,7 @@ export function ExerciseEditorSheet({
   exercise?: CalisthenicsExercise | null;
   allExercises: readonly CalisthenicsExercise[];
   bodyModel?: 'male' | 'female';
+  ai?: TrainingAiContext;
   initialMediaLinks?: TrainingMediaLink[];
   initialTitle?: string;
   onSave: (exercise: CalisthenicsExercise) => void;
@@ -39,6 +43,7 @@ export function ExerciseEditorSheet({
   onClose: () => void;
 }) {
   const [name, setName] = useState(exercise?.name ?? initialTitle);
+  const [alias, setAlias] = useState(exercise?.alias ?? '');
   const [mode, setMode] = useState<ExerciseMode>(exercise?.mode ?? 'reps');
   const [pattern, setPattern] = useState<MovementPattern>(exercise?.pattern ?? 'other');
   const [equipment, setEquipment] = useState<TrainingEquipment>(exercise?.equipment ?? 'none');
@@ -60,7 +65,7 @@ export function ExerciseEditorSheet({
     onSave({
       id: exercise?.id ?? crypto.randomUUID(),
       name: cleanName,
-      alias: exercise?.alias,
+      alias: alias.trim() || undefined,
       pattern,
       mode,
       equipment,
@@ -116,6 +121,23 @@ export function ExerciseEditorSheet({
           placeholder="Nombre del ejercicio"
           className="w-full border-b border-[var(--line)] bg-transparent px-0 py-2 text-lg font-medium text-[var(--ink)] placeholder:text-[var(--ink-faint)] focus-visible:outline-none"
         />
+
+        {ai?.hasConfiguredModel && (
+          <ExerciseAiAutofillRow
+            name={name}
+            ai={ai}
+            onApply={(draft) => {
+              if (!exercise && draft.name) setName(draft.name);
+              if (draft.alias) setAlias(draft.alias);
+              setMode(draft.mode);
+              setPattern(draft.pattern);
+              setEquipment(draft.equipment);
+              setPrimaryMuscles(draft.primaryMuscles);
+              setSecondaryMuscles(draft.secondaryMuscles);
+              if (draft.cue) setNotes(draft.cue);
+            }}
+          />
+        )}
 
         {/* Matte Repeticiones | Tiempo segmented toggle */}
         <div className="relative flex w-fit rounded-full bg-[var(--bg-inset)] p-0.5 text-xs">
@@ -176,46 +198,22 @@ export function ExerciseEditorSheet({
             <div className="space-y-1.5">
               <span className="text-[11px] text-[var(--ink-faint)]">Patrón</span>
               <div className="flex flex-wrap gap-1.5">
-                {MOVEMENT_PATTERNS.map((p) => {
-                  const active = pattern === p;
-                  return (
-                    <button
-                      key={p}
-                      type="button"
-                      onClick={() => setPattern(p)}
-                      className={`cursor-pointer rounded-full px-3 py-1 text-xs transition-colors ${
-                        active
-                          ? 'bg-[var(--accent)] font-medium text-[var(--accent-ink)]'
-                          : 'bg-[var(--bg-inset)] text-[var(--ink-soft)] hover:text-[var(--ink)]'
-                      }`}
-                    >
-                      {MOVEMENT_PATTERN_LABELS_ES[p]}
-                    </button>
-                  );
-                })}
+                {MOVEMENT_PATTERNS.map((p) => (
+                  <button key={p} type="button" onClick={() => setPattern(p)} className={`cursor-pointer rounded-full px-3 py-1 text-xs transition-colors ${pattern === p ? 'bg-[var(--accent)] font-medium text-[var(--accent-ink)]' : 'bg-[var(--bg-inset)] text-[var(--ink-soft)] hover:text-[var(--ink)]'}`}>
+                    {MOVEMENT_PATTERN_LABELS_ES[p]}
+                  </button>
+                ))}
               </div>
             </div>
 
             <div className="space-y-1.5">
               <span className="text-[11px] text-[var(--ink-faint)]">Equipo</span>
               <div className="flex flex-wrap gap-1.5">
-                {TRAINING_EQUIPMENT.map((eq) => {
-                  const active = equipment === eq;
-                  return (
-                    <button
-                      key={eq}
-                      type="button"
-                      onClick={() => setEquipment(eq)}
-                      className={`cursor-pointer rounded-full px-3 py-1 text-xs transition-colors ${
-                        active
-                          ? 'bg-[var(--accent)] font-medium text-[var(--accent-ink)]'
-                          : 'bg-[var(--bg-inset)] text-[var(--ink-soft)] hover:text-[var(--ink)]'
-                      }`}
-                    >
-                      {TRAINING_EQUIPMENT_LABELS_ES[eq]}
-                    </button>
-                  );
-                })}
+                {TRAINING_EQUIPMENT.map((eq) => (
+                  <button key={eq} type="button" onClick={() => setEquipment(eq)} className={`cursor-pointer rounded-full px-3 py-1 text-xs transition-colors ${equipment === eq ? 'bg-[var(--accent)] font-medium text-[var(--accent-ink)]' : 'bg-[var(--bg-inset)] text-[var(--ink-soft)] hover:text-[var(--ink)]'}`}>
+                    {TRAINING_EQUIPMENT_LABELS_ES[eq]}
+                  </button>
+                ))}
               </div>
             </div>
 
@@ -224,45 +222,21 @@ export function ExerciseEditorSheet({
                 <div className="space-y-1.5">
                   <span className="text-[11px] text-[var(--ink-faint)]">Más fácil</span>
                   <div className="flex flex-wrap gap-1.5">
-                    {otherExercises.slice(0, 12).map((e) => {
-                      const active = easierId === e.id;
-                      return (
-                        <button
-                          key={e.id}
-                          type="button"
-                          onClick={() => setEasierId(active ? '' : e.id)}
-                          className={`cursor-pointer rounded-full px-2.5 py-1 text-xs transition-colors ${
-                            active
-                              ? 'bg-[var(--accent)] font-medium text-[var(--accent-ink)]'
-                              : 'bg-[var(--bg-inset)] text-[var(--ink-soft)]'
-                          }`}
-                        >
-                          {e.name}
-                        </button>
-                      );
-                    })}
+                    {otherExercises.slice(0, 12).map((e) => (
+                      <button key={e.id} type="button" onClick={() => setEasierId(easierId === e.id ? '' : e.id)} className={`cursor-pointer rounded-full px-2.5 py-1 text-xs transition-colors ${easierId === e.id ? 'bg-[var(--accent)] font-medium text-[var(--accent-ink)]' : 'bg-[var(--bg-inset)] text-[var(--ink-soft)]'}`}>
+                        {e.name}
+                      </button>
+                    ))}
                   </div>
                 </div>
                 <div className="space-y-1.5">
                   <span className="text-[11px] text-[var(--ink-faint)]">Más difícil</span>
                   <div className="flex flex-wrap gap-1.5">
-                    {otherExercises.slice(0, 12).map((e) => {
-                      const active = harderId === e.id;
-                      return (
-                        <button
-                          key={e.id}
-                          type="button"
-                          onClick={() => setHarderId(active ? '' : e.id)}
-                          className={`cursor-pointer rounded-full px-2.5 py-1 text-xs transition-colors ${
-                            active
-                              ? 'bg-[var(--accent)] font-medium text-[var(--accent-ink)]'
-                              : 'bg-[var(--bg-inset)] text-[var(--ink-soft)]'
-                          }`}
-                        >
-                          {e.name}
-                        </button>
-                      );
-                    })}
+                    {otherExercises.slice(0, 12).map((e) => (
+                      <button key={e.id} type="button" onClick={() => setHarderId(harderId === e.id ? '' : e.id)} className={`cursor-pointer rounded-full px-2.5 py-1 text-xs transition-colors ${harderId === e.id ? 'bg-[var(--accent)] font-medium text-[var(--accent-ink)]' : 'bg-[var(--bg-inset)] text-[var(--ink-soft)]'}`}>
+                        {e.name}
+                      </button>
+                    ))}
                   </div>
                 </div>
               </div>

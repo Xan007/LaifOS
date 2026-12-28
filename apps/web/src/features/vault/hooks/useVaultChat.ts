@@ -21,7 +21,7 @@ export function useVaultChat(ui: LaifosAgentContext['ui']) {
   const [loadFailed, setLoadFailed] = useState(false);
   const [loading, setLoading] = useState(true);
   const { status, settings, getRepo } = useVault();
-  const { hasConfiguredModel, runChat } = useVaultAi();
+  const { hasConfiguredModel, runChat, activeAttempt, reasoning } = useVaultAi();
   const [threads, setThreads] = useState<ChatThread[]>([]);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [activeThreadId, setActiveThreadId] = useState<string | null>(null);
@@ -229,19 +229,23 @@ export function useVaultChat(ui: LaifosAgentContext['ui']) {
           runChat,
         );
         const replyIso = new Date().toISOString();
+        const providerLabel = settings.aiProviders?.[response.provider]?.label?.trim() || response.provider;
         const assistantMsg: ChatMessage = {
           id: streamId,
           threadId: targetThread.id,
           role: 'assistant',
           content: response.content,
           actions: response.actions,
+          provider: providerLabel,
+          model: response.model,
+          ...(response.fallbackUsed ? { fallbackUsed: true } : {}),
           createdAt: replyIso,
         };
         setMessages((prev) => [...prev.filter((m) => m.id !== streamId), assistantMsg]);
         setLastModelInfo(
           response.fallbackUsed
-            ? `${response.provider} / ${response.model} (respaldo)`
-            : `${response.provider} / ${response.model}`,
+            ? `${providerLabel} / ${response.model} (respaldo)`
+            : `${providerLabel} / ${response.model}`,
         );
         await repo.put('chat_message', chatMessageSchema, assistantMsg, { updatedAt: replyIso });
         await updateTitle(targetThread.id, undefined, replyIso);
@@ -255,7 +259,7 @@ export function useVaultChat(ui: LaifosAgentContext['ui']) {
     },
     [
       agent, activeThreadId, createThread, generating, getRepo, hasConfiguredModel, messages,
-      runChat, settings.assistantName, settings.assistantTone, threads,
+      runChat, settings.aiProviders, settings.assistantName, settings.assistantTone, threads,
     ],
   );
   return {
@@ -270,13 +274,9 @@ export function useVaultChat(ui: LaifosAgentContext['ui']) {
     },
     loadFailed, loading, agent,
     threads, messages,
-    activeThreadId,
-    setActiveThreadId,
-    generating,
-    error,
-    lastModelInfo,
-    hasConfiguredModel,
-    createThread,
+    activeThreadId, setActiveThreadId,
+    generating, activeAttempt, reasoning, error,
+    lastModelInfo, hasConfiguredModel, createThread,
     startFromMap: (context: Parameters<typeof mapThread>[0]) => {
       const map = mapThread(context);
       const key = JSON.stringify(map.mapContext);

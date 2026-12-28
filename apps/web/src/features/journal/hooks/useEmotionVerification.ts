@@ -1,9 +1,8 @@
 import { toggleTag } from '../emotions/emotionCheckIn';
 import { useMemo, useState } from 'react';
 import {
-  DEFAULT_TRIGGER_TAGS,
+  contextTags,
   findEmotionGuide,
-  getEmotionSignals,
   type EmotionCheckIn,
   getHelpedByHistory,
   getPersonalEmotionHistory,
@@ -74,7 +73,7 @@ export function useEmotionVerification({
   const signalOptions = useMemo(() => {
     const seen = new Set<string>();
     const combined: string[] = [];
-    for (const item of [...(comparingSimilar ? [] : initialSignals), ...getEmotionSignals(activeLabel)]) {
+    for (const item of [...(comparingSimilar ? [] : initialSignals), ...contextTags(activeLabel).signals]) {
       const cleaned = item.trim();
       const key = cleaned.toLowerCase();
       if (!key || seen.has(key)) continue;
@@ -92,7 +91,7 @@ export function useEmotionVerification({
       ...(comparingSimilar ? [] : suggestedTriggerTags),
       ...selectedTriggers,
       ...customTriggerTags,
-      ...DEFAULT_TRIGGER_TAGS.slice(0, 4),
+      ...contextTags(activeLabel).triggerTags.slice(0, 4),
       'Sin motivo claro',
     ];
     for (const item of pool) {
@@ -104,7 +103,7 @@ export function useEmotionVerification({
       if (list.length >= 5) break;
     }
     return list;
-  }, [customTriggerTags, comparingSimilar, selectedTriggers, suggestedTriggerTags]);
+  }, [activeLabel, customTriggerTags, comparingSimilar, selectedTriggers, suggestedTriggerTags]);
 
   const shortAiQuestion = useMemo(() => {
     if (!aiCheckQuestion || comparingSimilar) return '';

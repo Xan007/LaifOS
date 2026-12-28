@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   computeExerciseHistory,
+  computeTrainingProgress,
   computeWeeklyPatternBalance,
   createOptionalStarterLibrary,
   isPersonalRecord,
@@ -105,6 +106,39 @@ describe("training analytics", () => {
       updatedAt: daysAgoIso(1),
     },
   ];
+
+  it("merges repeated exercises and attributes the load to the best completed set", () => {
+    const session = sessions[0]!;
+    const history = computeExerciseHistory("ex-pushup", [{
+      ...session,
+      entries: [...session.entries, { exerciseId: "ex-pushup", sets: [
+        { repsOrSec: 11, completed: true, loadNote: "Banda" },
+        { repsOrSec: 30, completed: false },
+      ] }],
+    }]);
+    expect(history.points).toHaveLength(1);
+    expect(history.lastSession).toMatchObject({ bestSet: 11, totalVolume: 24, loadNote: "Banda" });
+  });
+
+  it("separates adjacent local weeks and counts practice once per day", () => {
+    const start = new Date(NOW);
+    start.setDate(start.getDate() - 6);
+    start.setHours(0, 0, 0, 0);
+    const current = { ...sessions[0]!, finishedAt: start.toISOString() };
+    const result = computeTrainingProgress([
+      current,
+      { ...current, id: "other", finishedAt: new Date(+start - 1).toISOString() },
+      { ...current, id: "deleted", deletedAt: NOW.toISOString() },
+      { ...current, id: "later", finishedAt: new Date(+NOW + 1).toISOString() },
+      { ...current, id: "empty", finishedAt: NOW.toISOString(), entries: [
+        { exerciseId: "ex-pushup", sets: [{ completed: true, repsOrSec: 0 }] },
+      ] },
+      { ...current, id: "mob", kind: "mobility", entries: [] },
+    ], exercises, NOW);
+    expect(result.balance.push).toBe(2);
+    expect(result.previous.push).toBe(2);
+    expect(result.days.filter(day => day.active)).toHaveLength(2);
+  });
 
   it("computes chronological exercise history, best set, last note and loadNote", () => {
     const history = computeExerciseHistory("ex-pushup", sessions);

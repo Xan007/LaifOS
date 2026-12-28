@@ -1,4 +1,4 @@
-import { Plus, X } from 'lucide-react';
+import { Plus, Timer, X } from 'lucide-react';
 import type { CalisthenicsExercise, TrainingWikiNote } from '@laifos/core';
 import { Button, IconButton } from '../../components/ui/Controls';
 import { Modal } from '../../components/ui/Modal';
@@ -23,6 +23,7 @@ export function useTrainingHeader({
   onNewTemplate,
   onNewExercise,
   onNewNote,
+  onOpenTimerSetup,
 }: {
   inFocus: boolean;
   section: TrainingSidebarSection;
@@ -37,6 +38,7 @@ export function useTrainingHeader({
   onNewTemplate: () => void;
   onNewExercise: () => void;
   onNewNote: () => void;
+  onOpenTimerSetup?: () => void;
 }) {
   const base: BreadcrumbItem[] = [
     { id: 'habits', label: 'Hábitos' },
@@ -67,11 +69,18 @@ export function useTrainingHeader({
 
   const actions =
     section === 'routines' ? (
-      store.templates.length > 0 ? (
-        <Button type="button" variant="primary" onClick={onNewTemplate} className="inline-flex h-8 items-center gap-1.5 rounded-full px-3.5 text-xs font-medium">
-          <Plus size={14} /> Nueva rutina
-        </Button>
-      ) : null
+      <div className="flex items-center gap-2">
+        {onOpenTimerSetup && (
+          <Button type="button" variant="quiet" onClick={onOpenTimerSetup} className="inline-flex h-8 items-center gap-1.5 rounded-full bg-[var(--bg-inset)] px-3 text-xs font-medium text-[var(--ink)]">
+            <Timer size={14} /> Timer libre
+          </Button>
+        )}
+        {store.templates.length > 0 && (
+          <Button type="button" variant="primary" onClick={onNewTemplate} className="inline-flex h-8 items-center gap-1.5 rounded-full px-3.5 text-xs font-medium">
+            <Plus size={14} /> Nueva rutina
+          </Button>
+        )}
+      </div>
     ) : section === 'exercises' ? (
       <Button type="button" variant="primary" onClick={onNewExercise} className="inline-flex h-8 items-center gap-1.5 rounded-full px-3.5 text-xs font-medium">
         <Plus size={14} /> Nuevo ejercicio
@@ -102,6 +111,7 @@ export function TrainingMobileSheet({
   onSelectNote,
   onNewNote,
   onOpenMobileSection,
+  onOpenTimerSetup,
   onSimulateShare,
 }: {
   open: boolean;
@@ -120,6 +130,7 @@ export function TrainingMobileSheet({
   onSelectNote: (id: string) => void;
   onNewNote: () => void;
   onOpenMobileSection: (next: 'exercises' | 'notes') => void;
+  onOpenTimerSetup?: () => void;
   onSimulateShare?: () => void;
 }) {
   return (
@@ -156,6 +167,7 @@ export function TrainingMobileSheet({
           onSelectNote={onSelectNote}
           onNewNote={onNewNote}
           onOpenMobileSection={onOpenMobileSection}
+          onOpenTimerSetup={onOpenTimerSetup}
           onSimulateShare={onSimulateShare}
           closeMobile={onClose}
         />

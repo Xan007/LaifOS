@@ -19,7 +19,6 @@ export function TrainingRoutineMenu({
   todayEquipment,
   onEditTemplate,
   onOpenEquipment,
-  onOpenTimerSetup,
   onUpdateSettings,
   onRequestDeleteTemplate,
 }: {
@@ -29,7 +28,6 @@ export function TrainingRoutineMenu({
   todayEquipment: TodayEquipmentSelection;
   onEditTemplate: (tpl: WorkoutTemplate) => void;
   onOpenEquipment: () => void;
-  onOpenTimerSetup: () => void;
   onUpdateSettings: (patch: Partial<Omit<TrainingSettings, 'id'>>) => void;
   onRequestDeleteTemplate: (tpl: WorkoutTemplate) => void;
 }) {
@@ -102,14 +100,6 @@ export function TrainingRoutineMenu({
               </span>
             </button>
           )}
-
-          <button
-            type="button"
-            onClick={() => run(onOpenTimerSetup)}
-            className="cursor-pointer rounded-xl px-3 py-2 text-left text-[var(--ink)] transition-colors hover:bg-[var(--bg-inset)]"
-          >
-            Timer libre
-          </button>
 
           <div className="my-1 border-t border-[var(--line)]" />
 

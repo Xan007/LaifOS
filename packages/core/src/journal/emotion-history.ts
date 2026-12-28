@@ -1,3 +1,4 @@
+import { canonicalizeEmotionLabel } from "../diario/emotionCanonical.ts";
 import type { EmotionCheckIn, JournalEntry } from "../schemas/journal.ts";
 import {
   findEmotionGuide,
@@ -19,7 +20,7 @@ export function normalizeKey(value: string): string {
 
 export function classifyEmotionValence(emotionLabel: string): EmotionValence {
   if (isUnsureEmotion(emotionLabel)) return "neutral";
-  const kind = getEmotionVisualKind(emotionLabel);
+  const kind = getEmotionVisualKind(canonicalizeEmotionLabel(emotionLabel));
   if (kind === "open") return "grounding";
   if (kind === "steady") return "neutral";
   return "draining";
@@ -32,6 +33,7 @@ export function canonicalEmotion(label: string): {
   hue: number;
   valence: EmotionValence;
 } {
+  label = canonicalizeEmotionLabel(label);
   if (isUnsureEmotion(label)) {
     return {
       id: "unsure",

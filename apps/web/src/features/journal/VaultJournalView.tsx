@@ -1,3 +1,5 @@
+import { HiddenTags } from './hooks/useContextTags';
+import { JournalRecipients, routeNames } from './JournalRecipients';
 import { ReadingRepo } from './map/PeriodReading';
 import { useMemo, useState } from 'react';
 import { detectDuplicateJournalGroups, type JournalEntry } from '@laifos/core';
@@ -74,7 +76,9 @@ export function VaultJournalView({
           </Button>
         </div>
       )}
+      <JournalRecipients.Provider value={routeNames(settings)}>
       <ReadingRepo.Provider value={getRepo()}>
+      <HiddenTags.Provider value={{hidden:settings.hiddenContextTags ?? [], save:hiddenContextTags=>saveSettings({hiddenContextTags})}}>
       <JournalWorkspace
       state={state}
       thoughtsState={thoughtsState}
@@ -87,8 +91,6 @@ export function VaultJournalView({
       dark={settings.theme === 'dark'}
       customTriggerTags={customTriggerTags}
       onCreateTriggerTag={handleCreateTriggerTag}
-      assistantName={settings.assistantName}
-      assistantTone={settings.assistantTone}
       runChat={runChat}
       hasConfiguredModel={hasConfiguredModel}
       empty={
@@ -149,7 +151,9 @@ export function VaultJournalView({
         )
       }
     />
+      </HiddenTags.Provider>
       </ReadingRepo.Provider>
+      </JournalRecipients.Provider>
       <DuplicateReviewModal
         open={duplicateReviewOpen}
         groups={duplicateGroups}

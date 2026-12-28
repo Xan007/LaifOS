@@ -42,6 +42,8 @@ export const journalContentSchema = z.object({
 });
 
 export const mapAnalysisSchema = z.object({
+  brightSpot: z.string().optional(),
+  question: z.string().optional(),
   narrativeSummary: z.string().optional(),
   trigger: z.string().optional(),
   reaction: z.string().optional(),

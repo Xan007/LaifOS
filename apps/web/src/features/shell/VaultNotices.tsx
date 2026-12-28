@@ -23,18 +23,7 @@ export function VaultNotices({
         >
           <span className="inline-flex items-center gap-2 text-[var(--ink)]">
             <Lock className="h-3.5 w-3.5 text-[var(--accent)]" aria-hidden="true" />
-            {[
-              vault.sealedSummary.journalEntries > 0
-                ? `${vault.sealedSummary.journalEntries} entrada(s) de Diario`
-                : null,
-              vault.sealedSummary.todos > 0 ? `${vault.sealedSummary.todos} pendiente(s)` : null,
-              vault.sealedSummary.habitNotes > 0
-                ? `${vault.sealedSummary.habitNotes} nota(s) rápida(s)`
-                : null,
-            ]
-              .filter(Boolean)
-              .join(' y ')}{' '}
-            sellados integrados.
+            {sealedMessage(vault.sealedSummary)}
           </span>
           <IconButton
             type="button"
@@ -87,4 +76,15 @@ export function VaultNotices({
       )}
     </>
   );
+}
+
+export function sealedMessage({ journalEntries, todos, habitNotes }: {
+  journalEntries: number; todos: number; habitNotes: number;
+}) {
+  const parts = [
+    journalEntries && `${journalEntries} ${journalEntries === 1 ? 'entrada' : 'entradas'} de Diario`,
+    todos && `${todos} ${todos === 1 ? 'pendiente' : 'pendientes'}`,
+    habitNotes && `${habitNotes} ${habitNotes === 1 ? 'nota rápida' : 'notas rápidas'}`,
+  ].filter(Boolean);
+  return `Se ${journalEntries + todos + habitNotes === 1 ? 'añadió' : 'añadieron'} ${parts.join(' y ')}`;
 }

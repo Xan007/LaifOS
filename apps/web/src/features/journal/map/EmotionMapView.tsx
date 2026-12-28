@@ -1,167 +1,105 @@
-import { EmotionBatch } from './EmotionBatch';
-import { filterMoments, focusEntries, momentStats } from './episodes';
-import { EmotionMoments, Rankings } from './EmotionMoments';
-import { demoAnalysis } from '../mocks/demoAnalysis';
-import { reviewEntries, contentHash, type Candidate, type BatchActions } from './batchAnalysis';
-import { useMemo, useRef, useState } from 'react';
-import {
-  buildEmotionAnalytics,
-  type AiChatRequest,
-  type AiChatResponse,
-  type EmotionRange,
-} from '@laifos/core';
+import { RecipientNotice } from '../JournalRecipients';
+import { useMemo, useState } from 'react';
 import { motion } from 'motion/react';
-import { Ellipsis, RefreshCw, ClipboardList } from 'lucide-react';
+import { Ellipsis, RefreshCw } from 'lucide-react';
+import { periodSummary, type EmotionRange } from '@laifos/core';
 import { SPRING_TACTILE } from '../../../lib/motion';
-import { PeriodReading } from './PeriodReading';
-import { momentReading } from './EmotionEvidence';
+import { periodEntries, type PeriodChat } from '../../../lib/ai/period';
+import { Modal } from '../../../components/ui/Modal';
+import { Button } from '../../../components/ui/Controls';
 import { useOnlineStatus } from '../../vault/useOnlineStatus';
-import type { JournalEntry } from '../types';
-import { PatternsAiModal, SessionSummaryModal } from './EmotionMapModals';
+import { EmotionGuideSheet } from '../emotions/EmotionGuideSheet';
+import { usePeriodAnalysis } from '../hooks/usePeriodAnalysis';
+import { demoAnalysis } from '../mocks/demoAnalysis';
+import type { JournalEntry, JournalEmotion } from '../types';
+import { SessionSummaryModal } from './EmotionMapModals';
 import { EmotionTapestrySection } from './EmotionTapestrySection';
+import { EmotionMoments } from './EmotionMoments';
+import { PeriodReading } from './PeriodReading';
 
-const RANGES: readonly { id: EmotionRange; label: string; long: string }[] = [
-  { id: '14d', label: '14 días', long: 'últimos 14 días' },
-  { id: '30d', label: '30 días', long: 'últimos 30 días' },
-  { id: '90d', label: '3 meses', long: 'últimos 3 meses' },
-  { id: 'all', label: 'Todo', long: 'todo el historial' },
-];
+const ranges={ '14d':'14 días','30d':'30 días','90d':'3 meses',all:'Todo' };
+const menuItem='block min-h-11 w-full cursor-pointer rounded-xl px-3 text-left hover:bg-[var(--bg-inset)] disabled:opacity-50';
 
-export interface EmotionMapViewProps extends BatchActions {
+interface EmotionMapViewProps {
   entries: readonly JournalEntry[];
-  emotions: readonly { id: string; label: string }[];
-  onOpenEntry: (entryId: string) => void;
-  onAddHelpedBy?: (entryId: string, emotionLabel: string, item: string) => void;
-  assistantName?: string;
-  assistantTone?: string;
-  runChat?: (request: AiChatRequest) => Promise<AiChatResponse>;
-  hasConfiguredModel?: boolean;
+  emotions: readonly JournalEmotion[];
+  onOpenEntry:(id:string)=>void;
+  onOpenSettings?:()=>void;
+  runChat?:PeriodChat;
+  hasConfiguredModel?:boolean;
 }
 
-export function EmotionMapView({
-  entries,
-  emotions,
-  updateEntry,
-  createEmotion,
-  onOpenEntry,
-  onAddHelpedBy,
-  runChat,
-  hasConfiguredModel,
-}: EmotionMapViewProps) {
-  const [range, setRange] = useState<EmotionRange>('30d');
-  const [summaryOpen, setSummaryOpen] = useState(false);
-  const [analysis, setAnalysis] = useState(false);
-
-  const [snapshot, setSnapshot] = useState<Candidate[] | null>(null);
-  const candidates = useMemo(() => reviewEntries(entries, range, emotions), [entries, range, emotions]);
-  const [filter, setFilter] = useState('');
-  const reading = useRef<HTMLDivElement>(null);
-  function choose(value: string) {
-    setFilter(value);
-    if (reading.current && reading.current.getBoundingClientRect().top < 50) {
-      reading.current.scrollIntoView({block:'start'});
-    }
-  }
-  const [more, showMore] = useState(false);
-  const [notice, notify] = useState('');
-  const online = useOnlineStatus();
-  const labelById = useMemo(() => new Map(emotions.map((item) => [item.id, item.label])), [emotions]);
-
-  const analyticsEntries = useMemo(
-    () =>
-      entries.map((entry) => ({
-        id: entry.id,
-        title: entry.title,
-        emotions: entry.emotions.map((id) => labelById.get(id) ?? id.replace(/^custom:/, '')),
-        emotionCheckIns: entry.emotionCheckIns,
-        createdAt: entry.createdAt ?? new Date(`${entry.date}T12:00:00`).toISOString(),
-        deletedAt: null,
-      })),
-    [entries, labelById],
-  );
-
-  const report = useMemo(() => buildEmotionAnalytics(analyticsEntries, range), [analyticsEntries, range]);
-  const profiles = report.emotionProfiles;
-  const selected = useMemo(() => filter === 'difficult'
-    ? profiles.filter(item => item.valence === 'draining').map(item=>item.label)
-    : filter ? [filter] : [], [filter,profiles]);
-  const all = useMemo(()=>filterMoments(report,[],false),[report]);
-  const moments = useMemo(() => filter && !selected.length ? [] : filterMoments(report,selected,false), [report,selected,filter]);
-  const focused = useMemo(()=> filter && !moments.length ? [] : focusEntries(candidates,moments,selected),[filter,candidates,moments,selected]);
-  const byId = useMemo(()=>new Map(candidates.map(item=>[item.id,item])),[candidates]);
-  const facts = useMemo(()=>moments.map(row => momentReading(row,byId.get(row.id),true)),[moments,byId]);
-  const hash = useMemo(() => contentHash(JSON.stringify([
-    range, filter, facts, moments.map(row=>[row.id,byId.get(row.id)?.hash]),
-  ])), [range,filter,facts,moments,byId]);
-  const pending = candidates.filter(c => c.pending);
-  const stats = useMemo(()=>momentStats(moments,selected),[moments,selected]);
-  const overall = useMemo(()=>momentStats(all,[]),[all]);
-  const list = (name: string) => stats.find(s=>s.title===name)?.items ?? [];
-  const top = (name: string) => overall.find(s=>s.title===name)?.items[0]?.label;
-  const trigger = top('Qué pasó antes');
-  const help = top('Qué me ayudó');
-  const period = RANGES.find(item=>item.id===range)!.long;
-  const summary = [
-    'Resumen para sesión (' + period + ')',
-    '1. Emociones frecuentes — ' + (profiles.slice(0,3).map(p=>p.label).join(', ') || 'Sin registros'),
-    '2. Detonantes — ' + (trigger || 'Sin registros'),
-    '3. En mi cuerpo — ' + (top('Qué noté') || 'Sin registros'),
-    '4. Me ayudó — ' + (help || 'Sin registros'),
-  ].join('\n');
-  const action = pending.length ? 'Actualizar (' + pending.length + ')' : 'Resumen para sesión';
-  const chip = 'shrink-0 whitespace-nowrap min-h-10 cursor-pointer rounded-full px-1.5 text-xs sm:px-3 sm:text-sm text-[var(--ink-soft)] aria-pressed:bg-[var(--bg-inset)] aria-pressed:text-[var(--ink)]';
-  const menuItem = 'block min-h-11 w-full cursor-pointer rounded-xl px-3 text-left hover:bg-[var(--bg-inset)]';
-  return <div className="@container mx-auto w-full min-w-0 max-w-5xl space-y-5 pb-12 text-[var(--ink)]">
-    <div className="flex items-center justify-between gap-1">
+export function EmotionMapView({entries,emotions,onOpenEntry:open,onOpenSettings,runChat,hasConfiguredModel}:EmotionMapViewProps) {
+  const [range,setRange]=useState<EmotionRange>('30d');
+  const [summaryOpen,showSummary]=useState(false);
+  const [emotion,learn]=useState('');
+  const [notice,notify]=useState('');
+  const online=useOnlineStatus();
+  const rows=useMemo(()=>periodEntries(entries,emotions,range),[entries,emotions,range]);
+  const count=rows.filter(e=>e.text).length;
+  const demo=runChat===demoAnalysis;
+  const configured=hasConfiguredModel && runChat;
+  const available=configured && (online || demo);
+  const {analysis,ready,changed,plan,start,generate,cancel,loading,error,warning}=usePeriodAnalysis(range,rows,runChat);
+  const summary=analysis?periodSummary(analysis):rows.map(e=>[e.date,e.title,e.emotions.join(', ')].filter(Boolean).join(' — ')).join('\n');
+  const amount=count===1?'1 entrada':count+' entradas';
+  const update=changed>0 && available;
+  return <div className="@container mx-auto w-full min-w-0 max-w-4xl space-y-7 pb-12 text-[var(--ink)] [overflow-wrap:anywhere]">
+    <header className="flex items-center justify-between gap-1">
       <div className="inline-flex rounded-full bg-[var(--bg-inset)] p-1" role="group" aria-label="Periodo">
-        {RANGES.map(item => <button key={item.id} aria-pressed={range === item.id}
-          className="relative min-h-9 cursor-pointer rounded-full px-1.5 text-xs whitespace-nowrap sm:px-3"
-          onClick={()=>{setRange(item.id); choose(''); showMore(false); notify('');}}>
-          {range === item.id && <motion.span layoutId="map-period" transition={SPRING_TACTILE}
-            className="absolute inset-0 rounded-full bg-[var(--bg-canvas)]"/>}
-          <span className="relative">{item.label}</span>
+        {(Object.keys(ranges) as EmotionRange[]).map(id=><button key={id} aria-pressed={range===id}
+          className="relative min-h-9 cursor-pointer rounded-full px-1.5 text-xs whitespace-nowrap @md:px-3"
+          onClick={()=>{setRange(id);notify('');}}>
+          {range===id && <motion.span layoutId="map-period" transition={SPRING_TACTILE} className="absolute inset-0 rounded-full bg-[var(--bg-canvas)]"/>}
+          <span className="relative">{ranges[id]}</span>
         </button>)}
       </div>
       <div className="flex items-center">
-        <button aria-label={action} title={action} disabled={!!snapshot || (!online && !!pending.length)}
-          onClick={()=>pending.length ? setSnapshot(pending) : setSummaryOpen(true)}
-          className="flex min-h-11 cursor-pointer items-center gap-1 rounded-xl px-1 text-sm font-medium text-[var(--accent)] sm:px-3">
-          <span className="hidden sm:inline">{action}</span>
-          <span className="flex items-center gap-1 sm:hidden">{pending.length ? <><RefreshCw size={16}/>{pending.length}</> : <ClipboardList size={18}/>}</span>
-        </button>
+        {update && <button aria-label={'Actualizar ('+changed+')'} className="flex min-h-11 cursor-pointer items-center gap-1 text-sm text-[var(--accent)]" onClick={start}>
+          <span className="hidden @md:inline">Actualizar ({changed})</span><span className="flex items-center gap-1 @md:hidden"><RefreshCw size={15}/>{changed}</span>
+        </button>}
         <details className="relative" onBlur={e=>{if(!e.currentTarget.contains(e.relatedTarget)) e.currentTarget.open=false;}}>
           <summary aria-label="Más opciones" className="grid size-10 cursor-pointer list-none place-items-center rounded-full"><Ellipsis size={19}/></summary>
           <div className="absolute top-full right-0 z-20 w-52 rounded-2xl border border-[var(--line)] bg-[var(--bg-elevated)] p-1 text-sm"
             onClick={e=>e.currentTarget.closest('details')?.removeAttribute('open')}>
-            {!!pending.length && <button className={menuItem} onClick={()=>setSummaryOpen(true)}>Resumen para sesión</button>}
-            <button className={menuItem} disabled={!!snapshot || !online} onClick={()=>setAnalysis(true)}>Ver patrones con IA</button>
-            <button className={menuItem} disabled={!!snapshot || !online || !candidates.length} onClick={()=>setSnapshot(candidates)}>Reanalizar con nueva lectura</button>
-            <button className={menuItem} onClick={async()=>{try {await navigator.clipboard.writeText(summary);notify('Resumen copiado');}
-              catch {setSummaryOpen(true);}}}>Copiar resumen</button>
+            <button className={menuItem} disabled={!summary} onClick={()=>showSummary(true)}>Resumen para sesión</button>
+            {analysis && <button className={menuItem} onClick={async()=>{
+              try {await navigator.clipboard.writeText(summary);notify('Análisis copiado');} catch {showSummary(true);}
+            }}>Copiar análisis</button>}
+            {analysis && !changed && <button className={menuItem} disabled={!available || loading} onClick={start}>Reanalizar</button>}
           </div>
         </details>
       </div>
-    </div>
-    {notice && <p role="status" className="text-sm">{notice}</p>}
-    <EmotionBatch candidates={candidates} snapshot={snapshot} setSnapshot={setSnapshot} emotions={emotions}
-      chat={online && hasConfiguredModel ? runChat : undefined} demo={runChat === demoAnalysis} updateEntry={updateEntry} createEmotion={createEmotion}/>
-    <div ref={reading} className="scroll-mt-16"><PeriodReading key={hash} range={range} period={period} filter={filter === 'difficult' ? 'Días difíciles' : filter}
-      hash={hash} facts={facts} busy={!!snapshot} chat={online && hasConfiguredModel ? runChat : undefined}/></div>
-    <EmotionTapestrySection days={report.dayTapestry} onOpenEntry={onOpenEntry}/>
-    <div className="flex overflow-x-auto [scrollbar-width:none] gap-1 border-y border-[var(--line)] py-2" role="group" aria-label="Filtrar emociones">
-      <button className={chip} aria-pressed={!filter} onClick={()=>choose('')}>Todas</button>
-      <button className={chip} aria-pressed={filter==='difficult'} onClick={()=>choose('difficult')}>Días difíciles</button>
-      {profiles.slice(0,more ? undefined : 6).map(p=><button className={chip} key={p.id} aria-pressed={filter===p.label}
-        onClick={()=>choose(p.label)}>{p.label} <span className="text-xs">{p.count}</span></button>)}
-      {profiles.length>6 && <button className={chip} onClick={()=>showMore(!more)}>{more ? 'Menos' : 'Más'}</button>}
-    </div>
-    <div className="grid gap-5 md:grid-cols-2 md:gap-12">
-      <Rankings title="Qué te detona" items={list('Qué pasó antes')}/>
-      <Rankings title="Qué te ayuda" items={list('Qué me ayudó')}/>
-    </div>
-    <EmotionMoments moments={moments} entries={byId} onOpenEntry={onOpenEntry} onAddHelpedBy={onAddHelpedBy}/>
-    <SessionSummaryModal open={summaryOpen} text={summary} onClose={()=>setSummaryOpen(false)}/>
-    {analysis && <PatternsAiModal entries={focused} openEntry={onOpenEntry} runChat={runChat}
-      hasConfiguredModel={hasConfiguredModel} onClose={()=>setAnalysis(false)}/>}
+    </header>
+    <section aria-label="Tu análisis del periodo" className="space-y-4">
+      {(warning || notice) && <p role="status" className="text-sm">{warning || notice}</p>}
+      {changed>0 && <p className="text-sm text-[var(--ink-soft)]">{changed===1?'Hay una entrada nueva o editada.':'Hay '+changed+' entradas nuevas o editadas.'}</p>}
+      {analysis ? <PeriodReading analysis={analysis} open={open} period={ranges[range]}/> :
+        !!count ? <p className="max-w-[58ch] text-lg leading-relaxed">Tienes <strong>{amount}</strong> en este periodo.
+          {count===1?' Puedes revisar qué pasó y cómo reaccionaste.':' Descubre qué situaciones se repiten, cómo reaccionas y qué te ha servido.'}</p>
+        : <p>Elige un periodo con entradas que tengan texto para poder analizarlas.</p>}
+      {!!count && (!analysis || changed>0) && (!configured ?
+        <button className="min-h-11 cursor-pointer text-sm text-[var(--accent)]" onClick={onOpenSettings}>Configurar en Ajustes → IA</button>
+        : !available ? <p>Necesitas conexión para analizar tus entradas.</p>
+        : !update && <Button variant="primary" className="min-h-11" disabled={!ready || loading} onClick={start}>Analizar {count===1?'mi':'mis'} {amount}</Button>)}
+    </section>
+    <EmotionTapestrySection key={'days'+range} {...{rows,open,learn}}/>
+    <EmotionMoments key={'list'+range} {...{rows,open,learn}}/>
+    {emotion && <EmotionGuideSheet mode="learn" emotion={emotion} checks={[]} situations={[]} close={()=>learn('')}/>}
+    {summaryOpen && <SessionSummaryModal open text={summary} onClose={()=>showSummary(false)}/>}
+    {plan && <Modal open label="Revisar antes de enviar" onClose={cancel} size="md">
+      <h3 className="text-lg font-semibold">Revisar antes de enviar</h3>
+      {!demo && <RecipientNotice />}
+      <p className="my-3 text-sm">{demo?'Simulación local. No se envía nada.':'Si aceptas, tu IA y las de respaldo podrán leer lo siguiente.'}
+        {plan.split?' Primero se elegirán fragmentos por grupos. Podrás revisarlos antes del análisis final.':''}</p>
+      <div key={String(plan.split)} className="max-h-[40dvh] overflow-auto">
+        {plan.messages.map((payload,i)=><pre key={i} className="whitespace-pre-wrap text-xs [overflow-wrap:anywhere]">{payload}</pre>)}
+      </div>
+      {error && <p role="alert" className="mt-3 text-sm">{error}</p>}
+      <div className="mt-4 flex flex-wrap justify-end gap-2">
+        <Button variant="quiet" onClick={cancel}>Cancelar</Button>
+        <Button variant="primary" onClick={generate} disabled={loading}>{loading?'Leyendo…':error?'Reintentar':plan.split?'Elegir fragmentos':'Enviar y analizar'}</Button>
+      </div>
+    </Modal>}
   </div>;
 }

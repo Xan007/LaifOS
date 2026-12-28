@@ -11,11 +11,13 @@ import { useAgentUI } from '../chat/useAgentUI';
 import { CommandPalette, AskAssistant } from '../chat/CommandPalette';
 import { QuickAssistantDrawer } from '../chat/QuickAssistantDrawer';
 import { useEntityBridge } from '../entities/EntityBridge';
+import { prepareView } from './viewModules';
 import { useEffect, useRef, useState, useCallback, startTransition } from 'react';
 import { useSharedTrainingLink } from '../training/hooks/useSharedTrainingLink';
 import { usePendingWorkoutRecovery } from '../training/hooks/usePendingWorkoutRecovery';
 import type { SharedTrainingLink } from '../training/types';
 import type { TrainingSidebarSection } from '../training/TrainingSidebar';
+import { VoiceNavigation } from '../training/VoiceNavigation';
 import type { SettingsTab } from '../settings/SettingsLayout';
 import { useBackHandler, useNavigationHistory } from '../../lib/navigation-history';
 import {
@@ -66,6 +68,9 @@ export function VaultAppShell() {
   const [selectedHabitId, setSelectedHabitId] = useState<string | undefined>(undefined);
   const [selectedPlanId, setSelectedPlanId] = useState<string | undefined>(undefined);
   const [newTreeKey, setNewTreeKey] = useState(0);
+  useEffect(() => {
+    if (view !== 'habits' || simpleView || habitsSubView !== 'trees') setNewTreeKey(0);
+  }, [view, simpleView, habitsSubView]);
   const [newPlanKey, setNewPlanKey] = useState(0);
   const [newJournalKey, setNewJournalKey] = useState(0);
   const [settingsTab, setSettingsTab] = useState<SettingsTab | undefined>(undefined);
@@ -97,9 +102,14 @@ export function VaultAppShell() {
     navigationHistory?.pushView(routeKey(next));
     setRawView(next, restore);
   };
+  useEffect(() => {
+    if (view !== 'today' || !window.matchMedia('(width < 48rem)').matches) return;
+    const idle = window.requestIdleCallback?.(() => prepareView('journal'));
+    return () => { if (idle !== undefined) window.cancelIdleCallback(idle); };
+  }, [view]);
   const selectTab = (next: ViewId) => {
     if (view !== next) navigationHistory?.pushView(routeKey(next));
-    selectRawTab(next);
+    startTransition(() => selectRawTab(next));
   };
   useEffect(() => {
     if (!navigationHistory) return;
@@ -221,6 +231,7 @@ export function VaultAppShell() {
   return (
     <AgentRoute.Provider value={agent}>
       <ConfirmationHost/>
+      <VoiceNavigation.Provider value={() => openSettings('voice')}>
       <VaultMediaProvider value={{ unsplashKey: resolveUnsplashKey(vault.settings.apiKeys.unsplash), klipyKey: resolveKlipyKey(vault.settings.apiKeys.klipy), onOpenSettings: () => openSettings('integrations') }}>
         <UnifiedAppFrame
           sidebar={sidebar} docked={quick && !expanded}
@@ -243,7 +254,7 @@ export function VaultAppShell() {
                 entries={journalState.entries} thoughts={thoughtsState.thoughts} todos={plansState.todos}
                 training={training} openEntry={openEntry} openThought={openThoughtInShell}
                 sync={() => openSettings('sync')} toggleChat={() => setQuick(v => !v)}/>
-              <QuickAssistantDrawer open={quick} setOpen={setQuick} chat={chatState} expanded={expanded}
+              <QuickAssistantDrawer journalEntries={journalState.entries} open={quick} setOpen={setQuick} chat={chatState} expanded={expanded}
                 expand={expand} section={simpleView ? 'Hoy' : view === 'plans' ? plansSubView : view === 'habits' ? habitsSubView : view}
                 onOpenSettings={() => openSettings('integrations')}
                 onOpenJournalEntry={id => thoughtsState.thoughts.some(t => t.id === id) ? openThoughtInShell(id) : openEntry(id)}/>
@@ -266,7 +277,7 @@ export function VaultAppShell() {
               selectedHabitId={selectedHabitId} habitsSubView={habitsSubView} setHabitsSubView={setHabitsSubView}
               trainingSection={trainingSection} setTrainingSection={setTrainingSection}
               selectedPlanId={selectedPlanId} setSelectedPlanId={setSelectedPlanId}
-              newTreeKey={newTreeKey} newPlanKey={newPlanKey} newJournalKey={newJournalKey}
+              onCreateHabit={sidebar.onNewTree} newTreeKey={newTreeKey} newPlanKey={newPlanKey} newJournalKey={newJournalKey}
               settingsTab={settingsTab} incomingShare={incomingShare} onClearIncomingShare={() => setIncomingShare(null)}
               selectedJournalId={selectedJournalId} selectedThoughtId={selectedThoughtId}
               journalSubView={journalSubView} plansSubView={plansSubView}
@@ -281,6 +292,7 @@ export function VaultAppShell() {
           </main>
         </UnifiedAppFrame>
       </VaultMediaProvider>
+      </VoiceNavigation.Provider>
     </AgentRoute.Provider>
   );
 }

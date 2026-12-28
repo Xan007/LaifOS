@@ -17,7 +17,7 @@ export function RecoveryDoors({ onOpenRestore, onOpenConnectCloud }: RecoveryDoo
   const cloudProviders = [
     {
       id: 'dropbox' as const,
-      title: `Traer desde ${names.dropbox}`,
+      title: `Conectar ${names.dropbox}`,
       subtitle: 'Tu carpeta privada cifrada',
       icon: Cloud,
       configured: Boolean(ids.dropbox),
@@ -54,24 +54,7 @@ export function RecoveryDoors({ onOpenRestore, onOpenConnectCloud }: RecoveryDoo
               aria-hidden="true"
             />
           </button>
-        ) : (
-          <div
-            key={id}
-            aria-disabled="true"
-            className={`${rowBase} cursor-not-allowed opacity-60`}
-          >
-            <span className="grid size-9 shrink-0 place-items-center rounded-[10px] bg-[var(--bg-inset)] text-[var(--ink-faint)]">
-              <Icon className="size-4" aria-hidden="true" />
-            </span>
-            <span className="min-w-0 flex-1">
-              <span className="block text-sm font-medium text-[var(--ink-soft)]">{title}</span>
-              <span className="block text-xs text-[var(--ink-faint)]">{subtitle}</span>
-            </span>
-            <span className="shrink-0 rounded-full bg-[var(--bg-inset)] px-2.5 py-1 text-[11px] font-medium text-[var(--ink-faint)]">
-              No configurado
-            </span>
-          </div>
-        ),
+        ) : null,
       )}
 
       <button
@@ -83,7 +66,7 @@ export function RecoveryDoors({ onOpenRestore, onOpenConnectCloud }: RecoveryDoo
           <Upload className="size-4" aria-hidden="true" />
         </span>
         <span className="min-w-0 flex-1">
-          <span className="block text-sm font-medium text-[var(--ink)]">Archivo .laifos</span>
+          <span className="block text-sm font-medium text-[var(--ink)]">Importar archivo .laifos</span>
           <span className="block text-xs text-[var(--ink-soft)]">Importa un respaldo local cifrado</span>
         </span>
         <ArrowRight
@@ -92,6 +75,10 @@ export function RecoveryDoors({ onOpenRestore, onOpenConnectCloud }: RecoveryDoo
         />
       </button>
 
+      <details>
+        <summary className="cursor-pointer rounded-lg py-2 text-sm text-[var(--ink-soft)]">
+          Opciones avanzadas (servidor propio)
+        </summary>
       <button
         type="button"
         onClick={onOpenConnectCloud}
@@ -110,6 +97,7 @@ export function RecoveryDoors({ onOpenRestore, onOpenConnectCloud }: RecoveryDoo
         />
       </button>
 
+      </details>
       {access.busy && (
         <p role="status" className="pt-1 text-center text-xs text-[var(--ink-soft)]">
           Conectando…

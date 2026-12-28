@@ -1,8 +1,15 @@
+import { useState } from 'react';
 import { Pencil, Copy } from 'lucide-react';
 import { Button, IconButton } from '../../components/ui/Controls';
 import { ChatMarkdown } from './ChatMarkdown';
 import type { useVaultChat } from '../vault/hooks/useVaultChat';
 type Chat = ReturnType<typeof useVaultChat>;
+
+function shortModelName(model: string): string {
+  const parts = model.split('/');
+  return parts[parts.length - 1] || model;
+}
+
 export function TurnMessages({
   chat,
   activeMessages,
@@ -17,6 +24,7 @@ export function TurnMessages({
   onOpenJournalEntry: (id: string) => void;
 }) {
   const { logs, undo } = chat.agent;
+  const [expandedModelId, setExpandedModelId] = useState<string | null>(null);
   return activeMessages.map((msg, index) => (
     <article key={msg.id} className="mb-5">
       {msg.actions?.length && !logs[activeMessages[index - 1]?.id] ? (
@@ -66,7 +74,7 @@ export function TurnMessages({
               </ul>
             </details>
           )}
-          <div className="flex gap-2">
+          <div className="flex items-center gap-2">
             {msg.content && (
               <IconButton
                 title="Copiar respuesta"
@@ -76,6 +84,20 @@ export function TurnMessages({
                 <Copy />
               </IconButton>
             )}
+            {msg.model && (() => {
+              const full = [msg.provider, msg.model].filter(Boolean).join(' / ') + (msg.fallbackUsed ? ' (respaldo)' : '');
+              const expanded = expandedModelId === msg.id;
+              return (
+                <button
+                  type="button"
+                  title={full}
+                  onClick={() => setExpandedModelId(expanded ? null : msg.id)}
+                  className="max-w-full cursor-pointer truncate text-[11px] text-[var(--ink-faint)] opacity-70 transition-opacity hover:opacity-100 focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-[var(--focus-ring)]"
+                >
+                  {expanded ? full : shortModelName(msg.model)}
+                </button>
+              );
+            })()}
           </div>
         </>
       )}

@@ -1,5 +1,5 @@
 import { collectTemplateMuscles } from './muscleMapHelpers';
-import { Check, ChevronDown, Pencil, Play, X } from 'lucide-react';
+import { Check, ChevronDown, Pencil, Play, Plus, X } from 'lucide-react';
 import { useMemo } from 'react';
 import {
   MUSCLE_LABELS_ES,
@@ -20,28 +20,11 @@ import { TrainingRoutineMenu } from './TrainingRoutineMenu';
 import type { TrainingStore } from './types';
 
 export function TrainingRoutineHeader({
-  store,
-  template,
-  isDesktop,
-  todayWellbeing,
-  todayEquipment,
-  todayOverrides,
-  warmupChecked,
-  onToggleWarmup,
-  onOpenWarmup,
-  onClearTodayEquipment,
-  onOpenMobileSheet,
-  onOpenEquipment,
-  onOpenSwap,
-  onStartWorkout,
-  onOpenGentleDay,
-  onStartMobilityQuick,
-  onClearRestDay,
-  onEditTemplate,
-  onRequestDeleteTemplate,
-  onOpenTimerSetup,
-  onHoverExercise,
-  onSelectExercise,
+  store, template, isDesktop, todayWellbeing, todayEquipment, todayOverrides,
+  warmupChecked, onToggleWarmup, onOpenWarmup, onClearTodayEquipment,
+  onOpenMobileSheet, onOpenEquipment, onOpenSwap, onStartWorkout,
+  onOpenGentleDay, onStartMobilityQuick, onClearRestDay, onEditTemplate,
+  onRequestDeleteTemplate, onOpenQuickSession, onOpenGuide, onHoverExercise, onSelectExercise,
 }: {
   store: TrainingStore;
   template: WorkoutTemplate;
@@ -62,7 +45,9 @@ export function TrainingRoutineHeader({
   onClearRestDay: () => void;
   onEditTemplate: (tpl: WorkoutTemplate) => void;
   onRequestDeleteTemplate: (tpl: WorkoutTemplate) => void;
-  onOpenTimerSetup: () => void;
+  onOpenTimerSetup?: () => void;
+  onOpenQuickSession?: () => void;
+  onOpenGuide?: () => void;
   onHoverExercise?: (ex: CalisthenicsExercise | null) => void;
   onSelectExercise?: (id: string) => void;
 }) {
@@ -107,7 +92,7 @@ export function TrainingRoutineHeader({
           )}
         </div>
         <p className="max-w-md text-sm leading-relaxed text-[var(--ink-soft)]">
-          Descansar también es entrenar. Tu rutina te espera cuando quieras volver.
+          Tu próxima rutina sigue guardada.
         </p>
         <div className="flex flex-wrap items-center gap-x-5 gap-y-2 pt-1 text-sm">
           <button type="button" onClick={onStartMobilityQuick} className="min-h-12 cursor-pointer font-medium text-[var(--accent)] hover:underline">
@@ -116,6 +101,11 @@ export function TrainingRoutineHeader({
           <button type="button" onClick={onClearRestDay} className="cursor-pointer text-[var(--ink-soft)] hover:text-[var(--ink)] hover:underline">
             Entrenar hoy
           </button>
+          {onOpenQuickSession && (
+            <button type="button" onClick={onOpenQuickSession} className="cursor-pointer text-[var(--ink-soft)] hover:text-[var(--ink)] hover:underline">
+              Sesión libre
+            </button>
+          )}
         </div>
       </div>
     );
@@ -133,6 +123,7 @@ export function TrainingRoutineHeader({
                 type="button"
                 onClick={onOpenMobileSheet}
                 aria-haspopup="dialog"
+                aria-label={template.name + ', abrir secciones de entreno'}
                 className="inline-flex max-w-full cursor-pointer items-center gap-1.5 text-left text-2xl font-semibold tracking-[-0.025em] text-[var(--ink)]"
               >
                 <span className="break-words [overflow-wrap:anywhere]">{template.name}</span>
@@ -148,7 +139,6 @@ export function TrainingRoutineHeader({
             todayEquipment={todayEquipment}
             onEditTemplate={onEditTemplate}
             onOpenEquipment={onOpenEquipment}
-            onOpenTimerSetup={onOpenTimerSetup}
             onUpdateSettings={updateSettings}
             onRequestDeleteTemplate={onRequestDeleteTemplate}
           />
@@ -266,6 +256,28 @@ export function TrainingRoutineHeader({
             Voy suave
           </Button>
         </div>
+        {(onOpenQuickSession || onOpenGuide) && (
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            {onOpenQuickSession ? (
+              <button
+                type="button"
+                onClick={onOpenQuickSession}
+                className="inline-flex !min-h-8 !min-w-0 cursor-pointer items-center gap-1 px-1 text-xs font-medium text-[var(--ink-soft)] transition-colors hover:text-[var(--ink)]"
+              >
+                <Plus size={13} aria-hidden="true" /> Sesión libre
+              </button>
+            ) : <span />}
+            {onOpenGuide && (
+              <button
+                type="button"
+                onClick={onOpenGuide}
+                className="!min-h-8 !min-w-0 cursor-pointer px-1 text-xs text-[var(--ink-soft)] underline decoration-[var(--line)] underline-offset-4 transition-colors hover:text-[var(--ink)]"
+              >
+                ¿Por dónde empiezo?
+              </button>
+            )}
+          </div>
+        )}
       </div>
       <TrainingExercisePreviewList
         template={template}

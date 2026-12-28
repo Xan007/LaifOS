@@ -35,20 +35,6 @@ export interface WeeklyPatternBalance {
   hasActivity: boolean;
 }
 
-const SEVEN_DAYS_MS = 7 * 86_400_000;
-
-function extractEntryLoadNote(
-  entry: WorkoutSession["entries"][number],
-): string | undefined {
-  const direct = entry.loadNote?.trim();
-  if (direct) return direct;
-  for (const s of entry.sets) {
-    const setLoad = s.loadNote?.trim();
-    if (setLoad) return setLoad;
-  }
-  return undefined;
-}
-
 /**
  * Computes chronological history (up to the last `maxPoints` sessions),
  * all-time best single set, and latest note/load for an exercise.
@@ -62,25 +48,30 @@ export function computeExerciseHistory(
 
   for (const session of sessions) {
     if (session.deletedAt) continue;
-    const entry = session.entries.find((e) => e.exerciseId === exerciseId);
-    if (!entry) continue;
-    const completed = entry.sets.filter((s) => s.completed && s.repsOrSec > 0);
-    if (completed.length === 0) continue;
-
     let bestSet = 0;
     let totalVolume = 0;
-    for (const set of completed) {
-      if (set.repsOrSec > bestSet) bestSet = set.repsOrSec;
-      totalVolume += set.repsOrSec;
+    let loadNote: string | undefined;
+    let exerciseNote: string | undefined;
+    for (const entry of session.entries) {
+      if (entry.exerciseId !== exerciseId) continue;
+      for (const set of entry.sets) {
+        if (!set.completed || set.repsOrSec <= 0) continue;
+        totalVolume += set.repsOrSec;
+        exerciseNote = entry.exerciseNote?.trim() || exerciseNote;
+        if (set.repsOrSec <= bestSet) continue;
+        bestSet = set.repsOrSec;
+        loadNote = set.loadNote?.trim() || entry.loadNote?.trim() || undefined;
+      }
     }
+    if (!bestSet) continue;
 
     allPoints.push({
       sessionId: session.id,
       date: session.finishedAt,
       bestSet,
       totalVolume,
-      loadNote: extractEntryLoadNote(entry),
-      exerciseNote: entry.exerciseNote?.trim() || undefined,
+      loadNote,
+      exerciseNote,
     });
   }
 
@@ -160,11 +151,16 @@ const MUSCLE_TO_BUCKET: Partial<Record<MuscleGroup, WeeklyPatternKey>> = {
   "lower-back": "core",
 };
 
-function resolvePatternBucket(exercise: CalisthenicsExercise): WeeklyPatternKey | null {
-  const byPattern = PATTERN_TO_BUCKET[exercise.pattern];
-  if (byPattern) return byPattern;
-  if (exercise.pattern === "mobility") return null;
-  for (const muscle of exercise.primaryMuscles) {
+function resolvePatternBucket(
+  pattern?: MovementPattern,
+  primaryMuscles?: readonly MuscleGroup[],
+): WeeklyPatternKey | null {
+  if (pattern) {
+    const byPattern = PATTERN_TO_BUCKET[pattern];
+    if (byPattern) return byPattern;
+    if (pattern === "mobility") return null;
+  }
+  for (const muscle of primaryMuscles ?? []) {
     const byMuscle = MUSCLE_TO_BUCKET[muscle];
     if (byMuscle) return byMuscle;
   }
@@ -181,7 +177,10 @@ export function computeWeeklyPatternBalance(
   now: Date = new Date(),
 ): WeeklyPatternBalance {
   const nowMs = now.getTime();
-  const cutoffMs = nowMs - SEVEN_DAYS_MS;
+  const start = new Date(now);
+  start.setHours(0, 0, 0, 0);
+  start.setDate(start.getDate() - 6);
+  const cutoffMs = start.getTime();
   const exerciseById = new Map(exercises.map((e) => [e.id, e]));
 
   const balance: WeeklyPatternBalance = {
@@ -197,7 +196,7 @@ export function computeWeeklyPatternBalance(
   for (const session of sessions) {
     if (session.deletedAt) continue;
     const finishedMs = Date.parse(session.finishedAt);
-    if (!Number.isFinite(finishedMs) || finishedMs < cutoffMs || finishedMs > nowMs + 60_000) {
+    if (!Number.isFinite(finishedMs) || finishedMs < cutoffMs || finishedMs > nowMs) {
       continue;
     }
     if (session.kind === "mobility") {
@@ -207,10 +206,12 @@ export function computeWeeklyPatternBalance(
 
     for (const entry of session.entries) {
       const exercise = exerciseById.get(entry.exerciseId);
-      if (!exercise) continue;
-      const bucket = resolvePatternBucket(exercise);
+      const pattern = entry.pattern ?? exercise?.pattern;
+      const primaryMuscles = entry.primaryMuscles?.length ? entry.primaryMuscles : exercise?.primaryMuscles;
+      if (!exercise && !pattern && !primaryMuscles?.length) continue;
+      const bucket = resolvePatternBucket(pattern, primaryMuscles);
       if (!bucket) continue;
-      const completedSets = entry.sets.filter((s) => s.completed).length;
+      const completedSets = entry.sets.filter((s) => s.completed && s.repsOrSec > 0).length;
       if (completedSets <= 0) continue;
       balance[bucket] += completedSets;
       balance.totalStrengthSets += completedSets;
@@ -219,4 +220,36 @@ export function computeWeeklyPatternBalance(
 
   balance.hasActivity = balance.totalStrengthSets > 0 || balance.mobilitySessions > 0;
   return balance;
+}
+
+/** Local calendar days keep adjacent windows disjoint across DST changes. */
+export function computeTrainingProgress(
+  sessions: readonly WorkoutSession[],
+  exercises: readonly CalisthenicsExercise[],
+  now = new Date(),
+) {
+  const previousEnd = new Date(now);
+  previousEnd.setDate(previousEnd.getDate() - 6);
+  previousEnd.setHours(0, 0, 0, -1);
+  const days = Array.from({ length: 28 }, (_, index) => {
+    const date = new Date(now);
+    date.setDate(date.getDate() - 27 + index);
+    return { date, active: false };
+  });
+  const byDay = new Map(days.map(day => [day.date.toDateString(), day]));
+  for (const session of sessions) {
+    if (session.deletedAt) continue;
+    const date = new Date(session.finishedAt);
+    if (date > now) continue;
+    const day = byDay.get(date.toDateString());
+    if (day && (session.kind === "mobility" || session.entries.some(entry =>
+      entry.sets.some(set => set.completed && set.repsOrSec > 0)))) {
+      day.active = true;
+    }
+  }
+  return {
+    days,
+    balance: computeWeeklyPatternBalance(sessions, exercises, now),
+    previous: computeWeeklyPatternBalance(sessions, exercises, previousEnd),
+  };
 }

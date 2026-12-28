@@ -10,7 +10,7 @@ import type { JournalChatContext } from './journal';
 import { JournalHistory } from './JournalHistory';
 import { JournalHistoryDockedPanel, JournalHistoryDrawer } from './JournalHistoryDrawer';
 import { JournalDateNavigator, JournalDayBar } from './JournalDayBar';
-import { EntryCanvas } from './EntryCanvas';
+import { lazy, Suspense } from 'react';
 import { demoAnalysis } from './mocks/demoAnalysis';
 import type { useJournal } from './hooks/useJournal';
 import { useJournalHistoryPanel } from './hooks/useJournalHistoryPanel';
@@ -18,6 +18,16 @@ import { useJournalHistoryPanel } from './hooks/useJournalHistoryPanel';
 type WorkspaceState = Omit<ReturnType<typeof useJournal>, 'selectedEntry'> & {
   selectedEntry: JournalEntry | null;
 };
+
+const LazyCanvas = lazy(() => import('./EntryCanvas').then(m => ({ default: m.EntryCanvas })));
+
+function EntryCanvas(props: React.ComponentProps<typeof LazyCanvas>) {
+  return (
+    <Suspense fallback={<div className="min-h-64" role="status">Abriendo entrada…</div>}>
+      <LazyCanvas {...props} />
+    </Suspense>
+  );
+}
 
 export function JournalEntriesPane({
   state,

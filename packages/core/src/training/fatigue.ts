@@ -6,6 +6,7 @@ import type {
   WorkoutSession,
 } from "../schemas/training.ts";
 import { MUSCLE_GROUPS } from "../schemas/training.ts";
+import { resolveEntryMuscles } from "./quick-session.ts";
 
 export type MuscleReadinessState = "fresh" | "recovering" | "fatigued" | "pain";
 
@@ -137,13 +138,13 @@ function extractSessionExposures(
 
     const effectiveSets: Partial<Record<MuscleGroup, number>> = {};
     for (const entry of session.entries) {
-      const exercise = exerciseById.get(entry.exerciseId);
-      if (!exercise) continue;
+      const { primary, secondary } = resolveEntryMuscles(entry, exerciseById.get(entry.exerciseId));
+      if (!primary.length && !secondary.length) continue;
       for (const set of entry.sets) {
         if (!set.completed) continue;
         const effortMult = set.effort ? SET_EFFORT_FACTOR[set.effort] : 1.0;
-        for (const m of exercise.primaryMuscles) effectiveSets[m] = (effectiveSets[m] ?? 0) + 1.0 * effortMult;
-        for (const m of exercise.secondaryMuscles) effectiveSets[m] = (effectiveSets[m] ?? 0) + 0.45 * effortMult;
+        for (const m of primary) effectiveSets[m] = (effectiveSets[m] ?? 0) + 1.0 * effortMult;
+        for (const m of secondary) effectiveSets[m] = (effectiveSets[m] ?? 0) + 0.45 * effortMult;
       }
     }
     exposures.push({
@@ -174,7 +175,6 @@ export function computeMuscleReadiness(
   const loads: Record<MuscleGroup, number> = {} as Record<MuscleGroup, number>;
   const lastWorked: Partial<Record<MuscleGroup, { at: string; templateName: string; ms: number }>> = {};
   for (const muscle of MUSCLE_GROUPS) loads[muscle] = 0;
-
   for (const exp of exposures) {
     const elapsed = hoursBetween(exp.finishedMs, nowMs);
     if (elapsed > SESSION_LOOKBACK_HOURS) continue;

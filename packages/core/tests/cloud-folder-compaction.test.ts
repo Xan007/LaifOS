@@ -1,64 +1,8 @@
 import "fake-indexeddb/auto";
 import { describe, expect, it } from "vitest";
-import {
-  CloudFolderSyncEngine,
-  IndexedDbVaultAdapter,
-  VaultManager,
-  journalEntrySchema,
-  type CloudFolderAdapter,
-} from "../src/index.ts";
-class SimulatedDropboxAdapter implements CloudFolderAdapter {
-  files = new Map<string, Uint8Array>();
-  counts = { listFiles: 0, readFile: 0, writeFile: 0, deleteFile: 0, deleteFiles: 0 };
-  resetCounts() {
-    this.counts = { listFiles: 0, readFile: 0, writeFile: 0, deleteFile: 0, deleteFiles: 0 };
-  }
-  async listFiles(prefix = "") {
-    this.counts.listFiles++;
-    const now = new Date().toISOString();
-    return [...this.files]
-      .filter(([path]) => path.startsWith(prefix))
-      .reverse()
-      .map(([path, bytes]) => ({ id: path, path, modifiedAt: now, size: bytes.length }));
-  }
-  async writeFile(path: string, bytes: Uint8Array) {
-    this.counts.writeFile++;
-    if (this.files.has(path)) throw new Error("Duplicate");
-    this.files.set(path, bytes.slice());
-    return { id: path, path, size: bytes.length, modifiedAt: new Date().toISOString() };
-  }
-  async readFile(path: string) {
-    this.counts.readFile++;
-    return this.files.get(path)!.slice();
-  }
-  async deleteFile(path: string) {
-    this.counts.deleteFile++;
-    this.files.delete(path);
-  }
-  async deleteFiles(paths: readonly string[]) {
-    this.counts.deleteFiles++;
-    for (const p of paths) this.files.delete(p);
-  }
-}
-function makeDevice() {
-  const storage = new IndexedDbVaultAdapter(crypto.randomUUID());
-  const manager = new VaultManager(storage, {
-    kdfParams: { v: 1, alg: "argon2id", memorySize: 1024, iterations: 1, parallelism: 1 },
-  });
-  const engine = new CloudFolderSyncEngine({ storage, manager });
-  return { storage, manager, engine };
-}
-const password = "compaction-test-password";
-const mkEntry = (id: string, text: string, updatedAt = new Date().toISOString()) =>
-  journalEntrySchema.parse({
-    id,
-    title: `Entry ${id}`,
-    content: { doc: { type: "doc" }, plainText: text },
-    emotions: [],
-    toReread: false,
-    createdAt: "2026-01-01T00:00:00.000Z",
-    updatedAt,
-  });
+import { journalEntrySchema, needsCloudFolderCompaction } from "../src/index.ts";
+import { SimulatedDropboxAdapter, makeDevice, password, mkEntry } from "./mocks/cloud-folder.ts";
+
 describe("Dropbox anti-explosion, no-op write guard, and safe compaction", () => {
   it("prevents no-op writes from changing IV or enqueuing outbox", async () => {
     const a = makeDevice();
@@ -294,5 +238,54 @@ describe("Dropbox anti-explosion, no-op write guard, and safe compaction", () =>
     expect(postDeltas.length).toBe(1);
     await folder2.deleteFile(postDeltas[0]!.id);
     await expect(phone2.engine.syncNow(folder2)).rejects.toThrow("Faltan cambios en la nube. Revisa tu carpeta.");
+  });
+
+  it("short-circuits no-op syncs without touching IDB or cache, and still pulls concurrent multi-device edits", async () => {
+    const pc = makeDevice();
+    const phone = makeDevice();
+    const folder = new SimulatedDropboxAdapter();
+
+    await pc.manager.createVault(password);
+    await pc.manager.getRepo().put("journal_entry", journalEntrySchema, mkEntry("shared", "v1"));
+    await pc.engine.registerCloudFolderVault(folder, "dropbox");
+    await phone.engine.connectCloudFolderVault(folder, password, "dropbox");
+
+    // Warm decrypted cache on PC
+    const pcRepo = pc.manager.getRepo();
+    await pcRepo.list("journal_entry", journalEntrySchema);
+    expect(pcRepo.cache.hasCollection("journal_entry")).toBe(true);
+
+    const stateBefore = await pc.storage.folder.load();
+    folder.resetCounts();
+
+    // No-op sync: 0 remote changes, 0 local changes
+    const noopResult = await pc.engine.syncNowWithResult(folder);
+    expect(noopResult.pulled).toBe(0);
+    expect(noopResult.pushed).toBe(0);
+    expect(folder.counts.listFiles).toBe(1);
+    expect(folder.counts.readFile).toBe(1);
+    expect(folder.counts.writeFile).toBe(0);
+    expect(needsCloudFolderCompaction(noopResult.inventory)).toBe(false);
+    // FolderState revision & lastSyncedAt unchanged (no IDB write) and cache stays warm
+    const stateAfter = await pc.storage.folder.load();
+    expect(stateAfter?.revision).toBe(stateBefore?.revision);
+    expect(stateAfter?.lastSyncedAt).toBe(stateBefore?.lastSyncedAt);
+    expect(pcRepo.cache.hasCollection("journal_entry")).toBe(true);
+
+    // Local-only push on PC keeps decrypted cache warm
+    await pcRepo.put("journal_entry", journalEntrySchema, mkEntry("pc-only", "from pc"));
+    const pushResult = await pc.engine.syncNowWithResult(folder);
+    expect(pushResult.pulled).toBe(0);
+    expect(pushResult.pushed).toBe(1);
+    expect(pcRepo.cache.hasCollection("journal_entry")).toBe(true);
+
+    // Concurrent edit from phone is pulled and invalidates PC's cache so PC sees it immediately
+    await phone.manager.getRepo().put("journal_entry", journalEntrySchema, mkEntry("from-phone", "hello from phone"));
+    await phone.engine.syncNow(folder);
+    const pullResult = await pc.engine.syncNowWithResult(folder);
+    expect(pullResult.pulled).toBeGreaterThan(0);
+    expect(pcRepo.cache.hasCollection("journal_entry")).toBe(false);
+    const fetched = await pcRepo.get("journal_entry", journalEntrySchema, "from-phone");
+    expect(fetched?.content.plainText).toBe("hello from phone");
   });
 });

@@ -36,10 +36,23 @@ export function useDock(view: ViewId, navigate: (next: ViewId) => void) {
     return () => animation.stop();
   }, [selected, preview, position, reduced]);
 
+  const pendingFrame = useRef(0);
+  useLayoutEffect(() => () => cancelAnimationFrame(pendingFrame.current), [view]);
+
   function choose(index: number) {
+    cancelAnimationFrame(pendingFrame.current);
     if (index !== active) triggerHaptic('selection');
     setChoice(index);
-    start(() => navigate(SECTIONS[index].id));
+    if (view === 'today' && SECTIONS[index].id === 'journal') {
+      // Leave a paint for the lightweight dock and header before mounting the history.
+      setPreview(index);
+      pendingFrame.current = requestAnimationFrame(() => {
+        pendingFrame.current = requestAnimationFrame(() => {
+          setPreview(null);
+          start(() => navigate(SECTIONS[index].id));
+        });
+      });
+    } else start(() => navigate(SECTIONS[index].id));
   }
 
   function begin(event: PointerEvent<HTMLButtonElement>, index: number) {
@@ -47,6 +60,7 @@ export function useDock(view: ViewId, navigate: (next: ViewId) => void) {
     // The pressed button itself can still be scaling from a previous tap.
     if (!trackRef.current) return;
     const { left, width } = trackRef.current.getBoundingClientRect();
+    cancelAnimationFrame(pendingFrame.current);
     event.currentTarget.setPointerCapture(event.pointerId);
     consumed.current = false;
     gesture.current = {

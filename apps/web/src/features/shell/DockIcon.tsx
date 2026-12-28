@@ -1,9 +1,10 @@
+import { memo } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
 import { BookOpen, Home, Repeat } from 'lucide-react';
 import { beats, springs } from '../../lib/motion';
 import type { NavSectionId } from './navigation';
 
-export function DockIcon({ id, selected }: { id: NavSectionId; selected: boolean }) {
+export const DockIcon = memo(function DockIcon({ id, selected }: { id: NavSectionId; selected: boolean }) {
   const reduced = useReducedMotion();
   const active = selected && !reduced;
   const glyph = { size: 21, strokeWidth: 1.9 };
@@ -66,4 +67,4 @@ export function DockIcon({ id, selected }: { id: NavSectionId; selected: boolean
       )}
     </motion.span>
   );
-}
+});

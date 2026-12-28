@@ -1,14 +1,10 @@
-import { lazy, Suspense, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { Skeleton } from '../../components/ui/Skeleton';
 import { useDelayedLoading } from '../../components/ui/hooks/useDelayedLoading';
 import { AnimatePresence, motion } from 'motion/react';
 import {
-  createGroupFromItems,
-  findPrice,
-  priceBookSchema,
-  type ShoppingItem,
-  type ShoppingGroup,
-  type PriceBookEntry,
+  createGroupFromItems, findPrice, priceBookSchema,
+  type ShoppingItem, type ShoppingGroup, type PriceBookEntry,
 } from '@laifos/core';
 import { useBackHandler } from '../../lib/navigation-history';
 import { timing } from '../../lib/motion';
@@ -45,12 +41,19 @@ export function Shopping({ vault }: { vault?: Vault }) {
   const [group, choose] = useState<ShoppingGroup>();
   const [pendingDeleteGroup, setPendingDeleteGroup] = useState<ShoppingGroup>();
   const [viewingGroup, setViewingGroup] = useState<{ group: ShoppingGroup; tab: 'ingredients' | 'steps' }>();
-  const [cookingGroup, setCookingGroup] = useState<ShoppingGroup>();
+  const [cooking, setCooking] = useState<{ group: ShoppingGroup; scale?: number }>();
+  const cookingGroup = cooking?.group;
   const [product, inspect] = useState<PriceBookEntry>();
   const [compareInitial, setCompareInitial] = useState<PriceBookEntry>();
   const [notice, notify] = useState('');
+  const [undoDelete, setUndoDelete] = useState<{ item: ShoppingItem; index: number } | null>(null);
+  const undoTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [selecting, setSelecting] = useState(false);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
+
+  useEffect(() => () => {
+    if (undoTimerRef.current !== null) clearTimeout(undoTimerRef.current);
+  }, []);
 
   useBackHandler(store, () => toggle(false));
   useBackHandler(selecting, () => { setSelecting(false); setSelectedIds([]); });
@@ -72,6 +75,35 @@ export function Shopping({ vault }: { vault?: Vault }) {
     if (await save({ list: { ...data.list, items: data.list.items.filter((x) => !x.inCart) } })) {
       notify('Marcados retirados de la lista');
     }
+  }
+
+  async function handleDeleteItem(item: ShoppingItem) {
+    if (!data) return;
+    const idx = data.list.items.findIndex((x) => x.id === item.id);
+    if (idx < 0) return;
+    if (await save({ list: { ...data.list, items: data.list.items.filter((x) => x.id !== item.id) } })) {
+      if (undoTimerRef.current !== null) clearTimeout(undoTimerRef.current);
+      setUndoDelete({ item, index: idx });
+      notify('');
+      undoTimerRef.current = setTimeout(() => {
+        undoTimerRef.current = null;
+        setUndoDelete(null);
+      }, 5000);
+    }
+  }
+
+  async function handleUndoDelete() {
+    if (!data || !undoDelete) return;
+    if (undoTimerRef.current !== null) {
+      clearTimeout(undoTimerRef.current);
+      undoTimerRef.current = null;
+    }
+    const { item, index } = undoDelete;
+    setUndoDelete(null);
+    if (data.list.items.some((x) => x.id === item.id)) return;
+    const next = [...data.list.items];
+    next.splice(Math.min(index, next.length), 0, item);
+    await save({ list: { ...data.list, items: next } });
   }
 
   useWorkspaceHeader(
@@ -189,16 +221,24 @@ export function Shopping({ vault }: { vault?: Vault }) {
           fx.code !== 'COP' && fx.status.startsWith('No se') && <small>Usando la última tasa guardada.</small>
         )}
         {error && <p role="alert">{error}</p>}
-        {notice && (
+        {notice && !undoDelete && (
           <motion.p role="status" className="notice" animate={{ opacity: 0 }} transition={{ ...timing.section, delay: 2 }} onAnimationComplete={() => notify('')}>
             {notice}
           </motion.p>
+        )}
+        {undoDelete && (
+          <div role="status" className="notice notice-interactive">
+            <span className="truncate">Eliminado «{undoDelete.item.name}»</span>
+            <button type="button" className="notice-undo" onClick={() => void handleUndoDelete()}>
+              Deshacer
+            </button>
+          </div>
         )}
 
         {!store && viewTab === 'groups' ? (
           <Groups
             {...controls} edit={editGroup} inspect={inspectGroup}
-            onCook={(g) => setCookingGroup(g)} onDelete={requestDeleteGroup}
+            onCook={(group) => setCooking({ group })} onDelete={requestDeleteGroup}
             loaded={(title) => { notify('Añadido a tu lista: ' + title); setViewTab('list'); }}
           />
         ) : (
@@ -211,7 +251,7 @@ export function Shopping({ vault }: { vault?: Vault }) {
               setSelecting(false); setSelectedIds([]);
               if (picked.length) editGroup(createGroupFromItems(picked, { name: '', kind: 'group', existingGroups: groups }));
             }}
-            edit={edit} open={openPanel} openRecipeSteps={(g) => inspectGroup(g, 'steps')}
+            edit={edit} onDeleteItem={(x) => void handleDeleteItem(x)} open={openPanel} openRecipeSteps={(g) => inspectGroup(g, 'steps')}
           />
         )}
 
@@ -236,21 +276,21 @@ export function Shopping({ vault }: { vault?: Vault }) {
           changeCurrency={changeCurrency} process={process} close={close} show={show}
           compareProduct={compareProduct} compareInitial={compareInitial}
           editGroup={editGroup} requestDeleteGroup={requestDeleteGroup} inspectGroup={inspectGroup}
-          startCook={(g) => { close(); setCookingGroup(g); }}
+          startCook={(group, scale) => { close(); setCooking({ group, scale }); }}
           open={openPanel} notify={notify} exitStore={() => toggle(false)}
         />
 
         {cookingGroup && (
           <Suspense fallback={<Skeleton kind="shopping" immediate />}>
             <CookModeView
-              group={cookingGroup} vault={vault}
+              group={cookingGroup} scale={cooking?.scale} vault={vault}
               onSaveNote={async (note) => {
                 const prev = cookingGroup.notes ? `${cookingGroup.notes}\n` : '';
                 const updated: ShoppingGroup = { ...cookingGroup, notes: `${prev}${note}`.trim() };
                 await save({ groups: groups.map((g) => (g.id === updated.id ? updated : g)) });
                 notify('Nota guardada en la receta');
               }}
-              onExit={() => setCookingGroup(undefined)}
+              onExit={() => setCooking(undefined)}
             />
           </Suspense>
         )}

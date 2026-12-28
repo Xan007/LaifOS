@@ -29,7 +29,7 @@ export function mapThread(mapContext: MapContext) {
   return {
     mapContext: mapContextSchema.parse(mapContext),
     title: (mapContext.entryId ? mapContext.label : mapContext.label.replace(/^Mapa \((.*)\)$/,'Mapa — $1')).slice(0,160) || 'Entrada',
-    questions: ['¿Qué podría probar la próxima vez?', '¿Qué me funcionó antes en días así?', '¿Cómo reconozco que me está pasando?'],
+    questions: mapContext.question ? [mapContext.question] : ['¿Qué podría probar la próxima vez?', '¿Qué me funcionó antes en días así?', '¿Cómo reconozco que me está pasando?'],
   };
 }
 

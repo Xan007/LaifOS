@@ -2,7 +2,6 @@ import { useState } from 'react';
 import { Menu } from '@base-ui/react/menu';
 import {
   mergeGroupsIntoShoppingList,
-  calculateGroupTotalCop,
   createGroupFromItems,
   upsertPriceBookFromItem,
   type ShoppingGroup,
@@ -10,6 +9,7 @@ import {
 import { Plus, Pencil, Minus, ChefHat, BookmarkPlus, Ellipsis, Trash2 } from 'lucide-react';
 import { TactileCheck } from '../../components/ui/TactileCheck';
 import { Button, Input } from './Controls';
+import { groupEstimate } from './pricing';
 import { useCurrency } from './currency';
 import { type Controls } from './types';
 
@@ -126,11 +126,11 @@ export function Groups({
           const stepsCount = g.steps?.length ?? 0;
           const isRecipe = g.kind === 'recipe' || stepsCount > 0;
           const isQuick = quickId === g.id;
-          const totalCop = calculateGroupTotalCop(g, book, list.items);
+          const estimate = groupEstimate(g, book, list.items, money);
           const countLabel = g.items.length === 1 ? '1 producto' : `${g.items.length} productos`;
           const summaryParts = [
             countLabel,
-            totalCop > 0 ? `~${money(totalCop)}` : '',
+            estimate,
             stepsCount > 0 ? (stepsCount === 1 ? '1 paso' : `${stepsCount} pasos`) : '',
           ].filter(Boolean);
 

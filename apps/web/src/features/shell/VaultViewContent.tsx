@@ -62,6 +62,7 @@ export interface VaultViewContentProps {
   setPlansSubView: (next: 'plans' | 'pending' | 'shopping') => void;
   onOpenThought: (id: string) => void;
   openSettings: (tab?: SettingsTab) => void;
+  onCreateHabit: () => void;
   handleOpenJournalToday: () => void;
 }
 
@@ -78,6 +79,7 @@ export function VaultViewContent(p: VaultViewContentProps) {
               onLogPositive={p.habitsState.handleLogPositive}
               onLogNegative={p.habitsState.handleLogNegative}
               onOpenJournal={p.handleOpenJournalToday}
+              onCreateHabit={p.onCreateHabit} writeTodo={p.plansState.writeTodo}
               onOpenHabits={(habitId) => {
                 if (habitId) p.setSelectedHabitId(habitId);
                 p.setSimpleView(false);
@@ -165,7 +167,7 @@ export function VaultViewContent(p: VaultViewContentProps) {
           </ViewTransition>
         ) : p.view === 'chat' ? (
           <ViewTransition key="chat-view" kind="chat" source={p.chatState} className="mx-auto w-full max-w-2xl">
-            <VaultChatView
+            <VaultChatView journalEntries={p.journalState.entries}
               chat={p.chatState}
               onOpenSettings={() => p.openSettings()}
               onOpenJournalEntry={(entryId) => {

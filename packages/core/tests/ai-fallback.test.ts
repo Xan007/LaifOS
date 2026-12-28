@@ -162,3 +162,94 @@ it("does not forward content to another provider after a credential failure",asy
   expect(fetchFn).toHaveBeenCalledOnce();
   expect(fetchFn.mock.calls[0]?.[1]?.redirect).toBe("error");
 });
+
+it("falls back automatically to model #2 when model #1 times out", async () => {
+  const fetchFn = vi
+    .fn<typeof fetch>()
+    .mockImplementationOnce(
+      (_url, init) =>
+        new Promise((_resolve, reject) => {
+          init?.signal?.addEventListener("abort", () => reject(new DOMException("Aborted", "AbortError")));
+        }),
+    )
+    .mockResolvedValueOnce(
+      jsonResponse({ candidates: [{ content: { parts: [{ text: "Respuesta del respaldo" }] } }] }),
+    );
+
+  const res = await runWithFallback(
+    { messages: [{ role: "user", content: "hola" }] },
+    { chain: CHAIN, providers: PROVIDERS, timeoutMs: 25, fetchFn },
+  );
+
+  expect(res.provider).toBe("gemini");
+  expect(res.content).toBe("Respuesta del respaldo");
+  expect(res.fallbackUsed).toBe(true);
+  expect(res.attempts[0]).toMatchObject({ provider: "groq", ok: false, reason: "timeout" });
+});
+
+it("allows skipping the active attempt via onAttemptStart.skip() and moving to model #2", async () => {
+  const fetchFn = vi
+    .fn<typeof fetch>()
+    .mockImplementationOnce(
+      (_url, init) =>
+        new Promise((_resolve, reject) => {
+          init?.signal?.addEventListener("abort", () => reject(new DOMException("Aborted", "AbortError")));
+        }),
+    )
+    .mockResolvedValueOnce(
+      jsonResponse({ candidates: [{ content: { parts: [{ text: "Saltado a Gemini" }] } }] }),
+    );
+
+  const res = await runWithFallback(
+    { messages: [{ role: "user", content: "hola" }] },
+    {
+      chain: CHAIN,
+      providers: PROVIDERS,
+      timeoutMs: 5_000,
+      fetchFn,
+      onAttemptStart: (attempt) => {
+        if (attempt.index === 0) {
+          expect(attempt.hasNext).toBe(true);
+          setTimeout(() => attempt.skip(), 15);
+        }
+      },
+    },
+  );
+
+  expect(res.provider).toBe("gemini");
+  expect(res.content).toBe("Saltado a Gemini");
+  expect(res.attempts[0]).toMatchObject({ provider: "groq", ok: false, reason: "skipped" });
+});
+
+it("allows extending the timeout via onAttemptStart.extend() so a slow model succeeds", async () => {
+  const fetchFn = vi.fn<typeof fetch>().mockImplementationOnce(
+    (_url, init) =>
+      new Promise((resolve, reject) => {
+        const t = setTimeout(
+          () => resolve(jsonResponse({ choices: [{ message: { content: "Valió la espera" } }] })),
+          60,
+        );
+        init?.signal?.addEventListener("abort", () => {
+          clearTimeout(t);
+          reject(new DOMException("Aborted", "AbortError"));
+        });
+      }),
+  );
+
+  const res = await runWithFallback(
+    { messages: [{ role: "user", content: "hola" }] },
+    {
+      chain: CHAIN,
+      providers: PROVIDERS,
+      timeoutMs: 30,
+      fetchFn,
+      onAttemptStart: (attempt) => {
+        setTimeout(() => attempt.extend(200), 10);
+      },
+    },
+  );
+
+  expect(res.provider).toBe("groq");
+  expect(res.content).toBe("Valió la espera");
+  expect(res.fallbackUsed).toBe(false);
+});

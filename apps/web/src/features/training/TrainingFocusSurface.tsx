@@ -70,8 +70,9 @@ export function TrainingFocusSurface({
     const finishedTpl = finishedState.session.templateId
       ? store.templates.find((t) => t.id === finishedState.session.templateId)
       : undefined;
-    const summarySuggestions =
-      finishedState.suggestions.length > 0
+    const summarySuggestions = !finishedTpl
+      ? []
+      : finishedState.suggestions.length > 0
         ? finishedState.suggestions
         : computeProgressionSuggestions({
             session: finishedState.session,

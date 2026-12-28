@@ -1,7 +1,8 @@
-import { findEmotionGuide, type EmotionCheckIn } from '@laifos/core';
+import { canonicalizeEmotionLabel, findEmotionGuide, type EmotionCheckIn } from '@laifos/core';
 
 export function canonicalEmotionKey(labelOrId: string): string {
-  return findEmotionGuide(labelOrId)?.id ?? labelOrId.trim().toLowerCase();
+  const label = canonicalizeEmotionLabel(labelOrId);
+  return findEmotionGuide(label)?.id ?? label.toLowerCase();
 }
 
 export function findEmotionCheckIn(

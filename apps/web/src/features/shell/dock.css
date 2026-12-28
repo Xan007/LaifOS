@@ -106,3 +106,10 @@
   background: currentColor;
   transform-origin: left;
 }
+
+/* Preview the title while the journal transition is pending or the finger is on the dock. */
+.mobile-journal-preview { display: none; }
+@media (max-width: 767px) {
+  body:has(.dock-item[data-view="journal"][data-selected="true"]) .mobile-current-title { display: none; }
+  body:has(.dock-item[data-view="journal"][data-selected="true"]) .mobile-journal-preview { display: inline; }
+}

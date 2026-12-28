@@ -1,3 +1,4 @@
+import { canonicalizeEmotionLabel } from '@laifos/core';
 import { JournalEmotion, JournalEntry, SemanticMatch } from './types';
 import { stripHtml } from './format';
 
@@ -126,7 +127,7 @@ export function semanticSearchEntries(
     }
 
     for (const label of entryEmotionLabels) {
-      if (tokens.some((t) => label.includes(t) || t.includes(label))) {
+      if (tokens.some((t) => label.includes(t) || t.includes(label) || label === canonicalizeEmotionLabel(t).toLowerCase())) {
         score += 3;
         reasons.push(`Emoción ${label}`);
       }

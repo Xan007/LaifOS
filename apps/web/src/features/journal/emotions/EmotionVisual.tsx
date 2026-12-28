@@ -55,6 +55,11 @@ const poses: Record<string, Pose> = {
   saturacion: ['cloud', 'tense', 'wave', 'squeeze', 2.8, 2, 'pressure'],
   frustracion: ['block', 'tense', 'down', 'rock', 2.6, 0, 'air'],
   enojo: ['flame', 'mad', 'down', 'stomp', 2.5, 2, 'steam'],
+  duda: ['drop','unsure','slant','peek',3,1,'question'],
+  aceptacion: ['pebble','rest','smile','breathe',4,1,'ripples'],
+  determinacion: ['triangle','mad','smile','bounce',3,0],
+  satisfaccion: ['ball','rest','smile','float',4,0,'rays'],
+  prudencia: ['block','unsure','flat','peek',4,1],
   unsure: ['cloud', 'unsure', 'sigh', 'peek', 4.5, 1],
 };
 

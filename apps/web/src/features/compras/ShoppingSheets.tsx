@@ -79,7 +79,7 @@ export function ShoppingSheets({
   editGroup: (g: ShoppingGroup) => void;
   requestDeleteGroup?: (g: ShoppingGroup) => void;
   inspectGroup: (g: ShoppingGroup, tab?: 'ingredients' | 'steps') => void;
-  startCook?: (g: ShoppingGroup) => void;
+  startCook?: (g: ShoppingGroup, scale?: number) => void;
   open?: (s: string) => void;
   notify: (msg: string) => void;
   exitStore: () => void;

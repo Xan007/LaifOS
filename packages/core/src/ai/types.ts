@@ -1,5 +1,10 @@
 import type {AiToolCall,AiToolSpec} from './tools/types.ts'
-import type { AiProviderId } from "../schemas/anchor.ts";
+import {
+  isCustomAiProviderId,
+  type AiProviderConfig,
+  type AiProviderId,
+  type BuiltinAiProviderId,
+} from "../schemas/anchor.ts";
 
 export interface AiProviderMeta {
   readonly id: AiProviderId;
@@ -69,9 +74,28 @@ export const AI_PROVIDER_CATALOG: readonly AiProviderMeta[] = [
   },
 ] as const;
 
-export const AI_PROVIDER_META_MAP: Record<AiProviderId, AiProviderMeta> = Object.fromEntries(
+export const AI_PROVIDER_META_MAP: Record<BuiltinAiProviderId, AiProviderMeta> = Object.fromEntries(
   AI_PROVIDER_CATALOG.map((meta) => [meta.id, meta]),
-) as Record<AiProviderId, AiProviderMeta>;
+) as Record<BuiltinAiProviderId, AiProviderMeta>;
+
+export function getAiProviderMeta(provider: AiProviderId, config?: AiProviderConfig): AiProviderMeta {
+  if (!isCustomAiProviderId(provider)) {
+    const base = AI_PROVIDER_META_MAP[provider];
+    return {
+      ...base,
+      label: config?.label?.trim() || base.label,
+      defaultModel: config?.defaultModel?.trim() || base.defaultModel,
+    };
+  }
+  return {
+    id: provider,
+    label: config?.label?.trim() || "Proveedor OpenAI",
+    defaultBaseUrl: config?.baseUrl?.trim() || "https://api.openai.com/v1",
+    requiresApiKey: true,
+    supportsCustomBaseUrl: true,
+    defaultModel: config?.defaultModel?.trim() || "gpt-4o-mini",
+  };
+}
 
 export type AiChatMessage={role:'user'|'assistant';content:string;toolCalls?:AiToolCall[]}|{role:'tool';toolCallId:string;name:string;result:unknown;isError:boolean}
 
@@ -83,17 +107,31 @@ export interface AiChatRequest {
   readonly maxTokens?: number;
   readonly signal?: AbortSignal;
   readonly onToken?: (delta: string) => void;
+  readonly onReasoning?: () => void;
 }
 
 export type AiFailureReason =
   | "rate_limit"
   | "server_error"
   | "timeout"
+  | "skipped"
   | "network"
   | "auth"
   | "invalid_request"
   | "empty_response"
   | "aborted";
+
+export interface AiActiveAttempt {
+  readonly provider: AiProviderId;
+  readonly providerLabel: string;
+  readonly model: string;
+  readonly index: number;
+  readonly total: number;
+  readonly hasNext: boolean;
+  readonly startedAt: number;
+  readonly skip: () => void;
+  readonly extend: (extraMs?: number) => void;
+}
 
 export interface AiAttempt {
   readonly provider: AiProviderId;

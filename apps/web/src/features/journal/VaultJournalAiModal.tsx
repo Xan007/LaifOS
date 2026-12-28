@@ -1,3 +1,4 @@
+import { RecipientNotice } from './JournalRecipients';
 import { useMemo, useState } from 'react';
 import { useJournalAnalysis } from './hooks/useJournalAnalysis';
 import {
@@ -219,7 +220,7 @@ export function VaultJournalAiModal({
               </label>
             )}
 
-            {/* Collapsed-by-default transparent payload disclosure */}
+            {!demo && <RecipientNotice />}
             <div className="border-t border-[var(--line)] pt-3">
               <button
                 type="button"

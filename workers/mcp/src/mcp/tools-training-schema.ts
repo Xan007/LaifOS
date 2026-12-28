@@ -1,6 +1,7 @@
 import {
   bodyFeelAfterSchema,
   dailyWellbeingSchema,
+  exerciseEffortSchema,
   exerciseModeSchema,
   idSchema,
   movementPatternSchema,
@@ -12,11 +13,28 @@ import {
   trainingMediaLinkSchema,
   trainingWikiCategorySchema,
   warmupModeSchema,
-  workoutEntryLogSchema,
   workoutKindSchema,
+  workoutSetLogSchema,
   workoutTemplateExerciseSchema,
 } from "@laifos/core";
 import { z } from "zod";
+
+export const sessionEntryInputSchema = z
+  .object({
+    exerciseId: idSchema.optional(),
+    exerciseName: z.string().trim().min(1).max(120).optional(),
+    pattern: movementPatternSchema.optional(),
+    primaryMuscles: z.array(muscleGroupSchema).max(6).optional(),
+    secondaryMuscles: z.array(muscleGroupSchema).max(8).optional(),
+    loadNote: z.string().trim().max(120).optional(),
+    exerciseNote: z.string().trim().max(400).optional(),
+    effort: exerciseEffortSchema.optional(),
+    sets: z.array(workoutSetLogSchema).max(30),
+  })
+  .refine((entry) => Boolean(entry.exerciseId || entry.exerciseName), {
+    message: "EXERCISE_ID_OR_NAME_REQUIRED",
+  });
+export type SessionEntryInput = z.infer<typeof sessionEntryInputSchema>;
 
 export const warmupStepInputSchema = z.object({
   id: idSchema.optional(),
@@ -28,27 +46,12 @@ export const warmupStepInputSchema = z.object({
 export type WarmupStepInput = z.infer<typeof warmupStepInputSchema>;
 
 export const TRAINING_MUTATE_ACTIONS = [
-  "set_global_warmup",
-  "clear_global_warmup",
-  "set_routine_warmup",
-  "clear_routine_warmup",
-  "create_routine",
-  "update_routine",
-  "delete_routine",
-  "create_exercise",
-  "update_exercise",
-  "delete_exercise",
-  "log_session",
-  "update_session",
-  "delete_session",
-  "clear_training_history",
-  "log_muscle_feel",
-  "update_settings",
-  "save_timer",
-  "delete_timer",
-  "create_note",
-  "update_note",
-  "delete_note",
+  "set_global_warmup", "clear_global_warmup", "set_routine_warmup", "clear_routine_warmup",
+  "create_routine", "update_routine", "delete_routine",
+  "create_exercise", "update_exercise", "delete_exercise",
+  "log_session", "update_session", "delete_session", "clear_training_history",
+  "log_muscle_feel", "update_settings", "save_timer", "delete_timer",
+  "create_note", "update_note", "delete_note",
 ] as const;
 
 export const trainingMutateActionSchema = z.enum(TRAINING_MUTATE_ACTIONS);
@@ -115,7 +118,7 @@ export const trainingMutateArgsSchema = z
     warmedUp: z.boolean().optional(),
     startedAt: z.string().datetime({ offset: true }).optional(),
     finishedAt: z.string().datetime({ offset: true }).optional(),
-    entries: z.array(workoutEntryLogSchema).max(40).optional(),
+    entries: z.array(sessionEntryInputSchema).max(40).optional(),
     bodyFeelAfter: bodyFeelAfterSchema.optional(),
     note: z.string().trim().max(1000).optional(),
     muscle: muscleGroupSchema.optional(),
@@ -227,7 +230,7 @@ export const TRAINING_MUTATE_INPUT_SCHEMA = {
     warmupMode: { type: "string", enum: ["auto", "global", "custom"] },
     archived: { type: "boolean" },
     templateId: { type: "string" },
-    templateName: { type: "string" },
+    templateName: { type: "string", description: "Opcional en sesiones libres (por defecto 'Sesión libre')." },
     warmedUp: { type: "boolean" },
     startedAt: { type: "string" },
     finishedAt: { type: "string" },
@@ -235,10 +238,13 @@ export const TRAINING_MUTATE_INPUT_SCHEMA = {
       type: "array",
       items: {
         type: "object",
-        required: ["exerciseId", "sets"],
+        required: ["sets"],
         properties: {
           exerciseId: { type: "string" },
           exerciseName: { type: "string" },
+          pattern: { type: "string" },
+          primaryMuscles: { type: "array", items: { type: "string" } },
+          secondaryMuscles: { type: "array", items: { type: "string" } },
           loadNote: { type: "string" },
           exerciseNote: { type: "string" },
           effort: { type: "string", enum: ["easy", "target", "failure"] },

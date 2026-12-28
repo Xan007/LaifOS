@@ -1,9 +1,16 @@
-import type { AiFallbackEntry, AiProviderConfig, AiProviderId } from "../schemas/anchor.ts";
+import {
+  isCustomAiProviderId,
+  resolveProviderApiKeys,
+  type AiFallbackEntry,
+  type AiProviderConfig,
+  type AiProviderId,
+} from "../schemas/anchor.ts";
 import { getProviderAdapter, resolveProviderBaseUrl } from "./providers/index.ts";
 import {
-  AI_PROVIDER_META_MAP,
+  getAiProviderMeta,
   AiProviderError,
   AiRouterError,
+  type AiActiveAttempt,
   type AiAttempt,
   type AiChatRequest,
   type AiChatResponse,
@@ -12,13 +19,17 @@ import {
 export interface RunWithFallbackOptions {
   readonly chain: readonly AiFallbackEntry[];
   readonly providers: Partial<Record<AiProviderId, AiProviderConfig>>;
-  /** Per-attempt timeout in milliseconds. Defaults to 30,000 ms. */
+  /** Per-attempt timeout in milliseconds. Defaults to 45,000 ms. */
   readonly timeoutMs?: number;
   /** Optional injected fetch implementation (useful for unit tests). */
   readonly fetchFn?: typeof fetch;
+  readonly acceptsContent?: (content: string) => boolean;
+  readonly fetchForProvider?: (id: AiProviderId) => typeof fetch;
+  /** Fires whenever a model attempt starts, exposing live skip/extend controls. */
+  readonly onAttemptStart?: (attempt: AiActiveAttempt) => void;
 }
 
-const DEFAULT_TIMEOUT_MS = 30_000;
+const DEFAULT_TIMEOUT_MS = 45_000;
 
 function createAbortError(): Error {
   if (typeof DOMException !== "undefined") {
@@ -58,6 +69,14 @@ export async function runWithFallback(
   const attempts: AiAttempt[] = [];
   let executedCount = 0;
 
+  const runnable: Array<{
+    entry: AiFallbackEntry;
+    model: string;
+    label: string;
+    baseUrl: string;
+    keyCandidates: Array<string | undefined>;
+  }> = [];
+
   for (const entry of options.chain) {
     if (!entry.enabled) continue;
     const model = entry.model.trim();
@@ -67,89 +86,159 @@ export async function runWithFallback(
     if (seen.has(dedupeKey)) continue;
     seen.add(dedupeKey);
 
-    const meta = AI_PROVIDER_META_MAP[entry.provider];
     const config = options.providers[entry.provider];
+    const meta = getAiProviderMeta(entry.provider, config);
     if (config && !config.enabled) continue;
 
-    const apiKey = config?.apiKey?.trim();
-    if (meta.requiresApiKey && !apiKey) continue;
+    const keys = resolveProviderApiKeys(config?.apiKey, config?.apiKeys);
+    if (meta.requiresApiKey && keys.length === 0) continue;
 
-    let baseUrl:string;
-    try{baseUrl=resolveProviderBaseUrl(entry.provider,config?.baseUrl)}
-    catch{attempts.push({provider:entry.provider,model,ok:false,reason:'invalid_request',message:'Dirección no válida.'});continue}
-    const adapter = getProviderAdapter(entry.provider);
-
-    const controller = new AbortController();
-    let timedOut = false;
-
-    const onCallerAbort = () => controller.abort();
-    request.signal?.addEventListener("abort", onCallerAbort, { once: true });
-    const timer = setTimeout(() => {
-      timedOut = true;
-      controller.abort();
-    }, timeoutMs);
-
-    executedCount += 1;
-
+    let baseUrl: string;
     try {
-      const result = await adapter({
-        provider: entry.provider,
-        model,
-        apiKey,
-        baseUrl,
-        request: {...request,jsonProtocol:request.jsonProtocol && ["ollama","openai-compatible"].includes(entry.provider)},
-        signal: controller.signal,
-        fetchFn,
-      });
+      baseUrl = resolveProviderBaseUrl(entry.provider, config?.baseUrl);
+    } catch {
+      attempts.push({ provider: entry.provider, model, ok: false, reason: "invalid_request", message: "Dirección no válida." });
+      continue;
+    }
+    runnable.push({
+      entry,
+      model,
+      label: meta.label,
+      baseUrl,
+      keyCandidates: meta.requiresApiKey ? keys : [undefined],
+    });
+  }
 
-      controller.signal.throwIfAborted();
-      attempts.push({ provider: entry.provider, model, ok: true });
-      return {
-        ...result,
-        provider: entry.provider,
-        model,
-        attempts,
-        fallbackUsed: executedCount > 1,
+  chainLoop: for (let idx = 0; idx < runnable.length; idx += 1) {
+    const { entry, model, label, baseUrl, keyCandidates } = runnable[idx];
+    const adapter = getProviderAdapter(entry.provider);
+    const hasNext = idx + 1 < runnable.length;
+
+    for (let keyIdx = 0; keyIdx < keyCandidates.length; keyIdx += 1) {
+      const apiKey = keyCandidates[keyIdx];
+      const hasMoreKeys = keyIdx + 1 < keyCandidates.length;
+      const controller = new AbortController();
+      let timedOut = false;
+      let skipped = false;
+      let timer: ReturnType<typeof setTimeout> | undefined;
+
+      const scheduleTimeout = (ms: number) => {
+        if (timer !== undefined) clearTimeout(timer);
+        timer = setTimeout(() => {
+          timedOut = true;
+          controller.abort();
+        }, ms);
       };
-    } catch (error) {
-      if (request.signal?.aborted || (isAbortError(error) && !timedOut)) {
-        throw createAbortError();
-      }
 
-      if (timedOut) {
-        attempts.push({
-          provider: entry.provider,
-          model,
-          ok: false,
-          reason: "timeout",
-          message: `${entry.provider} timed out after ${timeoutMs}ms.`,
-        });
-        continue;
-      }
+      const onCallerAbort = () => controller.abort();
+      request.signal?.addEventListener("abort", onCallerAbort, { once: true });
+      scheduleTimeout(timeoutMs);
 
-      if (error instanceof AiProviderError) {
-        attempts.push({
-          provider: entry.provider,
-          model,
-          ok: false,
-          status: error.status,
-          reason: error.reason,
-          message: error.message,
-        });
-        if (!error.recoverable) break;
-        continue;
-      }
-
-      attempts.push({
+      options.onAttemptStart?.({
         provider: entry.provider,
+        providerLabel: label,
         model,
-        ok: false,
-        reason: "network",
-        message: `${entry.provider} failed unexpectedly.`,
+        index: idx,
+        total: runnable.length,
+        hasNext,
+        startedAt: Date.now(),
+        skip: () => {
+          if (controller.signal.aborted) return;
+          skipped = true;
+          controller.abort();
+        },
+        extend: (extraMs = 60_000) => {
+          if (controller.signal.aborted) return;
+          scheduleTimeout(extraMs);
+        },
       });
-    } finally {
-      clearTimeout(timer);
-      request.signal?.removeEventListener("abort", onCallerAbort);
+
+      executedCount += 1;
+
+      try {
+        const result = await adapter({
+          provider: entry.provider,
+          model,
+          apiKey,
+          baseUrl,
+          request: {
+            ...request,
+            jsonProtocol:
+              request.jsonProtocol &&
+              (entry.provider === "ollama" || entry.provider === "openai-compatible" || isCustomAiProviderId(entry.provider)),
+          },
+          signal: controller.signal,
+          fetchFn: options.fetchForProvider?.(entry.provider) ?? fetchFn,
+        });
+
+        controller.signal.throwIfAborted();
+        if (options.acceptsContent && !options.acceptsContent(result.content)) {
+          attempts.push({ provider: entry.provider, model, ok: false, reason: 'invalid_request', message: 'Formato de respuesta no válido.' });
+          break;
+        }
+        attempts.push({ provider: entry.provider, model, ok: true });
+        return {
+          ...result,
+          provider: entry.provider,
+          model,
+          attempts,
+          fallbackUsed: executedCount > 1,
+        };
+      } catch (error) {
+        if (request.signal?.aborted || (isAbortError(error) && !timedOut && !skipped)) {
+          throw createAbortError();
+        }
+
+        if (skipped) {
+          attempts.push({
+            provider: entry.provider,
+            model,
+            ok: false,
+            reason: "skipped",
+            message: `${entry.provider} skipped by user.`,
+          });
+          break;
+        }
+
+        if (timedOut) {
+          attempts.push({
+            provider: entry.provider,
+            model,
+            ok: false,
+            reason: "timeout",
+            message: `${entry.provider} timed out after ${timeoutMs}ms.`,
+          });
+          break;
+        }
+
+        if (error instanceof AiProviderError) {
+          attempts.push({
+            provider: entry.provider,
+            model,
+            ok: false,
+            status: error.status,
+            reason: error.reason,
+            message: error.message,
+          });
+          const canRotateKey =
+            hasMoreKeys &&
+            (error.recoverable || error.status === 401 || error.status === 402 || error.status === 403);
+          if (canRotateKey) continue;
+          if (!error.recoverable) break chainLoop;
+          break;
+        }
+
+        attempts.push({
+          provider: entry.provider,
+          model,
+          ok: false,
+          reason: "network",
+          message: `${entry.provider} failed unexpectedly.`,
+        });
+      } finally {
+        if (timer !== undefined) clearTimeout(timer);
+        request.signal?.removeEventListener("abort", onCallerAbort);
+      }
     }
   }
 

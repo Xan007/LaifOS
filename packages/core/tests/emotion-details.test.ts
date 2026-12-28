@@ -68,7 +68,7 @@ describe("recorded coincidences", () => {
     const pairs = emotionCoincidences(report.dayTapestry);
     expect(pairs).toHaveLength(1);
     expect(pairs[0]).toMatchObject({
-      emotion: "Cansancio", trigger: "Dormí mal", days: 2, observedDays: 3,
+      emotion: "Agotamiento", trigger: "Dormí mal", days: 2, observedDays: 3,
       signal: { label: "Pesadez", days: 2 }, help: undefined,
     });
     expect(pairs[0].sources).toHaveLength(3);

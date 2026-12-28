@@ -3,6 +3,7 @@ import { computeRateLimitBackoffMs, isRateLimitError } from '@laifos/core';
 export const SYNC_QUIET_WINDOW_MS = 9_000;
 export const SYNC_MAX_WAIT_MS = 60_000;
 export const SYNC_COOLDOWN_MS = 25_000;
+export const SYNC_VISIBILITY_STALE_MS = 45_000;
 
 export interface SyncSchedulerOptions {
   runSync: () => Promise<void>;
@@ -10,6 +11,7 @@ export interface SyncSchedulerOptions {
   quietWindowMs?: number;
   maxWaitMs?: number;
   cooldownMs?: number;
+  visibilityStaleMs?: number;
   now?: () => number;
   random?: () => number;
 }
@@ -29,6 +31,7 @@ export class SyncScheduler {
   private inFlight: Promise<void> | null = null;
   private followUpPending = false;
   private lastAutoSyncAt = 0;
+  private lastCompletedSyncAt = 0;
   private rateLimitAttempt = 0;
   private rateLimitUntil: number | null = null;
   private disposed = false;
@@ -45,6 +48,10 @@ export class SyncScheduler {
 
   private get cooldownMs(): number {
     return this.options.cooldownMs ?? SYNC_COOLDOWN_MS;
+  }
+
+  private get visibilityStaleMs(): number {
+    return this.options.visibilityStaleMs ?? SYNC_VISIBILITY_STALE_MS;
   }
 
   private now(): number {
@@ -122,6 +129,29 @@ export class SyncScheduler {
     return this.execute(false);
   }
 
+  triggerIfStale(options: { hasPendingChanges?: boolean; staleMs?: number } = {}): Promise<void> {
+    if (this.disposed) return Promise.resolve();
+    const current = this.now();
+    if (this.rateLimitUntil !== null && current < this.rateLimitUntil) {
+      this.scheduleRetry(this.rateLimitUntil - current);
+      return Promise.resolve();
+    }
+    if (options.hasPendingChanges) {
+      return this.triggerAuto();
+    }
+    if (this.inFlight) {
+      return this.inFlight;
+    }
+    const staleMs = options.staleMs ?? this.visibilityStaleMs;
+    const lastSync = Math.max(this.lastCompletedSyncAt, this.lastAutoSyncAt);
+    if (lastSync > 0 && current - lastSync < staleMs) {
+      return Promise.resolve();
+    }
+    this.clearScheduleTimers();
+    this.clearRetryTimer();
+    return this.execute(false);
+  }
+
   triggerNow(options: { force?: boolean } = {}): Promise<void> {
     if (this.disposed) return Promise.resolve();
     if (!options.force) {
@@ -150,6 +180,9 @@ export class SyncScheduler {
       }
       try {
         await this.options.runSync();
+        const finishedAt = this.now();
+        this.lastCompletedSyncAt = finishedAt;
+        this.lastAutoSyncAt = finishedAt;
         this.rateLimitAttempt = 0;
         if (this.rateLimitUntil !== null) {
           this.setRateLimitUntil(null);

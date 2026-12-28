@@ -37,6 +37,23 @@ export interface CompactCloudFolderOptions {
   inventory?: RemoteFileMeta[];
 }
 
+export function needsCloudFolderCompaction(
+  inventory: readonly RemoteFileMeta[],
+  options: Pick<CompactCloudFolderOptions, "minDeltas" | "minBytes" | "keepPreviousSnapshot"> = {},
+): boolean {
+  const minDeltas = options.minDeltas ?? 12;
+  const minBytes = options.minBytes ?? 256 * 1024;
+  const keepPreviousSnapshot = options.keepPreviousSnapshot ?? true;
+  const snapshotCount = inventory.filter((f) => snapshotPath.test(f.path)).length;
+  const existingDeltas = inventory.filter((f) => deltaPath.test(f.path));
+  const totalDeltaBytes = existingDeltas.reduce((sum, f) => sum + f.size, 0);
+  return (
+    existingDeltas.length >= minDeltas ||
+    (existingDeltas.length > 0 && totalDeltaBytes >= minBytes) ||
+    snapshotCount > (keepPreviousSnapshot ? 2 : 1)
+  );
+}
+
 function snapshotTimestamp(file: RemoteFileMeta): number {
   const match = snapshotPath.exec(file.path);
   if (match) {

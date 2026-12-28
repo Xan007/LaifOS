@@ -1,10 +1,21 @@
 import {
-  AI_PROVIDER_META_MAP,
+  getAiProviderMeta,
+  isCustomAiProviderId,
+  resolveProviderApiKeys,
   resolveProviderBaseUrl,
   type AiProviderId,
   type AiProviderConfig,
+  type BuiltinAiProviderId,
 } from '@laifos/core';
-export const SUGGESTED_MODELS: Record<AiProviderId, readonly string[]> = {
+import { createProxyAwareAiFetch, shouldUseAiProxy } from '../../lib/ai/proxy-fetch';
+
+export const NVIDIA_NIM_MODELS = [
+  'nvidia/nemotron-3-ultra-550b-a55b',
+  'google/gemma-3-12b-it',
+  'google/gemma-3-4b-it',
+] as const;
+
+export const SUGGESTED_MODELS: Record<BuiltinAiProviderId, readonly string[]> = {
   groq: ['openai/gpt-oss-120b', 'openai/gpt-oss-20b', 'qwen/qwen3.8-27b'],
   gemini: [
     'gemini-4-helium',
@@ -28,17 +39,33 @@ export const SUGGESTED_MODELS: Record<AiProviderId, readonly string[]> = {
     'deepseek/deepseek-chat-v3-0324:free',
   ],
   ollama: ['llama3.2', 'llama3.1', 'qwen2.5', 'mistral', 'gemma3'],
-  'openai-compatible': ['deepseek-chat', 'deepseek-reasoner', 'gpt-4o-mini'],
+  'openai-compatible': [
+    'deepseek-chat',
+    'deepseek-reasoner',
+    'gpt-4o-mini',
+  ],
 };
+
+export function getSuggestedModels(provider: AiProviderId, config?: AiProviderConfig): readonly string[] {
+  const base = shouldUseAiProxy(config?.baseUrl ?? '')
+    ? NVIDIA_NIM_MODELS
+    : isCustomAiProviderId(provider) ? SUGGESTED_MODELS['openai-compatible'] : SUGGESTED_MODELS[provider];
+  const customDefault = config?.defaultModel?.trim();
+  return customDefault ? [customDefault, ...base.filter((m) => m !== customDefault)] : base;
+}
 
 export async function fetchProviderModels(
   provider: AiProviderId,
   config?: AiProviderConfig,
   signal?: AbortSignal,
 ): Promise<string[]> {
-  const meta = AI_PROVIDER_META_MAP[provider];
+  const meta = getAiProviderMeta(provider, config);
   const baseUrl = resolveProviderBaseUrl(provider, config?.baseUrl).replace(/\/+$/, '');
-  const apiKey = config?.apiKey?.trim();
+  const apiKey = resolveProviderApiKeys(config?.apiKey, config?.apiKeys)[0];
+  const isCustomOrCompat = provider === 'openai-compatible' || isCustomAiProviderId(provider);
+  const runFetch = isCustomOrCompat
+    ? createProxyAwareAiFetch({ [provider]: config })
+    : fetch;
 
   const options: RequestInit = {
     redirect: 'error',
@@ -63,14 +90,21 @@ export async function fetchProviderModels(
     headers['anthropic-dangerous-direct-browser-access'] = 'true';
     headers['x-api-key'] = apiKey;
     headers['anthropic-version'] = '2023-06-01';
+  } else if (isCustomOrCompat && shouldUseAiProxy(baseUrl)) {
+    // The NVIDIA model directory is public. Never forward a key just to list it.
   } else if (apiKey) {
     headers.Authorization = `Bearer ${apiKey}`;
   } else if (meta.requiresApiKey) {
     throw new Error(`Añade tu API key de ${meta.label} primero.`);
   }
 
-  const res = await fetch(`${baseUrl}/models`, { ...options, headers });
-  if (!res.ok) throw new Error(`Error ${res.status} al consultar ${meta.label}.`);
+  const res = await runFetch(`${baseUrl}/models`, { ...options, headers });
+  if (!res.ok) {
+    if (res.status === 401 || res.status === 403) throw new Error('Revisa la clave y sus permisos.');
+    if (res.status === 429) throw new Error('Hay demasiadas solicitudes. Espera un momento.');
+    if (res.status === 400 && config?.useProxy) throw new Error('Revisa la dirección o prueba la conexión directa.');
+    throw new Error(`Error ${res.status} al consultar ${meta.label}.`);
+  }
   const data = (await res.json()) as { data?: { id?: string }[] };
   return (data.data ?? [])
     .map((m) => m.id ?? '')

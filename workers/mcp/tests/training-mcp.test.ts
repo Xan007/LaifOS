@@ -155,4 +155,57 @@ describe("MCP training tools", () => {
     expect(snapshot.templates[0]!.exercises[1]!.groupId).toBe("g-1");
   });
 
+  it("logs a free session without templateId or templateName and updates fatigue and balance", async () => {
+    const repo = createFakeRepo();
+    const getTool = CORE_MCP_TOOLS.find((t) => t.name === "laifos_training_get")!;
+    const mutTool = CORE_MCP_TOOLS.find((t) => t.name === "laifos_training_mutate")!;
+
+    const exRes = (await mutTool.execute(repo, {
+      target: "exercise",
+      name: "Flexiones",
+      pattern: "push_h",
+      primaryMuscles: ["chest", "triceps"],
+    })) as { created: { id: string } };
+
+    const logRes = (await mutTool.execute(repo, {
+      action: "log_session",
+      entries: [
+        {
+          exerciseId: exRes.created.id,
+          sets: [
+            { repsOrSec: 12, completed: true },
+            { repsOrSec: 12, completed: true },
+            { repsOrSec: 10, completed: true },
+          ],
+        },
+        {
+          exerciseName: "Sentadilla búlgara",
+          pattern: "legs",
+          sets: [
+            { repsOrSec: 10, completed: true },
+            { repsOrSec: 10, completed: true },
+          ],
+        },
+      ],
+    })) as { created: { id: string; templateId?: string; templateName: string } };
+
+    expect(logRes.created.templateId).toBeUndefined();
+    expect(logRes.created.templateName).toBe("Sesión libre");
+
+    const snapshot = (await getTool.execute(repo, {})) as {
+      templates: unknown[];
+      recentSessions: Array<{ id: string; templateName: string; templateId?: string }>;
+      weeklyBalance: { push: number; legs: number; totalStrengthSets: number };
+      muscleReadiness: { chest: { state: string }; quadriceps: { state: string } };
+    };
+
+    expect(snapshot.templates).toHaveLength(0);
+    expect(snapshot.recentSessions[0]!.templateName).toBe("Sesión libre");
+    expect(snapshot.weeklyBalance.push).toBe(3);
+    expect(snapshot.weeklyBalance.legs).toBe(2);
+    expect(snapshot.weeklyBalance.totalStrengthSets).toBe(5);
+    expect(snapshot.muscleReadiness.chest.state).not.toBe("fresh");
+    expect(snapshot.muscleReadiness.quadriceps.state).not.toBe("fresh");
+  });
+
 });

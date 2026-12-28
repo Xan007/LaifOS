@@ -35,6 +35,9 @@ export const chatMessageSchema = z.object({
   content: z.string(),
   actions:z.array(z.string().max(300)).max(32).optional(),
   citedRefs: z.array(chatCitedRefSchema).optional(),
+  provider: z.string().max(60).optional(),
+  model: z.string().max(160).optional(),
+  fallbackUsed: z.boolean().optional(),
   createdAt: isoTimestampSchema,
   deletedAt: isoTimestampSchema.nullable().optional(),
 });

@@ -80,6 +80,8 @@ export async function callOpenAiCompatible(params: AdapterCallParams) {
         choices?: Array<{
           delta?: {
             content?: string;
+            reasoning_content?: string;
+            reasoning?: string;
             tool_calls?: Array<{
               index?: number;
               id?: string;
@@ -95,6 +97,12 @@ export async function callOpenAiCompatible(params: AdapterCallParams) {
       }
       const delta = chunk.choices?.[0]?.delta;
       if (!delta) return;
+      if (
+        (typeof delta.reasoning_content === "string" && delta.reasoning_content.length > 0) ||
+        (typeof delta.reasoning === "string" && delta.reasoning.length > 0)
+      ) {
+        request.onReasoning?.();
+      }
       if (typeof delta.content === "string" && delta.content.length > 0) {
         content += delta.content;
         request.onToken?.(delta.content);

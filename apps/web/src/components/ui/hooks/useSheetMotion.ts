@@ -41,9 +41,8 @@ export function useSheetMotion(close: () => void, breakpoint = 640) {
       initial: reduced ? (false as const) : hidden,
       animate: { pointerEvents: 'auto' as const, opacity: 1, y: 0, scale: 1 },
       exit: {
-        ...hidden,
-        ...(!desktop && { y: 240 }),
-        transition: timing.leave,
+        ...(reduced ? { opacity: 0 } : { ...hidden, ...(!desktop && { y: 240 }) }),
+        transition: reduced ? { duration: 0 } : timing.leave,
         pointerEvents: 'none' as const,
       },
       transition: desktop ? timing.quick : { ...springs.sheet, opacity: timing.quick },

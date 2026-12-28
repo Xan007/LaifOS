@@ -1,8 +1,8 @@
 import { useMemo, useState } from 'react';
 import {
+  canonicalizeEmotionLabel,
   classifyEmotionValence,
   EMOTION_GUIDE,
-  findEmotionGuide,
   isUnsureEmotion,
   type EmotionCheckIn,
 } from '@laifos/core';
@@ -42,7 +42,7 @@ export function useEmotionExplorer({
     const byKey = new Map<string, JournalEmotion>();
     for (const { id, label } of [...EMOTION_GUIDE, ...emotions, ...draft]) {
       if (isUnsureEmotion(label) || byKey.has(canonicalEmotionKey(label))) continue;
-      byKey.set(canonicalEmotionKey(label), { id, label });
+      byKey.set(canonicalEmotionKey(label), { id, label:canonicalizeEmotionLabel(label) });
     }
     return [...byKey.values()];
   }, [emotions, draft]);
@@ -97,8 +97,8 @@ export function useEmotionExplorer({
   function save() {
     const stored = draft.map((item) => item.id.startsWith('draft:') ? onCreateEmotion(item.label) : item);
     const next = stored.flatMap((item) => {
-      const check = findEmotionCheckIn(checks, item.label);
-      if (check) return [check];
+      const matching = checks.filter(check => canonicalEmotionKey(check.emotion) === keyOf(item));
+      if (matching.length) return matching;
       if (entry.emotions.includes(item.id)) return [];
       return [{ emotion: item.label, signals: [], confirmedAt: new Date().toISOString() }];
     });
@@ -119,6 +119,6 @@ export function useEmotionExplorer({
     verifyingCheckIn: verifying ? findEmotionCheckIn(checks, verifying.label) : undefined,
     historyEntries, handleConfirmVerify, tab, setTab, options, setShowAll, showAll,
     newEmotionName, setNewEmotionName, handleAddCustom, handleUnsureTap,
-    displayLabel: (label: string) => findEmotionGuide(label)?.label ?? label,
+    displayLabel: (label: string) => canonicalizeEmotionLabel(label),
   };
 }

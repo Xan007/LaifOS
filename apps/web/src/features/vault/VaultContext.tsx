@@ -27,6 +27,11 @@ import { useNavigationHistory } from '../../lib/navigation-history';
 import { useAutoLock } from './useAutoLock';
 import { useVaultSync } from '../sync/useVaultSync';
 import { VaultSyncContext } from './VaultSyncContext';
+import { clearVoiceKeyPool } from '../../lib/voice-engine/key-pool';
+import { clearVoicePrepSession } from '../../lib/voice-engine/voice-prep-manager';
+import { stopActiveVoicePlayback } from '../../lib/voice-engine/pcm-player';
+import { bindVoiceCache, clearSessionAudio } from '../../lib/voice-engine/audio-cache';
+import { VaultVoiceContext, useVaultVoiceConfig } from './VaultVoiceContext';
 import { useVaultSessionActions } from './hooks/useVaultSessionActions';
 import { applyThemeToDocument, type VaultContextValue, type VaultStatus } from './vaultContextTypes';
 
@@ -75,6 +80,13 @@ export function VaultProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
+  useLayoutEffect(() => {
+    const manager = managerRef.current;
+    if (status !== 'unlocked' || !manager?.isUnlocked()) return;
+    bindVoiceCache(manager.getDataKey());
+    return () => bindVoiceCache();
+  }, [status]);
+
   const loadUnlockedData = useCallback(async () => {
     const repo = managerRef.current!.getRepo();
     const data = await readVaultBase(repo);
@@ -94,6 +106,11 @@ export function VaultProvider({ children }: { children: ReactNode }) {
 
   const navigationHistory = useNavigationHistory();
   const lockVault = useCallback(() => {
+    clearVoicePrepSession();
+    clearVoiceKeyPool();
+    stopActiveVoicePlayback();
+    bindVoiceCache();
+    clearSessionAudio();
     for (const listener of beforeLockListenersRef.current) {
       try {
         void listener();
@@ -250,9 +267,13 @@ export function VaultProvider({ children }: { children: ReactNode }) {
     ],
   );
 
+  const voiceConfig = useVaultVoiceConfig(status, settings, sync.syncState?.serverUrl);
+
   return (
     <VaultContext.Provider value={value}>
-      <VaultSyncContext.Provider value={sync}>{children}</VaultSyncContext.Provider>
+      <VaultSyncContext.Provider value={sync}>
+        <VaultVoiceContext.Provider value={voiceConfig}>{children}</VaultVoiceContext.Provider>
+      </VaultSyncContext.Provider>
     </VaultContext.Provider>
   );
 }

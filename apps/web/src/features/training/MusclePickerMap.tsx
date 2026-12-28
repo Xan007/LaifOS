@@ -1,6 +1,8 @@
+import { motion, useReducedMotion } from 'motion/react';
+import { timing } from '../../lib/motion';
 import { useMemo, useRef, useState } from 'react';
 import Body, { type ExtendedBodyPart, type Slug } from 'react-muscle-highlighter';
-import { MUSCLE_GROUPS, MUSCLE_LABELS_ES, type MuscleGroup } from '@laifos/core';
+import { MUSCLE_GROUPS, MUSCLE_LABELS_ES, MUSCLE_SIDES, type MuscleGroup } from '@laifos/core';
 import { triggerHaptic } from '../../lib/sound-haptics';
 
 const VALID_MUSCLES = new Set<string>(MUSCLE_GROUPS);
@@ -58,7 +60,10 @@ export function MusclePickerMap({
   compact?: boolean;
   onChange?: (next: { primaryMuscles: MuscleGroup[]; secondaryMuscles: MuscleGroup[] }) => void;
 }) {
-  const [side, setSide] = useState<'front' | 'back'>('front');
+  const reduced = useReducedMotion();
+  const [side, setSide] = useState<'front' | 'back'>(() =>
+    readOnly && primaryMuscles.length && primaryMuscles.every((m) => MUSCLE_SIDES[m] === 'back') ? 'back' : 'front',
+  );
   const [hovered, setHovered] = useState<MuscleGroup | null>(null);
   const wrapRef = useRef<HTMLDivElement | null>(null);
 
@@ -115,6 +120,7 @@ export function MusclePickerMap({
             <button
               key={nextSide}
               type="button"
+              aria-pressed={side === nextSide}
               onClick={() => setSide(nextSide)}
               className={`cursor-pointer px-1.5 py-1 text-xs font-medium transition-colors ${
                 side === nextSide ? 'text-[var(--ink)] underline underline-offset-4' : 'text-[var(--ink-faint)]'
@@ -126,7 +132,8 @@ export function MusclePickerMap({
         </div>
       </div>
 
-      <div className={`training-body-svg ${compact ? 'training-body-mini' : 'training-body-compact'} flex justify-center`}>
+      <motion.div key={side} initial={reduced ? false : { opacity: 0.4, x: side === 'front' ? -6 : 6 }}
+        animate={{ opacity: 1, x: 0 }} transition={timing.quick} className={`training-body-svg ${compact ? 'training-body-mini' : 'training-body-compact'} flex justify-center`}>
         <Body
           data={bodyData}
           side={side}
@@ -138,7 +145,7 @@ export function MusclePickerMap({
           border="none"
           onBodyPartPress={handlePress}
         />
-      </div>
+      </motion.div>
 
       {(primaryMuscles.length > 0 || secondaryMuscles.length > 0) && (
         <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-[var(--ink-soft)]">

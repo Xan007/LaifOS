@@ -17,6 +17,14 @@ import { triggerHaptic } from '../../lib/sound-haptics';
 import { TimerStepperRow as StepperRow } from './TimerStepperRow';
 import { TrainingSheet } from './TrainingSheet';
 
+const TIMER_MODE_DESCRIPTIONS_ES: Record<TimerMode, string> = {
+  intervals: 'Alterna bloques fijos de trabajo y descanso a tu medida.',
+  tabata: '20 s de esfuerzo y 10 s de pausa durante 8 rondas.',
+  emom: 'Empiezas un bloque al inicio de cada minuto y descansas lo que sobre.',
+  amrap: 'Completa todas las rondas que puedas antes de llegar a 00:00.',
+  stopwatch: 'Cuenta libre a tu ritmo sin intervalos fijos.',
+};
+
 export function TimerSetupSheet({
   savedTimers,
   onStart,
@@ -127,6 +135,10 @@ export function TimerSetupSheet({
             );
           })}
         </div>
+
+        <p className="text-center text-xs leading-relaxed text-[var(--ink-soft)]">
+          {TIMER_MODE_DESCRIPTIONS_ES[config.mode]}
+        </p>
 
         {/* Mode-specific steppers */}
         <div className="divide-y divide-[var(--line)] border-y border-[var(--line)]">

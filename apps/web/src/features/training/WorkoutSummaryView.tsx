@@ -8,7 +8,8 @@ import type {
 } from '@laifos/core';
 import { Button } from '../../components/ui/Controls';
 import { AnatomicalBodyMap } from './AnatomicalBodyMap';
-import { playLeafPlant, triggerHaptic } from '../../lib/sound-haptics';
+import { playWorkoutSound } from '../../lib/workout-audio';
+import { triggerHaptic } from '../../lib/sound-haptics';
 
 export interface SessionPrHighlight {
   exerciseName: string;
@@ -53,13 +54,12 @@ export function WorkoutSummaryView({
 
   const isMobility = session.kind === 'mobility';
   const completedSets = session.entries.reduce(
-    (sum, entry) => sum + entry.sets.filter((s) => s.completed).length,
+    (sum, entry) => sum + entry.sets.filter((s) => s.completed && s.repsOrSec > 0).length,
     0,
   );
-  const durationMin = Math.max(
-    1,
-    Math.round((Date.parse(session.finishedAt) - Date.parse(session.startedAt)) / 60_000),
-  );
+  const elapsedMs = Date.parse(session.finishedAt) - Date.parse(session.startedAt);
+  const hasDuration = Number.isFinite(elapsedMs) && elapsedMs >= 60_000;
+  const durationMin = Math.max(1, Math.round(elapsedMs / 60_000));
 
   const handleFinish = () => {
     const cleanNote = note.trim() || undefined;
@@ -78,7 +78,7 @@ export function WorkoutSummaryView({
         <p className="text-sm tabular-nums text-[var(--ink-soft)]">
           {isMobility
             ? `${session.templateName}: sin carga extra en tus músculos ni cambios en tu rotación`
-            : `${session.templateName}, ${completedSets} ${completedSets === 1 ? 'serie' : 'series'}, ${durationMin} min${session.warmedUp ? ', con calentamiento' : ''}`}
+            : `${session.templateName}, ${completedSets} ${completedSets === 1 ? 'serie' : 'series'}${hasDuration ? `, ${durationMin} min` : ''}${session.warmedUp ? ', con calentamiento' : ''}`}
         </p>
         {!isMobility && prHighlights.length > 0 && (
           <p className="pt-1 text-sm font-medium text-[var(--accent)]">
@@ -187,7 +187,7 @@ export function WorkoutSummaryView({
             onClick={() => {
               onPlantHabitLeaf();
               setLeafPlanted(true);
-              playLeafPlant('full');
+              void playWorkoutSound('confirm');
               triggerHaptic('medium');
             }}
             className="inline-flex min-h-14 items-center justify-center gap-2 rounded-full bg-[var(--bg-inset)] px-4 text-sm text-[var(--ink)] hover:bg-[var(--bg-elevated)]"

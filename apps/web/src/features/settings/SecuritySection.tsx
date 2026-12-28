@@ -1,3 +1,4 @@
+import { downloadBackup } from '../vault/downloadBackup';
 import { useRef, useState, type FormEvent } from 'react';
 import { Download, KeyRound, Lock, ShieldCheck, Upload } from 'lucide-react';
 import type { UserSettings } from '@laifos/core';
@@ -45,16 +46,7 @@ export function SecuritySection({
     setNotice(null);
     try {
       const bytes = await onExportBackup();
-      const copy = new Uint8Array(bytes.byteLength);
-      copy.set(bytes);
-      const blob = new Blob([copy], { type: 'application/octet-stream' });
-      const url = URL.createObjectURL(blob);
-      const dateStr = new Date().toISOString().slice(0, 10);
-      const anchor = document.createElement('a');
-      anchor.href = url;
-      anchor.download = `laifos-backup-${dateStr}.laifos`;
-      anchor.click();
-      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      downloadBackup(bytes);
       setNotice('Respaldo .laifos descargado.');
     } catch (err) {
       setNotice(formatVaultError(err, 'No se pudo exportar el respaldo.'));
@@ -186,10 +178,9 @@ export function SecuritySection({
       <div className="flex items-start gap-3 border-t border-[var(--line)] pt-6 text-xs text-[var(--ink-soft)]">
         <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[var(--ink-faint)]" aria-hidden="true" />
         <div className="space-y-1">
-          <p className="font-medium text-[var(--ink)]">2FA (TOTP)</p>
+          <p className="font-medium text-[var(--ink)]">Segundo factor en preparación</p>
           <p className="leading-relaxed">
-            No se exige código en cada entrada para evitar fricción en días pesados. El módulo RFC
-            6238 ya está listo en @laifos/crypto para vincularlo cuando se active la sincronización.
+            Usa una contraseña maestra única y mantén al día tu copia .laifos. En Android también puedes activar el bloqueo biométrico si tu dispositivo lo permite.
           </p>
         </div>
       </div>

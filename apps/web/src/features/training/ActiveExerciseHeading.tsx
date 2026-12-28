@@ -28,21 +28,21 @@ export function ActiveExerciseHeading({
   onSwapExercise: (ex: CalisthenicsExercise) => void;
 }) {
   const hasExtraGuide = !vaultLocked && Boolean(exercise?.notes || (exercise?.mediaLinks.length ?? 0) > 0);
-  const cueNeedsExpand = cue.length > 85 || hasExtraGuide;
+  const cueNeedsExpand = cue.length > 62 || hasExtraGuide;
 
   return (
     <>
-      <div className="space-y-2 text-center">
+      <div className="w-full min-w-0 space-y-2 text-center [overflow-wrap:anywhere]">
         {groupLabel && (
           <span className="block text-xs font-medium tracking-[0.06em] uppercase text-[var(--accent)]">
             {groupLabel}
           </span>
         )}
-        <h2 className="text-2xl font-semibold tracking-tight text-[var(--ink)] sm:text-[26px]">
+        <h2 className="text-center text-2xl font-semibold tracking-tight text-[var(--ink)] sm:text-[26px]">
           {name}
         </h2>
         {cue && (
-          <p className={`mx-auto max-w-md text-sm leading-relaxed text-[var(--ink-soft)] ${cueNeedsExpand && !showGuide ? 'line-clamp-2' : ''}`}>
+          <p className={`mx-auto max-w-md text-center text-sm leading-relaxed text-[var(--ink-soft)] ${cueNeedsExpand && !showGuide ? 'line-clamp-2' : ''}`}>
             {cue}
           </p>
         )}
@@ -51,7 +51,7 @@ export function ActiveExerciseHeading({
           <div className="flex flex-wrap items-center justify-center gap-2 pt-0.5">
             {cueNeedsExpand && (
               <button type="button" onClick={onToggleGuide} className="cursor-pointer text-sm font-medium text-[var(--accent)] hover:underline">
-                {showGuide ? 'Ocultar guía' : 'Ver guía'}
+                {showGuide ? 'Ocultar indicación' : 'Ver indicación'}
               </button>
             )}
             {easierEx && (
@@ -79,10 +79,10 @@ export function ActiveExerciseHeading({
       </div>
 
       {!vaultLocked && showGuide && exercise && hasExtraGuide && (
-        <div className="space-y-3 border-t border-[var(--line)] pt-4">
+        <div className="w-full space-y-3 border-t border-[var(--line)] pt-4 text-left">
           {exercise.notes && <p className="whitespace-pre-line text-sm leading-relaxed text-[var(--ink-soft)]">{exercise.notes}</p>}
           {exercise.mediaLinks.map((link) => (
-            <VideoReferenceCard key={link.id} link={link} defaultExpanded={exercise.mediaLinks.length === 1} />
+            <VideoReferenceCard key={link.id} link={link} defaultExpanded={false} compact />
           ))}
         </div>
       )}

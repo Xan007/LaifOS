@@ -5,13 +5,15 @@ import {
   type TrainingWikiNote,
 } from '@laifos/core';
 import { Button } from '../../components/ui/Controls';
-import { ExerciseCatalogList } from './ExerciseCatalogList';
+import { ExerciseLibrary } from './ExerciseLibrary';
+import { TrainingLessons } from './TrainingLessons';
+import type { TrainingAiContext } from './types';
 
 export function TrainingMobileList({
   kind,
   exercises,
   notes,
-  desktop = false,
+  desktop = false, saveExercise, bodyModel, ai, openGuide = false,
   onSelectExercise,
   onSelectNote,
   onNewExercise,
@@ -22,6 +24,10 @@ export function TrainingMobileList({
   exercises: readonly CalisthenicsExercise[];
   notes: readonly TrainingWikiNote[];
   desktop?: boolean;
+  ai?: TrainingAiContext;
+  bodyModel?: 'male' | 'female';
+  openGuide?: boolean;
+  saveExercise?: (exercise: CalisthenicsExercise) => void;
   onSelectExercise: (id: string) => void;
   onSelectNote: (id: string) => void;
   onNewExercise: () => void;
@@ -59,8 +65,9 @@ export function TrainingMobileList({
         </>
       )}
 
+      {kind === 'notes' && <TrainingLessons ai={ai} bodyModel={bodyModel} defaultOpenFirst={openGuide} />}
       {kind === 'exercises' ? (
-        <ExerciseCatalogList exercises={exercises} onSelectExercise={onSelectExercise} />
+        <ExerciseLibrary exercises={exercises} onSelect={onSelectExercise} save={saveExercise} bodyModel={bodyModel} />
       ) : notes.length === 0 ? (
         <p className="py-10 text-center text-sm text-[var(--ink-faint)]">
           Crea tu primer apunte para guardar lo que vas aprendiendo.

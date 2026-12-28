@@ -1,19 +1,20 @@
 import { useRef, useState } from 'react';
 import { Camera, ScanBarcode, Search, FileSearch, Upload, ChevronRight } from 'lucide-react';
 import { classifySodium, priceBookSchema, nutritionSchema, type PriceBookEntry } from '@laifos/core';
+import { ProductImage } from '../../components/ui/ProductImage';
 import { Button, Input } from './Controls';
 import { ask } from './ask';
 import { market } from './market';
+import {
+  hitSodiumMg,
+  hitVerdict,
+  safeHttpsUrl,
+  scannerHitToPriceBook,
+  type RawScannerHit,
+} from './scannerOffHelpers';
 import { verdicts, type Controls } from './types';
 
 type Detector = new () => { detect: (image: ImageBitmap) => Promise<{ rawValue: string }[]> };
-type NutritionHit = {
-  ean?: string;
-  name?: string;
-  brand?: string;
-  imageUrl?: string;
-  nutrition: PriceBookEntry['nutrition'];
-};
 
 export function Scanner({
   initial,
@@ -27,27 +28,24 @@ export function Scanner({
   const [photo, preview] = useState('');
   const [message, say] = useState('');
   const [name, label] = useState(initial?.name ?? '');
-  const [hits, setHits] = useState<NutritionHit[]>([]);
+  const [hits, setHits] = useState<RawScannerHit[]>([]);
   const [busy, setBusy] = useState(false);
 
   const hasDetector =
     typeof window !== 'undefined' && !!(window as Window & { BarcodeDetector?: Detector }).BarcodeDetector;
 
-  function openHit(hit: NutritionHit, fallbackCode?: string) {
-    const code = hit.ean ?? fallbackCode;
-    const prev = code ? book.find((x) => x.ean === code && x.store === prefs.preferredStore) : undefined;
-    show(
-      priceBookSchema.parse({
-        id: crypto.randomUUID(),
-        name: name.trim() || hit.name || code || 'Producto',
-        brand: hit.brand ?? prev?.brand,
-        imageUrl: hit.imageUrl ?? prev?.imageUrl,
-        store: prefs.preferredStore,
-        ...prev,
-        ean: code,
-        nutrition: hit.nutrition,
-      }),
-    );
+  function openHit(hit: RawScannerHit, fallbackCode?: string) {
+    const entry = scannerHitToPriceBook(hit, {
+      fallbackName: name,
+      fallbackCode,
+      preferredStore: prefs.preferredStore,
+      book,
+    });
+    if (!entry) {
+      say('No se pudo abrir esta ficha de Open Food Facts. Prueba completar a mano.');
+      return;
+    }
+    show(entry);
   }
 
   async function lookupByEan(code: string) {
@@ -55,7 +53,7 @@ export function Scanner({
     setHits([]);
     try {
       say('Consultando Open Food Facts…');
-      const r = await market<NutritionHit>(vault, 'nutrition?ean=' + encodeURIComponent(code));
+      const r = await market<RawScannerHit>(vault, 'nutrition?ean=' + encodeURIComponent(code));
       const p = r.items[0];
       if (!p) throw Error();
       openHit(p, code);
@@ -73,7 +71,7 @@ export function Scanner({
     setHits([]);
     try {
       say('Buscando en Open Food Facts…');
-      const r = await market<NutritionHit>(vault, 'nutrition?q=' + encodeURIComponent(q));
+      const r = await market<RawScannerHit>(vault, 'nutrition?q=' + encodeURIComponent(q));
       if (!r.items.length) {
         say('Sin resultados por nombre. Prueba con un nombre más corto o el código EAN.');
       } else {
@@ -206,15 +204,21 @@ export function Scanner({
         {!!hits.length && (
           <div>
             {hits.map((h, i) => {
-              const v = h.nutrition?.healthVerdict ?? 'unknown';
+              const v = hitVerdict(h);
+              const sodiumMg = hitSodiumMg(h);
+              const thumb = safeHttpsUrl(h.imageThumbUrl) ?? safeHttpsUrl(h.imageUrl);
               return (
-                <Button key={(h.ean ?? h.name ?? '') + i} className="book-row compact" onClick={() => openHit(h)}>
-                  <span className="grow">
-                    {h.name}
-                    <span className="meta">
-                      {h.brand && <span>{h.brand}</span>}
-                      {h.nutrition?.sodiumMgPer100g != null && <span>{h.nutrition.sodiumMgPer100g} mg sodio/100g</span>}
-                      {v !== 'unknown' && <span className={'sodium ' + v}>{verdicts[v]}</span>}
+                <Button key={(h.ean ?? h.code ?? h.name ?? '') + i} className="book-row compact" onClick={() => openHit(h)}>
+                  <span className="off-row grow">
+                    <ProductImage src={thumb} className="off-thumb" />
+                    <span className="grow">
+                      {h.name}
+                      <span className="meta">
+                        {h.brand && <span>{h.brand}</span>}
+                        {h.quantityLabel && <span>{h.quantityLabel}</span>}
+                        {sodiumMg != null && <span>{sodiumMg} mg sodio/100g</span>}
+                        {v !== 'unknown' && <span className={'sodium ' + v}>{verdicts[v]}</span>}
+                      </span>
                     </span>
                   </span>
                   <ChevronRight size={16} />

@@ -1,8 +1,8 @@
 import { useMemo, useState } from 'react';
-import { motion } from 'motion/react';
-import { BookOpen, ChevronRight, Dumbbell, Plus, Search } from 'lucide-react';
+import { matchesExercise } from './discoveryCatalog';
+import { motion, useReducedMotion } from 'motion/react';
+import { BookOpen, ChevronRight, Dumbbell, Plus, Search, Timer } from 'lucide-react';
 import {
-  MUSCLE_LABELS_ES,
   type CalisthenicsExercise,
   type SchedulingMode,
   type TrainingWikiNote,
@@ -18,7 +18,7 @@ export function TrainingSidebar({
   section, onSectionChange, templates, selectedTemplateId, nextTemplateId, schedulingMode,
   onSelectTemplate, onHoverTemplate, onNewTemplate, onModeChange,
   exercises, selectedExerciseId, onSelectExercise, onNewExercise,
-  notes, selectedNoteId, onSelectNote, onNewNote, onOpenMobileSection, onSimulateShare, closeMobile,
+  notes, selectedNoteId, onSelectNote, onNewNote, onOpenMobileSection, onOpenTimerSetup, onSimulateShare, closeMobile,
 }: {
   section: TrainingSidebarSection;
   onSectionChange: (next: TrainingSidebarSection) => void;
@@ -39,20 +39,18 @@ export function TrainingSidebar({
   onSelectNote: (id: string) => void;
   onNewNote: () => void;
   onOpenMobileSection?: (next: 'exercises' | 'notes') => void;
+  onOpenTimerSetup?: () => void;
   onSimulateShare?: () => void;
   closeMobile: () => void;
 }) {
+  const reduced = useReducedMotion();
   const { isDesktop } = useWorkspaceShell();
   const [query, setQuery] = useState('');
 
   const filteredExercises = useMemo(() => {
     const q = query.trim().toLowerCase();
     if (!q) return exercises;
-    return exercises.filter(
-      (ex) =>
-        ex.name.toLowerCase().includes(q) ||
-        ex.primaryMuscles.some((m) => MUSCLE_LABELS_ES[m].toLowerCase().includes(q)),
-    );
+    return exercises.filter((ex) => matchesExercise(ex, q));
   }, [exercises, query]);
 
   const tabs: Array<{ id: TrainingSidebarSection; label: string }> = [
@@ -81,7 +79,7 @@ export function TrainingSidebar({
                 {active && (
                   <motion.span
                     layoutId="training-sidebar-tab"
-                    transition={SPRING_TACTILE}
+                    transition={reduced ? { duration: 0 } : SPRING_TACTILE}
                     className="absolute inset-0 -z-10 rounded-full bg-[var(--bg-elevated)]"
                   />
                 )}
@@ -173,6 +171,19 @@ export function TrainingSidebar({
                   {notes.length} <ChevronRight size={14} />
                 </span>
               </button>
+              {onOpenTimerSetup && (
+                <button
+                  type="button"
+                  onClick={() => { closeMobile(); onOpenTimerSetup(); }}
+                  className="flex min-h-11 w-full cursor-pointer items-center justify-between gap-2 rounded-2xl px-3 py-2 text-left text-sm text-[var(--ink)] hover:bg-[var(--bg-inset)]"
+                >
+                  <span className="inline-flex items-center gap-2.5">
+                    <Timer size={15} className="text-[var(--ink-soft)]" />
+                    <span>Timer libre</span>
+                  </span>
+                  <ChevronRight size={14} className="text-[var(--ink-faint)]" />
+                </button>
+              )}
             </div>
           )}
 

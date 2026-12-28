@@ -8,6 +8,7 @@ type Props = {
   pinnedHabits: Habit[];
   onLogPositive: (id: string, action?: RecordAction) => void;
   onLogNegative: (id: string) => void;
+  onCreateHabit?: () => void;
   onOpenHabits: (habitId?: string) => void;
   onInspectHabit: (habit: Habit, addedKind?: 'full' | 'minimal') => void;
 };
@@ -16,7 +17,7 @@ export function PinnedHabits({
   pinnedHabits,
   onLogPositive,
   onLogNegative,
-  onOpenHabits,
+  onOpenHabits, onCreateHabit,
   onInspectHabit,
 }: Props) {
   const today = dayKey();
@@ -38,7 +39,11 @@ export function PinnedHabits({
       </div>
 
       {pinnedHabits.length === 0 ? (
-        <p className="text-sm text-[var(--ink-faint)]">Puedes fijar hasta tres hábitos aquí.</p>
+        onCreateHabit ? (
+          <button type="button" className="min-h-11 cursor-pointer rounded-lg text-sm text-[var(--accent)]" onClick={onCreateHabit}>
+            Crear primer hábito
+          </button>
+        ) : <p className="text-sm text-[var(--ink-faint)]">Puedes fijar hasta tres hábitos aquí.</p>
       ) : (
         <div className="flex flex-wrap gap-2.5">
           {pinnedHabits.map((habit) => {

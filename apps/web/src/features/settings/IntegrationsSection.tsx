@@ -1,7 +1,9 @@
 import { AssistantPolicy } from './AssistantPolicy';
 import { useRef, useEffect, useMemo, useState, type FormEvent } from 'react';
 import {
+  packProviderApiKeys,
   resolveAiProviders,
+  resolveProviderApiKeys,
   type AiFallbackEntry,
   type AiProviderConfig,
   type AiProviderId,
@@ -92,6 +94,7 @@ export function IntegrationsSection({
   }, [isDirty]);
 
   const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState('');
   async function persist(patch: Partial<UserSettings>) {
     setSaving(true);
     try {
@@ -106,25 +109,37 @@ export function IntegrationsSection({
     const cleanedProviders: Partial<Record<AiProviderId, AiProviderConfig>> = {};
     for (const [key, cfg] of Object.entries(aiProviders)) {
       if (!cfg) continue;
+      const packed = packProviderApiKeys(resolveProviderApiKeys(cfg.apiKey, cfg.apiKeys));
       cleanedProviders[key as AiProviderId] = {
         enabled: cfg.enabled,
-        apiKey: cfg.apiKey?.trim() || undefined,
+        apiKey: packed.apiKey,
+        ...(packed.apiKeys ? { apiKeys: packed.apiKeys } : {}),
         baseUrl: cfg.baseUrl?.trim() || undefined,
+        ...(cfg.label?.trim() ? { label: cfg.label.trim() } : {}),
+        ...(cfg.defaultModel?.trim() ? { defaultModel: cfg.defaultModel.trim() } : {}),
+        ...(cfg.useProxy !== undefined ? { useProxy: cfg.useProxy } : {}),
       };
     }
 
-    isDirtyRef.current = false;
-    await persist({
-      assistant: { agentPolicy: settings.assistant?.agentPolicy ?? 'auto_safe', jsonProtocol },
-      assistantName: assistantName.trim() || 'LaifOS',
-      assistantTone: assistantTone.trim() || 'calmo y directo',
-      aiProviders: cleanedProviders,
-      aiFallbackChain,
-      apiKeys: {
-        klipy: klipy.trim() || undefined,
-        unsplash: unsplash.trim() || undefined,
-      },
-    });
+    setSaveError('');
+    try {
+      isDirtyRef.current = false;
+      await persist({
+        assistant: { agentPolicy: settings.assistant?.agentPolicy ?? 'auto_safe', jsonProtocol },
+        assistantName: assistantName.trim() || 'LaifOS',
+        assistantTone: assistantTone.trim() || 'calmo y directo',
+        aiProviders: cleanedProviders,
+        aiFallbackChain,
+        apiKeys: {
+          klipy: klipy.trim() || undefined,
+          unsplash: unsplash.trim() || undefined,
+        },
+      });
+    } catch {
+      isDirtyRef.current = true;
+      setSaveError('No se pudo guardar. Tus cambios siguen aquí.');
+      return;
+    }
     setSavedNotice('Guardado cifrado en tu bóveda.');
     window.setTimeout(() => setSavedNotice(null), 2600);
   };
@@ -214,7 +229,7 @@ export function IntegrationsSection({
           className={`text-xs ${isDirty ? 'font-medium text-[var(--accent)]' : 'text-[var(--ink-soft)]'}`}
           role="status"
         >
-          {isDirty ? 'Tienes cambios sin guardar.' : (savedNotice ?? 'Sin cambios pendientes.')}
+          {isDirty ? (saveError || 'Tienes cambios sin guardar.') : (savedNotice ?? 'Sin cambios pendientes.')}
         </span>
         <Button
           type="submit"
@@ -222,7 +237,7 @@ export function IntegrationsSection({
           disabled={!isDirty || saving}
           className="h-10 px-5 text-xs disabled:opacity-45"
         >
-          Guardar cambios
+          {saving ? 'Guardando…' : 'Guardar cambios'}
         </Button>
       </div>
     </form>

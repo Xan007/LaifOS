@@ -48,7 +48,12 @@ export function MobileWorkspaceHeader({
         </IconButton>
 
         <span className="truncate text-[17px] font-semibold tracking-[-0.02em] text-[var(--ink)]">
-          {title}
+          {data.view === 'today' && !data.simpleView ? (
+            <>
+              <span className="mobile-current-title">{title}</span>
+              <span className="mobile-journal-preview">Diario</span>
+            </>
+          ) : title}
         </span>
 
         {showSync &&

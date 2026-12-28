@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
-import { ChevronDown, Plus } from 'lucide-react';
+import { ChevronDown, Plus, Timer } from 'lucide-react';
 import {
-  computeWeeklyPatternBalance,
+  computeTrainingProgress,
   type CalisthenicsExercise,
   type DailyWellbeingStatus,
   type MuscleFeelStatus,
@@ -54,6 +54,8 @@ export function TrainingHomeSection({
   onSaveMuscleFeel,
   onOpenHistory,
   onOpenTimerSetup,
+  onOpenQuickSession,
+  onOpenGuide,
 }: {
   store: TrainingStore;
   selectedTemplate: WorkoutTemplate | null;
@@ -86,27 +88,41 @@ export function TrainingHomeSection({
   onSaveMuscleFeel: (muscle: MuscleGroup, status: MuscleFeelStatus, note?: string) => void;
   onOpenHistory: () => void;
   onOpenTimerSetup: () => void;
+  onOpenQuickSession?: () => void;
+  onOpenGuide?: () => void;
 }) {
   const { isDesktop } = useWorkspaceShell();
   const { nextSession, muscleMap, settings } = store;
 
-  const weeklyBalance = useMemo(
-    () => computeWeeklyPatternBalance(store.sessions, store.exercises),
+  const progress = useMemo(
+    () => computeTrainingProgress(store.sessions, store.exercises),
     [store.sessions, store.exercises],
   );
 
   return (
     <div className="space-y-6">
-      {onSelectTemplate && store.templates.length > 0 && (
-        <TrainingRoutineStrip
-          templates={store.templates}
-          selectedId={selectedTemplate?.id}
-          nextTemplateId={nextSession.template?.id}
-          schedulingMode={settings.schedulingMode}
-          onSelect={onSelectTemplate}
-          onHover={onHoverTemplate}
-        />
-      )}
+      <div className="flex items-center gap-2">
+        <div className="min-w-0 flex-1">
+          {onSelectTemplate && store.templates.length > 0 && (
+            <TrainingRoutineStrip
+              templates={store.templates}
+              selectedId={selectedTemplate?.id}
+              nextTemplateId={nextSession.template?.id}
+              schedulingMode={settings.schedulingMode}
+              onSelect={onSelectTemplate}
+              onHover={onHoverTemplate}
+            />
+          )}
+        </div>
+        <button
+          type="button"
+          onClick={onOpenTimerSetup}
+          className="tr-press inline-flex !min-h-10 !min-w-0 shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full bg-[var(--bg-inset)] px-3 text-xs font-medium text-[var(--ink)] hover:text-[var(--accent)] md:hidden"
+        >
+          <Timer size={13} aria-hidden="true" />
+          <span>Timer libre</span>
+        </button>
+      </div>
 
       <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)] lg:items-start lg:gap-10">
         {selectedTemplate ? (
@@ -131,6 +147,8 @@ export function TrainingHomeSection({
             onEditTemplate={onEditTemplate}
             onRequestDeleteTemplate={onRequestDeleteTemplate}
             onOpenTimerSetup={onOpenTimerSetup}
+            onOpenQuickSession={onOpenQuickSession}
+            onOpenGuide={onOpenGuide}
             onHoverExercise={onHoverExercise}
             onSelectExercise={onSelectExercise}
           />
@@ -147,9 +165,23 @@ export function TrainingHomeSection({
               <Button type="button" variant="primary" onClick={onNewTemplate} className="inline-flex min-h-10 items-center gap-1.5 whitespace-nowrap rounded-full px-4 text-sm">
                 <Plus size={14} /> Nueva rutina
               </Button>
+              {onOpenQuickSession && (
+                <button
+                  type="button"
+                  onClick={onOpenQuickSession}
+                  className="inline-flex !min-h-9 !min-w-0 cursor-pointer items-center gap-1 whitespace-nowrap rounded-full px-3 text-xs font-medium text-[var(--ink-soft)] transition-colors hover:bg-[var(--bg-inset)] hover:text-[var(--ink)]"
+                >
+                  <Plus size={13} aria-hidden="true" /> Sesión libre
+                </button>
+              )}
               <button type="button" onClick={store.loadOptionalStarterLibrary} className="cursor-pointer whitespace-nowrap text-xs text-[var(--ink-soft)] hover:text-[var(--ink)] hover:underline">
                 Cargar 3 rutinas base
               </button>
+              {onOpenGuide && (
+                <button type="button" onClick={onOpenGuide} className="!min-h-9 !min-w-0 cursor-pointer whitespace-nowrap text-xs text-[var(--ink-soft)] underline decoration-[var(--line)] underline-offset-4 hover:text-[var(--ink)]">
+                  ¿Por dónde empiezo?
+                </button>
+              )}
             </div>
           </div>
         )}
@@ -164,7 +196,7 @@ export function TrainingHomeSection({
         />
       </div>
 
-      <WeeklyBalanceStrip balance={weeklyBalance} onOpenHistory={onOpenHistory} />
+      <WeeklyBalanceStrip {...progress} onOpenHistory={onOpenHistory} />
 
       {isDesktop && (
         <MuscleFeelPopover

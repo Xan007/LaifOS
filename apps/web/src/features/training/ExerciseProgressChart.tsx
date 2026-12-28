@@ -1,202 +1,120 @@
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useId, useMemo, useState } from 'react';
-import { motion, useReducedMotion } from 'motion/react';
 import { computeExerciseHistory, type ExerciseMode, type WorkoutSession } from '@laifos/core';
-import { EASE_EDITORIAL } from '../../lib/motion';
 
-const VIEW_W = 560;
-const VIEW_H = 112;
-const PAD_X = 12;
-const PAD_TOP = 14;
-const PAD_BOTTOM = 16;
+const metrics = [
+  { key: 'bestSet', label: 'Mejor serie' },
+  { key: 'totalVolume', label: 'Total por sesión' },
+] as const;
 
-function formatShortDateEs(iso: string): string {
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return '';
-  return date.toLocaleDateString('es-ES', { day: 'numeric', month: 'short' });
-}
+type Metric = typeof metrics[number]['key'];
 
-function buildSmoothPath(coords: ReadonlyArray<{ x: number; y: number }>): string {
-  if (coords.length === 0) return '';
-  if (coords.length === 1) return `M ${coords[0]!.x} ${coords[0]!.y}`;
-  let d = `M ${coords[0]!.x.toFixed(1)} ${coords[0]!.y.toFixed(1)}`;
-  for (let i = 0; i < coords.length - 1; i += 1) {
-    const p0 = coords[Math.max(0, i - 1)]!;
-    const p1 = coords[i]!;
-    const p2 = coords[i + 1]!;
-    const p3 = coords[Math.min(coords.length - 1, i + 2)]!;
-    const cp1x = p1.x + (p2.x - p0.x) / 6;
-    const cp1y = p1.y + (p2.y - p0.y) / 6;
-    const cp2x = p2.x - (p3.x - p1.x) / 6;
-    const cp2y = p2.y - (p3.y - p1.y) / 6;
-    d += ` C ${cp1x.toFixed(1)} ${cp1y.toFixed(1)}, ${cp2x.toFixed(1)} ${cp2y.toFixed(1)}, ${p2.x.toFixed(1)} ${p2.y.toFixed(1)}`;
-  }
-  return d;
+function shortDate(iso: string) {
+  return new Date(iso).toLocaleDateString('es', { day: 'numeric', month: 'short' });
 }
 
 export function ExerciseProgressChart({
-  exerciseId,
-  mode,
-  sessions,
+  exerciseId, mode, sessions,
 }: {
   exerciseId: string;
   mode: ExerciseMode;
   sessions: readonly WorkoutSession[];
 }) {
-  const reduced = useReducedMotion();
-  const gradId = useId();
+  const gradient = useId();
   const history = useMemo(() => computeExerciseHistory(exerciseId, sessions), [exerciseId, sessions]);
-  const [activeIdx, setActiveIdx] = useState<number | null>(null);
-
+  const [selectedId, setSelectedId] = useState<string>();
+  const [metric, setMetric] = useState<Metric>('bestSet');
   const unit = mode === 'hold' ? ' s' : ' reps';
-  const points = history.points;
+  const { points } = history;
+  const first = points[0];
+  const last = history.lastSession;
+  if (!first || !last) return null;
 
-  if (points.length === 0) return null;
-
-  if (points.length === 1) {
-    const only = points[0]!;
-    return (
-      <section aria-label="Tu progreso" className="border-t border-[var(--line)] pt-4">
-        <p className="text-xs text-[var(--ink-soft)] tabular-nums">
-          Mejor marca:{' '}
-          <span className="font-medium text-[var(--ink)]">
-            {only.bestSet}
-            {unit}
-          </span>
-          {only.loadNote ? ` (${only.loadNote})` : ''}, {formatShortDateEs(only.date)}
-        </p>
-      </section>
-    );
-  }
-
-  const values = points.map((p) => p.bestSet);
-  const minVal = Math.min(...values);
-  const maxVal = Math.max(...values);
-  const span = Math.max(1, maxVal - minVal);
-  const plotW = VIEW_W - PAD_X * 2;
-  const plotH = VIEW_H - PAD_TOP - PAD_BOTTOM;
-
-  const coords = points.map((pt, i) => {
-    const ratioX = points.length > 1 ? i / (points.length - 1) : 0.5;
-    const ratioY = maxVal === minVal ? 0.5 : (pt.bestSet - minVal) / span;
-    return {
-      x: PAD_X + ratioX * plotW,
-      y: PAD_TOP + (1 - ratioY) * plotH,
-      pt,
-    };
-  });
-
-  const linePath = buildSmoothPath(coords);
-  const first = coords[0]!;
-  const last = coords[coords.length - 1]!;
-  const areaPath = `${linePath} L ${last.x.toFixed(1)} ${(VIEW_H - PAD_BOTTOM + 6).toFixed(1)} L ${first.x.toFixed(1)} ${(VIEW_H - PAD_BOTTOM + 6).toFixed(1)} Z`;
-
-  const selected = activeIdx !== null ? coords[activeIdx] ?? null : null;
-  const lastPoint = history.lastSession;
+  const selected = points.find(point => point.sessionId === selectedId) ?? last;
+  const index = points.indexOf(selected);
+  const previous = points[index - 1];
+  const change = previous ? selected[metric] - previous[metric] : 0;
+  const peak = Math.max(...points.map(point => point[metric]));
+  const path = points.map((point, i) =>
+    (i ? 'L' : 'M') + (i + 0.5) * 100 / points.length + ' ' + (96 - 84 * point[metric] / peak),
+  ).join(' ');
+  const margin = 50 / points.length;
 
   return (
-    <section aria-label="Tu progreso" className="space-y-3 border-t border-[var(--line)] pt-5">
-      <div className="flex min-h-5 items-baseline justify-between gap-3">
-        <h3 className="text-xs font-medium text-[var(--ink-soft)]">Tu progreso</h3>
-        <span className="text-xs tabular-nums text-[var(--ink)]" aria-live="polite">
-          {selected
-            ? `${selected.pt.bestSet}${unit}${selected.pt.loadNote ? `, ${selected.pt.loadNote}` : ''}, ${formatShortDateEs(selected.pt.date)}`
-            : ''}
-        </span>
+    <section aria-label="Tu progreso" className="space-y-3 border-t border-[var(--line)] pt-4 tabular-nums">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h3 className="text-sm font-medium">Tu progreso</h3>
+        <p className="text-xs text-[var(--ink-soft)]">Mejor marca en una serie <strong className="text-[var(--ink)]">{history.bestSet}{unit}</strong></p>
       </div>
-
-      <div className="relative h-28 w-full select-none">
-        <svg
-          viewBox={`0 0 ${VIEW_W} ${VIEW_H}`}
-          className="h-full w-full overflow-visible"
-          role="img"
-          aria-label={`Progreso de ${points.length} sesiones, mejor marca ${history.bestSet}${unit}`}
-          onPointerLeave={() => setActiveIdx(null)}
-        >
-          <defs>
-            <linearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="var(--accent)" stopOpacity="0.22" />
-              <stop offset="100%" stopColor="var(--accent)" stopOpacity="0" />
-            </linearGradient>
-          </defs>
-
-          <line
-            x1={PAD_X}
-            x2={VIEW_W - PAD_X}
-            y1={VIEW_H - PAD_BOTTOM + 6}
-            y2={VIEW_H - PAD_BOTTOM + 6}
-            stroke="var(--line)"
-            strokeWidth="1"
-          />
-
-          <motion.path
-            d={areaPath}
-            fill={`url(#${gradId})`}
-            initial={reduced ? false : { opacity: 0 }}
-            animate={{ opacity: 1 }}
-            transition={{ duration: 0.35, ease: EASE_EDITORIAL }}
-          />
-
-          <motion.path
-            d={linePath}
-            fill="none"
-            stroke="var(--accent)"
-            strokeWidth="2.2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            initial={reduced ? false : { pathLength: 0, opacity: 0.4 }}
-            animate={{ pathLength: 1, opacity: 1 }}
-            transition={{ duration: 0.45, ease: EASE_EDITORIAL }}
-          />
-
-          {coords.map((c, idx) => {
-            const isActive = activeIdx === idx;
-            return (
-              <g key={c.pt.sessionId}>
-                <circle
-                  cx={c.x}
-                  cy={c.y}
-                  r={14}
-                  fill="transparent"
-                  className="cursor-pointer"
-                  onPointerEnter={(e) => {
-                    if (e.pointerType === 'mouse') setActiveIdx(idx);
-                  }}
-                  onClick={() => setActiveIdx((prev) => (prev === idx ? null : idx))}
-                />
-                <circle
-                  cx={c.x}
-                  cy={c.y}
-                  r={isActive ? 4.5 : 3}
-                  fill={isActive ? 'var(--accent)' : 'var(--bg-canvas)'}
-                  stroke="var(--accent)"
-                  strokeWidth={isActive ? 2.2 : 1.8}
-                  className="pointer-events-none transition-all duration-150"
-                />
-              </g>
-            );
-          })}
-        </svg>
-      </div>
-
-      <div className="flex flex-wrap items-center justify-between gap-2 text-xs tabular-nums text-[var(--ink-soft)]">
-        <span>
-          Mejor marca:{' '}
-          <strong className="font-medium text-[var(--ink)]">
-            {history.bestSet}
-            {unit}
-          </strong>
-        </span>
-        {lastPoint && (
-          <span>
-            Última sesión:{' '}
-            <strong className="font-medium text-[var(--ink)]">
-              {lastPoint.bestSet}
-              {unit}
-            </strong>
-            {lastPoint.loadNote ? ` (${lastPoint.loadNote})` : ''}, {formatShortDateEs(lastPoint.date)}
-          </span>
+      {points.length > 1 && (
+        <div role="group" aria-label="Qué comparar" className="inline-flex rounded-full bg-[var(--bg-inset)] p-1">
+          {metrics.map(({ key, label }) => (
+            <button key={key} type="button" onClick={() => setMetric(key)} aria-pressed={metric === key}
+              className="min-h-9 cursor-pointer rounded-full px-3 text-xs text-[var(--ink-soft)] aria-pressed:bg-[var(--bg-canvas)] aria-pressed:text-[var(--ink)]">
+              {label}
+            </button>
+          ))}
+        </div>
+      )}
+      <div aria-live="polite" aria-atomic="true" className="space-y-1 text-xs text-[var(--ink-soft)]">
+        <div className="flex items-center justify-between gap-1">
+          <div className="flex flex-wrap items-baseline gap-x-3">
+          <strong className="text-xl font-medium text-[var(--ink)]">{selected[metric]}{unit}</strong>
+          <span>{shortDate(selected.date)}{selected === last && (previous ? ', última sesión' : ', primera sesión')}</span>
+          </div>
+          {points.length > 1 && (
+            <div className="flex shrink-0">
+              {([-1, 1] as const).map(step => {
+                const point = points[index + step];
+                const Icon = step === -1 ? ChevronLeft : ChevronRight;
+                return (
+                  <button type="button" key={step} disabled={!point} onClick={() => setSelectedId(point?.sessionId)}
+                    aria-label={step === -1 ? 'Sesión anterior' : 'Sesión siguiente'}
+                    className="grid size-11 cursor-pointer place-items-center rounded-full enabled:hover:bg-[var(--bg-inset)] disabled:opacity-35">
+                    <Icon size={18} aria-hidden="true" />
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </div>
+        {previous && (
+          <p>{change === 0 ? 'Igual que el ' + shortDate(previous.date) :
+            (change > 0 ? '+' : '') + change + (mode === 'reps' && Math.abs(change) === 1 ? ' rep' : unit) + ' respecto al ' + shortDate(previous.date)}</p>
+        )}
+        {selected.loadNote && <p className="break-words">Carga de la mejor serie — {selected.loadNote}</p>}
+        {previous && previous.loadNote !== selected.loadNote && (
+          <p>La carga anotada cambió. Tenlo en cuenta al comparar.</p>
         )}
       </div>
+      {points.length > 1 && (
+        <div>
+          <div className="relative flex h-32 border-b border-[var(--line)]">
+            <svg className="absolute inset-0 size-full" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+              <defs>
+                <linearGradient id={gradient} x1="0" y1="0" x2="0" y2="1">
+                  <stop stopColor="var(--accent)" stopOpacity=".22" />
+                  <stop offset="1" stopColor="var(--accent)" stopOpacity=".02" />
+                </linearGradient>
+              </defs>
+              <path d={path + ' L' + (100 - margin) + ' 96 H' + margin + ' Z'} fill={'url(#' + gradient + ')'} />
+              <path d={path} stroke="var(--accent)" fill="none" strokeWidth="2" vectorEffect="non-scaling-stroke" />
+            </svg>
+            {points.map((point, i) => (
+              <button key={point.sessionId} type="button" onClick={() => setSelectedId(point.sessionId)}
+                aria-pressed={point === selected}
+                aria-label={'Sesión ' + (i + 1) + ', ' + shortDate(point.date) + ', ' + point[metric] + unit}
+                className="group relative min-w-0! flex-1 cursor-pointer rounded-lg hover:bg-[var(--bg-inset)]/30">
+                <span style={{ top: (96 - 84 * point[metric] / peak) + '%' }}
+                  className="absolute left-1/2 size-2.5 -translate-1/2 rounded-full border-2 border-[var(--accent)] bg-[var(--bg-canvas)] group-aria-pressed:size-3.5 group-aria-pressed:bg-[var(--accent)]" />
+              </button>
+            ))}
+          </div>
+          <div className="mt-2 flex justify-between text-xs text-[var(--ink-soft)]">
+            <span>{shortDate(first.date)}</span><span>{points.length} sesiones</span><span>{shortDate(last.date)}</span>
+          </div>
+        </div>
+      )}
     </section>
   );
 }

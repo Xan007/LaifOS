@@ -104,7 +104,7 @@ function Palette({sidebar: nav, entries, thoughts, todos, training, ask, openEnt
             document.getElementById('result-' + next)?.scrollIntoView({block:'nearest'});
           }
         }}/>
-      <ModalClose aria-label="Cerrar" className="p-2"><X size={17}/></ModalClose>
+      <ModalClose aria-label="Cerrar" className="grid size-9 shrink-0 cursor-pointer place-items-center rounded-full text-[var(--ink-soft)] hover:bg-[var(--bg-inset)] hover:text-[var(--ink)]"><X size={17}/></ModalClose>
     </div>
     <div className="overflow-y-auto py-2">
       {!rows.length && <p className="p-3 text-sm text-[var(--ink-soft)]">Sin coincidencias</p>}

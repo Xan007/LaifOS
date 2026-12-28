@@ -22,40 +22,6 @@ export const MUSCLE_GROUPS = [
 export const muscleGroupSchema = z.enum(MUSCLE_GROUPS);
 export type MuscleGroup = z.infer<typeof muscleGroupSchema>;
 
-export const MUSCLE_LABELS_ES: Record<MuscleGroup, string> = {
-  chest: "Pecho",
-  deltoids: "Hombros",
-  triceps: "Tríceps",
-  "upper-back": "Espalda alta",
-  trapezius: "Trapecio",
-  biceps: "Bíceps",
-  forearm: "Antebrazo",
-  "lower-back": "Zona lumbar",
-  abs: "Abdomen",
-  obliques: "Oblicuos",
-  gluteal: "Glúteos",
-  quadriceps: "Cuádriceps",
-  hamstring: "Isquios",
-  calves: "Gemelos",
-};
-
-export const MUSCLE_SIDES: Record<MuscleGroup, "front" | "back" | "both"> = {
-  chest: "front",
-  deltoids: "both",
-  triceps: "back",
-  "upper-back": "back",
-  trapezius: "both",
-  biceps: "front",
-  forearm: "both",
-  "lower-back": "back",
-  abs: "front",
-  obliques: "front",
-  gluteal: "back",
-  quadriceps: "front",
-  hamstring: "back",
-  calves: "both",
-};
-
 export const MOVEMENT_PATTERNS = [
   "push_h",
   "push_v",
@@ -69,17 +35,6 @@ export const MOVEMENT_PATTERNS = [
 export const movementPatternSchema = z.enum(MOVEMENT_PATTERNS);
 export type MovementPattern = z.infer<typeof movementPatternSchema>;
 
-export const MOVEMENT_PATTERN_LABELS_ES: Record<MovementPattern, string> = {
-  push_h: "Empuje horizontal",
-  push_v: "Empuje vertical",
-  pull_v: "Tirón vertical",
-  pull_h: "Tirón horizontal",
-  legs: "Piernas",
-  core: "Core",
-  mobility: "Movilidad",
-  other: "Otro",
-};
-
 export const TRAINING_EQUIPMENT = [
   "none",
   "pullup_bar",
@@ -92,17 +47,6 @@ export const TRAINING_EQUIPMENT = [
 ] as const;
 export const trainingEquipmentSchema = z.enum(TRAINING_EQUIPMENT);
 export type TrainingEquipment = z.infer<typeof trainingEquipmentSchema>;
-
-export const TRAINING_EQUIPMENT_LABELS_ES: Record<TrainingEquipment, string> = {
-  none: "Solo suelo",
-  pullup_bar: "Barra",
-  rings: "Anillas",
-  parallettes: "Paralelas",
-  wall_bench: "Banco o pared",
-  bands: "Bandas",
-  jump_rope: "Cuerda",
-  other: "Otro",
-};
 
 export const TRAINING_MEDIA_PLATFORMS = ["youtube", "instagram", "tiktok", "other"] as const;
 export const trainingMediaPlatformSchema = z.enum(TRAINING_MEDIA_PLATFORMS);
@@ -198,6 +142,9 @@ export type WorkoutSetLog = z.infer<typeof workoutSetLogSchema>;
 export const workoutEntryLogSchema = z.object({
   exerciseId: idSchema,
   exerciseName: z.string().trim().max(120).optional(),
+  pattern: movementPatternSchema.optional(),
+  primaryMuscles: z.array(muscleGroupSchema).max(6).optional(),
+  secondaryMuscles: z.array(muscleGroupSchema).max(8).optional(),
   loadNote: z.string().trim().max(120).optional(),
   exerciseNote: z.string().trim().max(400).optional(),
   effort: exerciseEffortSchema.optional(),
@@ -248,14 +195,6 @@ export const TRAINING_WIKI_CATEGORIES = [
 export const trainingWikiCategorySchema = z.enum(TRAINING_WIKI_CATEGORIES);
 export type TrainingWikiCategory = z.infer<typeof trainingWikiCategorySchema>;
 
-export const TRAINING_WIKI_CATEGORY_LABELS_ES: Record<TrainingWikiCategory, string> = {
-  routines: "Rutinas",
-  muscles: "Músculos",
-  progression: "Progresiones",
-  recovery: "Descanso",
-  personal: "Mis notas",
-};
-
 export const trainingWikiNoteSchema = z.object({
   id: idSchema,
   title: z.string().trim().min(1).max(140),
@@ -296,5 +235,6 @@ export const trainingSettingsSchema = z.object({
   updatedAt: isoTimestampSchema,
 });
 export type TrainingSettings = z.infer<typeof trainingSettingsSchema>;
+export * from "./training-labels.ts";
 export * from "./training-timer.ts";
 export * from "./training-warmup.ts";

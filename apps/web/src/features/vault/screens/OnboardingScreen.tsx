@@ -111,7 +111,8 @@ export function OnboardingScreen({
           </h1>
           <p className="text-sm text-[var(--ink-soft)]">
             {tab === 'new'
-              ? 'Tu contraseña cifra los datos en este dispositivo. Solo se sincronizan si tú lo eliges.'
+              ? <>Tu bóveda se cifra con esta contraseña. Si la olvidas, nadie puede recuperarla por ti.<br />
+                Puedes guardar una copia .laifos en cualquier momento o activar tu nube en Ajustes.</>
               : 'Elige cómo quieres recuperar tu espacio cifrado'}
           </p>
         </div>

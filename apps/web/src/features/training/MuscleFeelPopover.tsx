@@ -12,7 +12,8 @@ import {
 } from '@laifos/core';
 import { Button, Input } from '../../components/ui/Controls';
 import { EASE_EDITORIAL } from '../../lib/motion';
-import { playCheckSoft, triggerHaptic } from '../../lib/sound-haptics';
+import { playWorkoutSound } from '../../lib/workout-audio';
+import { triggerHaptic } from '../../lib/sound-haptics';
 
 const VALID_MUSCLES = new Set<string>(MUSCLE_GROUPS);
 const POPOVER_WIDTH = 196;
@@ -116,7 +117,7 @@ export function MuscleFeelPopover({
   const commit = useCallback(
     (status: MuscleFeelStatus, painNote?: string) => {
       if (!selection) return;
-      playCheckSoft();
+      void playWorkoutSound('confirm');
       triggerHaptic('selection');
       onSave(selection.muscle, status, painNote?.trim() || undefined);
       setPainOpen(false);

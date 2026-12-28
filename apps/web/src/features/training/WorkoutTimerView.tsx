@@ -1,18 +1,34 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowLeft, Pause, Play, SkipBack, SkipForward, Sun, Volume2, VolumeX } from 'lucide-react';
+import { ArrowLeft, Pause, Play, SkipBack, SkipForward, Sun } from 'lucide-react';
 import {
   createTimerState, incrementAmrapRound, pauseTimer, recordStopwatchLap,
-  resolveTimerSnapshot, resumeTimer, stepTimerPhase, type TimerPresetConfig, type TimerState,
+  resolveTimerSnapshot, resumeTimer, stepTimerPhase,
+  type TimerPhase, type TimerPresetConfig, type TimerState,
 } from '@laifos/core';
 import { Button } from '../../components/ui/Controls';
 import { useBackHandler } from '../../lib/navigation-history';
-import {
-  cueCountdown, cueEmomWarning, cuePrepStart, cueRestStart, cueSessionDone, cueWorkStart,
-  loadWorkoutAudioMode, nextWorkoutAudioMode, saveWorkoutAudioMode, type WorkoutAudioMode,
-} from '../../lib/workout-audio';
+import { unlockWorkoutAudio } from '../../lib/voice-engine/pcm-player';
 import { useSmartWakeLock } from './hooks/useSmartWakeLock';
+import { useWorkoutVoiceCoach } from './hooks/useWorkoutVoiceCoach';
 import { WorkoutRingClock } from './WorkoutRingClock';
 import { WorkoutTimerExtras } from './WorkoutTimerExtras';
+import { WorkoutVoicePopover } from './WorkoutVoicePopover';
+
+export function resolveTimerNextDisplay(timeline: readonly TimerPhase[], phaseIndex: number): string | null {
+  const current = timeline[phaseIndex];
+  const next = timeline[phaseIndex + 1];
+  if (!current || !next) return null;
+  if (current.kind === 'prep') {
+    const secondWork = timeline.slice(phaseIndex + 2).find((p) => p.kind === 'work' && p.label !== current.label);
+    return secondWork ? `Después: ${secondWork.label}` : null;
+  }
+  if (current.kind === 'rest' || current.kind === 'cycle_rest') return `Siguiente: ${next.label}`;
+  if (next.kind === 'rest' || next.kind === 'cycle_rest') {
+    const afterRest = timeline[phaseIndex + 2];
+    return afterRest ? `Después: ${afterRest.label}` : null;
+  }
+  return next.label !== current.label ? `Siguiente: ${next.label}` : null;
+}
 
 export function WorkoutTimerView({
   title,
@@ -31,13 +47,21 @@ export function WorkoutTimerView({
   onFinish: (info: { startedAt: string; finishedAt: string; roundsDone: number }) => void;
   onExit: () => void;
 }) {
+  const coach = useWorkoutVoiceCoach();
   const startedAtRef = useRef(new Date().toISOString());
-  const [state, setState] = useState<TimerState>(() => createTimerState(config, Date.now(), true));
+  const [state, setState] = useState<TimerState>(() => {
+    const prepSeconds =
+      config.mode === 'stopwatch'
+        ? 0
+        : config.prepSeconds > 0
+          ? config.prepSeconds
+          : coach.prefs.prepSeconds;
+    return createTimerState({ ...config, prepSeconds }, Date.now(), true);
+  });
   const [nowMs, setNowMs] = useState(() => Date.now());
-  const [audioMode, setAudioMode] = useState<WorkoutAudioMode>(() => loadWorkoutAudioMode());
   const [manualWake, setManualWake] = useState(false);
   const [confirmExit, setConfirmExit] = useState(false);
-  const lastCueRef = useRef('');
+  const firedCuesRef = useRef<Set<string>>(new Set());
   const finishedFiredRef = useRef(false);
 
   const resolved = resolveTimerSnapshot(state, nowMs);
@@ -50,58 +74,63 @@ export function WorkoutTimerView({
   useEffect(() => {
     if (snap.status !== 'running') return;
     let timer: number | undefined;
-    const sync = () => setNowMs(Date.now());
     const resume = () => {
-      window.clearInterval(timer);
+      window.clearTimeout(timer);
       if (document.hidden) return;
-      sync();
-      timer = window.setInterval(sync, 200);
+      const now = Date.now();
+      setNowMs(now);
+      // Align the next paint with the clock so delayed frames don't shift later ticks.
+      const elapsed = Math.max(0, now - state.phaseStartedAtMs);
+      timer = window.setTimeout(resume, Math.min(200, 1000 - elapsed % 1000));
     };
     resume();
     document.addEventListener('visibilitychange', resume);
     return () => {
-      window.clearInterval(timer);
+      window.clearTimeout(timer);
       document.removeEventListener('visibilitychange', resume);
     };
-  }, [snap.status]);
+  }, [snap.status, state.phaseStartedAtMs]);
 
   useEffect(() => {
     if (snap.status === 'finished' && !finishedFiredRef.current) {
       finishedFiredRef.current = true;
-      cueSessionDone(audioMode);
-      onFinish({
-        startedAt: startedAtRef.current,
-        finishedAt: new Date().toISOString(),
-        roundsDone: config.mode === 'amrap' ? snap.amrapRounds : snap.currentPhase.round,
-      });
+      if (variant !== 'warmup') coach.announceSessionDone();
+      onFinish({ startedAt: startedAtRef.current, finishedAt: new Date().toISOString(), roundsDone: config.mode === 'amrap' ? snap.amrapRounds : snap.currentPhase.round });
       return;
     }
     if (snap.status !== 'running') return;
+    const fireOnce = (key: string, fn: () => void) => {
+      if (firedCuesRef.current.has(key)) return;
+      firedCuesRef.current.add(key);
+      fn();
+    };
+    const { kind, label, durationSec } = snap.currentPhase;
+    const isRest = kind === 'rest' || kind === 'cycle_rest';
+    const isWork = kind === 'work' || kind === 'amrap';
+    const secCeil = durationSec > 0 ? Math.ceil(snap.remainingMs / 1000) : 0;
 
-    const phaseKey = `phase:${snap.phaseIndex}`;
-    if (lastCueRef.current !== phaseKey && snap.elapsedMs < 900) {
-      lastCueRef.current = phaseKey;
-      if (snap.currentPhase.kind === 'prep') cuePrepStart(audioMode);
-      else if (snap.currentPhase.kind === 'rest' || snap.currentPhase.kind === 'cycle_rest') cueRestStart(audioMode);
-      else if (snap.currentPhase.kind === 'work' || snap.currentPhase.kind === 'amrap') {
-        cueWorkStart(audioMode, snap.currentPhase.label);
-      }
+    if (snap.elapsedMs < 900) {
+      fireOnce(`phase:${snap.phaseIndex}`, () => {
+        const prevKind = state.timeline[snap.phaseIndex - 1]?.kind;
+        if (kind === 'prep') coach.announcePrep(snap.nextPhase?.label ?? label, snap.nextPhase?.durationSec);
+        else if (isRest) coach.announceRestStart({ restSeconds: durationSec, nextName: snap.nextPhase?.label, nextTarget: snap.nextPhase?.durationSec, nextMode: 'hold' });
+        else if (isWork) coach.announceWorkStart(prevKind === 'prep' ? undefined : label, prevKind === 'prep' ? undefined : durationSec);
+      });
     }
-    if (snap.emomTenSecWarn) {
-      const warnKey = `warn:${snap.phaseIndex}`;
-      if (lastCueRef.current !== warnKey) {
-        lastCueRef.current = warnKey;
-        cueEmomWarning(audioMode, snap.nextPhase?.label);
-      }
+    if (isWork && durationSec >= 55 && secCeil === 30) fireOnce(`cp30:${snap.phaseIndex}`, () => coach.announceTimeCheckpoint(30));
+    if (snap.halfwayReached && Math.abs(durationSec / 2 - 30) > 3) fireOnce(`half:${snap.phaseIndex}`, () => coach.announceHalfway());
+    if (isWork && durationSec >= 25 && secCeil > 12 && snap.progress >= 0.68 && snap.progress < 0.78) {
+      fireOnce(`cheer:${snap.phaseIndex}`, () => coach.announceCheer());
     }
-    if (snap.countdownTick) {
-      const tickKey = `tick:${snap.phaseIndex}:${snap.countdownTick}`;
-      if (lastCueRef.current !== tickKey) {
-        lastCueRef.current = tickKey;
-        cueCountdown(audioMode, snap.countdownTick);
-      }
+    if (snap.tenSecWarn || snap.emomTenSecWarn) fireOnce(`ten:${snap.phaseIndex}`, () => coach.announceTenSeconds());
+    if (isRest && durationSec >= 45 && secCeil === 15) fireOnce(`rcp15:${snap.phaseIndex}`, () => coach.announceTimeCheckpoint(15));
+    const warnAt = durationSec >= 10 ? 8 : 6;
+    if (isRest && durationSec >= 8 && secCeil === warnAt) fireOnce('next:' + snap.phaseIndex, () => coach.announceRestWarning(snap.nextPhase?.label));
+    if (snap.countdownTick5 && (kind !== 'prep' || (snap.countdownTick5 <= 3 && snap.elapsedMs >= 1400))) {
+      fireOnce(`tick:${snap.phaseIndex}:${snap.countdownTick5}`, () => coach.announceCountdown(snap.countdownTick5!));
     }
-  }, [snap, audioMode, config.mode, onFinish]);
+    if (secCeil >= 1 && (isWork || isRest || kind === 'prep')) fireOnce(`sec:${snap.phaseIndex}:${secCeil}`, () => coach.announceSecondTick(secCeil, durationSec));
+  }, [snap, coach, config.mode, onFinish, state.timeline, variant]);
 
   const backgroundAlertAtMs =
     snap.status === 'running' && config.mode !== 'stopwatch' && snap.remainingMs > 1500
@@ -117,41 +146,32 @@ export function WorkoutTimerView({
   });
 
   const handleExitAttempt = () => {
-    if (variant === 'warmup') { onExit(); return; }
+    if (variant === 'warmup') { coach.stop(); onExit(); return; }
     if (snap.phaseIndex > 0 || snap.elapsedMs > 5000 || snap.amrapRounds > 0) setConfirmExit(true);
-    else onExit();
+    else { coach.stop(); onExit(); }
   };
 
   useBackHandler(true, handleExitAttempt, 'workout-timer-exit');
 
-  const toggleAudio = () => {
-    const next = nextWorkoutAudioMode(audioMode);
-    setAudioMode(next);
-    saveWorkoutAudioMode(next);
-  };
-
   const togglePause = () => {
+    unlockWorkoutAudio();
     const t = Date.now();
     setNowMs(t);
-    setState((prev) => (prev.status === 'running' ? pauseTimer(prev, t) : resumeTimer(prev, t)));
+    setState((prev) => {
+      if (prev.status === 'running') { coach.stop(); return pauseTimer(prev, t); }
+      return resumeTimer(prev, t);
+    });
   };
 
   const stepPhase = (delta: -1 | 1) => {
+    coach.stop();
+    firedCuesRef.current.clear();
     const t = Date.now();
     setNowMs(t);
     setState((prev) => stepTimerPhase(prev, delta, t));
   };
 
-  const audioLabel = audioMode === 'voice' ? 'Voz' : audioMode === 'beeps' ? 'Pitidos' : 'Silencio';
-  const afterRestLabel = snap.nextPhase?.kind === 'rest' ? state.timeline[snap.phaseIndex + 2]?.label : undefined;
-  const nextDisplay =
-    snap.currentPhase.kind === 'rest' && snap.nextPhase
-      ? `Siguiente: ${snap.nextPhase.label}`
-      : afterRestLabel
-        ? `Luego: ${afterRestLabel}`
-        : snap.nextPhase
-          ? `Siguiente: ${snap.nextPhase.label}`
-          : null;
+  const nextDisplay = resolveTimerNextDisplay(state.timeline, snap.phaseIndex);
 
   return (
     <div className="training-scope mx-auto flex min-h-[calc(100svh-5rem)] w-full max-w-xl flex-col justify-between gap-6 bg-transparent py-2">
@@ -164,15 +184,12 @@ export function WorkoutTimerView({
           <ArrowLeft size={14} /> Salir
         </button>
         <div className="flex items-center gap-1.5">
-          <button
-            type="button"
-            onClick={toggleAudio}
-            aria-label={audioLabel}
-            className="tr-press inline-flex min-h-12 cursor-pointer items-center gap-1.5 rounded-full bg-[var(--bg-inset)] px-3 text-[11px] font-medium text-[var(--ink-soft)] hover:text-[var(--ink)]"
-          >
-            {audioMode === 'muted' ? <VolumeX size={14} /> : <Volume2 size={14} />}
-            <span>{audioLabel}</span>
-          </button>
+          <WorkoutVoicePopover
+            prefs={coach.prefs}
+            engineLabel={coach.engineLabel}
+            onPreview={coach.preview} previewing={coach.previewing} previewProvider={coach.previewProvider}
+            onUpdate={coach.updatePrefs}
+          />
           <button
             type="button"
             onClick={() => setManualWake((v) => !v)}
@@ -189,7 +206,7 @@ export function WorkoutTimerView({
         </div>
       </header>
 
-      <div className="flex flex-1 flex-col items-center justify-center gap-4 px-2">
+      <div className="mx-auto flex w-full min-w-0 flex-1 flex-col items-center justify-center gap-4 px-2 text-center [overflow-wrap:anywhere]">
         {(variant === 'warmup' || variant === 'mobility') && (
           <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-sm text-[var(--ink-soft)]">
             <span className="font-medium">

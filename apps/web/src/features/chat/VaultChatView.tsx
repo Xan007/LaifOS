@@ -1,3 +1,4 @@
+import { ChatEmotionHelp } from './ChatEmotionHelp';
 import { ThreadSheet, type ThreadAction } from './ThreadSheet';
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import {
@@ -32,13 +33,14 @@ const suggestions: Record<string,string> = {
 };
 
 export function VaultChatView({
-  chat,
+  chat, journalEntries,
   onOpenSettings,
   onOpenJournalEntry,
   compact = false,
   headerActions, wide = false, section = 'today',
 }: {
   chat: ChatState;
+  journalEntries?: readonly import('@laifos/core').JournalEntry[];
   onOpenSettings: () => void;
   onOpenJournalEntry: (entryId: string) => void;
   compact?: boolean;
@@ -187,6 +189,7 @@ export function VaultChatView({
           pinned.current = el.scrollHeight - el.clientHeight - el.scrollTop < 70;
         }}
       >
+        {journalEntries && <ChatEmotionHelp entries={journalEntries} linked={linked}/>}
         {linked && <button className="mb-4 max-w-full self-start bg-[var(--bg-inset)] text-xs" onClick={() => onOpenJournalEntry(linked)}>
           <span className="truncate">{context ? 'Entrada: ' + context.label : 'Entrada vinculada: ' + activeThread?.title}</span><ArrowUpRight/>
         </button>}

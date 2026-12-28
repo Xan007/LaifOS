@@ -49,6 +49,7 @@ export function Budget({
   }
 
   async function commitEdit() {
+    if (invalid) return;
     const trimmed = draft.trim();
     if (!trimmed) {
       setEditing(false);
@@ -122,11 +123,14 @@ export function Budget({
                   placeholder="1.000.000"
                   inputMode="numeric"
                   maxLength={16}
+                  aria-invalid={Boolean(invalid)}
                   value={draft}
                   onFocus={(e) => e.target.select()}
                   onChange={(e) => {
-                    setInvalid('');
-                    setDraft(fx.formatDraft(e.target.value));
+                    const raw = e.target.value;
+                    const negative = /[-−]/.test(raw);
+                    setInvalid(negative ? `El presupuesto debe ser ${fx.symbol}0 o mayor` : '');
+                    setDraft(negative ? raw : fx.formatDraft(raw));
                   }}
                   onKeyDown={(e) => {
                     if (e.key === 'Escape') {
@@ -140,7 +144,7 @@ export function Budget({
                 <Button type="button" className="budget-cancel" onClick={cancelEdit}>
                   Cancelar
                 </Button>
-                <Button type="submit" variant="primary" className="budget-save">
+                <Button type="submit" variant="primary" className="budget-save" disabled={Boolean(invalid)}>
                   Guardar
                 </Button>
               </div>

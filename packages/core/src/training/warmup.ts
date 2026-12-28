@@ -6,9 +6,18 @@ import type {
   WarmupStep,
   WorkoutTemplate,
 } from "../schemas/training.ts";
+import {
+  FULL_STEPS,
+  LOWER_STEPS,
+  UPPER_CORE_STEPS,
+  UPPER_MIXED_STEPS,
+  UPPER_PULL_STEPS,
+  UPPER_PUSH_STEPS,
+} from "./warmup-steps.ts";
 
 export type WarmupFocus = "upper" | "lower" | "full";
 export type WarmupSource = "routine" | "global" | "auto";
+type UpperWarmupVariant = "push" | "pull" | "core" | "mixed";
 
 export interface WarmupSequence {
   focus: WarmupFocus;
@@ -22,6 +31,8 @@ export interface ResolvedWarmup extends WarmupSequence {
 }
 
 const UPPER_PATTERNS = new Set(["push_h", "push_v", "pull_h", "pull_v", "core"]);
+const PUSH_PATTERNS = new Set(["push_h", "push_v"]);
+const PULL_PATTERNS = new Set(["pull_h", "pull_v"]);
 const LOWER_MUSCLES = new Set<MuscleGroup>(["quadriceps", "hamstring", "gluteal", "calves"]);
 const UPPER_MUSCLES = new Set<MuscleGroup>([
   "chest",
@@ -35,119 +46,30 @@ const UPPER_MUSCLES = new Set<MuscleGroup>([
   "obliques",
 ]);
 
-const UPPER_STEPS: readonly WarmupStep[] = [
-  {
-    id: "auto-upper-1",
-    name: "Círculos de muñecas",
-    durationSeconds: 35,
-    cue: "En cuatro apoyos o de pie, gira suavemente en ambos sentidos sin dolor.",
-    transitionSeconds: 5,
-  },
-  {
-    id: "auto-upper-2",
-    name: "Círculos de hombros y brazos",
-    durationSeconds: 35,
-    cue: "Movimientos amplios y fluidos hacia adelante y atrás, cuello relajado.",
-    transitionSeconds: 5,
-  },
-  {
-    id: "auto-upper-3",
-    name: "Retracción escapular y gato-vaca",
-    durationSeconds: 40,
-    cue: "Empuja el suelo y junta escápulas alternando con respiración lenta.",
-    transitionSeconds: 5,
-  },
-  {
-    id: "auto-upper-4",
-    name: "Rotación torácica",
-    durationSeconds: 40,
-    cue: "Abre el pecho hacia cada lado siguiendo la mano con la mirada.",
-    transitionSeconds: 5,
-  },
-  {
-    id: "auto-upper-5",
-    name: "Activación suave de empuje y core",
-    durationSeconds: 30,
-    cue: "Plancha alta o flexiones muy ligeras para despertar hombros y abdomen.",
-    transitionSeconds: 5,
-  },
-];
+function detectUpperVariant(
+  template: WorkoutTemplate | null | undefined,
+  exercises: readonly CalisthenicsExercise[],
+): UpperWarmupVariant {
+  if (!template || template.exercises.length === 0) return "mixed";
+  const byId = new Map(exercises.map((e) => [e.id, e]));
+  let hasPush = false;
+  let hasPull = false;
+  let hasCore = false;
 
-const LOWER_STEPS: readonly WarmupStep[] = [
-  {
-    id: "auto-lower-1",
-    name: "Movilidad de tobillos",
-    durationSeconds: 35,
-    cue: "Lleva la rodilla por delante de los dedos manteniendo el talón apoyado.",
-    transitionSeconds: 5,
-  },
-  {
-    id: "auto-lower-2",
-    name: "Apertura de cadera 90/90",
-    durationSeconds: 40,
-    cue: "Cambia de lado lento con espalda larga y sin forzar las rodillas.",
-    transitionSeconds: 5,
-  },
-  {
-    id: "auto-lower-3",
-    name: "Sentadilla profunda asistida",
-    durationSeconds: 40,
-    cue: "Baja cómodo, balancea suave el peso entre pies y abre rodillas.",
-    transitionSeconds: 5,
-  },
-  {
-    id: "auto-lower-4",
-    name: "Puente de glúteo suave",
-    durationSeconds: 35,
-    cue: "Empuja con los talones, pausa breve arriba sin arquear la lumbar.",
-    transitionSeconds: 5,
-  },
-  {
-    id: "auto-lower-5",
-    name: "Zancada suave con apertura",
-    durationSeconds: 35,
-    cue: "Paso largo alternando piernas para preparar cadera y cuádriceps.",
-    transitionSeconds: 5,
-  },
-];
+  for (const item of template.exercises) {
+    const ex = byId.get(item.exerciseId);
+    if (!ex) continue;
+    if (PUSH_PATTERNS.has(ex.pattern)) hasPush = true;
+    else if (PULL_PATTERNS.has(ex.pattern)) hasPull = true;
+    else if (ex.pattern === "core") hasCore = true;
+  }
 
-const FULL_STEPS: readonly WarmupStep[] = [
-  {
-    id: "auto-full-1",
-    name: "Círculos de muñecas y tobillos",
-    durationSeconds: 35,
-    cue: "Suelta articulaciones sin apuro cambiando de sentido a mitad.",
-    transitionSeconds: 5,
-  },
-  {
-    id: "auto-full-2",
-    name: "Hombros y retracción escapular",
-    durationSeconds: 35,
-    cue: "Círculos amplios seguidos de activar escápulas abajo y atrás.",
-    transitionSeconds: 5,
-  },
-  {
-    id: "auto-full-3",
-    name: "Rotación torácica y gato-vaca",
-    durationSeconds: 40,
-    cue: "Moviliza columna alta y media coordinando con respiración tranquila.",
-    transitionSeconds: 5,
-  },
-  {
-    id: "auto-full-4",
-    name: "Apertura de cadera 90/90",
-    durationSeconds: 40,
-    cue: "Rota suavemente de lado a lado con pecho abierto.",
-    transitionSeconds: 5,
-  },
-  {
-    id: "auto-full-5",
-    name: "Sentadilla profunda y activación",
-    durationSeconds: 35,
-    cue: "Baja controlado y sube firme para activar piernas y core.",
-    transitionSeconds: 5,
-  },
-];
+  if (hasPush && hasPull) return "mixed";
+  if (hasPull) return "pull";
+  if (hasPush) return "push";
+  if (hasCore) return "core";
+  return "mixed";
+}
 
 function detectWarmupFocus(
   template: WorkoutTemplate | null | undefined,
@@ -219,7 +141,22 @@ export function buildWarmupSequence(
   exercises: readonly CalisthenicsExercise[],
 ): WarmupSequence {
   const focus = detectWarmupFocus(template, exercises);
-  const rawSteps = focus === "lower" ? LOWER_STEPS : focus === "full" ? FULL_STEPS : UPPER_STEPS;
+  let rawSteps: readonly WarmupStep[];
+  if (focus === "lower") {
+    rawSteps = LOWER_STEPS;
+  } else if (focus === "full") {
+    rawSteps = FULL_STEPS;
+  } else {
+    const variant = detectUpperVariant(template, exercises);
+    rawSteps =
+      variant === "pull"
+        ? UPPER_PULL_STEPS
+        : variant === "push"
+          ? UPPER_PUSH_STEPS
+          : variant === "core"
+            ? UPPER_CORE_STEPS
+            : UPPER_MIXED_STEPS;
+  }
   const { totalSeconds, steps, timerConfig } = buildWarmupTimerConfig(rawSteps);
   return { focus, totalSeconds, steps, timerConfig };
 }

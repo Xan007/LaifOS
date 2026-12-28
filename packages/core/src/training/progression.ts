@@ -121,28 +121,29 @@ export function computeProgressionSuggestions({
 
     if (clearedTopRange(entry, targetSets, top, true)) {
       const prev = findPreviousStrengthEntry(entry.exerciseId, session, priorSessions);
-      const prevCleared = prev ? clearedTopRange(prev, Math.min(targetSets, prev.sets.length), top, false) : false;
+      const prevCleared = prev ? clearedTopRange(prev, targetSets, top, true) : false;
 
       if (prevCleared) {
         const harder = ex?.harderId ? exById.get(ex.harderId) : undefined;
-        if (harder) {
+        if (harder && !harder.deletedAt && harder.mode === ex?.mode) {
           suggestions.push({
             exerciseId: entry.exerciseId,
             exerciseName,
             kind: "upgrade_variant",
             summaryEs: `Probar ${harder.name}`,
-            detailEs: `Llevas 2 sesiones limpias en ${top}${isHold ? " s" : " reps"} en ${exerciseName}.`,
+            detailEs: `Llevas 2 sesiones con todas las series de al menos ${top}${isHold ? " s" : " reps"} en ${exerciseName}.`,
             suggestedExerciseId: harder.id,
             suggestedExerciseName: harder.name,
           });
           continue;
         }
+        if (isHold || tplItem?.tempo === "3-1-1") continue;
         suggestions.push({
           exerciseId: entry.exerciseId,
           exerciseName,
           kind: "add_tempo",
           summaryEs: `Bajada controlada de 3 s en ${exerciseName}`,
-          detailEs: `Completaste ${top}${isHold ? " s" : " reps"} en 2 sesiones seguidas con buena técnica.`,
+          detailEs: `Completaste ${top}${isHold ? " s" : " reps"} en 2 sesiones seguidas.`,
           suggestedTempo: "3-1-1",
         });
         continue;
@@ -151,7 +152,8 @@ export function computeProgressionSuggestions({
 
     if (allHitTarget && entry.effort === "easy") {
       const delta = isHold ? 5 : isPull ? 1 : 2;
-      const nextTarget = Math.min(600, Math.max(targetRepsOrSec, minDone) + delta);
+      const nextTarget = Math.min(tplItem?.repRangeMax ?? 600, Math.max(targetRepsOrSec, minDone) + delta);
+      if (nextTarget <= targetRepsOrSec) continue;
       suggestions.push({
         exerciseId: entry.exerciseId,
         exerciseName,
@@ -162,13 +164,14 @@ export function computeProgressionSuggestions({
       });
     } else if (exceededTarget && entry.effort === "target") {
       const delta = isHold ? 5 : 1;
-      const nextTarget = Math.min(600, Math.max(targetRepsOrSec + delta, minDone));
+      const nextTarget = Math.min(tplItem?.repRangeMax ?? 600, Math.max(targetRepsOrSec + delta, minDone));
+      if (nextTarget <= targetRepsOrSec) continue;
       suggestions.push({
         exerciseId: entry.exerciseId,
         exerciseName,
         kind: "increase_target",
         summaryEs: `Subir ${exerciseName} a ${nextTarget}${isHold ? " s" : " reps"}`,
-        detailEs: "Superaste el objetivo manteniendo 1 a 2 RIR.",
+        detailEs: "Superaste el objetivo en al menos una serie.",
         suggestedTargetRepsOrSec: nextTarget,
       });
     }

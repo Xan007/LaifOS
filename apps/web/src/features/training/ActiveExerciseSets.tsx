@@ -1,30 +1,21 @@
 import { useState } from 'react';
 import NumberFlow from '@number-flow/react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
-import { Minus, Play, Plus, Square } from 'lucide-react';
+import { Minus, Plus } from 'lucide-react';
 import {
   EXERCISE_EFFORT_LABELS_ES,
   isPersonalRecord,
   type CalisthenicsExercise,
   type ExerciseEffort,
   type SetEffort,
-  type TimerPhase,
   type WorkoutSession,
 } from '@laifos/core';
-import { Button } from '../../components/ui/Controls';
 import { TactileCheck } from '../../components/ui/TactileCheck';
 import { SPRING_TACTILE } from '../../lib/motion';
 import { triggerHaptic } from '../../lib/sound-haptics';
-import { WorkoutRingClock } from './WorkoutRingClock';
+import { ActiveSetTimer, type ActiveHoldState } from './ActiveSetTimer';
 
-export interface ActiveHoldState {
-  phase: 'prep' | 'hold';
-  startedAtMs: number;
-  durationSec: number;
-  remainingMs: number;
-  progress: number;
-  countdownTick: 3 | 2 | 1 | null;
-}
+export type { ActiveHoldState };
 
 const EFFORT_OPTIONS: readonly ExerciseEffort[] = ['easy', 'target', 'failure'];
 
@@ -39,14 +30,16 @@ function getPreviousReps(sessions: readonly WorkoutSession[], exerciseId: string
 }
 
 export function ActiveExerciseSets({
-  exerciseId, exercise, targetRepsOrSec, sets, activeSetIdx, sessions, holdState,
+  exerciseId, exercise, targetRepsOrSec, setDurationSec, autoFlow = false, sets, activeSetIdx, sessions, holdState,
   loadNote, exerciseNote, effort, lastLoadPlaceholder, hidePrivateNotes = false,
   showAllSets, onToggleShowAllSets,
-  onChangeLoadNote, onChangeExerciseNote, onChangeEffort, onToggleHold, onAdjustSet, onToggleSetDone, onAddSet,
+  onChangeLoadNote, onChangeExerciseNote, onChangeEffort, onToggleHold, onToggleHoldPause, onAdjustHold, onAdjustSet, onToggleSetDone, onAddSet,
 }: {
   exerciseId: string;
   exercise?: CalisthenicsExercise;
   targetRepsOrSec: number;
+  setDurationSec: number;
+  autoFlow?: boolean;
   sets: Array<{ repsOrSec: number; completed: boolean; effort?: SetEffort }>;
   activeSetIdx: number;
   sessions: readonly WorkoutSession[];
@@ -62,6 +55,8 @@ export function ActiveExerciseSets({
   onChangeExerciseNote: (value: string) => void;
   onChangeEffort: (value: ExerciseEffort | undefined) => void;
   onToggleHold: () => void;
+  onToggleHoldPause: () => void;
+  onAdjustHold: (delta: number) => void;
   onAdjustSet: (idx: number, delta: number) => void;
   onToggleSetDone: (idx: number) => void;
   onAddSet?: () => void;
@@ -76,34 +71,20 @@ export function ActiveExerciseSets({
   const isActivePr = Boolean(activeSet?.completed && isPersonalRecord(exerciseId, activeSet.repsOrSec, sessions));
   const lastSetCompleted = sets.length > 0 && Boolean(sets[sets.length - 1]?.completed);
 
-  const ringPhase: TimerPhase | null = holdState
-    ? { index: 0, kind: holdState.phase === 'prep' ? 'prep' : 'work', label: exercise?.name ?? 'Hold', durationSec: holdState.durationSec, round: 1, totalRounds: 1, cycle: 1, totalCycles: 1 }
-    : null;
-
   return (
-    <div className="space-y-6">
-      {isHold && (
-        <div className="flex flex-col items-center gap-3">
-          {holdState && ringPhase && (
-            <WorkoutRingClock
-              phase={ringPhase}
-              displayMs={holdState.remainingMs}
-              progress={holdState.progress}
-              countdownTick={holdState.countdownTick}
-              compact
-            />
-          )}
-          <Button
-            type="button"
-            variant={holdState ? 'quiet' : 'primary'}
-            onClick={onToggleHold}
-            className="inline-flex min-h-12 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-5 text-sm font-medium"
-          >
-            {holdState ? <Square size={12} /> : <Play size={13} />}
-            {holdState ? 'Detener' : `Iniciar ${targetRepsOrSec} s`}
-          </Button>
-        </div>
-      )}
+    <div className="w-full min-w-0 space-y-6">
+      <ActiveSetTimer
+        exerciseName={exercise?.name ?? 'Serie'}
+        isHold={isHold}
+        autoFlow={autoFlow}
+        targetRepsOrSec={targetRepsOrSec}
+        setDurationSec={setDurationSec}
+        hasIncompleteSets={sets.some((set) => !set.completed)}
+        holdState={holdState}
+        onToggleHold={onToggleHold}
+        onTogglePause={onToggleHoldPause}
+        onAdjustHold={onAdjustHold}
+      />
 
       {!showAllSets && activeSet ? (
         <div className="flex flex-col items-center gap-4 py-2">

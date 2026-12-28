@@ -30,6 +30,15 @@
     border-color: color-mix(in oklch, var(--accent) 45%, transparent);
   }
   & .product-qty-price { display: flex; align-items: flex-end; gap: 12px; }
+  & .product-photo-block { display: flex; flex-direction: column; gap: 8px; padding-bottom: 12px; border-bottom: 1px solid var(--line); }
+  & .product-photo-row { display: flex; align-items: center; gap: 12px; }
+  & .product-photo-preview { width: 60px; height: 60px; border-radius: 14px; flex-shrink: 0; border: 1px solid var(--line); }
+  & .product-photo-meta { display: flex; flex-direction: column; gap: 6px; min-width: 0; flex: 1; }
+  & .product-photo-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+  & .product-photo-actions button { min-height: 34px; padding: 0 11px; font-size: 12.5px; }
+  & .product-photo-link-bar { display: flex; align-items: center; gap: 6px; }
+  & .product-photo-link-bar input { margin-top: 0; flex: 1; }
+  & .product-photo-error { font-size: 12px; margin: 0; }
   & .product-qty-col { display: flex; flex-direction: column; gap: 6px; flex-shrink: 0; }
   & .product-price-col { flex: 1; min-width: 0; }
   & .currency-input-wrap { position: relative; display: flex; align-items: center; margin-top: 6px; }

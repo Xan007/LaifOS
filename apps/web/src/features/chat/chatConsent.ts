@@ -1,21 +1,26 @@
-import { AI_PROVIDER_META_MAP, resolveAiProviders, type AiChatMessage, type UserSettings } from '@laifos/core';
+import { shouldUseAiProxy } from '../../lib/ai/proxy-fetch';
+import {
+  getAiProviderMeta,
+  resolveAiProviders,
+  resolveProviderApiKeys,
+  type AiChatMessage,
+  type UserSettings,
+} from '@laifos/core';
 
 export function recipients(settings: UserSettings) {
   const providers = resolveAiProviders(settings);
   return settings.aiFallbackChain
     .filter(({ provider, enabled, model }) => {
       const config = providers[provider];
-      return (
-        enabled &&
-        model.trim() &&
-        (!config || config.enabled) &&
-        (!AI_PROVIDER_META_MAP[provider].requiresApiKey || config?.apiKey?.trim())
-      );
+      const meta = getAiProviderMeta(provider, config);
+      const hasKey = resolveProviderApiKeys(config?.apiKey, config?.apiKeys).length > 0;
+      return enabled && model.trim() && (!config || config.enabled) && (!meta.requiresApiKey || hasKey);
     })
     .map(({ provider, model }) => ({
       provider,
       model,
       endpoint: providers[provider]?.baseUrl ?? '',
+      viaWorker: shouldUseAiProxy(providers[provider]?.baseUrl ?? '', providers[provider]?.useProxy),
     }));
 }
 

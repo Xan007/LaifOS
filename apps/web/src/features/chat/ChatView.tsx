@@ -1,3 +1,6 @@
+import { useState } from 'react';
+import { EmotionGuideSheet } from '../journal/emotions/EmotionGuideSheet';
+import { demoAnalysis } from '../journal/mocks/demoAnalysis';
 import { hover } from '../../lib/motion';
 import { IconButton, Button } from '../../components/ui/Controls';
 import { useWorkspaceHeader } from '../../components/layout/WorkspaceHeaderContext';
@@ -30,6 +33,7 @@ export function ChatView({
   entries?: JournalEntry[];
   onJournal: (id: string) => void;
 }) {
+  const [help,showHelp]=useState(false);
   const state = useChatPanel(chat);
   const {
     copy,
@@ -88,6 +92,11 @@ export function ChatView({
           pinned.current = el.scrollHeight - el.clientHeight - el.scrollTop < 70;
         }}
       >
+        <button className="min-h-10 cursor-pointer self-start rounded-lg text-sm text-[var(--accent)]" onClick={()=>showHelp(true)}>
+          ¿Qué me puede servir?
+        </button>
+        {help && <EmotionGuideSheet mode="help" close={()=>showHelp(false)} assistant={{runChat:demoAnalysis,demo:true}}
+          situations={[]} checks={entries.flatMap(e=>e.emotionCheckIns ?? [])}/>}
         {ctx && (
           <section className="mb-6 space-y-3">
             <Button className="text-[var(--accent)]" onClick={() => onJournal(ctx.entryId)}>

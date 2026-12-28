@@ -1,4 +1,5 @@
 import { shoppingPreferencesSchema } from "./shopping.ts";
+import { voiceSettingsSchema } from "./voice.ts";
 import { PetBehaviorConfig } from '@laifos/entities';
 import { z } from "zod";
 import { idSchema, isoTimestampSchema } from "./common.ts";
@@ -74,23 +75,58 @@ export const AI_PROVIDER_IDS = [
   "openai-compatible",
 ] as const;
 
-export const aiProviderIdSchema = z.enum(AI_PROVIDER_IDS);
+export const builtinAiProviderIdSchema = z.enum(AI_PROVIDER_IDS);
+export type BuiltinAiProviderId = z.infer<typeof builtinAiProviderIdSchema>;
+export const customAiProviderIdSchema = z
+  .string()
+  .regex(/^custom:[a-z0-9_-]{2,48}$/) as z.ZodType<`custom:${string}`>;
+export type CustomAiProviderId = `custom:${string}`;
+export const aiProviderIdSchema = z.union([builtinAiProviderIdSchema, customAiProviderIdSchema]);
+export const isCustomAiProviderId = (id: string): id is CustomAiProviderId => id.startsWith("custom:");
 
 export const aiProviderConfigSchema = z.object({
   enabled: z.boolean(),
   apiKey: z.string().max(512).optional(),
+  apiKeys: z.array(z.string().max(512)).max(50).optional(),
   baseUrl: z.string().max(512).optional(),
+  label: z.string().max(60).optional(),
+  defaultModel: z.string().max(160).optional(),
+  useProxy: z.boolean().optional(),
 });
 
-export const aiProvidersSettingsSchema = z.object({
-  groq: aiProviderConfigSchema.optional(),
-  gemini: aiProviderConfigSchema.optional(),
-  openai: aiProviderConfigSchema.optional(),
-  anthropic: aiProviderConfigSchema.optional(),
-  openrouter: aiProviderConfigSchema.optional(),
-  ollama: aiProviderConfigSchema.optional(),
-  "openai-compatible": aiProviderConfigSchema.optional(),
-});
+/** Deduplicates and normalizes one or more API keys while preserving priority order. */
+export function resolveProviderApiKeys(
+  primary?: string,
+  extras?: readonly string[],
+): string[] {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const raw of [primary, ...(extras ?? [])]) {
+    const clean = raw?.trim();
+    if (!clean || seen.has(clean)) continue;
+    seen.add(clean);
+    out.push(clean);
+    if (out.length >= 50) break;
+  }
+  return out;
+}
+
+/** Packs normalized keys into legacy `apiKey` + multi-key `apiKeys` fields. */
+export function packProviderApiKeys(keys: readonly string[]): {
+  apiKey?: string;
+  apiKeys?: string[];
+} {
+  const clean = resolveProviderApiKeys(undefined, keys);
+  return {
+    apiKey: clean[0],
+    apiKeys: clean.length > 1 ? clean : undefined,
+  };
+}
+
+export const aiProvidersSettingsSchema = z.record(
+  aiProviderIdSchema,
+  aiProviderConfigSchema.optional(),
+);
 
 export const aiFallbackEntrySchema = z.object({
   id: idSchema,
@@ -121,6 +157,8 @@ export const userSettingsSchema = z.object({
   aiProviders: aiProvidersSettingsSchema.default({}),
   aiFallbackChain: z.array(aiFallbackEntrySchema).default([]),
   apiKeys: apiKeysSettingsSchema,
+  voice: voiceSettingsSchema.optional(),
+  hiddenContextTags: z.array(z.string()).optional(),
   customTriggerTags: z.array(z.string().min(1).max(60)).max(40).optional(),
   updatedAt: isoTimestampSchema,
 });

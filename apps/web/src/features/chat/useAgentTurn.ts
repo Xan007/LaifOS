@@ -1,4 +1,3 @@
-import { withDeadline } from '../../lib/requestDeadline';
 import { ChatConsent, recipients } from './chatConsent';
 import { useState } from 'react';
 import {
@@ -64,7 +63,7 @@ export function useAgentTurn(ui: LaifosAgentContext['ui']) {
       ...Object.values(savedSettings.apiKeys),
       DEFAULT_KLIPY_API_KEY,
       DEFAULT_UNSPLASH_API_KEY,
-      ...Object.values(savedSettings.aiProviders).map((p) => p?.apiKey),
+      ...Object.values(savedSettings.aiProviders).flatMap((p) => [p?.apiKey, ...(p?.apiKeys ?? [])]),
     ].filter((k): k is string => !!k?.trim());
     const guard = (value: unknown) => {
       const data = JSON.stringify(value);
@@ -89,7 +88,7 @@ export function useAgentTurn(ui: LaifosAgentContext['ui']) {
     const fullAuto = policy === 'full_auto';
     const chain = recipients(savedSettings);
     const route = JSON.stringify(chain);
-    const destinations = chain.map((e) => e.provider + ' / ' + e.model).join(', ');
+    const destinations = chain.map((e) => e.provider + ' / ' + e.model + (e.viaWorker ? ' vía Worker de LaifOS' : '')).join(', ');
     const reviewed = new Set<string>();
     if (
       !consent.covers(threadId, route, history) &&
@@ -128,8 +127,13 @@ export function useAgentTurn(ui: LaifosAgentContext['ui']) {
         trace,
         run: (r) => {
           guard([r.messages, r.systemPrompt]);
-          return withDeadline(signal, 30_000, timed => run({...r, signal:timed,
-          onToken: delta => { if (!timed.aborted) r.onToken?.(delta); }}))
+          return run({
+            ...r,
+            signal,
+            onToken: (delta) => {
+              if (!signal.aborted) r.onToken?.(delta);
+            },
+          })
             .then((reply) => {
               if (!lastReply) consent.remember(threadId, route, request.messages);
               lastReply = reply;

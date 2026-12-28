@@ -1,6 +1,13 @@
 import { useState, useLayoutEffect, useRef, type ReactNode } from 'react';
 import { useIsPresent } from 'motion/react';
 
+// Portals are siblings in the DOM. Only the newest live scope owns focus.
+const scopes: HTMLElement[] = [];
+
+function focusFirst(root: HTMLElement) {
+  controls(root)[0]?.focus({ preventScroll: true });
+}
+
 const selectors =
   'button:not(:disabled),a[href],input:not(:disabled),textarea:not(:disabled),select:not(:disabled),[tabindex="0"]';
 function controls(root: HTMLElement) {
@@ -30,10 +37,11 @@ export function FocusScope({ children, onClose }: { children: ReactNode; onClose
     if (!present) return;
     const root = ref.current!;
 
-    const focusFirst = () => controls(root)[0]?.focus({ preventScroll: true });
-    if (!root.contains(document.activeElement)) focusFirst();
+    scopes.push(root);
+    const active = () => scopes.at(-1) === root;
+    if (!root.contains(document.activeElement)) focusFirst(root);
     function keydown(e: KeyboardEvent) {
-      if (e.defaultPrevented || e.isComposing) return;
+      if (!active() || e.defaultPrevented || e.isComposing) return;
       if (e.key === 'Escape') {
         e.preventDefault();
         close.current();
@@ -42,18 +50,32 @@ export function FocusScope({ children, onClose }: { children: ReactNode; onClose
       trapTab(root, e);
     }
     function keepFocus(event: FocusEvent) {
-      if (event.target instanceof Node && !root.contains(event.target)) focusFirst();
+      if (!active() || !(event.target instanceof Node) || root.contains(event.target)) return;
+      if (
+        event.target instanceof Element &&
+        event.target.closest('[role="listbox"], [role="menu"], [role="dialog"], dialog[open], [data-floating-portal]')
+      ) {
+        return;
+      }
+      focusFirst(root);
     }
     document.addEventListener('keydown', keydown);
     document.addEventListener('focusin', keepFocus);
     return () => {
       document.removeEventListener('keydown', keydown);
       document.removeEventListener('focusin', keepFocus);
-      if (previous instanceof HTMLElement && !root.contains(previous))
-        queueMicrotask(() => {
-          if (root.contains(document.activeElement) || document.activeElement === document.body)
-            previous.focus({ preventScroll: true });
-        });
+      const restore = active();
+      const idx = scopes.indexOf(root);
+      if (idx !== -1) scopes.splice(idx, 1);
+      if (!restore) return;
+      queueMicrotask(() => {
+        if (document.activeElement !== document.body && !root.contains(document.activeElement)) return;
+        const parent = scopes.at(-1);
+        if (previous instanceof HTMLElement && previous.isConnected && (!parent || parent.contains(previous))) {
+          previous.focus({ preventScroll: true });
+        }
+        if (parent && !parent.contains(document.activeElement)) focusFirst(parent);
+      });
     };
   }, [present, previous]);
   return (

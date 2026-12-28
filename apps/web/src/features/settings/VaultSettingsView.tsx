@@ -11,6 +11,7 @@ import { SettingsLayout, type SettingsTab } from './SettingsLayout';
 import { InstallAppButton } from '../pwa/InstallAppButton';
 import { useVault } from '../vault/VaultContext';
 import { DevicePanel } from './DevicePanel';
+import { VoicePage } from './VoicePage';
 import { IntegrationsSection } from './IntegrationsSection';
 import { MyBaseSection } from './MyBaseSection';
 import { RemindersSection } from './RemindersSection';
@@ -41,7 +42,7 @@ export function VaultSettingsView({
     if (route.tab) setTab(route.tab);
   }, [route]);
   useEffect(() => {
-    if (tab !== 'widgets' && tab !== 'reminders' && tab !== 'shopping' && tab !== 'entities' && tab !== 'appearance') {
+    if (tab !== 'voice' && tab !== 'widgets' && tab !== 'reminders' && tab !== 'shopping' && tab !== 'entities' && tab !== 'appearance') {
       current.tab = tab;
     } else {
       delete current.tab;
@@ -54,7 +55,7 @@ export function VaultSettingsView({
   const [pending, defer] = useState<SettingsTab | null>(null);
   const handleSelectTab = (next: SettingsTab) => {
     if (next === tab) return;
-    if (tab === 'integrations' && integrationsDirty) {
+    if ((tab === 'voice' || tab === 'integrations') && integrationsDirty) {
       defer(next);
       return;
     }
@@ -108,6 +109,8 @@ export function VaultSettingsView({
           onDeleteBoundary={vault.deleteBoundary}
           onMoveBoundary={vault.moveBoundary}
         />
+      ) : tab === 'voice' ? (
+        <VoicePage onIntegrations={() => handleSelectTab('integrations')} settings={vault.settings} onSave={vault.saveSettings} onDirtyChange={setIntegrationsDirty} />
       ) : tab === 'integrations' ? (
         <IntegrationsSection
           settings={vault.settings}
@@ -130,7 +133,7 @@ export function VaultSettingsView({
       ) : null}
       <MotionSheet open={pending !== null} label="¿Salir sin guardar?" size="sm" onClose={() => defer(null)}>
         <div className="space-y-4 p-5">
-          <p>Tienes cambios sin guardar en Integraciones.</p>
+          <p>Tienes cambios sin guardar en {tab === 'voice' ? 'Voz de entreno' : 'Integraciones'}.</p>
           <Button variant="quiet" onClick={() => defer(null)}>Seguir editando</Button>
           <Button variant="primary" onClick={() => {
             if (pending) setTab(pending);

@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { Menu } from '@base-ui/react/menu';
 import { motion, useReducedMotion } from 'motion/react';
-import { LayoutGrid, Leaf, Palette, Shapes, ShoppingBasket, Cloud, ShieldCheck, Bell, Plug, ChevronDown, Check } from 'lucide-react';
+import { LayoutGrid, Leaf, Palette, Shapes, ShoppingBasket, Cloud, ShieldCheck, Bell, AudioLines, Plug, ChevronDown, Check } from 'lucide-react';
 import { Button } from '../../components/ui/Controls';
 import { useWorkspaceHeader } from '../../components/layout/WorkspaceHeaderContext';
 import { SPRING_SIDEBAR_PILL } from '../../lib/motion';
@@ -12,6 +12,7 @@ const sections = [
   ['appearance', 'Apariencia', Palette],
   ['entities', 'Entidades', Shapes],
   ['shopping', 'Compras', ShoppingBasket],
+  ['voice', 'Voz de entreno', AudioLines],
   ['integrations', 'Integraciones', Plug],
   ['widgets', 'Widgets', LayoutGrid],
   ['reminders', 'Notificaciones', Bell],
@@ -38,7 +39,14 @@ export function SettingsLayout({
   const reduced = useReducedMotion();
   useBackHandler(open, () => show(false));
   const items = sections.filter(
-    ([key]) => !lab || key === 'widgets' || key === 'reminders' || key === 'appearance' || key === 'entities' || key === 'shopping',
+    ([key]) =>
+      !lab ||
+      key === 'widgets' ||
+      key === 'reminders' ||
+      key === 'appearance' ||
+      key === 'entities' ||
+      key === 'shopping' ||
+      key === 'voice',
   );
   const [, title, Icon] = items.find(([key]) => key === tab) ?? items[0];
 
@@ -85,7 +93,7 @@ export function SettingsLayout({
                   <Glyph size={17} />
                   <span>
                     {label}
-                    {key === 'integrations' && dirty ? ' *' : ''}
+                    {key === tab && dirty ? ' *' : ''}
                   </span>
                 </span>
               </Button>
@@ -105,7 +113,7 @@ export function SettingsLayout({
                   <Menu.Item key={key} onClick={() => select(key)}>
                     <Glyph size={17} />
                     {label}
-                    {key === 'integrations' && dirty ? ' *' : ''}
+                    {key === tab && dirty ? ' *' : ''}
                     {key === tab && <Check size={16} />}
                   </Menu.Item>
                 ))}

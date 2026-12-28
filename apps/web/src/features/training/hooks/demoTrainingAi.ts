@@ -8,7 +8,16 @@ export const DEMO_TRAINING_AI: TrainingAiContext = {
     request.signal?.throwIfAborted();
     const sys = request.systemPrompt ?? '';
     let output: unknown;
-    if (sys.includes('wiki personal')) {
+    if (sys.includes('instrucciones de estilo')) {
+      output = 'Usa un tono cercano y habla en frases breves. Deja espacio entre avisos.';
+    } else if (sys.includes('solo el fragmento')) {
+      output = 'Elige una de las ideas del primer párrafo y fíjate en el ejemplo de la guía.';
+    } else if (sys.includes('voz guía')) {
+      output = {
+        halfway: ['Ya va la mitad.'], tenSec: ['Quedan diez.'], restStarts: ['Toca descansar.'],
+        workStarts: ['Empieza cuando estés listo.'], exerciseIntros: {}, outro: 'Sesión terminada.',
+      };
+    } else if (sys.includes('wiki personal')) {
       output = {
         title: 'Cómo repartir series sin pasarte',
         category: 'routines',
@@ -52,6 +61,6 @@ export const DEMO_TRAINING_AI: TrainingAiContext = {
         ],
       };
     }
-    return { content: JSON.stringify(output), provider: 'openai', model: 'demo', attempts: [], fallbackUsed: false };
+    return { content: typeof output === 'string' ? output : JSON.stringify(output), provider: 'openai', model: 'demo', attempts: [], fallbackUsed: false };
   },
 };

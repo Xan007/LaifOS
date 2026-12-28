@@ -1,28 +1,18 @@
 import { AnimatePresence } from 'motion/react';
-import type {
-  CalisthenicsExercise,
-  MuscleGroup,
-  TimerPresetConfig,
-  TodayEquipmentSelection,
-  TrainingMediaLink,
-  TrainingWikiNote,
-  WorkoutKind,
-  WorkoutTemplate,
-} from '@laifos/core';
 import { ExerciseEditorSheet } from './ExerciseEditorSheet';
 import { GentleDaySheet } from './GentleDaySheet';
 import { MuscleFeelSheet } from './MuscleFeelSheet';
+import { QuickSessionSheet } from './QuickSessionSheet';
 import { RoutineBuilderSheet } from './RoutineBuilderSheet';
 import { SharedVideoInboxSheet } from './SharedVideoInboxSheet';
 import { TimerSetupSheet } from './TimerSetupSheet';
 import { TodayEquipmentSheet } from './TodayEquipmentSheet';
 import { TodaySwapSheet } from './TodaySwapSheet';
-import { TrainingAiSheet, type TrainingAiMode } from './TrainingAiSheet';
-import { TrainingConfirmDeleteSheet, type ConfirmDeleteSpec } from './TrainingConfirmDeleteSheet';
+import { TrainingAiSheet } from './TrainingAiSheet';
+import { TrainingConfirmDeleteSheet } from './TrainingConfirmDeleteSheet';
 import { TrainingHistorySheet } from './TrainingHistorySheet';
 import { WarmupEditorSheet } from './WarmupEditorSheet';
-import type { TrainingSidebarSection } from './TrainingSidebar';
-import type { SharedTrainingLink, TrainingAiContext, TrainingStore } from './types';
+import type { TrainingOverlaysProps } from './trainingOverlaysTypes';
 
 export function TrainingOverlays({
   store,
@@ -31,6 +21,9 @@ export function TrainingOverlays({
   setMuscleSheet,
   historyOpen,
   setHistoryOpen,
+  quickSessionOpen,
+  setQuickSessionOpen,
+  onSaveQuickSession,
   timerSetupOpen,
   setTimerSetupOpen,
   equipmentOpen,
@@ -72,55 +65,7 @@ export function TrainingOverlays({
   ensureExercises,
   attachSharedLink,
   onStartAdapted,
-}: {
-  store: TrainingStore;
-  ai?: TrainingAiContext;
-  muscleSheet: MuscleGroup | null;
-  setMuscleSheet: (m: MuscleGroup | null) => void;
-  historyOpen: boolean;
-  setHistoryOpen: (open: boolean) => void;
-  timerSetupOpen: boolean;
-  setTimerSetupOpen: (open: boolean) => void;
-  equipmentOpen: boolean;
-  setEquipmentOpen: (open: boolean) => void;
-  todayEquipment: TodayEquipmentSelection;
-  onChangeTodayEquipment: (next: TodayEquipmentSelection) => void;
-  swapOpen: boolean;
-  setSwapOpen: (open: boolean) => void;
-  swapTemplate: WorkoutTemplate | null;
-  swapOverrides: Readonly<Record<number, string>>;
-  onSelectSwapOverride: (idx: number, replacementId: string | null) => void;
-  gentleOpen: boolean;
-  setGentleOpen: (open: boolean) => void;
-  onLightSession: () => void;
-  onMobilityQuick: () => void;
-  onRestDay: () => void;
-  onStartTimer: (config: TimerPresetConfig, title?: string) => void;
-  editingExercise: CalisthenicsExercise | 'new' | null;
-  setEditingExercise: (ex: CalisthenicsExercise | 'new' | null) => void;
-  editingTemplate: WorkoutTemplate | 'new' | null;
-  setEditingTemplate: (tpl: WorkoutTemplate | 'new' | null) => void;
-  warmupEditorOpen: boolean;
-  setWarmupEditorOpen: (open: boolean) => void;
-  warmupTemplate: WorkoutTemplate | null;
-  confirmDeleteSpec: ConfirmDeleteSpec | null;
-  setConfirmDeleteSpec: (spec: ConfirmDeleteSpec | null) => void;
-  incomingShare?: SharedTrainingLink | null;
-  onClearIncomingShare?: () => void;
-  aiSheet: { mode: TrainingAiMode; tpl?: WorkoutTemplate | null } | null;
-  setAiSheet: (s: { mode: TrainingAiMode; tpl?: WorkoutTemplate | null } | null) => void;
-  prefill: { links: TrainingMediaLink[]; title: string } | null;
-  setPrefill: (p: { links: TrainingMediaLink[]; title: string } | null) => void;
-  setSection: (s: TrainingSidebarSection) => void;
-  setSelectedExId: (id: string) => void;
-  setSelectedTplId: (id: string) => void;
-  setSelectedNoteId: (id: string) => void;
-  setEditingNote: (note: TrainingWikiNote | 'new' | null) => void;
-  quickCreateExercise: (name: string, kind?: WorkoutKind) => CalisthenicsExercise;
-  ensureExercises: (list: readonly CalisthenicsExercise[]) => void;
-  attachSharedLink: (kind: 'exercise' | 'routine' | 'wiki', id: string, link: TrainingMediaLink) => void;
-  onStartAdapted: (tpl: WorkoutTemplate) => void;
-}) {
+}: TrainingOverlaysProps) {
   return (
     <AnimatePresence>
       {muscleSheet && (
@@ -136,7 +81,17 @@ export function TrainingOverlays({
         <TrainingHistorySheet
           sessions={store.sessions}
           onDeleteSession={store.deleteSession}
+          onOpenQuickSession={() => setQuickSessionOpen(true)}
           onClose={() => setHistoryOpen(false)}
+        />
+      )}
+
+      {quickSessionOpen && (
+        <QuickSessionSheet
+          exercises={store.exercises}
+          sessions={store.sessions}
+          onSave={onSaveQuickSession}
+          onClose={() => setQuickSessionOpen(false)}
         />
       )}
 
@@ -201,6 +156,7 @@ export function TrainingOverlays({
           exercise={editingExercise === 'new' ? null : editingExercise}
           allExercises={store.exercises}
           bodyModel={store.settings.bodyModel}
+          ai={ai}
           initialMediaLinks={editingExercise === 'new' ? prefill?.links : undefined}
           initialTitle={editingExercise === 'new' ? prefill?.title : undefined}
           onSave={(ex) => {

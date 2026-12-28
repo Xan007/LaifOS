@@ -37,14 +37,7 @@ export function buildTrainingLabSeed() {
         return {
           ...ex,
           notes: 'Respirar antes de subir y bajar controlado.',
-          mediaLinks: [
-            {
-              id: 'ml-pullup-ig',
-              url: 'https://www.instagram.com/reel/C5xDemo123/',
-              platform: 'instagram' as const,
-              title: 'Reel escápulas en dominada',
-            },
-          ],
+          mediaLinks: [],
         };
       }
       return ex;

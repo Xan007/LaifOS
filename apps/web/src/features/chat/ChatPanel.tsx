@@ -39,13 +39,13 @@ export function ChatPanel({
     <PanelModal
       open={panel !== null}
       onClose={close}
-      backdrop="fixed inset-0 z-50 bg-black/45"
+      backdrop="fixed inset-0 z-[130] bg-black/45"
       className="chat-panel"
     >
       <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-[var(--line)] sm:hidden" />
       <div className="flex items-center justify-between mb-3">
         <ModalTitle className="text-lg font-semibold">{panel && titles[panel]}</ModalTitle>
-        <ModalClose aria-label="Cerrar">
+        <ModalClose aria-label="Cerrar" className="grid size-9 shrink-0 cursor-pointer place-items-center rounded-full text-[var(--ink-soft)] hover:bg-[var(--bg-inset)] hover:text-[var(--ink)]">
           <X />
         </ModalClose>
       </div>

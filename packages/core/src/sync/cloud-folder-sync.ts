@@ -4,7 +4,7 @@ import { encryptPayload, decryptPayload } from "@laifos/crypto";
 import { vaultMetaSchema, aeadEnvelopeSchema, type VaultMeta } from "../schemas/vault.ts";
 import type { IndexedDbVaultAdapter } from "../storage/indexeddb-adapter.ts";
 import type { VaultManager } from "../vault/vault-session.ts";
-import type { CloudFolderAdapter, FolderCredentials, FolderKind } from "./cloud-folder.ts";
+import type { CloudFolderAdapter, FolderCredentials, FolderKind, RemoteFileMeta } from "./cloud-folder.ts";
 import { localChanges, mergeChanges } from "./folder-merge.ts";
 import {
   assetIds,
@@ -24,12 +24,25 @@ import {
   type RestoreProgress,
 } from "./cloud-folder-pull.ts";
 import {
+  needsCloudFolderCompaction,
   runCompactCloudFolder,
   type CompactCloudFolderOptions,
   type CompactCloudFolderResult,
 } from "./cloud-folder-compact.ts";
 
-export type { CompactCloudFolderOptions, CompactCloudFolderResult, RestoreOptions, RestoreProgress };
+export {
+  needsCloudFolderCompaction,
+  type CompactCloudFolderOptions,
+  type CompactCloudFolderResult,
+  type RestoreOptions,
+  type RestoreProgress,
+};
+
+export interface CloudFolderSyncResult {
+  pulled: number;
+  pushed: number;
+  inventory: RemoteFileMeta[];
+}
 
 export interface RemoteFolderStats {
   deltas: number;
@@ -40,7 +53,7 @@ export interface RemoteFolderStats {
 }
 
 export class CloudFolderSyncEngine {
-  private running?: Promise<number>;
+  private running?: Promise<CloudFolderSyncResult>;
   constructor(private options: { storage: IndexedDbVaultAdapter; manager: VaultManager }) {}
 
   async registerCloudFolderVault(
@@ -121,13 +134,17 @@ export class CloudFolderSyncEngine {
     await storage.folder.save(state, { start: true });
   }
 
-  syncNow(adapter: CloudFolderAdapter) {
+  syncNow(adapter: CloudFolderAdapter): Promise<number> {
+    return this.syncNowWithResult(adapter).then((res) => res.pulled);
+  }
+
+  syncNowWithResult(adapter: CloudFolderAdapter): Promise<CloudFolderSyncResult> {
     return (this.running ??= this.run(adapter).finally(() => {
       this.running = undefined;
     }));
   }
 
-  private async run(adapter: CloudFolderAdapter) {
+  private async run(adapter: CloudFolderAdapter): Promise<CloudFolderSyncResult> {
     const { manager, storage } = this.options;
     const signal = manager.signal;
     const key = manager.getDataKey();
@@ -135,21 +152,38 @@ export class CloudFolderSyncEngine {
     const meta = await manager.getMeta();
     if (!state || !meta || state.vaultId !== meta.vaultId) throw new Error("Conecta tu bóveda.");
 
-    // Single recursive listing reused across metadata validation, pull, and blob uploads.
+    // Single recursive listing reused across metadata validation, pull, blob uploads, and compaction check.
     const inventory = await adapter.listFiles();
     this.check(meta, await metadata(adapter, inventory));
     const ids = new Set(state.processedFileIds);
     const remote = await pull(adapter, key, meta, ids, inventory);
     signal.throwIfAborted();
     const before = await storage.listRecords();
-    const local = localChanges(before, state);
-    const merged = await mergeChanges(key, [...local, ...remote]);
     const pending = new Set((await storage.listSyncOutbox()).map((item) => item.recordId));
     const heads = new Map(state.heads.map((h) => [h.id, h.iv]));
+    const local = localChanges(before, state);
     const changes = local.filter(
       ({ record }) => pending.has(record.id) || heads.get(record.id) !== record.envelope.iv,
     );
-    const assets = await missingAssets(adapter, key, merged, storage);
+    const idsChanged =
+      ids.size !== state.processedFileIds.length ||
+      state.processedFileIds.some((id) => !ids.has(id));
+    const recordsCountChanged = before.length !== state.heads.length;
+
+    // Fast path: no remote updates, no local edits, no stale outbox/IDs — avoid IDB writes and cache churn.
+    if (
+      remote.length === 0 &&
+      changes.length === 0 &&
+      pending.size === 0 &&
+      !idsChanged &&
+      !recordsCountChanged &&
+      state.lastSyncedAt !== null
+    ) {
+      return { pulled: 0, pushed: 0, inventory };
+    }
+
+    const merged = remote.length > 0 ? await mergeChanges(key, [...local, ...remote]) : local;
+    const assets = remote.length > 0 ? await missingAssets(adapter, key, merged, storage) : [];
     const uploads = await assetIds(key, changes);
     if (uploads.length) {
       const paths = new Set(inventory.filter((f) => f.path.startsWith("blobs/")).map((file) => file.path));
@@ -162,6 +196,7 @@ export class CloudFolderSyncEngine {
         await adapter.writeFile(path, encode(blob.envelope));
       }
     }
+    const nextInventory = [...inventory];
     if (changes.length) {
       const batchId = Date.now() + "-" + crypto.randomUUID();
       const aad = ["laifos-v1", "delta", meta.vaultId, state.deviceId, batchId].join("|");
@@ -172,6 +207,7 @@ export class CloudFolderSyncEngine {
         encode(envelope),
       );
       ids.add(file.id);
+      nextInventory.push(file);
     }
     signal.throwIfAborted();
     await storage.folder.save(checkpoint(state, merged, ids), {
@@ -179,10 +215,10 @@ export class CloudFolderSyncEngine {
       assets,
       after: merged.map((c) => c.record),
     });
-    if (manager.isUnlocked()) {
+    if (remote.length > 0 && manager.isUnlocked()) {
       manager.getRepo().invalidateCache();
     }
-    return remote.length;
+    return { pulled: remote.length, pushed: changes.length, inventory: nextInventory };
   }
 
   async compactCloudFolder(

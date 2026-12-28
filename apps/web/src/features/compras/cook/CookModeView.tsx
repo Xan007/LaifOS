@@ -24,6 +24,8 @@ import { useCookTimers } from './useCookTimers';
 import { useWakeLock } from './useWakeLock';
 import './cook.css';
 
+import { savedScale, scaledRecipe } from './cookScale';
+
 type CookStage = 'mise' | 'done' | number;
 
 function loadProgress(groupId: string): { stage: CookStage; timers: CookTimer[] } {
@@ -41,8 +43,8 @@ function loadProgress(groupId: string): { stage: CookStage; timers: CookTimer[] 
 }
 
 export function CookModeView({
-  group,
-  scale = 1,
+  group: original,
+  scale = savedScale(original.id),
   vault,
   onSaveNote,
   onExit,
@@ -53,6 +55,7 @@ export function CookModeView({
   onSaveNote: (note: string) => Promise<void> | void;
   onExit: () => void;
 }) {
+  const group = scaledRecipe(original, scale);
   const steps = group.steps ?? [];
   const saved = loadProgress(group.id);
   const [stage, setStage] = useState<CookStage>(
@@ -81,11 +84,11 @@ export function CookModeView({
       return;
     }
     try {
-      localStorage.setItem(cookProgressKey(group.id), JSON.stringify({ stage, timers: timerState.timers }));
+      localStorage.setItem(cookProgressKey(group.id), JSON.stringify({ stage, scale, timers: timerState.timers }));
     } catch {
       // ignore
     }
-  }, [group.id, stage, timerState.timers]);
+  }, [group.id, stage, scale, timerState.timers]);
 
   const progress =
     stage === 'mise' ? 0 : stage === 'done' ? 1 : steps.length ? (stage + 1) / steps.length : 1;
@@ -150,7 +153,6 @@ export function CookModeView({
             >
               <CookMise
                 items={group.items}
-                scale={scale}
                 onStart={() => {
                   setDirection(1);
                   setStage(steps.length > 0 ? 0 : 'done');
@@ -209,7 +211,7 @@ export function CookModeView({
             <ul className="cook-sheet-ingredients">
               {group.items.map((item, i) => (
                 <li key={`${i}-${item.name}`}>
-                  {scaleIngredientLabel(item.quantity, item.unit, item.name, scale)}
+                  {scaleIngredientLabel(item.quantity, item.unit, item.name)}
                 </li>
               ))}
             </ul>

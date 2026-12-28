@@ -7,12 +7,14 @@ export function TrainingSheet({
   title,
   close,
   size = 'md',
+  headerAction,
   footer,
   children,
 }: {
   title: string;
   close: () => void;
   size?: 'sm' | 'md' | 'lg';
+  headerAction?: ReactNode;
   footer?: ReactNode;
   children: ReactNode;
 }) {
@@ -24,9 +26,12 @@ export function TrainingSheet({
         </div>
         <header className="flex items-center justify-between gap-3">
           <h2 className="text-lg font-semibold tracking-tight text-[var(--ink)]">{title}</h2>
-          <IconButton type="button" variant="close" aria-label="Cerrar" onClick={close}>
-            <X size={16} />
-          </IconButton>
+          <div className="flex shrink-0 items-center gap-2">
+            {headerAction}
+            <IconButton type="button" variant="close" aria-label="Cerrar" onClick={close}>
+              <X size={16} />
+            </IconButton>
+          </div>
         </header>
       </div>
 

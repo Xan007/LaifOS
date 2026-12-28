@@ -113,3 +113,11 @@ Los recordatorios son completamente opcionales y funcionan incluso si sincroniza
    ```
    Usa un `mailto:tu-correo@ejemplo.com` o tu URL HTTPS pública como `VAPID_SUBJECT`.
 3. Aplica la migración `0004_push_reminders.sql` y despliega el Worker. El `wrangler.toml` ya incluye el Cron Trigger horario (`0 * * * *`) que evalúa suscripciones y limpia automáticamente las expiradas (`404`/`410`).
+
+## Conexiones de IA y voz
+
+En Integraciones, «Automática» usa el Worker para NVIDIA NIM. Otros proveedores se conectan directamente. «Cargar modelos» consulta el catálogo de NVIDIA sin enviar la clave. Para generar una respuesta sí se necesita una clave. «Probar Worker» consulta la salud del servicio sin llamar a los proveedores.
+
+El Worker admite las rutas de modelos y chat de NVIDIA NIM. Para permitir un proveedor adicional, define `AI_PROXY_BASES` en el entorno del Worker con las direcciones HTTPS base exactas separadas por comas, incluida la versión de la API. Autoriza solo servicios de confianza. En la aplicación selecciona «Worker» para ese proveedor. La opción «Directa» requiere que el proveedor permita solicitudes del navegador.
+
+En Ajustes de voz, Fish Audio usa el Worker. Gemini se conecta directamente. Cada origen web o de aplicación nativa que use el Worker debe figurar en `ALLOWED_ORIGINS`. Incluye el origen de desarrollo solo en el entorno local. Las rutas de IA y voz no requieren una sesión de bóveda. La validación del origen del navegador y el límite de solicitudes por instancia no sustituyen la autenticación.

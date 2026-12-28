@@ -27,9 +27,11 @@ import type { PlansTabId } from '../plans/PlansHeader';
 import type { JournalChatContext } from '../journal/journal';
 import { useHabits } from './hooks/useHabits';
 import { SettingsView } from '../settings/SettingsView';
+import type { SettingsTab } from '../settings/SettingsLayout';
 import { DEMO_TRAINING_AI, useLabTraining } from '../training/hooks/useLabTraining';
 import { useSharedTrainingLink } from '../training/hooks/useSharedTrainingLink';
 import type { TrainingSidebarSection } from '../training/TrainingSidebar';
+import { VoiceNavigation } from '../training/VoiceNavigation';
 import type { SharedTrainingLink } from '../training/types';
 
 const enterTransition = timing.quick;
@@ -63,6 +65,7 @@ export function DevUI() {
   const [selectedHabitId, setSelectedHabitId] = useState<string | undefined>(undefined);
   const [habitsSubView, setHabitsSubView] = useState<'trees' | 'training'>('trees');
   const [trainingSection, setTrainingSection] = useState<TrainingSidebarSection>('routines');
+  const [settingsTab, setSettingsTab] = useState<SettingsTab | undefined>(undefined);
   const [journalSubView, setJournalSubView] = useState<'entries' | 'thoughts' | 'map'>('entries');
   const [selectedThoughtId, setSelectedThoughtId] = useState<string | null>(null);
   const [plansSubView, setPlansSubView] = useState<PlansTabId>('plans');
@@ -168,6 +171,7 @@ export function DevUI() {
 
   return (
     <NavigationHistoryProvider>
+      <VoiceNavigation.Provider value={() => { setSimpleView(false); setSettingsTab('voice'); setView('settings'); }}>
       <UnifiedAppFrame
         sidebar={sidebar}
         outside={
@@ -207,7 +211,7 @@ export function DevUI() {
                       trainingSection={trainingSection} onTrainingSectionChange={setTrainingSection}
                       trainingStore={labTraining} trainingAi={DEMO_TRAINING_AI}
                       incomingShare={incomingShare} onClearIncomingShare={() => setIncomingShare(null)}
-                      onSimulateShare={() => setIncomingShare({ url: 'https://www.instagram.com/reel/C5xDemo123/', platform: 'instagram', title: 'Progresión escapular', rawText: 'https://www.instagram.com/reel/C5xDemo123/' })}
+                      onSimulateShare={() => setIncomingShare({ url: 'https://www.youtube.com/shorts/IODxDxX7oi4', platform: 'youtube', title: 'Progresión escapular', rawText: 'https://www.youtube.com/shorts/IODxDxX7oi4' })}
                       onAddHabit={handleAddHabit} onUpdateHabit={handleUpdateHabit} onDeleteHabit={handleDeleteHabit} onRecord={recordHabit}
                     />
                   )}
@@ -236,12 +240,13 @@ export function DevUI() {
               </ViewTransition>
             ) : (
               <ViewTransition key="settings-view" className={lab.editing ? 'w-full' : 'mx-auto w-full max-w-5xl'}>
-                {lab.editing ? lab.panel : <SettingsView entities={lab.panel} />}
+                {lab.editing ? lab.panel : <SettingsView entities={lab.panel} initialTab={settingsTab} />}
               </ViewTransition>
             )}
           </AnimatePresence>
         </main>
       </UnifiedAppFrame>
+      </VoiceNavigation.Provider>
     </NavigationHistoryProvider>
   );
 }

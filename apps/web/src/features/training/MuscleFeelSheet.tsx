@@ -7,7 +7,8 @@ import {
 } from '@laifos/core';
 import { TrainingSheet } from './TrainingSheet';
 import { Button, Input } from '../../components/ui/Controls';
-import { playCheckSoft, triggerHaptic } from '../../lib/sound-haptics';
+import { playWorkoutSound } from '../../lib/workout-audio';
+import { triggerHaptic } from '../../lib/sound-haptics';
 
 const FEEL_OPTIONS: Array<{ status: MuscleFeelStatus; label: string; dot: string }> = [
   { status: 'fresh', label: 'Listo', dot: 'var(--tr-muscle-fresh)' },
@@ -41,7 +42,7 @@ export function MuscleFeelSheet({
   const detail = formatDetailLine(readiness);
 
   const commit = (status: MuscleFeelStatus, painNote?: string) => {
-    playCheckSoft();
+    void playWorkoutSound('confirm');
     triggerHaptic('selection');
     onSave(muscle, status, painNote?.trim() || undefined);
     onClose();

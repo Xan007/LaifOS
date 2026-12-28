@@ -1,3 +1,6 @@
+import { canonicalizeEmotionLabel } from "../diario/emotionCanonical.ts";
+import { explicitRelief } from "../diario/groundedGuidance.ts";
+import { normalizeAndDeduplicateAnalysis } from "./map-synthesis.ts";
 import { EMOTION_GUIDE, findEmotionGuide, isUnsureEmotion } from "../journal/emotion-guide.ts";
 import { emotionContext, verifiedDetails } from "./emotion-details.ts";
 import { extractJsonObject, stripThinkBlocks, tryParseJsonRecord } from "./journal-json.ts";
@@ -32,10 +35,24 @@ export function inferenceText(body: string, labels: readonly string[]) {
 }
 
 function identity(label: string) {
-  return findEmotionGuide(label)?.id ?? normalizeKey(label);
+  return findEmotionGuide(canonicalizeEmotionLabel(label))?.id ?? normalizeKey(label);
 }
 
-import { normalizeAndDeduplicateAnalysis } from "./map-synthesis.ts";
+function mentionsEmotion(body:string,quote:string,label:string) {
+  const guide=findEmotionGuide(label);
+  const terms=[label,...guide?.aliases ?? []].map(normalizeKey);
+  const line=body.split(/[.!?\n]+/).find(part=>part.includes(quote.replace(/[.!?]+$/,"")));
+  if (!line || /\b(no|nunca|quizas|ojala|tampoco)\b/.test(normalizeKey(line))) return false;
+  const words=" "+normalizeKey(quote).replace(/[^a-z0-9]+/g," ")+" ";
+  return terms.some(term=>words.includes(" "+term+" "));
+}
+
+function reliefSentence(text?:string) {
+  if (!text) return "";
+  const action=/^(caminar|escribir|entrenar|descansar|dormir|salir|hablar|correr|jugar) me (ayudó|sirvió|calmó|alivió|despejó)[.!]?$/i.exec(text);
+  if (action) return " "+action[1][0].toUpperCase()+action[1].slice(1)+" te "+action[2].toLowerCase()+".";
+  return "";
+}
 
 export async function inferEntryAnalysis(
   body: string,
@@ -52,18 +69,18 @@ export async function inferEntryAnalysis(
     labels.length ? "Revisa cada emoción registrada, también las personalizadas. Usa solo esas etiquetas. Omite las que no puedas vincular al texto."
       : "Devuelve hasta dos emociones del catálogo con evidencia clara.",
     'Solo JSON {"narrativeSummary":"...","trigger":"...","reaction":"...","whatHelped":"...","keyQuote":"...","emotions":[{"label":"...","quote":"...","triggerTags":{"label":"...","quote":"..."},"signals":{"label":"...","quote":"..."},"thought":"...","action":"...","impact":"...","worse":"...","helpedBy":{"label":"...","quote":"..."}}]}. Sin pistas devuelve {"emotions":[]}.',
-    "Una sola síntesis por entrada. narrativeSummary: 2 o 3 frases, hasta 60 palabras. Habla de tú, con naturalidad y sin jerga.",
+    "narrativeSummary: un párrafo breve. Sin emoción previa exige una mención explícita en primera persona. Si no hay evidencia devuelve null.",
     "Conecta qué pasó, cómo reaccionaste (cuerpo, pensamientos, impulso o acción) y qué te alivió si lo cuentas. No inventes un cierre.",
     "trigger: situación concreta hasta 12 palabras. reaction: respuesta hasta 14. whatHelped: hasta 12, solo con evidencia literal en helpedBy.",
     "keyQuote: una sola frase literal representativa, máximo 140 caracteres. No la repitas al redactar. Evita solapamientos entre campos.",
     "quote de la emoción debe ser una cita del cuerpo que la sustenta. Cada otro campo es opcional. Usa citas literales continuas de 4 a 180 caracteres con su contexto, sin recortar negaciones.",
     "Reconstruye cada episodio por separado. No mezcles situaciones o emociones. Omite lo que no esté escrito, incluso si parece probable.",
-    "triggerTags: situación que el texto relaciona con esta emoción, no solo algo anterior. signals: manifestación física o mental.",
+    "triggerTags: situación que el texto relaciona con esta emoción, no solo algo anterior. signals: reacción concreta con verbo. Evita categorías genéricas y sustantivos aislados.",
     "thought: lo que se dijo o interpretó. action: cómo reaccionó. impact: consecuencia descrita en el día o en sus relaciones.",
     "worse: lo que dice que intensificó el malestar. helpedBy: solo si expresa que algo le ayudó. Una acción no implica alivio.",
     "thought, action, impact, worse son citas textuales, nunca comentarios. En los otros detalles conserva quote aunque ninguna etiqueta encaje y en ese caso omite label.",
     "Catálogo de emociones y señales permitidas para cada una: " + JSON.stringify(Object.fromEntries(
-      catalog.filter((item) => !labels.length || targets.has(item.id)).map((item) => [item.label, item.bodySignals]))),
+      catalog.filter((item) => !labels.length || targets.has(item.id)).map((item) => [item.label, emotionContext(item.label, {}).choices.signals.slice(0, 5)]))),
     "triggerTags " + JSON.stringify(choices.triggerTags) + " helpedBy " + JSON.stringify(choices.helpedBy),
   ].join("\n");
   const response = await runChat({
@@ -88,15 +105,26 @@ export async function inferEntryAnalysis(
     }
     const evidence = verifiedExcerpts(body, sources);
     const quote = verifiedExcerpts(body, {emotion: item.quote}).emotion;
-    if (!quote) return [];
+    if (!quote || (!labels.length && !mentionsEmotion(body,quote,label))) return [];
+    if (evidence.helpedBy && !explicitRelief(body,evidence.helpedBy)) delete evidence.helpedBy;
     seen.add(key);
-    const details = verifiedDetails({ body, choices: { ...choices, signals: guide?.bodySignals ?? choices.signals } }, item);
-    return [{ label, quote, evidence, details }];
+    const details = verifiedDetails({ body, choices: emotionContext(label, {}).choices }, item);
+    if (!evidence.helpedBy) delete details.helpedBy;
+    return [{ label:canonicalizeEmotionLabel(label), quote, evidence, details }];
   }).slice(0, labels.length || 2);
-  const reading = normalizeAndDeduplicateAnalysis({ ...data, emotions: predictions }, body);
-  if (!predictions.some(p => p.evidence.helpedBy)) delete reading.whatHelped;
-  const analysis = predictions.length && (reading.narrativeSummary || reading.trigger || reading.reaction || reading.keyQuote)
-    ? reading : undefined;
+  // Never render free-form model prose as a personal fact.
+  const grounded = predictions.find(p=>p.evidence.helpedBy || p.evidence.signals || p.evidence.triggerTags || p.evidence.action);
+  const evidence = grounded?.evidence;
+  const source = typeof data.keyQuote==="string" && data.keyQuote.length<=140 && body.includes(data.keyQuote)
+    ? data.keyQuote : grounded?.quote ?? predictions[0]?.quote;
+  const names = new Intl.ListFormat("es").format(predictions.map(p=>p.label));
+  const summary = (labels.length ? "Registraste " : "Una posible lectura de tus palabras es ") + names + "." + reliefSentence(evidence?.helpedBy);
+  const analysis = predictions.length && typeof data.narrativeSummary==="string"
+    ? normalizeAndDeduplicateAnalysis({
+      emotions: predictions, keyQuote:source,
+      narrativeSummary:summary,
+      trigger:evidence?.triggerTags, reaction:evidence?.action ?? evidence?.signals, whatHelped:evidence?.helpedBy,
+    },body) : undefined;
   return { predictions, analysis };
 }
 

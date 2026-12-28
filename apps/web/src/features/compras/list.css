@@ -1,6 +1,36 @@
 .market:is(section, div) {
-  & .line.grocery { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; gap: 0 6px; padding: 12px 0; align-items: center; }
-  & .line.grocery:has(> .row-thumb) { grid-template-columns: 44px 36px minmax(0, 1fr) auto; }
+  & .grocery-row-wrap { position: relative; border-bottom: 1px solid var(--line); }
+  & .swipe-row-shell { position: relative; overflow: hidden; border-radius: 12px; }
+  & .swipe-row-foreground { position: relative; z-index: 2; background: var(--bg-canvas); }
+  & .swipe-tray {
+    position: absolute; inset: 0; z-index: 1; display: flex; align-items: center;
+    pointer-events: none; user-select: none; -webkit-user-select: none;
+  }
+  & .swipe-tray-left {
+    justify-content: flex-start; padding-left: 16px;
+    background: color-mix(in oklch, var(--accent) 16%, var(--bg-canvas)); color: var(--accent);
+  }
+  & .swipe-tray-right { justify-content: flex-end; pointer-events: auto; }
+  & .swipe-delete-btn {
+    height: 100%; min-width: 86px; border-radius: 0; padding: 0 14px;
+    background: var(--danger); color: oklch(0.98 0.005 0);
+    font-size: 12.5px; font-weight: 600;
+  }
+  & .swipe-tray-inner { display: inline-flex; flex-direction: column; align-items: center; gap: 3px; font-size: 11.5px; font-weight: 600; }
+  & .line.grocery {
+    display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; gap: 0 8px;
+    padding: 12px 0; align-items: center; border-bottom: 0;
+  }
+  & .line.grocery:has(> .row-thumb-btn) { grid-template-columns: 44px 44px minmax(0, 1fr) auto; }
+  & .row-thumb-btn {
+    padding: 0; background: none; border-radius: 12px; min-height: 42px; width: 42px;
+    flex-shrink: 0; overflow: hidden;
+  }
+  & .row-trailing { display: flex; align-items: center; gap: 4px; flex-shrink: 0; }
+  & .row-delete {
+    display: none; width: 34px; height: 34px; min-height: 34px; padding: 0; border-radius: 10px;
+    background: transparent; color: var(--ink-faint);
+  }
   & .grocery :is(.mark, .price, .item, .swap) { padding: 0; background: none; border-radius: 10px; text-align: left; min-height: 40px; }
   & .mark { align-self: center; justify-content: center; }
   & .mark > span, & .check {
@@ -66,6 +96,8 @@
   & .aisle { font-size: 12px; color: var(--ink-faint); font-weight: 600; margin: 22px 0 2px; }
   & .in-store .grocery :is(.mark, .item, .price) { min-height: 52px; }
   & .in-store .mark > span { width: 26px; height: 26px; }
+  & .in-store .row-thumb-btn { width: 46px; min-height: 46px; }
+  & .in-store .row-thumb { width: 46px; height: 46px; border-radius: 13px; }
   & .cart-heading, & .checkout, & .counter { display: flex; justify-content: space-between; align-items: center; }
   & .cart-heading { margin-top: 14px; color: var(--ink-soft); font-size: 13px; font-weight: 550; }
   & .cart-heading button, & .checkout button:first-child, & .review { padding: 0; color: var(--ink-soft); background: none; border-radius: 8px; }
@@ -89,6 +121,12 @@
     background: transparent; border-bottom: 1px solid var(--line); text-align: left; font-size: 14px;
   }
 }
+@media (hover: hover) and (pointer: fine) {
+  .market:is(section, div) .row-delete { display: inline-flex; opacity: 0; transition: opacity 140ms ease-out, color 140ms ease-out, background-color 140ms ease-out; }
+  .market:is(section, div) .grocery:is(:hover, :focus-within) .row-delete { opacity: 1; }
+  .market:is(section, div) .row-delete:hover { color: var(--danger); background: color-mix(in oklch, var(--danger) 12%, transparent); }
+}
+
 @media (min-width: 768px) {
   .market.checkout-fixed { bottom: 20px; }
 }

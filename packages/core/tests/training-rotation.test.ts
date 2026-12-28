@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   computeMuscleReadiness,
   createOptionalStarterLibrary,
+  formatFatiguedMusclesSentence,
+  formatPainMusclesPhrase,
   pickNextSession,
   type MuscleFeelLog,
   type WorkoutSession,
@@ -134,5 +136,64 @@ describe("pickNextSession", () => {
     expect(rec.template?.id).toBe(templates[1]!.id);
     expect(rec.template?.kind).not.toBe("mobility");
     expect(rec.daysSinceLastWorkout).toBe(2);
+  });
+
+  it("formats fatigued muscles with exact Spanish gender and number agreement", () => {
+    expect(formatFatiguedMusclesSentence(["gluteal"])).toBe("Tus glúteos siguen cansados");
+    expect(formatFatiguedMusclesSentence(["upper-back"])).toBe("Tu espalda alta sigue cansada");
+    expect(formatFatiguedMusclesSentence(["chest"])).toBe("Tu pecho sigue cansado");
+    expect(formatFatiguedMusclesSentence(["deltoids"])).toBe("Tus hombros siguen cansados");
+    expect(formatFatiguedMusclesSentence(["biceps"])).toBe("Tus bíceps siguen cansados");
+    expect(formatFatiguedMusclesSentence(["triceps"])).toBe("Tus tríceps siguen cansados");
+    expect(formatFatiguedMusclesSentence(["gluteal", "hamstring"])).toBe(
+      "Tus glúteos e isquios siguen cansados",
+    );
+    expect(formatFatiguedMusclesSentence(["chest", "triceps"])).toBe(
+      "Tu pecho y tus tríceps siguen cansados",
+    );
+    expect(formatFatiguedMusclesSentence(["upper-back", "lower-back"])).toBe(
+      "Tu espalda alta y zona lumbar siguen cansadas",
+    );
+    expect(formatPainMusclesPhrase(["gluteal", "hamstring"])).toBe("glúteos e isquios");
+  });
+
+  it("excludes routines already completed today from alternative suggestion", () => {
+    const pushTpl = templates.find((t) => t.id === "tpl-starter-push-core")!;
+    const pullTpl = templates.find((t) => t.id === "tpl-starter-pull")!;
+    const legsTpl = templates.find((t) => t.id === "tpl-starter-legs")!;
+
+    const tiredGlutes: MuscleFeelLog = {
+      id: "f-glutes",
+      muscle: "gluteal",
+      status: "tired",
+      recordedAt: NOW.toISOString(),
+      updatedAt: NOW.toISOString(),
+    };
+    // User completed Tirón earlier today -> next in rotation is Piernas (fatigued glutes).
+    // Alternative MUST be Empuje y Core, NOT Tirón!
+    const finishedPullToday: WorkoutSession = {
+      id: "s-pull-today",
+      templateId: pullTpl.id,
+      templateName: pullTpl.name,
+      kind: "strength",
+      startedAt: new Date(NOW.getTime() - 2 * 3_600_000).toISOString(),
+      finishedAt: new Date(NOW.getTime() - 1 * 3_600_000).toISOString(),
+      entries: [],
+      updatedAt: NOW.toISOString(),
+    };
+
+    const map = computeMuscleReadiness([finishedPullToday], exercises, [tiredGlutes], NOW);
+    const rec = pickNextSession(
+      [pushTpl, pullTpl, legsTpl],
+      [finishedPullToday],
+      exercises,
+      map,
+      { schedulingMode: "rotation" },
+      NOW,
+    );
+    expect(rec.template?.id).toBe(legsTpl.id);
+    expect(rec.alternativeTemplate?.id).toBe(pushTpl.id);
+    expect(rec.whisperEs).toContain("Tus glúteos siguen cansados");
+    expect(rec.whisperEs).not.toContain(pullTpl.name);
   });
 });

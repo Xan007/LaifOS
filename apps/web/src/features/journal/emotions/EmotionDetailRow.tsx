@@ -1,11 +1,15 @@
+import { contextKey } from '@laifos/core';
 import { useId, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { Check, ChevronDown, Plus, type LucideIcon } from 'lucide-react';
+import { Check, ChevronDown, Plus, X, type LucideIcon } from 'lucide-react';
 import { Button, Chip, Input } from '../../../components/ui/Controls';
 import { timing } from '../../../lib/motion';
 import { toggleTag } from './emotionCheckIn';
 
 interface Props {
+  frequent: string[];
+  onHide: (tag:string)=>void;
+  limit: number;
   icon: LucideIcon;
   title: string;
   open: boolean;
@@ -20,12 +24,14 @@ interface Props {
 }
 
 export function EmotionDetailRow({
-  icon: Icon, title, open, onToggle, value, options, onChange, note, noteLabel, onNote, quote,
+  frequent, onHide, limit, icon: Icon, title, open, onToggle, value, options, onChange, note, noteLabel, onNote, quote,
 }: Props) {
   const id = useId();
   const [more, setMore] = useState(false);
-  const choices = [...new Map([...options, ...value].map((item) => [item.toLowerCase(), item])).values()];
-  const visible = choices.filter((item, i) => more || i < 3 || value.includes(item));
+  const names = new Set(frequent.map(contextKey));
+  const choices = [...new Map([...options, ...value].filter(tag=>!names.has(contextKey(tag)))
+    .map(item=>[contextKey(item),item])).values()];
+  const visible = choices.filter((item, i) => more || i < 5 || value.includes(item));
   const summary = [...value, note.trim()].filter(Boolean).join(', ');
   return (
     <div className="py-1">
@@ -58,6 +64,26 @@ export function EmotionDetailRow({
           <motion.div id={id} initial={{ opacity: 0, y: -5 }} animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -5 }} transition={timing.quick} className="overflow-hidden">
             <div className="space-y-2 px-2 pb-3 pt-1">
+              {!!frequent.length && <>
+                <p className="text-xs font-medium text-[var(--ink-soft)]">Tus frecuentes</p>
+                <div className="flex flex-wrap gap-1.5">
+                  {frequent.slice(0,more ? undefined : 3).map(tag=>{
+                    const saved = value.find(v=>contextKey(v)===contextKey(tag));
+                    const long = tag.length>limit;
+                    const active = long ? note===tag : !!saved;
+                    return <span key={tag} className="flex max-w-full items-center rounded-2xl bg-[var(--bg-inset)]">
+                      <button type="button" aria-pressed={active}
+                        disabled={!active && (long ? !!note : value.length>=8)}
+                        className="min-h-10 min-w-0 cursor-pointer rounded-2xl py-1 pl-3 text-left text-xs [overflow-wrap:anywhere] aria-pressed:text-[var(--accent)]"
+                        onClick={()=>long ? onNote(active?'':tag) : onChange(toggleTag(value,saved ?? tag))}>
+                        {active && <Check className="mr-1 inline size-3.5"/>}{tag}
+                      </button>
+                      <button type="button" aria-label={'Ocultar '+tag} onClick={()=>onHide(tag)}
+                        className="grid size-9 shrink-0 cursor-pointer place-items-center rounded-full"><X size={13}/></button>
+                    </span>;
+                  })}
+                </div>
+              </>}
               <div className="flex flex-wrap items-center gap-1.5">
                 {visible.map((tag) => {
                   const active = value.includes(tag);
@@ -70,8 +96,8 @@ export function EmotionDetailRow({
                     </Chip>
                   );
                 })}
-                {visible.length < choices.length && (
-                  <Button variant="quiet" onClick={() => setMore(true)}>Más</Button>
+                {(visible.length < choices.length || frequent.length>3 || more) && (
+                  <Button variant="quiet" onClick={() => setMore(!more)}>{more ? "Menos" : "Más"}</Button>
                 )}
               </div>
               <Input aria-label={noteLabel} placeholder="En mis palabras…" value={note} maxLength={280}

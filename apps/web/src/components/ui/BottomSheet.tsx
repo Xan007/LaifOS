@@ -16,6 +16,7 @@ export function BottomSheet({
   children: ReactNode;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
+  const backdropDownRef = useRef(false);
   const { panel } = useSheetMotion(close);
   useBackHandler(true, close, `sheet:${title}`);
   useEffect(() => {
@@ -40,8 +41,11 @@ export function BottomSheet({
         e.preventDefault();
         if (!ref.current?.querySelector('[role="dialog"]')) close();
       }}
+      onPointerDown={(e) => {
+        backdropDownRef.current = e.target === ref.current;
+      }}
       onClick={(e) => {
-        if (e.target === ref.current) close();
+        if (e.target === ref.current && backdropDownRef.current) close();
       }}
     >
       <motion.div {...panel} className="pl pl-panel">

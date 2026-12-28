@@ -9,8 +9,8 @@ const choices = {
     'Pregunta antes de borrar, bloquear la bóveda o cambiar permisos. El permiso para compartir datos de la bóveda se pide aparte.',
   ],
   full_auto: [
-    'Total sin preguntar',
-    'Autoriza compartir el historial y contexto con tu proveedor de IA activo, editar y borrar sin preguntar. Bloquear o exportar no se puede deshacer.',
+    'Cambios automáticos',
+    'Permite editar y borrar sin preguntar. Compartir datos de la bóveda con la IA sigue requiriendo tu permiso.',
   ],
   confirm_writes: [
     'Preguntar antes de editar',

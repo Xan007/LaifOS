@@ -50,6 +50,7 @@ export function MobileNav({ view, setView }: { view: ViewId; setView: (value: Vi
               }}
               onClick={(event) => dock.click(index, event.detail)}
               aria-current={view === item.id ? 'page' : undefined}
+              data-view={item.id}
               data-selected={selected}
               className="dock-item"
             >

@@ -3,6 +3,8 @@ import {
   finalizeShoppingTrip,
   type ShoppingGroup,
 } from '@laifos/core';
+import { useRef, useState } from 'react';
+import { missingLabel } from './pricing';
 import { Button, Input } from './Controls';
 import { useCurrency } from './currency';
 import type { Controls } from './types';
@@ -26,11 +28,21 @@ export function ShoppingConfirmSheets({
   notify: (msg: string) => void;
   exitStore: () => void;
 }) {
-  const { money } = useCurrency();
+  const { money, formatDraft, parse, symbol } = useCurrency();
+  const [prices, setPrices] = useState<Record<string, string>>({});
+  const fieldsRef = useRef<HTMLDivElement>(null);
   const { data, save } = controls;
   const { list, book, groups } = data;
   const { items } = list;
-  const s = computeShoppingSummary(items, list.budgetCop);
+  const incomplete = items.filter(x => x.inCart && x.confirmedPriceCop == null && x.estimatedPriceCop == null);
+  const priced = items.map(item => {
+    const raw = prices[item.id];
+    if (!raw || !incomplete.includes(item)) return item;
+    return { ...item, confirmedPriceCop: parse(raw) };
+  });
+  const invalid = incomplete.some(x => prices[x.id] && parse(prices[x.id]) == null);
+  const missing = priced.filter(x => x.inCart && x.confirmedPriceCop == null && x.estimatedPriceCop == null).length;
+  const s = computeShoppingSummary(priced, list.budgetCop);
   const savingGroup = panel === 'Guardar como grupo';
 
   if (panel === 'Borrar receta o grupo' && pendingDeleteGroup) {
@@ -91,12 +103,26 @@ export function ShoppingConfirmSheets({
   if (panel === 'Finalizar compra' || savingGroup) {
     return (
       <>
-        <div className="fields">
-          <p>
+        <div ref={fieldsRef} className="fields">
+          {missing ? (
+            <p role="status">Subtotal conocido: <strong>{money(s.inCartTotalCop)}</strong>. {missingLabel(missing)}</p>
+          ) : <p>
             {s.checkedCount === 1 ? '1 producto' : s.checkedCount + ' productos'} por{' '}
             <strong>{money(s.inCartTotalCop)}</strong>.
             {!savingGroup && items.length > s.checkedCount && ' Pendientes: ' + (items.length - s.checkedCount) + '.'}
-          </p>
+          </p>}
+          {!savingGroup && incomplete.map(item => (
+            <label key={item.id}>
+              {item.name} — precio por {item.unit} ({symbol})
+              <Input inputMode="decimal" placeholder="Sin precio" value={prices[item.id] ?? ''}
+                onChange={e => {
+                  const raw = e.target.value;
+                  const value = /[-−]/.test(raw) ? raw : formatDraft(raw);
+                  setPrices(old => ({ ...old, [item.id]: value }));
+                }} />
+            </label>
+          ))}
+          {invalid && <p role="alert">Revisa los precios antes de continuar.</p>}
           <label>
             {savingGroup ? 'Productos en carrito' : 'Guardar como grupo reutilizable (opcional)'}
             <Input
@@ -111,22 +137,54 @@ export function ShoppingConfirmSheets({
           )}
         </div>
         <div className="sheet-footer-actions">
-          <Button
-            variant="primary"
-            className="sheet-save-btn"
-            disabled={savingGroup && !name.trim()}
-            onClick={async () => {
-              const r = finalizeShoppingTrip(list, book, name.trim(), groups);
-              const next = r.group ? [r.group, ...groups.filter((g) => g.id !== r.group?.id)] : groups;
-              if (await save(savingGroup ? { groups: next } : { list: r.list, book: r.book, groups: next })) {
-                close();
-                if (!savingGroup) exitStore();
-                else notify('Grupo guardado');
-              }
-            }}
-          >
-            {savingGroup ? 'Guardar grupo' : 'Confirmar compra'}
-          </Button>
+          {missing > 0 && !savingGroup ? (
+            <>
+              <Button
+                type="button"
+                variant="primary"
+                className="sheet-save-btn"
+                onClick={() => {
+                  const target =
+                    fieldsRef.current?.querySelector<HTMLInputElement>('input[placeholder="Sin precio"]:placeholder-shown') ??
+                    fieldsRef.current?.querySelector<HTMLInputElement>('input[placeholder="Sin precio"]');
+                  target?.focus();
+                }}
+              >
+                Completar precios
+              </Button>
+              <Button
+                className="sheet-save-btn"
+                disabled={invalid}
+                onClick={async () => {
+                  const r = finalizeShoppingTrip({ ...list, items: priced }, book, name.trim(), groups);
+                  const next = r.group ? [r.group, ...groups.filter((g) => g.id !== r.group?.id)] : groups;
+                  if (await save({ list: r.list, book: r.book, groups: next })) {
+                    close();
+                    exitStore();
+                  }
+                }}
+              >
+                Finalizar con total parcial
+              </Button>
+            </>
+          ) : (
+            <Button
+              variant="primary"
+              className="sheet-save-btn"
+              disabled={invalid || (savingGroup && !name.trim())}
+              onClick={async () => {
+                const r = finalizeShoppingTrip({ ...list, items: priced }, book, name.trim(), groups);
+                const next = r.group ? [r.group, ...groups.filter((g) => g.id !== r.group?.id)] : groups;
+                if (await save(savingGroup ? { groups: next } : { list: r.list, book: r.book, groups: next })) {
+                  close();
+                  if (!savingGroup) exitStore();
+                  else notify('Grupo guardado');
+                }
+              }}
+            >
+              {savingGroup ? 'Guardar grupo' : 'Confirmar compra'}
+            </Button>
+          )}
         </div>
       </>
     );

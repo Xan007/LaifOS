@@ -1,0 +1,8 @@
+Freesound, CC0 1.0. Mono 24 kHz excerpts, trimmed, faded and level adjusted. Original pitch.
+tick.wav = Freesound #818434, excerpt from 0.521s
+tock.wav = Freesound #818434, excerpt from 1.522s
+stopwatch.wav = Freesound #815328, excerpt from 0.592s
+beep.wav = Freesound #536422, excerpt from 0.033s
+alarm.wav = Freesound #536420, excerpt from 0.043s
+bell.wav = Freesound #520998, excerpt from 0.065s
+whistle.wav = Freesound #218318, excerpt from 0.107s

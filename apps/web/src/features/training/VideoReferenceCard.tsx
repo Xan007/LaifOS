@@ -7,17 +7,22 @@ import { SPRING_TACTILE, timing } from '../../lib/motion';
 export function VideoReferenceCard({
   link,
   defaultExpanded = false,
+  compact = false,
 }: {
   link: TrainingMediaLink;
   defaultExpanded?: boolean;
+  compact?: boolean;
 }) {
   const [expanded, setExpanded] = useState(defaultExpanded);
+  const [embedFailed, setEmbedFailed] = useState(false);
   const reduced = useReducedMotion();
   const parsed = parseTrainingMediaUrl(link.url);
 
   if (!parsed) return null;
 
   const isInstagram = parsed.platform === 'instagram';
+  // Instagram embeds frequently fail or crash iframes in browsers/WebViews; open externally instead.
+  const canSafeEmbed = parsed.canEmbed && !isInstagram && !embedFailed;
   const openLabel = `Abrir en ${parsed.labelEs}`;
 
   return (
@@ -38,7 +43,7 @@ export function VideoReferenceCard({
         </div>
 
         <div className="flex shrink-0 items-center gap-1.5">
-          {parsed.canEmbed && (
+          {canSafeEmbed && (
             <button
               type="button"
               onClick={() => setExpanded((v) => !v)}
@@ -54,14 +59,14 @@ export function VideoReferenceCard({
             rel="noopener noreferrer"
             className="inline-flex min-h-8 items-center gap-1 whitespace-nowrap rounded-full px-2.5 text-xs text-[var(--ink-soft)] transition-colors hover:bg-[var(--bg-inset)] hover:text-[var(--ink)]"
           >
-            {isInstagram ? openLabel : 'Abrir afuera'}
+            {isInstagram || !canSafeEmbed ? openLabel : 'Abrir afuera'}
             <ExternalLink size={12} />
           </a>
         </div>
       </div>
 
       <AnimatePresence initial={false}>
-        {expanded && parsed.embedUrl && (
+        {expanded && canSafeEmbed && parsed.embedUrl && (
           <motion.div
             initial={reduced ? { opacity: 0 } : { opacity: 0, scale: 0.98 }}
             animate={{ opacity: 1, scale: 1 }}
@@ -78,15 +83,27 @@ export function VideoReferenceCard({
               sandbox="allow-scripts allow-same-origin allow-presentation allow-popups"
               allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
               allowFullScreen
+              onError={() => {
+                setEmbedFailed(true);
+                setExpanded(false);
+              }}
               className={`w-full border-0 ${
-                parsed.isVertical ? 'aspect-[9/16] max-h-[520px]' : 'aspect-video'
+                parsed.isVertical
+                  ? compact ? 'aspect-[9/16] max-h-[240px]' : 'aspect-[9/16] max-h-[420px]'
+                  : compact ? 'aspect-video max-h-[240px]' : 'aspect-video max-h-[420px]'
               }`}
             />
           </motion.div>
         )}
       </AnimatePresence>
 
-      {!parsed.canEmbed && (
+      {embedFailed && (
+        <p className="text-[11px] text-[var(--ink-faint)]">
+          No se pudo mostrar aquí. Puedes abrirlo directo en {parsed.labelEs}.
+        </p>
+      )}
+
+      {!parsed.canEmbed && !isInstagram && (
         <p className="text-[11px] text-[var(--ink-faint)]">
           Este enlace corto se abre directo en {parsed.labelEs}.
         </p>

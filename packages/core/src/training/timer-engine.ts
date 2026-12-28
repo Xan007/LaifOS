@@ -40,6 +40,9 @@ export interface TimerSnapshot {
   elapsedMs: number;
   progress: number;
   countdownTick: 3 | 2 | 1 | null;
+  countdownTick5: 5 | 4 | 3 | 2 | 1 | null;
+  halfwayReached: boolean;
+  tenSecWarn: boolean;
   emomTenSecWarn: boolean;
   amrapRounds: number;
   lapsMs: number[];
@@ -47,21 +50,12 @@ export interface TimerSnapshot {
 
 export function defaultPresetForMode(mode: TimerMode): TimerPresetConfig {
   const base = {
-    mode,
-    prepSeconds: mode === "stopwatch" ? 0 : 5,
-    workSeconds: 40,
-    restSeconds: 20,
-    rounds: 6,
-    cycles: 1,
-    cycleRestSeconds: 60,
-    amrapMinutes: 12,
-    roundLabels: [],
-    roundExerciseIds: [],
+    mode, prepSeconds: mode === "stopwatch" ? 0 : 5, workSeconds: 40, restSeconds: 20,
+    rounds: 6, cycles: 1, cycleRestSeconds: 60, amrapMinutes: 12, roundLabels: [], roundExerciseIds: [],
   };
   if (mode === "tabata") return { ...base, workSeconds: 20, restSeconds: 10, rounds: 8 };
   if (mode === "emom") return { ...base, workSeconds: 60, restSeconds: 0, rounds: 10 };
-  if (mode === "amrap") return { ...base, workSeconds: 0, restSeconds: 0, rounds: 1 };
-  if (mode === "stopwatch") return { ...base, workSeconds: 0, restSeconds: 0, rounds: 1 };
+  if (mode === "amrap" || mode === "stopwatch") return { ...base, workSeconds: 0, restSeconds: 0, rounds: 1 };
   return base;
 }
 
@@ -225,23 +219,25 @@ export function resolveTimerSnapshot(state: TimerState, nowMs: number = Date.now
     nextState.status === "running" && currentPhase.kind !== "stopwatch" && secCeil >= 1 && secCeil <= 3
       ? (secCeil as 3 | 2 | 1)
       : null;
+  const maxTick5 = currentPhase.durationSec >= 5 ? 5 : 3;
+  const countdownTick5: 5 | 4 | 3 | 2 | 1 | null =
+    nextState.status === "running" && currentPhase.kind !== "stopwatch" && secCeil >= 1 && secCeil <= maxTick5
+      ? (secCeil as 5 | 4 | 3 | 2 | 1) : null;
+  const halfwayReached =
+    nextState.status === "running" &&
+    (currentPhase.kind === "work" || currentPhase.kind === "amrap") &&
+    currentPhase.durationSec >= 25 && elapsedMs >= durMs / 2 && elapsedMs < durMs / 2 + 1500;
+  const tenSecWarn =
+    nextState.status === "running" && (currentPhase.kind === "work" || currentPhase.kind === "amrap") && currentPhase.durationSec >= 30 && secCeil === 10;
   const emomTenSecWarn =
-    nextState.status === "running" && nextState.config.mode === "emom" && currentPhase.kind === "work" && secCeil === 10;
+    nextState.status === "running" && nextState.config.mode === "emom" && currentPhase.kind === "work" && currentPhase.durationSec >= 30 && secCeil === 10;
 
   return {
     state: nextState,
     snapshot: {
-      status: nextState.status,
-      phaseIndex: nextState.phaseIndex,
-      currentPhase,
-      nextPhase,
-      remainingMs,
-      elapsedMs,
-      progress,
-      countdownTick,
-      emomTenSecWarn,
-      amrapRounds: nextState.amrapRounds,
-      lapsMs: nextState.lapsMs,
+      status: nextState.status, phaseIndex: nextState.phaseIndex, currentPhase, nextPhase,
+      remainingMs, elapsedMs, progress, countdownTick, countdownTick5,
+      halfwayReached, tenSecWarn, emomTenSecWarn, amrapRounds: nextState.amrapRounds, lapsMs: nextState.lapsMs,
     },
   };
 }

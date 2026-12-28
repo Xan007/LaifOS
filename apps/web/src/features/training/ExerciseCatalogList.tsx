@@ -1,5 +1,6 @@
 import { useDeferredValue, useMemo, useState } from 'react';
-import { motion } from 'motion/react';
+import { matchesExercise, normalizeExerciseText } from './discoveryCatalog';
+import { motion, useReducedMotion } from 'motion/react';
 import { ChevronRight, Search } from 'lucide-react';
 import {
   MUSCLE_LABELS_ES,
@@ -99,6 +100,7 @@ export function ExerciseCatalogList({
   exercises: readonly CalisthenicsExercise[];
   onSelectExercise: (id: string) => void;
 }) {
+  const reduced = useReducedMotion();
   const [query, setQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<'all' | ExerciseCategoryKey>('all');
   const deferredQuery = useDeferredValue(query);
@@ -120,21 +122,15 @@ export function ExerciseCatalogList({
       const cat = categoryForPattern(ex.pattern);
       if (effectiveCategory !== 'all' && cat !== effectiveCategory) return false;
       if (!q) return true;
-      return (
-        ex.name.toLowerCase().includes(q) ||
-        Boolean(ex.alias?.toLowerCase().includes(q)) ||
-        (labelByKey.get(cat) ?? '').includes(q) ||
-        ex.primaryMuscles.some((m) => MUSCLE_LABELS_ES[m].toLowerCase().includes(q)) ||
-        ex.secondaryMuscles.some((m) => MUSCLE_LABELS_ES[m].toLowerCase().includes(q))
-      );
+      return matchesExercise(ex, q) || normalizeExerciseText(labelByKey.get(cat) ?? '').includes(normalizeExerciseText(q));
     });
     return groupExercisesByCategory(matching);
   }, [exercises, deferredQuery, effectiveCategory]);
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-        <div className="relative md:w-72 md:shrink-0">
+      <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between md:gap-4">
+        <div className="relative md:w-64 lg:w-72 md:shrink-0">
           <Search
             size={14}
             className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-[var(--ink-faint)]"
@@ -143,7 +139,7 @@ export function ExerciseCatalogList({
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Buscar ejercicio o músculo"
+            aria-label="Buscar ejercicio, músculo o equipo" placeholder="Ejercicio, músculo o equipo"
             className="min-h-10 w-full rounded-xl bg-[var(--bg-inset)] pr-3 pl-9 text-sm text-[var(--ink)] placeholder:text-[var(--ink-faint)]"
           />
         </div>
@@ -153,7 +149,7 @@ export function ExerciseCatalogList({
             data-no-swipe="true"
             role="group"
             aria-label="Filtrar ejercicios por categoría"
-            className="flex min-w-0 items-center gap-1.5 overflow-x-auto pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+            className="flex min-w-0 items-center gap-1.5 overflow-x-auto pr-4 pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden md:flex-1 md:flex-wrap md:justify-end md:gap-2 md:overflow-visible md:pr-0"
           >
             {[
               { key: 'all' as const, label: 'Todos' },
@@ -166,7 +162,7 @@ export function ExerciseCatalogList({
                   type="button"
                   aria-pressed={active}
                   onClick={() => setSelectedCategory(chip.key)}
-                  className={`relative inline-flex h-8 shrink-0 cursor-pointer items-center whitespace-nowrap rounded-full px-3 text-xs font-medium transition-colors ${
+                  className={`relative isolate inline-flex h-8 shrink-0 cursor-pointer items-center whitespace-nowrap rounded-full px-3 text-xs font-medium transition-colors ${
                     active
                       ? 'text-[var(--ink)]'
                       : 'text-[var(--ink-soft)] hover:bg-[var(--bg-elevated)] hover:text-[var(--ink)]'
@@ -175,7 +171,7 @@ export function ExerciseCatalogList({
                   {active && (
                     <motion.span
                       layoutId="exercise-category-chip"
-                      transition={SPRING_TACTILE}
+                      transition={reduced ? { duration: 0 } : SPRING_TACTILE}
                       className="absolute inset-0 -z-10 rounded-full bg-[var(--bg-inset)]"
                     />
                   )}

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Trash2 } from 'lucide-react';
+import { Plus, Trash2 } from 'lucide-react';
 import type { WorkoutSession } from '@laifos/core';
 import { TrainingConfirmDeleteSheet } from './TrainingConfirmDeleteSheet';
 import { TrainingSheet } from './TrainingSheet';
@@ -7,17 +7,37 @@ import { TrainingSheet } from './TrainingSheet';
 export function TrainingHistorySheet({
   sessions,
   onDeleteSession,
+  onOpenQuickSession,
   onClose,
 }: {
   sessions: readonly WorkoutSession[];
   onDeleteSession?: (id: string) => void;
+  onOpenQuickSession?: () => void;
   onClose: () => void;
 }) {
   const [pendingDelete, setPendingDelete] = useState<WorkoutSession | null>(null);
 
   return (
     <>
-      <TrainingSheet title="Historial" close={onClose} size="md">
+      <TrainingSheet
+        title="Historial"
+        close={onClose}
+        size="md"
+        headerAction={
+          onOpenQuickSession ? (
+            <button
+              type="button"
+              onClick={() => {
+                onClose();
+                onOpenQuickSession();
+              }}
+              className="tr-press inline-flex !min-h-9 !min-w-0 shrink-0 cursor-pointer items-center gap-1 whitespace-nowrap rounded-full bg-[var(--bg-inset)] px-3 text-xs font-medium text-[var(--ink)] transition-colors hover:text-[var(--accent)]"
+            >
+              <Plus size={13} /> Registrar
+            </button>
+          ) : undefined
+        }
+      >
         {sessions.length === 0 ? (
           <p className="py-6 text-center text-sm text-[var(--ink-faint)]">
             Todavía no hay sesiones guardadas.
@@ -26,7 +46,7 @@ export function TrainingHistorySheet({
           <ul className="divide-y divide-[var(--line)]">
             {sessions.slice(0, 25).map((s) => {
               const sets = s.entries.reduce(
-                (acc, e) => acc + e.sets.filter((st) => st.completed).length,
+                (acc, e) => acc + e.sets.filter((st) => st.completed && st.repsOrSec > 0).length,
                 0,
               );
               const dateText = new Date(s.finishedAt).toLocaleDateString('es', {

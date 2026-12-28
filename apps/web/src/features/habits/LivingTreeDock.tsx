@@ -49,7 +49,7 @@ export function LivingTreePlantingDock({ plantingApi, leafColor, reduce, onCance
               </div>
               <div className="text-left">
                 <p className="text-xs font-medium text-[var(--ink)]">
-                  Arrastra a una rama o toca un brote
+                  Toca una rama para colocarla o pulsa Plantar rápido
                 </p>
                 <div className="mt-1 flex items-center gap-2">
                   <Button

@@ -2,6 +2,7 @@ import {
   CloudFolderSyncEngine,
   DropboxFolderAdapter,
   GoogleDriveFolderAdapter,
+  needsCloudFolderCompaction,
   SyncEngine,
   type CompactCloudFolderResult,
   type FolderCredentials,
@@ -12,6 +13,8 @@ import {
   type VaultManager,
 } from '@laifos/core';
 import { validCredentials } from './oauth';
+
+const AUTO_COMPACT_OPTIONS = { minDeltas: 12, minBytes: 256 * 1024 } as const;
 
 export interface Grant {
   provider: FolderKind;
@@ -101,13 +104,15 @@ export class SyncOrchestrator {
       const summary = await this.cloud.syncNow();
       return Boolean(summary && (summary.pulled || summary.conflictsResolved || summary.sealedImported));
     }
-    const pulled = (await this.folders.syncNow(folderAdapter)) > 0;
-    try {
-      await this.folders.compactCloudFolder(folderAdapter, { minDeltas: 12, minBytes: 256 * 1024 });
-    } catch {
-      // Automatic compaction is best-effort and must never turn a successful sync into an error.
+    const { pulled, inventory } = await this.folders.syncNowWithResult(folderAdapter);
+    if (needsCloudFolderCompaction(inventory, AUTO_COMPACT_OPTIONS)) {
+      try {
+        await this.folders.compactCloudFolder(folderAdapter, { ...AUTO_COMPACT_OPTIONS, inventory });
+      } catch {
+        // Automatic compaction is best-effort and must never turn a successful sync into an error.
+      }
     }
-    return pulled;
+    return pulled > 0;
   }
 
   async countRemoteFiles(): Promise<RemoteFolderStats | null> {

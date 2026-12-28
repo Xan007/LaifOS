@@ -170,7 +170,7 @@ a:focus-visible {
   [data-sheet-grip].h-1::after {
     content: '';
     position: absolute;
-    inset: -14px -32px;
+    inset: -12px -28px -4px;
   }
 }
 

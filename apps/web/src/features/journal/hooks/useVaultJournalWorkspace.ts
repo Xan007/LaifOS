@@ -1,7 +1,7 @@
 import {AgentRoute} from '../../chat/AgentRoute'
 import {useContext,useEffect} from 'react'
 import { useMemo } from 'react';
-import { journalDate, type JournalEntry as VaultEntry } from '@laifos/core';
+import { canonicalizeEmotionLabel, journalDate, type JournalEntry as VaultEntry } from '@laifos/core';
 import { extractEntryHtml, type useVaultJournal } from '../../vault/hooks/useVaultJournal';
 import { allowedImage } from '../../../lib/mediaSafety';
 import { DEFAULT_EMOTIONS } from '../emotions';
@@ -12,10 +12,11 @@ import { useJournalNavigation } from './useJournalNavigation';
 type Journal = ReturnType<typeof useVaultJournal>;
 
 function mapJournal(entries: VaultEntry[], catalog: Journal['emotions']) {
-  const emotions = [...DEFAULT_EMOTIONS];
+  const emotions = DEFAULT_EMOTIONS.map(item=>({...item,label:canonicalizeEmotionLabel(item.label)}));
   const byLabel = new Map(emotions.map(item => [item.label.toLowerCase(), item]));
   const byId = new Map(emotions.map(item => [item.id, item]));
   const register = (label: string, key?: string) => {
+    label = canonicalizeEmotionLabel(label.replace(/^custom:/, ''));
     const item = byLabel.get(label.toLowerCase()) ?? { id: 'custom:' + label, label, custom: true };
     if (!byId.has(item.id)) {
       emotions.push(item);
@@ -40,7 +41,7 @@ function mapJournal(entries: VaultEntry[], catalog: Journal['emotions']) {
     stickerUrl: entry.sticker && allowedImage(entry.sticker.ref) ? entry.sticker.ref : undefined,
     stickerLabel: entry.sticker?.label,
     templateId: entry.templateId ?? 'libre',
-    emotions: entry.emotions.map(value => (byId.get(value) ?? register(value)).id),
+    emotions: [...new Set(entry.emotions.map(value => (byId.get(value) ?? register(value)).id))],
     analysis: entry.analysis,
     analysisHash: entry.analysisHash,
     emotionCheckIns: entry.emotionCheckIns,
@@ -111,7 +112,7 @@ export function useVaultJournalWorkspace(
   }
 
   function handleCreateEmotion(raw: string): JournalEmotion {
-    const label = raw.trim();
+    const label = canonicalizeEmotionLabel(raw);
     const existing = byLabel.get(label.toLowerCase());
     if (existing) return existing;
     journal.addEmotion(label);

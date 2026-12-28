@@ -6,7 +6,10 @@ import {
   type CalisthenicsExercise, type ExerciseEffort, type SetEffort, type WorkoutEntryLog,
   type WorkoutExecutionStyle, type WorkoutSession, type WorkoutTemplate,
 } from '@laifos/core';
-import { playCheckSoft, triggerHaptic } from '../../../lib/sound-haptics';
+import { nextPendingExercise } from '../trainingSessionHelpers';
+import { playWorkoutSound } from '../../../lib/workout-audio';
+import { triggerHaptic } from '../../../lib/sound-haptics';
+import type { RestStartVoiceInfo } from './useWorkoutVoiceCoach';
 import {
   clearActiveWorkoutScratchpad, writeActiveWorkoutScratchpad,
   type ActiveWorkoutScratchpad,
@@ -54,7 +57,7 @@ function buildInitialItems(
 
 export function useActiveWorkoutState({
   template, exById, warmedUp, initialScratchpad, vaultLocked, persistScratchpad,
-  startRest, clearHold, onComplete, onFinishWhileLocked, onCancel,
+  startRest, clearHold, onJumpExercise, onWorkoutFinish, onComplete, onFinishWhileLocked, onCancel,
 }: {
   template: WorkoutTemplate;
   exById: Map<string, CalisthenicsExercise>;
@@ -62,8 +65,10 @@ export function useActiveWorkoutState({
   initialScratchpad?: ActiveWorkoutScratchpad | null;
   vaultLocked: boolean;
   persistScratchpad: boolean;
-  startRest: (s: number, hint?: string | null) => void;
+  startRest: (s: number, hint?: string | null, voiceInfo?: RestStartVoiceInfo) => void;
   clearHold: () => void;
+  onJumpExercise?: (name: string, target?: number, mode?: 'reps' | 'hold') => void;
+  onWorkoutFinish?: () => void;
   onComplete: (session: WorkoutSession) => void;
   onFinishWhileLocked?: (draft: ActiveWorkoutScratchpad) => void;
   onCancel: () => void;
@@ -111,31 +116,51 @@ export function useActiveWorkoutState({
       if (executionStyle === 'circuit' && snapshotItems.length > 1) {
         const decision = resolveCircuitPostSetAdvance(snapshotItems, itemIdx, setIdx);
         if (decision.action === 'jump') {
+          const target = snapshotItems[decision.targetIdx];
+          const targetEx = target ? exById.get(target.exerciseId) : undefined;
+          if (target) onJumpExercise?.(targetEx?.name ?? target.nameFallback, target.targetRepsOrSec, targetEx?.mode ?? target.modeFallback);
           setDirection(decision.targetIdx > itemIdx ? 1 : -1); setFocusIdx(decision.targetIdx); setShowGuide(false);
           return;
         }
         if (decision.action === 'rest') {
-          const nextName = exById.get(snapshotItems[decision.nextExerciseIdx]?.exerciseId ?? '')?.name ?? snapshotItems[decision.nextExerciseIdx]?.nameFallback;
-          startRest(item.restSeconds, nextName ? `Vuelta ${decision.nextRoundNumber}: ${nextName}` : null);
+          const nextIt = snapshotItems[decision.nextExerciseIdx];
+          const nextEx = nextIt ? exById.get(nextIt.exerciseId) : undefined;
+          const nextName = nextEx?.name ?? nextIt?.nameFallback;
+          startRest(
+            item.restSeconds,
+            nextName ? `Vuelta ${decision.nextRoundNumber}: ${nextName}` : null,
+            nextIt ? { nextName, nextTarget: nextIt.sets.find(set => !set.completed)?.repsOrSec ?? nextIt.targetRepsOrSec, nextMode: nextEx?.mode ?? nextIt.modeFallback, isLastSet: nextIt.sets.filter((s) => !s.completed).length === 1 } : undefined,
+          );
           setDirection(-1); setFocusIdx(decision.nextExerciseIdx); setShowGuide(false);
         }
         return;
       }
       const decision = resolvePostSetAdvance(snapshotItems, itemIdx, setIdx);
       if (decision.action === 'jump') {
+        const target = snapshotItems[decision.targetIdx];
+        const targetEx = target ? exById.get(target.exerciseId) : undefined;
+        if (target) onJumpExercise?.(targetEx?.name ?? target.nameFallback, target.targetRepsOrSec, targetEx?.mode ?? target.modeFallback);
         setDirection(decision.targetIdx > itemIdx ? 1 : -1); setFocusIdx(decision.targetIdx); setShowGuide(false);
         return;
       }
-      const nextEx = decision.nextExerciseIdx !== undefined ? exById.get(snapshotItems[decision.nextExerciseIdx]?.exerciseId ?? '') : undefined;
-      const nextItem = snapshotItems[decision.nextExerciseIdx ?? itemIdx];
+      const nextIdx = decision.nextExerciseIdx ?? nextPendingExercise(snapshotItems, itemIdx);
+      if (nextIdx < 0) return;
+      const nextItem = snapshotItems[nextIdx]!;
+      const nextEx = exById.get(nextItem.exerciseId);
+      const nextName = nextEx?.name ?? nextItem.nameFallback;
       const round = decision.nextRoundNumber ? `Ronda ${decision.nextRoundNumber}, ` : '';
-      const hint = 'Sigue: ' + round + (nextEx?.name ?? exById.get(nextItem.exerciseId)?.name ?? nextItem.nameFallback);
-      startRest(item.restSeconds, hint);
-      if (decision.nextExerciseIdx !== undefined && decision.nextExerciseIdx !== itemIdx) {
-        setDirection(decision.nextExerciseIdx > itemIdx ? 1 : -1); setFocusIdx(decision.nextExerciseIdx); setShowGuide(false);
+      const hint = 'Sigue: ' + round + nextName;
+      startRest(item.restSeconds, hint, {
+        nextName,
+        nextTarget: nextItem.sets.find(set => !set.completed)?.repsOrSec ?? nextItem.targetRepsOrSec,
+        nextMode: nextEx?.mode ?? nextItem.modeFallback,
+        isLastSet: nextItem.sets.filter((s) => !s.completed).length === 1,
+      });
+      if (nextIdx !== itemIdx) {
+        setDirection(nextIdx > itemIdx ? 1 : -1); setFocusIdx(nextIdx); setShowGuide(false);
       }
     },
-    [executionStyle, exById, startRest],
+    [executionStyle, exById, startRest, onJumpExercise],
   );
 
   const toggleSetDone = useCallback(
@@ -145,7 +170,7 @@ export function useActiveWorkoutState({
       const nextDone = !current.sets[setIdx]!.completed;
       const nextItems = items.map((it, i) => (i !== focusIdx ? it : { ...it, sets: it.sets.map((s, si) => (si === setIdx ? { ...s, completed: nextDone } : s)) }));
       setItems(nextItems);
-      if (nextDone) { playCheckSoft(); triggerHaptic('light'); advanceAfterSet(nextItems, focusIdx, setIdx); }
+      if (nextDone) { void playWorkoutSound('confirm'); triggerHaptic('light'); advanceAfterSet(nextItems, focusIdx, setIdx); }
     },
     [items, focusIdx, advanceAfterSet],
   );
@@ -154,11 +179,15 @@ export function useActiveWorkoutState({
     const current = items[focusIdx];
     if (!current) return;
     const firstIncomplete = current.sets.findIndex((s) => !s.completed);
-    if (firstIncomplete < 0) { startRest(current.restSeconds); return; }
+    if (firstIncomplete < 0) return;
     const nextItems = items.map((it, i) => (i !== focusIdx ? it : { ...it, sets: it.sets.map((s, si) => (si === firstIncomplete ? { ...s, completed: true } : s)) }));
     setItems(nextItems);
+    if (nextPendingExercise(nextItems, focusIdx) < 0) {
+      void playWorkoutSound('done');
+      return;
+    }
     advanceAfterSet(nextItems, focusIdx, firstIncomplete);
-  }, [items, focusIdx, advanceAfterSet, startRest]);
+  }, [items, focusIdx, advanceAfterSet]);
 
   const handleDiscardAndCancel = () => {
     if (!vaultLocked && persistScratchpad) clearActiveWorkoutScratchpad();
@@ -167,6 +196,7 @@ export function useActiveWorkoutState({
 
   const handleFinish = () => {
     if (completedCount === 0) { handleDiscardAndCancel(); return; }
+    onWorkoutFinish?.();
     const now = new Date().toISOString();
     if (vaultLocked) {
       const pending = buildScratchpad('pending_save', { restEndAtMs: null, restTotalSec: 0, restHint: null }, now);
@@ -206,7 +236,14 @@ export function useActiveWorkoutState({
     setExecutionStyleLive,
     toggleExecutionStyle: () => setExecutionStyleLive(executionStyle === 'circuit' ? 'sets' : 'circuit'),
     items, focusIdx, direction, showGuide, setShowGuide, roundState, totalSetsCount, completedCount,
-    goTo: (nextIdx: number) => { setDirection(nextIdx > focusIdx ? 1 : -1); setFocusIdx(nextIdx); setShowGuide(false); clearHold(); },
+    goTo: (nextIdx: number) => {
+      const item = items[nextIdx];
+      if (item && nextIdx !== focusIdx) {
+        const ex = exById.get(item.exerciseId);
+        const nextTarget = item.sets.find((s) => !s.completed)?.repsOrSec ?? item.targetRepsOrSec;
+        onJumpExercise?.(ex?.name ?? item.nameFallback, nextTarget, ex?.mode ?? item.modeFallback);
+      }
+      setDirection(nextIdx > focusIdx ? 1 : -1); setFocusIdx(nextIdx); setShowGuide(false); clearHold(); },
     updateCurrentItem: (patch: Partial<ActiveExerciseState>) => setItems((prev) => prev.map((it, i) => (i === focusIdx ? { ...it, ...patch } : it))),
     adjustSet: (setIdx: number, delta: number) =>
       setItems((prev) => prev.map((it, i) => (i !== focusIdx ? it : { ...it, sets: it.sets.map((s, si) => (si === setIdx ? { ...s, repsOrSec: Math.max(0, s.repsOrSec + delta) } : s)) }))),

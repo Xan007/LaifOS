@@ -5,23 +5,20 @@ import {
   createDailyWellbeing, createMobilityPresetData, resolveTodayWellbeing,
   resolveWarmupForRoutine,
   type CalisthenicsExercise, type MuscleGroup,
-  type TrainingMediaLink, type TrainingWikiNote, type WorkoutKind, type WorkoutTemplate,
+  type TrainingMediaLink, type TrainingWikiNote, type WorkoutKind, type WorkoutSession, type WorkoutTemplate,
 } from '@laifos/core';
 import { useWorkspaceShell } from '../../components/layout/WorkspaceHeaderContext';
 import { useImmersiveMode } from '../../lib/immersive-mode';
 import { useBackHandler } from '../../lib/navigation-history';
+import { unlockWorkoutAudio } from '../../lib/voice-engine/pcm-player';
 import { readActiveWorkoutScratchpad, scratchpadToWorkoutTemplate } from './activeWorkoutScratchpad';
 import { consumeRecoveredWorkoutSession } from './hooks/usePendingWorkoutRecovery';
 import { useTodayEquipment } from './hooks/useTodayEquipment';
 import type { TrainingAiMode } from './TrainingAiSheet';
 import type { ConfirmDeleteSpec } from './TrainingConfirmDeleteSheet';
 import type { DesktopMuscleSelection } from './MuscleFeelPopover';
-import {
-  TrainingFocusSurface,
-  type ActiveTimerSession,
-  type ActiveWorkoutState,
-  type FinishedWorkoutState,
-} from './TrainingFocusSurface';
+import { buildQuickExercise, computeSessionPrHighlights, readWarmupChecked, WARMUP_KEY } from './trainingSessionHelpers';
+import { TrainingFocusSurface, type ActiveTimerSession, type ActiveWorkoutState, type FinishedWorkoutState } from './TrainingFocusSurface';
 import { collectTemplateMuscles, type RoutineMuscleHighlight } from './muscleMapHelpers';
 import { TrainingHomeSection } from './TrainingHomeSection';
 import { TrainingMobileList } from './TrainingMobileList';
@@ -47,11 +44,6 @@ export interface TrainingViewProps {
   onSimulateShare?: () => void;
 }
 
-const WARMUP_KEY = 'laifos.training.warmup-checked';
-const readWarmupChecked = () => {
-  try { return typeof window !== 'undefined' && window.localStorage.getItem(WARMUP_KEY) === '1'; } catch { return false; }
-};
-
 export function TrainingView({
   store, ai, section: controlledSection, onSectionChange, linkedHabit,
   incomingShare, onClearIncomingShare, onFocusSessionChange, onSimulateShare,
@@ -62,7 +54,7 @@ export function TrainingView({
   const section = controlledSection ?? localSection;
   const [desktopDetailOpen, setDesktopDetailOpen] = useState(false);
   const [mobileSheetOpen, setMobileSheetOpen] = useState(false);
-  const [mobileSubView, setMobileSubView] = useState<'list' | 'detail'>('detail');
+  const [mobileSubView, setMobileSubView] = useState<'list' | 'detail'>('list');
   const [selectedTplId, setSelectedTplId] = useState<string>();
   const [hoveredTplId, setHoveredTplId] = useState<string | null>(null);
   const [hoveredEx, setHoveredEx] = useState<CalisthenicsExercise | null>(null);
@@ -84,7 +76,9 @@ export function TrainingView({
   const [warmupEditorOpen, setWarmupEditorOpen] = useState(false);
   const [confirmDeleteSpec, setConfirmDeleteSpec] = useState<ConfirmDeleteSpec | null>(null);
   const [historyOpen, setHistoryOpen] = useState(false);
+  const [quickSessionOpen, setQuickSessionOpen] = useState(false);
   const [timerSetupOpen, setTimerSetupOpen] = useState(false);
+  const [openGuide, setOpenGuide] = useState(false);
   const [equipmentOpen, setEquipmentOpen] = useState(false);
   const [swapOpen, setSwapOpen] = useState(false);
   const [gentleOpen, setGentleOpen] = useState(false);
@@ -101,6 +95,10 @@ export function TrainingView({
 
   const setSection = (next: TrainingSidebarSection) => {
     setLocalSection(next); onSectionChange?.(next); setEditingNote(null); setHoveredTplId(null); setHoveredEx(null); setDesktopDetailOpen(false);
+    if (next !== 'notes') setOpenGuide(false);
+  };
+  const handleOpenGuide = () => {
+    setOpenGuide(true); setLocalSection('notes'); onSectionChange?.('notes'); setEditingNote(null); setDesktopDetailOpen(false); setMobileSubView('list');
   };
   useEffect(() => {
     if (controlledSection) { setLocalSection(controlledSection); setDesktopDetailOpen(false); setEditingNote(null); }
@@ -121,17 +119,12 @@ export function TrainingView({
   useBackHandler(!isDesktop && section !== 'routines' && !editingNote && mobileSubView === 'list', () => setSection('routines'), 'training-list-back');
 
   const todayWellbeing = resolveTodayWellbeing(store.settings);
-  const selectedTemplate = useMemo(
-    () => store.templates.find((t) => t.id === selectedTplId) ?? store.nextSession.template ?? store.templates[0] ?? null,
-    [store.templates, store.nextSession.template, selectedTplId],
-  );
+  const selectedTemplate = useMemo(() => store.templates.find((t) => t.id === selectedTplId) ?? store.nextSession.template ?? store.templates[0] ?? null, [store.templates, store.nextSession.template, selectedTplId]);
   const selectedExercise = useMemo(() => store.exercises.find((e) => e.id === selectedExId) ?? store.exercises[0] ?? null, [store.exercises, selectedExId]);
   const selectedNote = useMemo(() => store.wikiNotes.find((n) => n.id === selectedNoteId) ?? store.wikiNotes[0] ?? null, [store.wikiNotes, selectedNoteId]);
   const currentOverrides = getOverridesForTemplate(selectedTemplate?.id);
   const routineMuscles = useMemo<RoutineMuscleHighlight>(() => {
-    const activeTpl = hoveredTplId
-      ? (store.templates.find((t) => t.id === hoveredTplId) ?? selectedTemplate)
-      : selectedTemplate;
+    const activeTpl = hoveredTplId ? (store.templates.find((t) => t.id === hoveredTplId) ?? selectedTemplate) : selectedTemplate;
     return collectTemplateMuscles(activeTpl, store.exercises, getOverridesForTemplate(activeTpl?.id));
   }, [hoveredTplId, selectedTemplate, store.templates, store.exercises, getOverridesForTemplate]);
   const focusedMuscles = useMemo<RoutineMuscleHighlight | null>(
@@ -145,15 +138,11 @@ export function TrainingView({
     onNewTemplate: () => { setPrefill(null); setEditingTemplate('new'); },
     onNewExercise: () => { setPrefill(null); setEditingExercise('new'); },
     onNewNote: () => { setPrefill(null); setEditingNote('new'); },
+    onOpenTimerSetup: () => setTimerSetupOpen(true),
   });
 
-  const quickCreateExercise = (name: string, kind?: WorkoutKind): CalisthenicsExercise => {
-    const now = new Date().toISOString();
-    const isMob = kind === 'mobility';
-    const created: CalisthenicsExercise = {
-      id: crypto.randomUUID(), name, pattern: isMob ? 'mobility' : 'other', mode: isMob ? 'hold' : 'reps',
-      equipment: 'none', primaryMuscles: [], secondaryMuscles: [], mediaLinks: [], createdAt: now, updatedAt: now, deletedAt: null,
-    };
+  const quickCreateExercise = (name: string, kind?: WorkoutKind) => {
+    const created = buildQuickExercise(name, kind);
     store.saveExercise(created); return created;
   };
   const ensureExercises = (list: readonly CalisthenicsExercise[]) => {
@@ -166,6 +155,7 @@ export function TrainingView({
     else setActiveWorkout({ template: adjusted, warmedUp });
   };
   const handlePrimaryStart = (tpl: WorkoutTemplate) => {
+    unlockWorkoutAudio();
     if (tpl.kind !== 'mobility' && warmupChecked) {
       const adjusted = buildTodayAdjustedTemplate(tpl, getOverridesForTemplate(tpl.id));
       const warmup = resolveWarmupForRoutine(adjusted, store.settings, store.exercises);
@@ -175,12 +165,14 @@ export function TrainingView({
     launchTemplate(tpl, false);
   };
   const startMobilityQuick = () => {
+    unlockWorkoutAudio();
     const existing = store.templates.find((t) => t.kind === 'mobility');
     if (existing) { launchTemplate(existing, false); return; }
     const preset = createMobilityPresetData('mob-upper-6', new Date().toISOString(), store.templates.length);
     setActiveTimer({ title: preset.template.name, templateId: preset.template.id, variant: 'mobility', config: buildMobilityPresetFromTemplate(preset.template, preset.exercises) });
   };
   const startLightSession = () => {
+    unlockWorkoutAudio();
     store.updateSettings({ dailyWellbeing: createDailyWellbeing('light') });
     const base = selectedTemplate && selectedTemplate.kind !== 'mobility' ? selectedTemplate : store.templates.find((t) => t.kind !== 'mobility');
     if (!base) { setActiveWorkout({ template: buildFreeSessionTemplate(), warmedUp: false }); return; }
@@ -196,23 +188,22 @@ export function TrainingView({
   if (inFocus) {
     return (
       <TrainingFocusSurface
-        store={store}
-        linkedHabit={linkedHabit}
-        activeWorkout={activeWorkout}
-        activeTimer={activeTimer}
-        finishedState={finishedState}
-        onClearWorkout={() => setActiveWorkout(null)}
-        onClearTimer={() => setActiveTimer(null)}
-        onClearFinished={() => setFinishedState(null)}
-        onLaunchTemplate={launchTemplate}
-        onFinishSession={setFinishedState}
-        onQuickCreateExercise={quickCreateExercise}
+        store={store} linkedHabit={linkedHabit}
+        activeWorkout={activeWorkout} activeTimer={activeTimer} finishedState={finishedState}
+        onClearWorkout={() => setActiveWorkout(null)} onClearTimer={() => setActiveTimer(null)} onClearFinished={() => setFinishedState(null)}
+        onLaunchTemplate={launchTemplate} onFinishSession={setFinishedState} onQuickCreateExercise={quickCreateExercise}
       />
     );
   }
 
+  const handleSaveQuickSession = (session: WorkoutSession) => {
+    const prs = computeSessionPrHighlights(session, store.exercises, store.sessions);
+    store.saveSession(session);
+    setQuickSessionOpen(false);
+    setFinishedState({ session, prs, suggestions: [] });
+  };
   const hasAnyOverlay = Boolean(
-    muscleSheet || historyOpen || warmupEditorOpen || confirmDeleteSpec || timerSetupOpen ||
+    muscleSheet || historyOpen || quickSessionOpen || warmupEditorOpen || confirmDeleteSpec || timerSetupOpen ||
     equipmentOpen || swapOpen || gentleOpen || editingExercise || editingTemplate || incomingShare || aiSheet,
   );
   const showList = section !== 'routines' && !editingNote && (isDesktop ? !desktopDetailOpen : mobileSubView === 'list');
@@ -247,9 +238,12 @@ export function TrainingView({
           }}
           onSaveMuscleFeel={store.logMuscleFeel}
           onOpenHistory={() => setHistoryOpen(true)} onOpenTimerSetup={() => setTimerSetupOpen(true)}
+          onOpenQuickSession={() => setQuickSessionOpen(true)}
+          onOpenGuide={handleOpenGuide}
         />
       ) : showList ? (
         <TrainingMobileList
+          saveExercise={store.saveExercise} bodyModel={store.settings.bodyModel} ai={ai} openGuide={openGuide}
           kind={section === 'exercises' ? 'exercises' : 'notes'} desktop={isDesktop} exercises={store.exercises} notes={store.wikiNotes}
           onSelectExercise={(id) => { setSelectedExId(id); setMobileSubView('detail'); setDesktopDetailOpen(true); }}
           onSelectNote={(id) => { setSelectedNoteId(id); setMobileSubView('detail'); setDesktopDetailOpen(true); }}
@@ -271,19 +265,21 @@ export function TrainingView({
         </Suspense>
       )}
       {!isDesktop && (
-        <TrainingMobileSheet open={mobileSheetOpen} onClose={() => setMobileSheetOpen(false)} section={section} onSectionChange={setSection} store={store} selectedTemplateId={selectedTemplate?.id} selectedExerciseId={selectedExercise?.id} selectedNoteId={selectedNote?.id} onSelectTemplate={(id) => { setHoveredTplId(null); setSelectedTplId(id); setSection('routines'); }} onHoverTemplate={setHoveredTplId} onNewTemplate={() => { setPrefill(null); setEditingTemplate('new'); }} onSelectExercise={(id) => { setSelectedExId(id); setSection('exercises'); setMobileSubView('detail'); }} onNewExercise={() => { setPrefill(null); setEditingExercise('new'); }} onSelectNote={(id) => { setSelectedNoteId(id); setEditingNote(null); setSection('notes'); setMobileSubView('detail'); }} onNewNote={() => { setPrefill(null); setEditingNote('new'); }} onOpenMobileSection={(next) => { setSection(next); setMobileSubView('list'); }} onSimulateShare={onSimulateShare} />
+        <TrainingMobileSheet open={mobileSheetOpen} onClose={() => setMobileSheetOpen(false)} section={section} onSectionChange={setSection} store={store} selectedTemplateId={selectedTemplate?.id} selectedExerciseId={selectedExercise?.id} selectedNoteId={selectedNote?.id} onSelectTemplate={(id) => { setHoveredTplId(null); setSelectedTplId(id); setSection('routines'); }} onHoverTemplate={setHoveredTplId} onNewTemplate={() => { setPrefill(null); setEditingTemplate('new'); }} onSelectExercise={(id) => { setSelectedExId(id); setSection('exercises'); setMobileSubView('detail'); }} onNewExercise={() => { setPrefill(null); setEditingExercise('new'); }} onSelectNote={(id) => { setSelectedNoteId(id); setEditingNote(null); setSection('notes'); setMobileSubView('detail'); }} onNewNote={() => { setPrefill(null); setEditingNote('new'); }} onOpenMobileSection={(next) => { setSection(next); setMobileSubView('list'); }} onOpenTimerSetup={() => setTimerSetupOpen(true)} onSimulateShare={onSimulateShare} />
       )}
       {hasAnyOverlay && (
         <Suspense fallback={null}>
           <TrainingOverlays
             store={store} ai={ai} muscleSheet={muscleSheet} setMuscleSheet={setMuscleSheet}
-            historyOpen={historyOpen} setHistoryOpen={setHistoryOpen} timerSetupOpen={timerSetupOpen} setTimerSetupOpen={setTimerSetupOpen}
+            historyOpen={historyOpen} setHistoryOpen={setHistoryOpen}
+            quickSessionOpen={quickSessionOpen} setQuickSessionOpen={setQuickSessionOpen} onSaveQuickSession={handleSaveQuickSession}
+            timerSetupOpen={timerSetupOpen} setTimerSetupOpen={setTimerSetupOpen}
             equipmentOpen={equipmentOpen} setEquipmentOpen={setEquipmentOpen} todayEquipment={todayEquipment} onChangeTodayEquipment={setTodayEquipment}
             swapOpen={swapOpen} setSwapOpen={setSwapOpen} swapTemplate={selectedTemplate} swapOverrides={currentOverrides}
             onSelectSwapOverride={(idx, replacementId) => selectedTemplate && setOverride(selectedTemplate.id, idx, replacementId)}
             gentleOpen={gentleOpen} setGentleOpen={setGentleOpen} onLightSession={startLightSession} onMobilityQuick={startMobilityQuick}
             onRestDay={() => store.updateSettings({ dailyWellbeing: createDailyWellbeing('rest') })}
-            onStartTimer={(config, title) => setActiveTimer({ title: title || 'Timer', config, variant: 'timer' })}
+            onStartTimer={(config, title) => { unlockWorkoutAudio(); setActiveTimer({ title: title || 'Timer', config, variant: 'timer' }); }}
             editingExercise={editingExercise} setEditingExercise={setEditingExercise} editingTemplate={editingTemplate} setEditingTemplate={setEditingTemplate}
             warmupEditorOpen={warmupEditorOpen} setWarmupEditorOpen={setWarmupEditorOpen} warmupTemplate={selectedTemplate}
             confirmDeleteSpec={confirmDeleteSpec} setConfirmDeleteSpec={setConfirmDeleteSpec}

@@ -1,6 +1,6 @@
-import type { EmotionGuideEntry } from "./emotion-guide.ts";
+import type { EmotionCatalogEntry } from "./emotion-guide.ts";
 
-export const EMOTION_GUIDE: readonly EmotionGuideEntry[] = [
+export const EMOTION_CATALOG: readonly EmotionCatalogEntry[] = [
   {
     id: "calma",
     label: "Calma",

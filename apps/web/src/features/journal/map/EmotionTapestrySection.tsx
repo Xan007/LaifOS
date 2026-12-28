@@ -1,96 +1,45 @@
 import { useState } from 'react';
-import type { DayTapestryItem } from '@laifos/core';
 import { ArrowUpRight } from 'lucide-react';
-import { Button } from '../../../components/ui/Controls';
+import type { PeriodEntry } from '@laifos/core';
+import { EmotionVisual } from '../emotions/EmotionVisual';
 import { formatEntryDateShort } from '../format';
 
-interface EmotionTapestrySectionProps {
-  days: readonly DayTapestryItem[];
-  onOpenEntry: (entryId: string) => void;
+export type ArchiveProps={rows:PeriodEntry[];open:(id:string)=>void;learn:(name:string)=>void};
+
+function group<T>(items:T[],key:(value:T)=>string) {
+  const result=new Map<string,T[]>();
+  for (const item of items) {
+    const name=key(item);
+    const existing=result.get(name);
+    if (existing) existing.push(item);
+    else result.set(name,[item]);
+  }
+  return result;
 }
 
-export function EmotionTapestrySection({ days, onOpenEntry }: EmotionTapestrySectionProps) {
-  const [activeDate, setActiveDate] = useState<string | null>(() => days.at(-1)?.date ?? null);
-  const selected = days.find((d) => d.date === activeDate) ?? days.at(-1) ?? null;
-
-  if (days.length === 0) return null;
-
-  return (
-    <section aria-label="Tapiz emocional" className="space-y-4 border-t border-[var(--line)] pt-6">
-      <div className="flex items-baseline justify-between gap-2">
-        <h2 className="text-sm font-semibold tracking-[-0.015em] text-[var(--ink)]">
-          Tapiz emocional
-        </h2>
-        <span className="text-xs text-[var(--ink-faint)]">
-          {days.length} {days.length === 1 ? 'día' : 'días'}
-        </span>
-      </div>
-
-      {/* Organic matte OKLCH day clusters (no numbers, no corporate calendar boxes) */}
-      <div className="flex max-h-32 flex-wrap gap-2 overflow-y-auto">
-        {days.map((day) => {
-          const isSelected = selected?.date === day.date;
-          return (
-            <button
-              key={day.date}
-              type="button"
-              aria-label={`Ver ${formatEntryDateShort(day.date)}`}
-              aria-pressed={isSelected}
-              onClick={() => {
-                setActiveDate(day.date);
-              }}
-              onPointerEnter={(e) => { if (e.pointerType === "mouse") setActiveDate(day.date); }}
-              className={`flex min-h-11 min-w-11 cursor-pointer items-center justify-center gap-1 rounded-full px-2 py-1.5 transition-transform hover:scale-105 sm:min-h-9 sm:min-w-0 ${
-                isSelected ? 'bg-[var(--bg-inset)] ring-1 ring-[var(--accent)]/60' : 'hover:bg-[var(--bg-elevated)]'
-              }`}
-            >
-              {day.emotions.slice(0, 4).map((emo, idx) => (
-                <span
-                  key={`${day.date}-${emo.label}-${idx}`}
-                  aria-hidden="true"
-                  style={{
-                    backgroundColor: `light-dark(oklch(0.56 0.125 ${emo.hue}), oklch(0.74 0.115 ${emo.hue}))`,
-                  }}
-                  className={
-                    emo.valence === 'grounding'
-                      ? 'size-3.5 rounded-full'
-                      : emo.valence === 'neutral'
-                        ? 'h-2.5 w-4 rounded-full'
-                        : 'size-3.5 rounded-[5px]'
-                  }
-                />
-              ))}
-            </button>
-          );
-        })}
-      </div>
-
-      {selected && (
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--line)]/60 pt-3 text-xs">
-          <div className="flex flex-wrap items-center gap-2 text-[var(--ink-soft)]">
-            <span className="font-medium text-[var(--ink)]">
-              {formatEntryDateShort(selected.date)}
-            </span>
-            <span>{[...new Set(selected.emotions.map((e) => e.label))].join(', ')}</span>
-            {selected.emotions.some((e) => e.triggerTags.length > 0) && (
-              <span className="rounded-full bg-[var(--bg-inset)] px-2 py-0.5 text-[11px] text-[var(--ink)]">
-                {[...new Set(selected.emotions.flatMap((e) => e.triggerTags))].slice(0, 2).join(', ')}
-              </span>
-            )}
-          </div>
-          {[...new Map(selected.emotions.map((item) => [item.entryId, item.entryTitle]))].map(([id, title]) => (
-            <Button
-              type="button"
-              variant="quiet"
-              key={id} onClick={() => onOpenEntry(id)}
-              className="inline-flex min-h-8 items-center gap-1 px-2.5 py-1 text-xs text-[var(--accent)]"
-            >
-              <span className="max-w-48 truncate">{new Set(selected.emotions.map(e=>e.entryId)).size === 1 ? 'Abrir entrada' : 'Abrir ' + title}</span>
-              <ArrowUpRight className="h-3.5 w-3.5" />
-            </Button>
-          ))}
-        </div>
-      )}
-    </section>
-  );
+export function EmotionTapestrySection({rows,open,learn}:ArchiveProps) {
+  const [selected,select]=useState('');
+  const days=group(rows,e=>e.date);
+  const current=days.get(selected);
+  return <section className="border-t border-[var(--line)] pt-6">
+    <h2 className="mb-3 text-lg font-semibold">Tus días</h2>
+    <div data-no-swipe="true" className="flex gap-2 overflow-x-auto py-1 [scrollbar-width:none]">
+      {[...days].reverse().map(([date,entries])=>{
+        const names=entries.flatMap(e=>e.emotions);
+        const counts=group(names,name=>name);
+        const main=[...counts].sort((a,b)=>b[1].length-a[1].length)[0]?.[0];
+        return <button key={date} aria-pressed={selected===date} title={main || 'Sin emoción'}
+          className="flex w-14 shrink-0 cursor-pointer flex-col items-center gap-1 rounded-2xl py-2 text-xs text-[var(--ink-soft)] hover:bg-[var(--bg-inset)] aria-pressed:bg-[var(--bg-inset)] aria-pressed:text-[var(--ink)]"
+          onClick={()=>select(selected===date?'':date)}>
+          <EmotionVisual emotion={main || 'Aún no lo sé'} size={32}/>{formatEntryDateShort(date)}
+        </button>;
+      })}
+      {!days.size && <p className="text-sm text-[var(--ink-soft)]">No hay entradas en estas fechas.</p>}
+    </div>
+    {current?.map(e=><div key={e.entryId} className="mt-2 flex flex-wrap items-center gap-x-4 text-sm">
+      <strong>{e.title || 'Sin título'}</strong>
+      {e.emotions.map(name=><button key={name} className="min-h-10 cursor-pointer text-[var(--ink-soft)] hover:underline" onClick={()=>learn(name)}>{name}</button>)}
+      <button className="inline-flex min-h-10 cursor-pointer items-center gap-1 text-[var(--accent)] @lg:ml-auto" onClick={()=>open(e.entryId)}>Abrir entrada <ArrowUpRight size={15}/></button>
+    </div>)}
+  </section>;
 }

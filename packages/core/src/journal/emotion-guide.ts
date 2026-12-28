@@ -1,5 +1,5 @@
-import { EMOTION_GUIDE } from "./emotion-catalog.ts";
-export { EMOTION_GUIDE };
+import { EMOTION_CATALOG } from "./emotion-catalog.ts";
+import { emotionScience, type EmotionScience } from "../diario/emotionScience.ts";
 import type { JournalEntry } from "../schemas/journal.ts";
 
 export type EmotionCadence = "slow" | "steady" | "tight" | "open";
@@ -30,7 +30,7 @@ export interface EmotionSimilarity {
   readonly difference: string;
 }
 
-export interface EmotionGuideEntry {
+export interface EmotionCatalogEntry {
   readonly id: string;
   readonly label: string;
   readonly aliases?: readonly string[];
@@ -46,6 +46,24 @@ export interface EmotionGuideEntry {
   readonly motionProfile: EmotionMotionProfile;
   readonly explorerSignals: readonly string[];
 }
+
+function additional(id:string,label:string,description:string,neighbor:string,x:number,y:number,hue:number):EmotionCatalogEntry {
+  const guide=emotionScience(id);
+  return {id,label,description,similarTo:{emotion:neighbor,difference:guide.howToDistinguish},
+    coords:{x,y},motionProfile:{hue,cadence:"steady"},visualKind:x>0.3?"open":"steady",
+    bodySignals:guide.bodySignals,explorerSignals:[]};
+}
+
+export type EmotionGuideEntry = EmotionCatalogEntry & EmotionScience & {legacySignals:readonly string[]};
+export const EMOTION_GUIDE: readonly EmotionGuideEntry[] = [
+  ...EMOTION_CATALOG,
+  additional("gratitud","Gratitud","Aprecio lo que recibí","Alegría",0.72,0.26,87),
+  additional("duda","Duda","No sé qué elegir","Confusión",-0.12,0.34,275),
+  additional("aceptacion","Aceptación","Puedo reconocer lo que pasó","Calma",0.42,-0.46,178),
+  additional("determinacion","Determinación","Ya decidí qué hacer","Esperanza",0.44,0.8,46),
+  additional("satisfaccion","Satisfacción","Me gusta cómo quedó","Alegría",0.89,0.26,88),
+  additional("prudencia","Prudencia","Prefiero comprobarlo antes de actuar","Miedo",0.2,0.18,216),
+].map(item=>({...item,legacySignals:item.bodySignals,...emotionScience(item.id)}));
 
 export interface PersonalEmotionMemory {
   readonly entryId: string;
@@ -115,7 +133,7 @@ export function getEmotionVisualKind(labelOrId: string): EmotionVisualKind {
 }
 
 export function getEmotionSignals(labelOrId: string): readonly string[] {
-  return findEmotionGuide(labelOrId)?.bodySignals ?? UNIVERSAL_EMOTION_SIGNALS;
+  return findEmotionGuide(labelOrId)?.legacySignals ?? UNIVERSAL_EMOTION_SIGNALS;
 }
 
 /**
@@ -154,7 +172,7 @@ export function suggestEmotionsFromSignals(
 
   const scored = EMOTION_GUIDE.map((entry, index) => {
     const explorerKeys = entry.explorerSignals.map(normalizeKey);
-    const bodyKeys = entry.bodySignals.map(normalizeKey);
+    const bodyKeys = entry.legacySignals.map(normalizeKey);
     let score = 0;
 
     for (const signal of normalizedSelected) {

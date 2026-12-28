@@ -1,114 +1,71 @@
-import { createContext, useContext, useEffect, useState } from 'react';
-import { ArrowUpRight } from 'lucide-react';
-import { cachedReading, parsePeriodReading, periodPrompt, type MapAnalysis } from '@laifos/core';
-import { demoAnalysis } from '../mocks/demoAnalysis';
+import { useContext, useState } from 'react';
+import { ArrowUpRight, ChevronDown } from 'lucide-react';
+import { periodSummary, PERIOD_TOOLS, SCIENCE_REFERENCES, type PeriodAnalysis, type PeriodEvidence } from '@laifos/core';
 import { AskAssistant } from '../../chat/CommandPalette';
-import type { useVault } from '../../vault/VaultContext';
 import { Modal } from '../../../components/ui/Modal';
 import { Button } from '../../../components/ui/Controls';
-import { useJournalAnalysis } from '../hooks/useJournalAnalysis';
-import type { EmotionMapViewProps } from './EmotionMapView';
-import { analyzeWithRetry } from './batchAnalysis';
+import { formatEntryDateShort } from '../format';
+export { ReadingRepo } from '../hooks/usePeriodAnalysis';
 
-type Repo = ReturnType<ReturnType<typeof useVault>['getRepo']>;
-export const ReadingRepo = createContext<Repo | null>(null);
-type Cache = Record<string, { hash: string; reading: MapAnalysis }>;
+const link='inline-flex min-h-10 cursor-pointer items-center gap-1 rounded-lg text-left text-sm text-[var(--accent)] hover:underline';
+const heading='mt-7 mb-2 text-lg font-semibold tracking-tight';
+type OpenEntry=(id:string)=>void;
 
-async function load(repo: Repo, id: string): Promise<Cache> {
-  try {
-    const bytes = await repo.getBlob(id);
-    try { return JSON.parse(new TextDecoder().decode(bytes)); }
-    finally { bytes.fill(0); }
-  } catch { return {}; }
+function Sources({items,open}:{items:PeriodEvidence[];open:OpenEntry}) {
+  return <details className="group text-sm">
+    <summary className="inline-flex min-h-10 cursor-pointer list-none items-center gap-1 rounded-lg text-[var(--ink-soft)] hover:text-[var(--ink)]">
+      Ver {items.length} {items.length===1?'entrada':'entradas'} <ChevronDown size={14} className="group-open:rotate-180"/>
+    </summary>
+    <div className="border-l border-[var(--line)] pl-4">
+      {items.map(e=><div className="pb-3" key={e.entryId}>
+        <button className={link} onClick={()=>open(e.entryId)}>
+          {formatEntryDateShort(e.date)} — {e.title || 'Sin título'} <ArrowUpRight className="shrink-0" size={14}/>
+        </button>
+        <p className="text-[var(--ink-soft)]">«{e.shortQuote}»</p>
+      </div>)}
+    </div>
+  </details>;
 }
 
-const fields = ['trigger','reaction','whatHelped'] as const;
-const headings = ['Qué suele dispararte','Cómo sueles actuar','Qué te ha ayudado'];
-const focused = ['Qué la dispara','Cómo sueles reaccionar','Qué te ayuda'];
-const empty = ['Aún no hay un detonante claro.', 'Faltan pistas sobre tu reacción.', 'Aún no has anotado qué te alivió.'];
-
-export function PeriodReading({range, period, filter, hash, facts, chat, busy}: {
-  range: string; period: string; filter: string; hash: string; facts: MapAnalysis[];
-  chat?: EmotionMapViewProps['runChat']; busy: boolean;
-}) {
-  const repo = useContext(ReadingRepo);
-  const ask = useContext(AskAssistant);
-  const [open, show] = useState(false);
-  const [ready, setReady] = useState(!repo);
-  const [warning, warn] = useState('');
-  const {run, stop, loading, result, setResult, error} = useJournalAnalysis<MapAnalysis>();
-  const id = 'map-reading-' + range;
-  const slot = 'filter-' + filter;
-  useEffect(() => {
-    if (!repo) return;
-    let active = true;
-    void load(repo,id).then(cache => {
-      if (!active) return;
-      const hit = cache?.[slot];
-      setResult(cachedReading(hit,hash));
-      setReady(true);
-    });
-    return () => { active = false; };
-  }, [repo,id,slot,hash,setResult]);
-
-  const label = 'Mapa' + (filter ? ' — ' + filter : '') + ' (' + period + ')';
-  const payload = open ? JSON.stringify({period, filter, entries:facts}, null, 2) : '';
-  const reading: MapAnalysis = {};
-  for (const field of fields) {
-    const counts = new Map<string, number>();
-    for (const item of facts) {
-      const value = item[field];
-      if (value) counts.set(value, (counts.get(value) ?? 0) + 1);
-    }
-    const top = [...counts].sort((a,b)=>b[1]-a[1])[0];
-    if (top) reading[field] = result?.[field] ?? top[0] + (top[1]>1 ? ' (' + top[1] + ' entradas)' : '');
-  }
-  const close = () => {stop(); show(false);};
-  const generate = () => run(async signal => {
-    if (!chat) throw new Error();
-    const next = await analyzeWithRetry(signal, async timed => {
-      const response = await chat({systemPrompt:periodPrompt, messages:[{role:'user',content:payload}], temperature:0, signal:timed});
-      const parsed = parsePeriodReading(response.content);
-      for (const field of fields) if (!reading[field]) delete parsed[field];
-      if (!Object.keys(parsed).length) throw new Error();
-      return parsed;
-    });
-    signal.throwIfAborted();
-    if (repo) {
-      const cache = await load(repo,id);
-      signal.throwIfAborted();
-      const bytes = new TextEncoder().encode(JSON.stringify({...cache,[slot]:{hash,reading:next}}));
-      try { await repo.putBlob(id,bytes); }
-      catch { warn('No se pudo guardar la lectura en este dispositivo.'); }
-      finally { bytes.fill(0); }
-    }
-    show(false);
-    return next;
-  });
-  return <section className="space-y-3 [overflow-wrap:anywhere]">
-    <h2 className="text-xl font-semibold tracking-tight">{filter || 'Tu lectura de ' + (range === 'all' ? '' : 'los ') + period}</h2>
-    <dl className="grid gap-3 text-sm leading-relaxed @2xl:grid-cols-3 @2xl:gap-6">
-      {fields.map((field,i)=><div key={field}>
-        <dt className="font-semibold">{(filter && filter !== 'Días difíciles' ? focused : headings)[i]}</dt>
-        <dd className="text-[var(--ink-soft)]">{reading[field] ?? empty[i]}</dd>
-      </div>)}
-    </dl>
-    <div className="flex flex-wrap gap-x-5 text-sm text-[var(--accent)]">
-      {chat && !result && Object.keys(reading).length > 0 && <button disabled={!ready || busy}
-        className="min-h-11 cursor-pointer" onClick={()=>show(true)}>Crear lectura con IA</button>}
-      {ask && !!facts.length && <button className="flex min-h-11 cursor-pointer items-center gap-1"
-        onClick={()=>ask({label, ...reading})}>Hablar de esto en el chat <ArrowUpRight size={15}/></button>}
+export function PeriodReading({analysis,open,period}:{analysis:PeriodAnalysis;open:OpenEntry;period:string}) {
+  const ask=useContext(AskAssistant);
+  const [ref,setRef]=useState<keyof typeof SCIENCE_REFERENCES>();
+  const source=ref && SCIENCE_REFERENCES[ref];
+  const chat=(question?:string)=>ask?.({label:question || 'Mapa ('+period+')',question,narrativeSummary:periodSummary(analysis)});
+  return <div className="max-w-[70ch] text-[15px] leading-relaxed">
+    <p className="text-[18px] leading-relaxed tracking-[-0.015em] @xl:text-xl">{analysis.overview}</p>
+    {analysis.overviewEvidence && <Sources items={analysis.overviewEvidence} open={open}/>}
+    {!!analysis.recurringPatterns.length && <h2 className={heading}>Lo que se repite</h2>}
+    <div className="divide-y divide-[var(--line)]">
+      {analysis.recurringPatterns.map(p=><article className="space-y-1 py-3" key={p.title}>
+        <h3 className="font-semibold">{p.title}</h3>
+        <p>{p.whatHappens}</p>
+        <p className="text-[var(--ink-soft)]"><strong className="font-medium text-[var(--ink)]">Cómo reaccionas: </strong>{p.howYouReact}</p>
+        <Sources items={p.evidence} open={open}/>
+      </article>)}
     </div>
-    {warning && <p role="status">{warning}</p>}
-    {open && <Modal open label="Revisar lectura" onClose={close} size="md">
-      <h3 className="font-semibold">{label}</h3>
-      <p className="my-3 text-sm">{chat === demoAnalysis ? 'Simulación local. No se envía nada.' : 'Tu modelo y sus proveedores de respaldo recibirán estos datos para redactar la lectura.'}</p>
-      <pre className="max-h-[40dvh] overflow-auto whitespace-pre-wrap text-xs [overflow-wrap:anywhere]">{payload}</pre>
-      {error && <p role="alert">{error}</p>}
-      <div className="mt-3 flex flex-wrap justify-end gap-2">
-        <Button variant="quiet" onClick={close}>Cancelar</Button>
-        <Button variant="primary" disabled={loading} onClick={generate}>{loading ? 'Leyendo…' : 'Enviar y redactar'}</Button>
-      </div>
+    <h2 className={heading}>Qué te ha ayudado</h2>
+    {analysis.whatActuallyHelps.length ? <ul className="list-disc pl-5 marker:text-[var(--accent)]">
+      {analysis.whatActuallyHelps.map((item,i)=><li key={i}>{item.text}<Sources items={item.evidence} open={open}/></li>)}
+    </ul> : <p>En estas entradas no queda claro qué te dio alivio.</p>}
+    {!!analysis.practicalNextSteps.length && <h2 className={heading}>Qué probar</h2>}
+    {analysis.practicalNextSteps.map(({patternIndex,toolId})=>{
+      const tool=PERIOD_TOOLS[toolId];
+      return <div key={toolId} className="mt-3">
+        <p className="text-sm text-[var(--ink-soft)]">{analysis.recurringPatterns[patternIndex].title}</p>
+        <p><strong>{tool.title}. </strong>{tool.howToDoIt}</p>
+        <button className={link} onClick={()=>setRef(tool.refId)}>Base científica</button>
+      </div>;
+    })}
+    <div className="mt-4 flex flex-col items-start gap-1">
+      {analysis.blindSpotsOrQuestions.map(q=>ask?<button className={link} key={q} onClick={()=>chat(q)}>{q}<ArrowUpRight className="shrink-0" size={15}/></button>:<p key={q}>{q}</p>)}
+      {ask && <button className={link+' font-semibold'} onClick={()=>chat()}>Hablar de esto en el chat <ArrowUpRight size={16}/></button>}
+    </div>
+    {source && <Modal open onClose={()=>setRef(undefined)} label="Base científica" size="md">
+      <h3 className="text-lg font-semibold">Base científica</h3>
+      <p className="my-4">{source.finding}</p>
+      <p className="mb-4 text-sm text-[var(--ink-soft)] [overflow-wrap:anywhere]">{source.journal}, {source.year}<br/>{source.id}</p>
+      <Button variant="quiet" onClick={()=>setRef(undefined)}>Cerrar</Button>
     </Modal>}
-  </section>;
+  </div>;
 }

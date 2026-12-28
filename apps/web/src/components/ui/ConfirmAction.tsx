@@ -35,7 +35,7 @@ export function ConfirmationHost() {
 
   if (!request) return null;
   return (
-    <Modal open compact label="Confirmar acción" onClose={() => request.resolve(false)}>
+    <Modal open elevated compact label="Confirmar acción" onClose={() => request.resolve(false)}>
       <p className="whitespace-pre-wrap text-base text-[var(--ink)]">{request.message}</p>
       <div className="mt-5 flex flex-wrap justify-end gap-2">
         <Button variant="quiet" className="min-h-12" onClick={() => request.resolve(false)}>Cancelar</Button>

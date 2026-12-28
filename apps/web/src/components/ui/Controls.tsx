@@ -1,4 +1,4 @@
-import { springs, press, hover, timing } from '../../lib/motion';
+import { springs, press, timing } from '../../lib/motion';
 import { useSyncExternalStore, type ComponentProps } from 'react';
 import { motion, useReducedMotion, type HTMLMotionProps } from 'motion/react';
 
@@ -18,7 +18,7 @@ function useFinePointer() {
 
 const variants = {
   close:
-    'flex h-8 w-8 cursor-pointer items-center justify-center rounded-full text-[var(--ink-soft)] transition-colors hover:bg-[var(--bg-inset)] hover:text-[var(--ink)]',
+    'flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full text-[var(--ink-soft)] transition-colors hover:bg-[var(--bg-inset)] hover:text-[var(--ink)]',
   quiet:
     'cursor-pointer rounded-full px-4 py-2 text-xs font-medium text-[var(--ink-soft)] transition-colors hover:bg-[var(--bg-inset)] hover:text-[var(--ink)]',
   primary:
@@ -26,7 +26,8 @@ const variants = {
   stepper: 'grid size-11 place-items-center rounded-full bg-[var(--bg-inset)]',
   choice:
     'min-h-11 flex-1 rounded-xl text-xs font-medium text-[var(--ink-soft)] hover:bg-[var(--bg-inset)] aria-pressed:bg-[var(--bg-inset)] aria-pressed:text-[var(--accent)]',
-  compact: 'cursor-pointer rounded-full p-1 text-[var(--ink-soft)] hover:text-[var(--ink)]',
+  compact:
+    'inline-flex min-h-8 min-w-8 shrink-0 cursor-pointer items-center justify-center rounded-full p-1 text-[var(--ink-soft)] hover:text-[var(--ink)]',
 };
 type ButtonProps = HTMLMotionProps<'button'> & { ref?: React.Ref<HTMLButtonElement> } & {
   variant?: keyof typeof variants;
@@ -35,18 +36,21 @@ export function Button({
   type = 'button',
   variant,
   className,
-  whileTap = press.button,
-  whileHover = variant === 'primary' ? hover.action : hover.control,
+  whileTap,
+  whileHover,
   ...props
 }: ButtonProps) {
   const reduced = useReducedMotion();
   const finePointer = useFinePointer();
+  const isCloseOrCompact = variant === 'close' || variant === 'compact';
+  const resolvedTap = whileTap ?? (isCloseOrCompact ? { opacity: 0.72 } : press.button);
+  const resolvedHover = whileHover ?? (variant === 'primary' ? { opacity: 0.92 } : undefined);
   const classes = variant ? [variants[variant], className].filter(Boolean).join(' ') : className;
   return (
     <motion.button
       data-motion-control=""
-      whileHover={props.disabled || !finePointer ? undefined : reduced ? { opacity: 0.9 } : whileHover}
-      whileTap={props.disabled ? undefined : reduced ? { opacity: 0.76 } : whileTap}
+      whileHover={props.disabled || !finePointer || !resolvedHover ? undefined : reduced ? { opacity: 0.9 } : resolvedHover}
+      whileTap={props.disabled ? undefined : reduced ? { opacity: 0.76 } : resolvedTap}
       transition={reduced ? timing.quick : springs.snappy}
       type={type}
       className={classes}
@@ -56,7 +60,7 @@ export function Button({
 }
 export const MotionButton = Button;
 export function IconButton(props: ButtonProps & { 'aria-label': string }) {
-  return <Button whileTap={press.icon} {...props} />;
+  return <Button whileHover={props.whileHover} whileTap={props.whileTap ?? { opacity: 0.72 }} {...props} />;
 }
 export function Chip(props: ButtonProps & Required<Pick<ButtonProps, 'aria-pressed'>>) {
   return <Button {...props} />;

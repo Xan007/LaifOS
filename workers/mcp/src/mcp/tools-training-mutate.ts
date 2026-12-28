@@ -14,6 +14,7 @@ import type { McpVaultRepo } from "../vault/mcp-repo.ts";
 import {
   cleanupDeletedExerciseRefs,
   loadOrDefaultSettings,
+  normalizeSessionEntries,
   normalizeWarmupSteps,
 } from "./tools-training-helpers.ts";
 import type { TrainingMutateArgs } from "./tools-training-schema.ts";
@@ -176,7 +177,7 @@ export async function executeTrainingMutate(repo: McpVaultRepo, args: TrainingMu
         warmedUp: args.warmedUp ?? existing.data.warmedUp,
         startedAt: args.startedAt ?? existing.data.startedAt,
         finishedAt: args.finishedAt ?? existing.data.finishedAt,
-        entries: args.entries ?? existing.data.entries,
+        entries: args.entries ? normalizeSessionEntries(args.entries) : existing.data.entries,
         bodyFeelAfter: args.bodyFeelAfter ?? existing.data.bodyFeelAfter,
         note: args.note ?? existing.data.note,
         updatedAt: now,
@@ -185,11 +186,18 @@ export async function executeTrainingMutate(repo: McpVaultRepo, args: TrainingMu
       await repo.put("training_session", workoutSessionSchema, updated, { baseVersion: existing.version, updatedAt: now, deletedAt });
       return shouldDelete ? { deleted: updated } : { updated };
     }
-    if (!args.templateName) throw new Error("TEMPLATE_NAME_REQUIRED");
+    const entries = normalizeSessionEntries(args.entries ?? []);
+    const linkedTemplate = args.templateId
+      ? await repo.get("training_template", workoutTemplateSchema, args.templateId)
+      : null;
+    const templateName = args.templateName?.trim() || linkedTemplate?.data.name || "Sesión libre";
+    const kind =
+      args.kind ??
+      (entries.length > 0 && entries.every((entry) => entry.pattern === "mobility") ? "mobility" : "strength");
     const created = {
-      id: id ?? crypto.randomUUID(), templateId: args.templateId, templateName: args.templateName,
-      kind: args.kind, warmedUp: args.warmedUp, startedAt: args.startedAt ?? now, finishedAt: args.finishedAt ?? now,
-      entries: args.entries ?? [], bodyFeelAfter: args.bodyFeelAfter, note: args.note, updatedAt: now, deletedAt: null,
+      id: id ?? crypto.randomUUID(), templateId: args.templateId || undefined, templateName,
+      kind, warmedUp: args.warmedUp, startedAt: args.startedAt ?? now, finishedAt: args.finishedAt ?? now,
+      entries, bodyFeelAfter: args.bodyFeelAfter, note: args.note, updatedAt: now, deletedAt: null,
     };
     await repo.put("training_session", workoutSessionSchema, created, { baseVersion: 0, updatedAt: now });
     return { created };

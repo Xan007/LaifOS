@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { createOptionalStarterLibrary, type WorkoutTemplate } from '@laifos/core';
+import { nextPendingExercise } from '../src/features/training/trainingSessionHelpers';
 import { ActiveWorkoutView } from '../src/features/training/ActiveWorkoutView';
 import { RoutineExecutionStylePicker } from '../src/features/training/RoutineExecutionStylePicker';
 import { TrainingRoutineHeader } from '../src/features/training/TrainingRoutineHeader';
@@ -177,4 +178,13 @@ describe('ActiveWorkoutView radical simplification & Uno a uno vs Rotando', () =
     );
     expect(circuitHtml).toContain('vueltas');
   });
+});
+
+it('rests on the current exercise, skips finished ones and wraps to unfinished sets', () => {
+  const done = { sets: [{ completed: true }] };
+  const pending = { sets: [{ completed: false }] };
+  expect(nextPendingExercise([pending, done, pending], 0)).toBe(0);
+  expect(nextPendingExercise([done, done, pending], 0)).toBe(2);
+  expect(nextPendingExercise([pending, done, done], 2)).toBe(0);
+  expect(nextPendingExercise([done, done], 1)).toBe(-1);
 });

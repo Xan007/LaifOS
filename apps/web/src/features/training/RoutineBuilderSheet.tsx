@@ -1,3 +1,4 @@
+import { useRoutineSearch } from './hooks/useRoutineSearch';
 import { useMemo, useState } from 'react';
 import { motion } from 'motion/react';
 import { Plus, Search } from 'lucide-react';
@@ -54,22 +55,13 @@ export function RoutineBuilderSheet({
     return map;
   }, [exercises, pendingExercises]);
 
-  const matches = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    if (!q && items.length > 0) return [];
-    const pool = isMobility
-      ? [...exercises].sort((a, b) => Number(b.pattern === 'mobility') - Number(a.pattern === 'mobility'))
-      : exercises;
-    const list = q ? pool.filter((e) => e.name.toLowerCase().includes(q)) : pool;
-    return list.slice(0, q ? 6 : 4);
-  }, [exercises, query, items.length, isMobility]);
-
-  const exactExists = query.trim()
-    ? exercises.some((e) => e.name.toLowerCase() === query.trim().toLowerCase())
-    : true;
+  const { matches, exactExists } = useRoutineSearch(
+    exById, query, items, isMobility, Boolean(onEnsureExercises),
+  );
 
   const appendExercise = (ex: CalisthenicsExercise) => {
     triggerHaptic('selection');
+    if (!exById.has(ex.id)) setPendingExercises((prev) => [...prev, ex]);
     const defaultSets = executionStyle === 'circuit' ? currentRounds : 3;
     setItems((prev) => [
       ...prev,
@@ -105,7 +97,7 @@ export function RoutineBuilderSheet({
   const handleSave = () => {
     const cleanName = name.trim();
     if (!cleanName) return;
-    if (pendingExercises.length > 0 && onEnsureExercises) onEnsureExercises(pendingExercises);
+    if (pendingExercises.length > 0 && onEnsureExercises) onEnsureExercises(pendingExercises.filter((ex) => items.some((item) => item.exerciseId === ex.id)));
     const now = new Date().toISOString();
     onSave({
       id: template?.id ?? crypto.randomUUID(), name: cleanName, kind, orderIndex: template?.orderIndex ?? nextOrderIndex,
@@ -226,6 +218,9 @@ export function RoutineBuilderSheet({
               />
             </div>
 
+            {matches.some((ex) => !exById.has(ex.id)) && (
+              <p className="text-xs text-[var(--ink-soft)]">Los ejercicios nuevos se añaden a tu biblioteca al guardar.</p>
+            )}
             {(matches.length > 0 || (query.trim() && !exactExists)) && (
               <div className="flex flex-wrap gap-1.5">
                 {matches.map((ex) => (

@@ -28,6 +28,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(UpdatesPlugin.class);
         registerPlugin(ShareReceiverPlugin.class);
         registerPlugin(KeepAwakePlugin.class);
+        registerPlugin(WorkoutAudioFocusPlugin.class);
         registerPlugin(VaultBiometrics.class);
         super.onCreate(savedInstanceState);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);

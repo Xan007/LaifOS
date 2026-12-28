@@ -9,13 +9,14 @@ const domains = {
   todo: ['todo', 'todo_item'],
   journal: ['journal', 'journal_template', 'emotion_item'],
   habit: ['habit'],
+  training: ['training'],
   entity: ['entity'],
   base: ['phrase', 'boundary'],
   system: ['system'],
   today: ['today'],
   ui: ['ui'],
 };
-const domain = z.enum(['shopping','plan', 'todo', 'journal', 'habit', 'entity', 'base', 'system', 'today', 'ui']);
+const domain = z.enum(['shopping','plan', 'todo', 'journal', 'habit', 'training', 'entity', 'base', 'system', 'today', 'ui']);
 export const loadTools = tool(
   'ui',
   'load_tools',
@@ -30,6 +31,7 @@ const matches: Record<keyof typeof domains, RegExp> = {
   todo: /\b(pendiente|tarea|to-?do|lista|recordar|prioridad)/,
   journal: /\b(diario|entrada|escrib|reflexi|emoci|siento|plantilla|template|journal|entry|mood)/,
   habit: /\b(habito|rutina|tropiezo|habit)/,
+  training: /entren|calisteni|ejercici|rutina|serie|reps|repeticion|flexion|dominad|remo|plancha|movilidad|calentamiento|muscul|workout|descanso/,
   entity:
     /\b(entidad|personita|mascota|sprite|fotograma|frame|anima|papoi|salta|habla|gato|gatito|perro|entit)/,
   base: /\b(frase|limite|mi base|phrase|boundary|boundaries)/,

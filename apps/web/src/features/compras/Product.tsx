@@ -2,15 +2,12 @@ import { useState } from 'react';
 import { Counter } from './Groups';
 import { Scanner } from './Scanner';
 import {
-  aisles,
-  classifySodium,
-  type ShoppingItem,
-  getEffectivePrice,
-  recordPrice,
-  type PriceBookEntry,
+  aisles, classifySodium, getEffectivePrice, mergeGroupsIntoShoppingList, recordPrice,
+  type ShoppingItem, type PriceBookEntry,
 } from '@laifos/core';
 import { Button, Input } from './Controls';
 import { ProductMoreDetails } from './ProductMoreDetails';
+import { ProductPhotoField } from './ProductPhotoField';
 import { useCurrency } from './currency';
 import { labels, type Controls } from './types';
 
@@ -22,14 +19,8 @@ export const hundred = (p: PriceBookEntry, money: (n: number) => string) => {
 };
 
 export function ProductQuickSheet({
-  row,
-  vault,
-  prefs,
-  data: { list, book },
-  product: p,
-  save,
-  compare,
-  close,
+  row, vault, prefs, data: { list, book },
+  product: p, save, compare, close,
 }: Controls & {
   row?: ShoppingItem;
   product: PriceBookEntry;
@@ -62,6 +53,9 @@ export function ProductQuickSheet({
   const [size, setSize] = useState(String(p.packageSize ?? row?.packageSize ?? ''));
   const [plu, setPlu] = useState(p.plu ?? row?.plu ?? '');
   const [unit, chooseUnit] = useState(p.unit);
+  const [imageUrl, setImageUrl] = useState<string | undefined>(
+    row?.imageUrl ?? row?.imageThumbUrl ?? p.imageUrl ?? p.imageThumbUrl,
+  );
   const n = source.nutrition ?? row?.nutrition;
 
   if (scanning) {
@@ -71,7 +65,16 @@ export function ProductQuickSheet({
         <Scanner
           vault={vault} prefs={prefs} data={{ list, book, groups: [] }} save={save} initial={source}
           show={(hit) => {
-            review({ ...source, ean: hit.ean ?? source.ean, nutrition: hit.nutrition });
+            review({
+              ...source,
+              ean: hit.ean ?? source.ean,
+              imageUrl: hit.imageUrl ?? source.imageUrl,
+              imageThumbUrl: hit.imageThumbUrl ?? source.imageThumbUrl,
+              nutrition: hit.nutrition,
+            });
+            if (hit.imageUrl || hit.imageThumbUrl) {
+              setImageUrl(hit.imageUrl ?? hit.imageThumbUrl);
+            }
             setSodium(String(hit.nutrition?.sodiumMgPer100g ?? ''));
             scan(false);
           }}
@@ -108,12 +111,15 @@ export function ProductQuickSheet({
       nextEntry = recordPrice(nextEntry, parsedPrimary, targetSource);
     }
 
+    const resolvedPhoto = imageUrl?.trim() || undefined;
     const entry: PriceBookEntry = {
       ...nextEntry,
       name: name.trim(),
       aisle,
       unit,
       plu: plu.trim() || undefined,
+      imageUrl: resolvedPhoto,
+      imageThumbUrl: resolvedPhoto,
       listPriceCop: row?.listPriceCop ?? source.listPriceCop,
       packageSize: size.trim() ? Number(size.replace(',', '.')) : undefined,
       nutrition:
@@ -130,12 +136,10 @@ export function ProductQuickSheet({
 
     const effective = getEffectivePrice(entry);
     const cleanedNote = note.trim() || undefined;
-    const ok = await save({
-      book: [entry, ...book.filter((x) => x.id !== p.id)],
-      list: {
-        ...list,
-        items: list.items.map((x) =>
-          x.id === row?.id || x.priceBookId === entry.id
+    const nextBook = [entry, ...book.filter((x) => x.id !== p.id)];
+    const nextItems = row
+      ? list.items.map((x) =>
+          x.id === row.id || x.priceBookId === entry.id
             ? {
                 ...x,
                 priceBookId: entry.id,
@@ -143,54 +147,77 @@ export function ProductQuickSheet({
                 aisle,
                 ean: entry.ean,
                 plu: entry.plu,
+                imageUrl: resolvedPhoto,
+                imageThumbUrl: resolvedPhoto,
                 packageSize: entry.packageSize,
-                quantity: x.id === row?.id ? quantity : x.quantity,
+                quantity: x.id === row.id ? quantity : x.quantity,
                 unit: entry.packageSize ? 'paq' : entry.unit,
-                note: x.id === row?.id ? cleanedNote : x.note,
+                note: x.id === row.id ? cleanedNote : x.note,
                 nutrition: entry.nutrition,
                 estimatedPriceCop: parsedPrimary ?? effective.priceCop ?? x.estimatedPriceCop,
-                priceSource:
-                  parsedPrimary != null
-                    ? targetSource
-                    : effective.source,
+                priceSource: parsedPrimary != null ? targetSource : effective.source,
                 confirmedPriceCop:
                   targetSource === 'store' && parsedPrimary != null
                     ? parsedPrimary
                     : entry.confirmedStorePriceCop,
               }
             : x,
-        ),
-      },
-    });
+        )
+      : mergeGroupsIntoShoppingList(
+          list.items,
+          [
+            {
+              id: crypto.randomUUID(),
+              name: 'Lista',
+              store: entry.store,
+              items: [
+                {
+                  priceBookId: entry.id,
+                  name: entry.name,
+                  brand: entry.brand,
+                  ean: entry.ean,
+                  plu: entry.plu,
+                  aisle,
+                  quantity,
+                  unit: entry.packageSize ? 'paq' : entry.unit,
+                  packageSize: entry.packageSize,
+                  store: entry.store,
+                  note: cleanedNote,
+                  imageUrl: resolvedPhoto,
+                  imageThumbUrl: resolvedPhoto,
+                  estimatedPriceCop: parsedPrimary ?? effective.priceCop,
+                },
+              ],
+            },
+          ],
+          nextBook,
+        );
+    const ok = await save({ book: nextBook, list: { ...list, items: nextItems } });
     if (ok) close();
   }
 
   return (
     <>
       <div className="fields">
+        <ProductPhotoField name={name} value={imageUrl} onChange={setImageUrl} />
+
         {/* Field 1: Product name */}
-        {row ? (
-          <label>
-            Nombre del producto
-            <Input
-              placeholder="Ej. Pechuga de pollo"
-              value={name}
-              maxLength={160}
-              onChange={(e) => rename(e.target.value)}
-            />
-          </label>
-        ) : (
-          <h3 className="product-title">{p.name}</h3>
-        )}
+        <label>
+          Nombre del producto
+          <Input
+            placeholder="Ej. Pechuga de pollo"
+            value={name}
+            maxLength={160}
+            onChange={(e) => rename(e.target.value)}
+          />
+        </label>
 
         {/* Field 2: Quantity + Estimated price in one balanced row */}
         <div className="product-qty-price">
-          {row && (
-            <div className="product-qty-col">
-              <span className="field-label">Cantidad</span>
-              <Counter value={quantity} change={count} name={name} />
-            </div>
-          )}
+          <div className="product-qty-col">
+            <span className="field-label">Cantidad</span>
+            <Counter value={quantity} change={count} name={name} />
+          </div>
           <label className="product-price-col">
             Precio estimado ({editing.code})
             <div className="currency-input-wrap">
@@ -221,18 +248,16 @@ export function ProductQuickSheet({
         </div>
 
         {/* Field 4: Short note */}
-        {row && (
-          <label>
-            Nota breve
-            <textarea
-              rows={2}
-              maxLength={160}
-              placeholder="Marca, alternativa o tip de compra..."
-              value={note}
-              onChange={(e) => setNote(e.target.value)}
-            />
-          </label>
-        )}
+        <label>
+          Nota breve
+          <textarea
+            rows={2}
+            maxLength={160}
+            placeholder="Marca, alternativa o tip de compra..."
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+          />
+        </label>
 
         <ProductMoreDetails
           open={moreOpen} onToggle={() => setMoreOpen((v) => !v)}
@@ -263,7 +288,7 @@ export function ProductQuickSheet({
             <Button className="remove" onClick={() => setConfirmRemove(true)}>Borrar</Button>
           ))}
         <Button variant="primary" className="sheet-save-btn" disabled={!canSave} onClick={() => void handleSave()}>
-          Guardar
+          {row ? 'Guardar' : 'Añadir a la lista'}
         </Button>
       </div>
     </>

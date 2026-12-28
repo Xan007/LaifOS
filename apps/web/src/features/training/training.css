@@ -1,8 +1,8 @@
 .training-scope {
-  --tr-silhouette-base: oklch(0.215 calc(0.01 * var(--chroma-a, 0.52)) var(--hue-a, 255));
+  --tr-silhouette-base: oklch(0.315 calc(0.01 * var(--chroma-a, 0.52)) var(--hue-a, 255));
   --tr-body-outline: color-mix(in oklab, var(--ink) 30%, var(--bg-canvas));
   --tr-muscle-stroke: var(--bg-canvas);
-  --tr-muscle-fresh: oklch(0.278 calc(0.012 * var(--chroma-a, 0.52)) var(--hue-a, 255));
+  --tr-muscle-fresh: oklch(0.37 calc(0.012 * var(--chroma-a, 0.52)) var(--hue-a, 255));
   --tr-muscle-recovering: oklch(0.76 0.1 78);
   --tr-muscle-fatigued: oklch(0.65 0.125 38);
   --tr-muscle-pain: oklch(0.58 0.148 20);
@@ -122,4 +122,10 @@ body .training-scope button:not(.pet):not(.dock-item):not(.chat-send) {
 
 body .training-scope button.training-start:not(.pet):not(.dock-item):not(.chat-send) {
   min-height: 56px;
+}
+
+@media (min-width: 640px) {
+  body .training-scope .voice-controls button:not(.pet):not(.dock-item):not(.chat-send) {
+    min-height: 36px;
+  }
 }

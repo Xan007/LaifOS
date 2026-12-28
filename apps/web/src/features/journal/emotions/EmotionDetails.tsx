@@ -1,8 +1,10 @@
-import { useMemo, useState } from 'react';
+import { GuideLinks, EmotionGuideSheet } from './EmotionGuideSheet';
+import { ContextHistory, useContextTags } from '../hooks/useContextTags';
+import { useContext, useMemo, useState } from 'react';
 import { motion } from 'motion/react';
 import { Activity, ChevronRight, HeartHandshake, MessageSquareText, Undo2, Wind, X } from 'lucide-react';
 import {
-  DEFAULT_TRIGGER_TAGS, evidenceFields, verifiedExcerpts, emotionContext, suggestEmotionDetails,
+  evidenceFields, verifiedExcerpts, emotionContext, suggestEmotionDetails,
   type EmotionCheckIn, type EmotionField, type EmotionSuggestions,
 } from '@laifos/core';
 import { Button, IconButton } from '../../../components/ui/Controls';
@@ -15,8 +17,8 @@ import { headings } from '../map/episodes';
 import { EmotionDetailRow } from './EmotionDetailRow';
 
 const fields = [
-  { id: 'signals', title: 'Qué noté', icon: Activity, note: 'note', noteLabel: 'Nota de cómo me sentí' },
-  { id: 'triggerTags', title: 'Qué pasó antes', icon: Wind, note: 'triggerNote', noteLabel: 'Nota del detonante' },
+  { id: 'triggerTags', title: 'Qué disparó esto', icon: Wind, note: 'triggerNote', noteLabel: 'Nota del detonante' },
+  { id: 'signals', title: 'Cómo reaccioné', icon: Activity, note: 'note', noteLabel: 'Nota de cómo me sentí' },
   { id: 'helpedBy', title: 'Qué me ayudó', icon: HeartHandshake, note: 'helpedNote', noteLabel: 'Nota de qué me ayudó' },
 ] as const;
 
@@ -38,8 +40,11 @@ export function EmotionDetails({
   const [draft, setDraft] = useState<EmotionCheckIn>(() => initial ?? {
     emotion: label, signals: [], confirmedAt: new Date().toISOString(),
   });
+  const [guide,setGuide]=useState<'learn'|'help'>();
+  const history=useContext(ContextHistory);
+  const vocabulary = useContextTags(customTriggerTags);
   const [noteEdited, setNoteEdited] = useState(false);
-  const [expanded, setExpanded] = useState<EmotionField | null>(null);
+  const [expanded, setExpanded] = useState<EmotionField | null>(initial ? null : "triggerTags");
   const [review, setReview] = useState(false);
   const [preview, setPreview] = useState(false);
   const [touched, setTouched] = useState<Partial<Record<EmotionField, boolean>>>({});
@@ -90,6 +95,9 @@ export function EmotionDetails({
     });
   }
 
+  if (guide) return <EmotionGuideSheet emotion={label} mode={guide} assistant={assistant} close={()=>setGuide(undefined)}
+    checks={history.flatMap(e=>e.id===entry.id ? [] : e.emotionCheckIns ?? [])}
+    situations={[draft.triggerNote, ...tags('triggerTags'), context.body.slice(0,400)].filter((s):s is string=>!!s)}/>;
   const reviewing = review && result === null;
   return (
     <Modal open onClose={dismiss} label={'Detalles de ' + label} size="md">
@@ -101,12 +109,13 @@ export function EmotionDetails({
           </h3>
           <IconButton variant="close" aria-label="Cerrar sin guardar" onClick={dismiss}><X className="size-4" /></IconButton>
         </div>
+        {!reviewing && !unsure && <div className="flex flex-wrap items-center gap-x-4"><GuideLinks open={setGuide}/></div>}
         {reviewing ? (
           <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={timing.quick}
             className="space-y-4 border-t border-[var(--line)] pt-4">
             <p className="text-sm leading-relaxed text-[var(--ink)]">
               {assistant?.demo ? 'Simulación local. No se envía nada.' :
-                'Tu proveedor recibirá esta emoción y el texto de la entrada sin los bloques privados.'}
+                'Tu IA verá esta emoción y lo que escribiste, sin las partes privadas.'}
             </p>
             <Button aria-expanded={preview} onClick={() => setPreview(!preview)}
               className="flex min-h-10 w-full cursor-pointer items-center gap-1 rounded-lg text-left text-[13px] font-medium text-[var(--accent)]">
@@ -168,14 +177,19 @@ export function EmotionDetails({
                     </div>
                   </details>
                 )}
+                {vocabulary.error && <p role="alert">No se pudo ocultar la sugerencia.</p>}
                 <div className="divide-y divide-[var(--line)] border-y border-[var(--line)]">
                   {fields.map(({ id, title, note, noteLabel, icon }) => (
                     <EmotionDetailRow key={id} title={title} icon={icon} open={expanded === id}
                       onToggle={() => setExpanded(expanded === id ? null : id)}
-                      options={id === 'triggerTags' ? [...customTriggerTags, ...DEFAULT_TRIGGER_TAGS] : context.choices[id]}
+                      options={context.choices[id]} frequent={vocabulary.frequent(id)} onHide={tag=>vocabulary.hide(id,tag)}
+                      limit={id==='signals' ? 120 : 60}
                       value={tags(id)} quote={suggested(id)?.quote}
                       note={draft[note] ?? ''} noteLabel={noteLabel}
                       onChange={(next) => {
+                        if (id==='helpedBy' && next.includes('Todavía no pasa') && next.length>1) {
+                          next = next.at(-1)==='Todavía no pasa' ? ['Todavía no pasa'] : next.filter(tag=>tag!=='Todavía no pasa');
+                        }
                         const proposal = suggested(id)?.label;
                         const remaining = { ...evidence };
                         delete remaining[id];

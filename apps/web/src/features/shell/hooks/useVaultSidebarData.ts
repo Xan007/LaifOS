@@ -18,7 +18,7 @@ function buildSyncIndicator(
   sync: ReturnType<typeof useVaultSync>,
   onOpenSync: () => void,
 ): SidebarSyncIndicator {
-  if (sync.syncStatus === 'syncing') {
+  if (sync.syncStatus === 'syncing' && sync.syncIndicatorVisible) {
     return { state: 'syncing', label: 'Sincronizando bóveda…', onClick: onOpenSync };
   }
   if (sync.syncStatus === 'error') {

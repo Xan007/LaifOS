@@ -26,6 +26,7 @@ export function ShoppingList({
   cancelSelect,
   groupSelected,
   edit,
+  onDeleteItem,
   open,
   openRecipeSteps,
 }: Controls & {
@@ -36,6 +37,7 @@ export function ShoppingList({
   cancelSelect: () => void;
   groupSelected: () => void;
   edit: (x: ShoppingItem) => void;
+  onDeleteItem: (x: ShoppingItem) => void;
   open: (name: string) => void;
   openRecipeSteps: (g: ShoppingGroup) => void;
 }) {
@@ -104,6 +106,7 @@ export function ShoppingList({
           void change(x, { inCart: !x.inCart });
         }}
         onEdit={() => edit(x)}
+        onDelete={() => onDeleteItem(x)}
         onTogglePrice={() => focus(priceId === x.id ? '' : x.id)}
         onConfirmPrice={(value) => void confirmPrice(x, value)}
         onSwap={() =>
@@ -270,7 +273,7 @@ export function ShoppingList({
             createPortal(
               <div className="market checkout-fixed">
                 <Button variant="primary" onClick={() => open('Finalizar compra')}>
-                  Finalizar compra <span>{money(s.inCartTotalCop)}</span>
+                  Finalizar compra <span>{cart.some(x => x.confirmedPriceCop == null && x.estimatedPriceCop == null) && 'Subtotal '}{money(s.inCartTotalCop)}</span>
                 </Button>
               </div>,
               document.body,

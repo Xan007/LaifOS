@@ -61,7 +61,7 @@ export default defineConfig({
         skipWaiting: false,
         clientsClaim: true,
         cleanupOutdatedCaches: true,
-        globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2,wasm}'],
+        globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2,wasm}', 'workout/*.wav'],
         maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
         navigateFallbackDenylist: [/^\/api(?:\/|$)/],
         globIgnores: ['**/api/**', 'assets/android-adapter-*.js', 'assets/desktop-adapter-*.js', 'assets/native-*.js'],
@@ -100,5 +100,8 @@ export default defineConfig({
     watch: { ignored: ['**/*.tsbuildinfo'] },
     port: 5173,
     host: true,
+    proxy: {
+      '/api/v1/voice': 'http://127.0.0.1:8787',
+    },
   },
 });

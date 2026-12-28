@@ -11,3 +11,7 @@ export * from "./analytics.ts";
 export * from "./gentle-day.ts";
 export * from "./supersets.ts";
 export * from "./workout-flow.ts";
+export * from "./voice-preferences.ts";
+export * from "./muscle-grammar.ts";
+export * from "./voice-profiles.ts";
+export * from "./quick-session.ts";

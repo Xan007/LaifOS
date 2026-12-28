@@ -2,7 +2,6 @@ import { useState, useEffect } from 'react';
 import { motion } from 'motion/react';
 import { Check, Clock, Pencil, Plus, Users } from 'lucide-react';
 import {
-  calculateGroupTotalCop,
   mergeGroupsIntoShoppingList,
   resolveGroupItemPriceCop,
   upsertPriceBookFromItem,
@@ -11,9 +10,12 @@ import {
 import { TactileCheck } from '../../components/ui/TactileCheck';
 import { springs } from '../../lib/motion';
 import { Button, Switcher } from './Controls';
+import { groupEstimate } from './pricing';
 import { useCurrency } from './currency';
 import { measure } from './presentation';
 import type { Controls } from './types';
+
+import { savedScale } from './cook/cookScale';
 
 function readCookedSteps(groupId: string): string[] {
   try {
@@ -38,7 +40,7 @@ export function RecipeDetail({
   initialTab?: 'ingredients' | 'steps';
   edit: (g: ShoppingGroup) => void;
   loaded: (name: string) => void;
-  startCook?: (g: ShoppingGroup) => void;
+  startCook?: (g: ShoppingGroup, scale: number) => void;
 }) {
   const { money } = useCurrency();
   const steps = group.steps ?? [];
@@ -46,7 +48,7 @@ export function RecipeDetail({
   const [tab, setTab] = useState<'ingredients' | 'steps'>(
     initialTab === 'steps' && hasSteps ? 'steps' : 'ingredients',
   );
-  const [scale, setScale] = useState(1);
+  const [scale, setScale] = useState(() => savedScale(group.id));
   const [excluded, setExcluded] = useState<string[]>([]);
   const [cooked, setCooked] = useState<string[]>(() => readCookedSteps(group.id));
 
@@ -63,7 +65,7 @@ export function RecipeDetail({
     items: group.items.map((it) => ({ ...it, quantity: Number((it.quantity * scale).toFixed(3)) })),
   };
   const activeItems = scaledGroup.items.filter((it) => !excluded.includes(it.name));
-  const totalCop = calculateGroupTotalCop({ ...scaledGroup, items: activeItems }, book, list.items);
+  const estimate = groupEstimate({ ...scaledGroup, items: activeItems }, book, list.items, money);
 
   function toggleExclude(name: string) {
     setExcluded((prev) => (prev.includes(name) ? prev.filter((x) => x !== name) : [...prev, name]));
@@ -106,9 +108,9 @@ export function RecipeDetail({
                 <Clock size={13} /> {group.prepMinutes} min
               </span>
             )}
-            {totalCop > 0 && (
+            {estimate && (
               <span>
-                <strong>~{money(totalCop)}</strong>
+                <strong>{estimate}</strong>
               </span>
             )}
           </div>
@@ -228,7 +230,7 @@ export function RecipeDetail({
       </div>
 
       {hasSteps && startCook && (
-        <Button variant="primary" onClick={() => startCook(group)}>
+        <Button variant="primary" onClick={() => startCook(group, scale)}>
           Empezar a cocinar
         </Button>
       )}

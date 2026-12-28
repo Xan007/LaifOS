@@ -85,11 +85,11 @@ export function HabitsView(p: HabitsViewProps) {
   }, [initialHabitId]);
 
   const [editor, setEditor] = useState<Habit | 'new' | null>(null);
-  const lastCreateKey = useRef(createRequestKey);
+  const lastCreateKey = useRef(0);
   useEffect(() => {
-    if (createRequestKey > lastCreateKey.current) {
+    if (createRequestKey !== lastCreateKey.current) {
       lastCreateKey.current = createRequestKey;
-      setEditor('new');
+      if (createRequestKey) setEditor('new');
     }
   }, [createRequestKey]);
 

@@ -12,6 +12,7 @@ import { local } from '../schedule/calendar';
 import { useToday } from '../schedule/useToday';
 import { dayKey, type Habit, type RecordAction, MAX_PINNED_IN_HOY } from '../habits/habits';
 import { HabitTreeQuickModal, type QuickLeafAdded } from './HabitTreeQuickModal';
+import { QuickTodo } from './QuickTodo';
 import { PinnedHabits } from './PinnedHabits';
 import { useWorkspaceHeader } from '../../components/layout/WorkspaceHeaderContext';
 import { getThoughtHeadline } from '../journal/thoughts/thoughtContent';
@@ -24,6 +25,8 @@ interface TodayViewProps {
   onLogPositive: (habitId: string, action?: RecordAction) => void;
   onLogNegative: (habitId: string) => void;
   onOpenJournal: () => void;
+  onCreateHabit?: () => void;
+  writeTodo?: React.ComponentProps<typeof QuickTodo>['write'];
   onOpenHabits: (habitId?: string) => void;
   /** Optional real-vault overrides (omitted in /dev/ui to preserve mocks). */
   phrase?: string | null;
@@ -45,7 +48,7 @@ function formatTodayLabel(date: Date): string {
 }
 
 export function TodayView({
-  habits, simpleView, onExitSimpleView, onLogPositive, onLogNegative, onOpenJournal, onOpenHabits,
+  habits, simpleView, onExitSimpleView, onLogPositive, onLogNegative, onOpenJournal, onOpenHabits, onCreateHabit, writeTodo,
   phrase, selfLimit, othersLimit, isVaultMode = false, rescueThought, suggestedThought, onOpenThought,
 }: TodayViewProps) {
   const today = useToday();
@@ -129,6 +132,7 @@ export function TodayView({
           Escribir hoy
         </MotionButton>
       </header>
+      {writeTodo && <QuickTodo write={writeTodo} />}
       {displayPhrase && (
         <p className="max-w-[36ch] text-[22px] leading-snug font-medium tracking-[-0.02em] text-pretty wrap-anywhere sm:text-[27px]">
           {displayPhrase}
@@ -184,6 +188,7 @@ export function TodayView({
           >
             <PinnedHabits
               pinnedHabits={pinnedHabits}
+              onCreateHabit={!habits.length ? onCreateHabit : undefined}
               onLogPositive={onLogPositive}
               onLogNegative={onLogNegative}
               onOpenHabits={onOpenHabits}

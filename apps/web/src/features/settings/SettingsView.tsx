@@ -1,15 +1,38 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
+import { DEFAULT_USER_SETTINGS, type UserSettings } from '@laifos/core';
 import { DevicePanel } from './DevicePanel';
 import { Preferences } from '../compras/Preferences';
 import { AppearanceStudioPanel } from '../theme/AppearanceStudioPanel';
 import { SettingsLayout, type SettingsTab } from './SettingsLayout';
 import { SoundPreferenceRow } from './SoundPreferenceRow';
+import { VoicePage } from './VoicePage';
 
-export function SettingsView({ entities }: { entities: ReactNode }) {
-  const [tab, select] = useState<SettingsTab>('appearance');
+export function SettingsView({
+  entities,
+  initialTab,
+}: {
+  entities: ReactNode;
+  initialTab?: SettingsTab;
+}) {
+  const [tab, select] = useState<SettingsTab>(initialTab ?? 'appearance');
+  const [labSettings, setLabSettings] = useState<UserSettings>(DEFAULT_USER_SETTINGS);
+
+  useEffect(() => {
+    if (initialTab) select(initialTab);
+  }, [initialTab]);
+
   return (
     <SettingsLayout lab tab={tab} select={select}>
-      {tab === 'widgets' || tab === 'reminders' ? <DevicePanel tab={tab}/> : tab === 'appearance' ? (
+      {tab === 'widgets' || tab === 'reminders' ? (
+        <DevicePanel tab={tab} />
+      ) : tab === 'voice' ? (
+        <VoicePage
+          settings={labSettings}
+          onSave={async (patch) => setLabSettings((s) => ({ ...s, ...patch }))}
+          onDirtyChange={() => {}}
+          onIntegrations={() => select('appearance')}
+        />
+      ) : tab === 'appearance' ? (
         <section className="space-y-4">
           <div className="space-y-1">
             <h2 className="text-base font-semibold tracking-tight text-[var(--ink)]">Apariencia</h2>

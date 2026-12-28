@@ -36,6 +36,17 @@ export const nutritionSchema = z.object({
 });
 const nutrition = nutritionSchema.optional(),
   source = z.enum(['store', 'web', 'none']);
+const productImageUrl = z
+  .string()
+  .trim()
+  .refine(
+    (u) =>
+      (/^https:\/\/\S+$/i.test(u) && u.length <= 2048) ||
+      (/^data:image\/(jpeg|png|webp|gif);base64,[a-z0-9+/]+=*$/i.test(u) && u.length <= 200_000),
+    'URL HTTPS o imagen válida requerida',
+  )
+  .optional();
+
 export const priceBookSchema = z.object({
   ...record,
   name,
@@ -50,8 +61,8 @@ export const priceBookSchema = z.object({
   listPriceCop: cop.optional(),
   onlinePriceUpdatedAt: date.optional(),
   exitoUrl: z.string().url().optional(),
-  imageUrl: z.string().url().optional(),
-  imageThumbUrl: z.string().url().refine((u) => u.startsWith('https://'), 'HTTPS required').optional(),
+  imageUrl: productImageUrl,
+  imageThumbUrl: productImageUrl,
   confirmedStorePriceCop: cop.optional(),
   confirmedStorePriceAt: date.optional(),
   nutrition,
@@ -74,8 +85,8 @@ export const ingredientSchema = z.object({
   brand: name.optional(),
   packageSize: z.number().finite().positive().optional(),
   store: stores.optional(),
-  imageUrl: z.string().url().optional(),
-  imageThumbUrl: z.string().url().refine((u) => u.startsWith('https://'), 'HTTPS required').optional(),
+  imageUrl: productImageUrl,
+  imageThumbUrl: productImageUrl,
 });
 const linked = ingredientSchema.extend({ priceBookId: id.optional() });
 export const recipeStepSchema = z.object({

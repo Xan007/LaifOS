@@ -143,4 +143,58 @@ describe('SyncScheduler', () => {
     scheduler.dispose();
     vi.useRealTimers();
   });
+
+  it('skips visibility-return sync when recently synced, syncs when stale or pending, and avoids double-sync while in flight', async () => {
+    vi.useFakeTimers();
+    let now = 300_000;
+    let calls = 0;
+    let releaseInFlight: (() => void) | null = null;
+
+    const scheduler = new SyncScheduler({
+      quietWindowMs: 9_000,
+      cooldownMs: 25_000,
+      visibilityStaleMs: 45_000,
+      now: () => now,
+      runSync: async () => {
+        calls += 1;
+        if (calls === 3) {
+          await new Promise<void>((resolve) => {
+            releaseInFlight = resolve;
+          });
+        }
+      },
+    });
+
+    // Initial sync on unlock
+    await scheduler.triggerNow();
+    expect(calls).toBe(1);
+
+    // Tab return 10s later with no pending changes -> skipped
+    now += 10_000;
+    await scheduler.triggerIfStale({ hasPendingChanges: false });
+    expect(calls).toBe(1);
+
+    // Tab return 45s after last sync -> pulls remote updates from other devices
+    now += 35_000;
+    await scheduler.triggerIfStale({ hasPendingChanges: false });
+    expect(calls).toBe(2);
+
+    // Hidden flush starts sync #3; returning to visible while still in flight must NOT queue a follow-up sync
+    now += 5_000;
+    const inFlight = scheduler.triggerNow({ force: true });
+    expect(calls).toBe(3);
+    void scheduler.triggerIfStale({ hasPendingChanges: false });
+    releaseInFlight?.();
+    await inFlight;
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(calls).toBe(3);
+
+    // Tab return with pending local changes -> syncs even within visibilityStaleMs (after cooldown)
+    now += 30_000;
+    await scheduler.triggerIfStale({ hasPendingChanges: true });
+    expect(calls).toBe(4);
+
+    scheduler.dispose();
+    vi.useRealTimers();
+  });
 });

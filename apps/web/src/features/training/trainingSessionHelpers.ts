@@ -3,10 +3,38 @@ import {
   type CalisthenicsExercise,
   type ProgressionSuggestion,
   type TimerPresetConfig,
+  type WorkoutKind,
   type WorkoutSession,
   type WorkoutTemplate,
 } from '@laifos/core';
 import type { SessionPrHighlight } from './WorkoutSummaryView';
+
+export const WARMUP_KEY = 'laifos.training.warmup-checked';
+export const readWarmupChecked = () => {
+  try {
+    return typeof window !== 'undefined' && window.localStorage.getItem(WARMUP_KEY) === '1';
+  } catch {
+    return false;
+  }
+};
+
+export function buildQuickExercise(name: string, kind?: WorkoutKind): CalisthenicsExercise {
+  const now = new Date().toISOString();
+  const isMob = kind === 'mobility';
+  return {
+    id: crypto.randomUUID(),
+    name,
+    pattern: isMob ? 'mobility' : 'other',
+    mode: isMob ? 'hold' : 'reps',
+    equipment: 'none',
+    primaryMuscles: [],
+    secondaryMuscles: [],
+    mediaLinks: [],
+    createdAt: now,
+    updatedAt: now,
+    deletedAt: null,
+  };
+}
 
 export function computeSessionPrHighlights(
   session: WorkoutSession,
@@ -15,12 +43,18 @@ export function computeSessionPrHighlights(
 ): SessionPrHighlight[] {
   const exById = new Map(exercises.map((e) => [e.id, e]));
   const prs: SessionPrHighlight[] = [];
+  const bestByExercise = new Map<string, { best: number; name?: string }>();
   for (const entry of session.entries) {
     const best = entry.sets.reduce((m, s) => (s.completed && s.repsOrSec > m ? s.repsOrSec : m), 0);
-    if (best > 0 && isPersonalRecord(entry.exerciseId, best, priorSessions)) {
-      const ex = exById.get(entry.exerciseId);
+    if (best > (bestByExercise.get(entry.exerciseId)?.best ?? 0)) {
+      bestByExercise.set(entry.exerciseId, { best, name: entry.exerciseName });
+    }
+  }
+  for (const [exerciseId, { best, name }] of bestByExercise) {
+    if (isPersonalRecord(exerciseId, best, priorSessions)) {
+      const ex = exById.get(exerciseId);
       prs.push({
-        exerciseName: entry.exerciseName ?? ex?.name ?? 'Ejercicio',
+        exerciseName: name ?? ex?.name ?? 'Ejercicio',
         value: best,
         isHold: ex?.mode === 'hold',
       });
@@ -83,4 +117,15 @@ export function buildTimerCompletionSession(params: {
     updatedAt: params.finishedAt,
     deletedAt: null,
   };
+}
+
+export function nextPendingExercise(
+  items: readonly { sets: readonly { completed: boolean }[] }[],
+  current: number,
+): number {
+  for (let offset = 0; offset < items.length; offset++) {
+    const index = (current + offset) % items.length;
+    if (items[index]?.sets.some(set => !set.completed)) return index;
+  }
+  return -1;
 }
