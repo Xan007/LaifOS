@@ -183,7 +183,7 @@ describe('Entreno 4-point surgical polish', () => {
     expect(activeHtml).toContain('Historial');
   });
 
-  it('sections ExerciseCatalogList by category with quick chips, primary muscles, and Tiempo micro-tag only on holds', () => {
+  it('sections ExerciseCatalogList by category with collapsed categories, primary muscles, and Tiempo micro-tag only on holds', () => {
     const mobility = createMobilityPresetData('mob-full-8', daysAgoIso(10));
     const allExercises = [...exercises, ...mobility.exercises];
 
@@ -193,8 +193,8 @@ describe('Entreno 4-point surgical polish', () => {
     const html = renderToStaticMarkup(
       <ExerciseCatalogList exercises={allExercises} onSelectExercise={() => {}} />,
     );
-    expect(html).toContain('data-no-swipe="true"');
-    expect(html).toContain('Todos');
+    expect(html.match(/aria-expanded="false"/g)).toHaveLength(groups.length);
+    expect(html).not.toContain('Todos');
     expect(html).toContain('Empuje');
     expect(html).toContain('Tirón');
     expect(html).toContain('Pierna');

@@ -1,4 +1,5 @@
 import { createContext, useEffect, useState } from 'react';
+import { useOpenAlbum } from '../album/Album';
 import { Search, MessageCircle } from 'lucide-react';
 import { shoppingListSchema, type Thought, type JournalEntry, type TodoItem } from '@laifos/core';
 import type { AppSidebarData } from '../../components/layout/AppSidebarTypes';
@@ -42,6 +43,7 @@ export function CommandPalette(p: Props) {
 }
 
 function Palette({sidebar: nav, entries, thoughts, todos, training, ask, openEntry, openThought, sync, setOpen}: Props) {
+  const openAlbum = useOpenAlbum();
   const {getRepo} = useVault();
   const [query, change] = useState('');
   const [index, select] = useState(0);
@@ -64,6 +66,7 @@ function Palette({sidebar: nav, entries, thoughts, todos, training, ask, openEnt
   add('Acción',nav.simpleView ? 'Vista completa' : 'Despejar vista',nav.onToggleSimpleView);
   if (nav.showPetsButton && nav.onOpenPets) add('Acción','Mascotas',nav.onOpenPets);
   add('Ir a','Hoy',nav.onSelectToday);
+  if (openAlbum) add('Ir a', 'Mi colección', () => openAlbum('room'), 'álbum recuerdos papelitos frasco');
   if (nav.onSelectUniversity) add('Ir a','Universidad',nav.onSelectUniversity,'horario clases salon siau campus');
   add('Ir a','Diario',() => nav.onSelectJournal('entries'));
   add('Ir a','Escritos',() => nav.onSelectJournal('thoughts'));

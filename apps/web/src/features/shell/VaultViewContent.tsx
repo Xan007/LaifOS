@@ -1,13 +1,10 @@
-import { leaves } from '../habits/leaves';
-import { Album } from '../album/Album';
-import { journalDate } from '@laifos/core';
 import { serializeJournalForAi, type Thought } from '@laifos/core';
 import type { ReactNode } from 'react';
 import type { NavigationController } from '../../lib/navigation-history';
 import type { TrainingSidebarSection } from '../training/TrainingSidebar';
 import type { SettingsTab } from '../settings/SettingsLayout';
 import { TodayView } from '../today/TodayView';
-import { fromVault, VaultPlansView } from '../plans/VaultPlansView';
+import { VaultPlansView } from '../plans/VaultPlansView';
 import { resetCorePlan } from '../plans/planDates';
 import { uniqueCourses } from '../plans/taskDates';
 import { HabitsView, UniversityView, VaultChatView, VaultJournalView, VaultSettingsView } from './viewModules';
@@ -80,21 +77,7 @@ export interface VaultViewContentProps {
 export function VaultViewContent(p: VaultViewContentProps) {
   const courses = uniqueCourses(p.dayTools.data?.campus?.classes, p.plansState.todos);
   return (
-    <Album data={()=>({
-      plans:p.plansState.plans.map(fromVault),tasks:{list:p.plansState.todos,write:p.plansState.writeTodo},
-      leaves:p.habitsState.habits.reduce((sum,h)=>sum+leaves(h).length,0),
-      entries:p.journalState.entries.filter(e=>!e.deletedAt).map(e=>({id:e.id,title:e.title,day:journalDate(e.createdAt)})),
-      visit:(where,id)=>{
-        p.setSimpleView(false);
-        if(where==='moves'){p.setHabitsSubView('training');p.setView('habits')}
-        if(where==='trees'){p.setHabitsSubView('trees');p.setView('habits')}
-        if(where==='plans'){p.setSelectedPlanId(id);p.setPlansSubView('plans');p.setView('plans')}
-        if(where==='journal'){
-          if(id)p.setSelectedJournalId(id);
-          p.setJournalSubView('entries');p.setView('journal');
-        }
-      }
-    })}>
+    <>
       {!p.studioActive &&
         (p.activeIsToday ? (
           <ViewTransition key="today-view" kind="today" source={p.habitsState} className="flex flex-1 flex-col">
@@ -257,6 +240,6 @@ export function VaultViewContent(p: VaultViewContentProps) {
             <VaultSettingsView studioLink={p.studioLink} initialTab={p.settingsTab} />
           </ViewTransition>
         ))}
-    </Album>
+    </>
   );
 }

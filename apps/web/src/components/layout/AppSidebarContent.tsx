@@ -1,5 +1,6 @@
 import { QuickSyncButton } from '../../features/sync/QuickSyncButton';
-import { MessageCircle } from 'lucide-react';
+import { useOpenAlbum } from '../../features/album/Album';
+import { Images, MessageCircle } from 'lucide-react';
 import { GraduationCap, Home, PanelLeftClose, Search, X } from 'lucide-react';
 import { prepareView } from '../../features/shell/viewModules';
 import { IconButton } from '../ui/Controls';
@@ -32,6 +33,7 @@ export function AppSidebarContent({
   onNavigate: () => void;
   mode?: 'desktop' | 'peek' | 'mobile';
 }) {
+  const openAlbum = useOpenAlbum();
   const todayActive = data.simpleView || data.view === 'today';
   const isMobile = mode === 'mobile';
 
@@ -116,6 +118,20 @@ export function AppSidebarContent({
         >
           <span className="truncate">Hoy</span>
         </SidebarRow>
+        {openAlbum && (
+          <SidebarRow
+            rowId="collection"
+            active={false}
+            icon={<Images size={16} className="shrink-0" />}
+            className="sidebar-row--primary"
+            onClick={() => {
+              onNavigate();
+              openAlbum('room');
+            }}
+          >
+            <span className="truncate">Mi colección</span>
+          </SidebarRow>
+        )}
         {data.onSelectUniversity && (
           <SidebarRow
             rowId="university"

@@ -1,3 +1,4 @@
+import { useLayoutEffect, useRef } from 'react';
 import { ArrowLeft, ChevronRight, Plus } from 'lucide-react';
 import {
   TRAINING_WIKI_CATEGORY_LABELS_ES,
@@ -35,6 +36,22 @@ export function TrainingMobileList({
   onNewNote: () => void;
   onBackToHome: () => void;
 }) {
+  const returnTarget = useRef<HTMLButtonElement | null>(null);
+  // Activity reconnects layout effects when the list becomes visible again.
+  useLayoutEffect(() => {
+    const button = returnTarget.current;
+    returnTarget.current = null;
+    if (!button?.isConnected) return;
+    button.focus({ preventScroll: true });
+    button.scrollIntoView({ block: 'center' });
+  }, []);
+
+  const openExercise = (id: string) => {
+    const focused = document.activeElement;
+    returnTarget.current = focused instanceof HTMLButtonElement ? focused : null;
+    onSelectExercise(id);
+  };
+
   const desktopWidth = desktop ? (kind === 'exercises' ? 'w-full' : 'mx-auto w-full max-w-2xl') : '';
   return (
     <div className={`space-y-5 pb-8 ${desktopWidth}`}>
@@ -72,7 +89,7 @@ export function TrainingMobileList({
           <TrainingLessons ai={ai} bodyModel={bodyModel} />
         </details>)}
       {kind === 'exercises' ? (
-        <ExerciseLibrary exercises={exercises} onSelect={onSelectExercise} save={saveExercise} bodyModel={bodyModel} />
+        <ExerciseLibrary exercises={exercises} onSelect={openExercise} save={saveExercise} bodyModel={bodyModel} />
       ) : notes.length === 0 ? (
         <p className="py-10 text-center text-sm text-[var(--ink-faint)]">
           Crea tu primer apunte para guardar lo que vas aprendiendo.

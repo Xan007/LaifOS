@@ -192,7 +192,7 @@ export function PostItCard({ state }: { state: ReturnType<typeof usePlans> }) {
                     <span className="inline-flex items-center gap-2">
                       <DrawCheck size={18} animate={!!state.completion}/> Plan completo
                     </span>
-                    <AlbumLink page="stack">Ver la pila</AlbumLink>
+                    <AlbumLink page="stack" planId={plan.id}>Ver la pila</AlbumLink>
                   </footer>
                 )
             )}

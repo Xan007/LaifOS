@@ -61,7 +61,7 @@ export function NextClass({
         </svg>
         <h2 className="text-2xl font-semibold tracking-[-0.025em]">Tu horario semanal</h2>
         <p className="mx-auto mt-2 mb-6 max-w-xs text-sm text-[var(--ink-soft)]">
-          Agrega una clase para ver dónde te toca y organizar las tareas de esa materia.
+          Aquí verás tus clases y las tareas de cada materia.
         </p>
         <div className="flex flex-wrap items-center justify-center gap-2">
           <Button variant="primary" disabled={!ready} className="inline-flex items-center gap-1.5" onClick={add}>

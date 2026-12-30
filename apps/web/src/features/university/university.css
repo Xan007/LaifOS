@@ -161,7 +161,7 @@
 
 @media (prefers-reduced-motion: no-preference) {
   .uni-live-ring {
-    animation: uni-live-pulse 2.4s cubic-bezier(0.23, 1, 0.32, 1) infinite;
+    animation: uni-live-pulse 2.4s cubic-bezier(0.23, 1, 0.32, 1) 1;
   }
 }
 

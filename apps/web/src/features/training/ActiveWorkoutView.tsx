@@ -189,7 +189,8 @@ export function ActiveWorkoutView({
   return (
     <div className="training-scope workout-session mx-auto flex min-h-[calc(100svh-5rem)] w-full max-w-xl flex-col justify-between gap-4 py-2 pb-[max(1rem,env(safe-area-inset-bottom))]">
       {live.notice && <p role="status" className="text-center text-xs text-[var(--ink-soft)]">{live.notice}</p>}
-        <ActiveWorkoutHeader
+      <ActiveWorkoutHeader
+        position={workout.items.length > 1 ? `Ejercicio ${workout.focusIdx + 1} de ${workout.items.length}` : undefined}
         progress={progress}
         voiceControl={<WorkoutVoicePopover showAutoFlow prefs={coach.prefs} engineLabel={coach.engineLabel} vaultLocked={vaultLocked} onPreview={coach.preview} previewing={coach.previewing} previewProvider={coach.previewProvider} onUpdate={coach.updatePrefs} />}
         manualWake={manualWake}
@@ -292,7 +293,7 @@ export function ActiveWorkoutView({
         )}
 
         <div className="grid grid-cols-[1fr_auto_1fr] items-center pt-1 text-sm">
-          <button type="button" disabled={workout.focusIdx <= 0} onClick={() => workout.goTo(Math.max(0, workout.focusIdx - 1))} className="inline-flex min-h-12 cursor-pointer items-center gap-1 whitespace-nowrap rounded-full px-1 text-[var(--ink-soft)] disabled:opacity-35">
+          <button type="button" disabled={workout.focusIdx <= 0} onClick={() => workout.goTo(Math.max(0, workout.focusIdx - 1))} className="inline-flex min-h-12 cursor-pointer items-center gap-1 whitespace-nowrap rounded-full px-1 text-[var(--ink-soft)] disabled:invisible">
             <ArrowLeft size={14} /> Anterior
           </button>
           {workout.completedCount > 0 ? (
@@ -300,7 +301,7 @@ export function ActiveWorkoutView({
               Terminar
             </button>
           ) : <span aria-hidden="true" />}
-          <button type="button" disabled={isLast} onClick={() => workout.goTo(Math.min(workout.items.length - 1, workout.focusIdx + 1))} className="inline-flex justify-self-end min-h-12 cursor-pointer items-center gap-1 whitespace-nowrap rounded-full px-1 text-[var(--ink-soft)] disabled:opacity-35">
+          <button type="button" disabled={isLast} onClick={() => workout.goTo(Math.min(workout.items.length - 1, workout.focusIdx + 1))} className="inline-flex justify-self-end min-h-12 cursor-pointer items-center gap-1 whitespace-nowrap rounded-full px-1 text-[var(--ink-soft)] disabled:invisible">
             Siguiente <ArrowRight size={14} />
           </button>
         </div>

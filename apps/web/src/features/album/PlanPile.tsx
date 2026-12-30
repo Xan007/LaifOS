@@ -1,6 +1,6 @@
 import { useRef, useState, type PointerEvent } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
-import { GripHorizontal, Layers, LayoutGrid } from 'lucide-react';
+import { ChevronLeft, ChevronRight, GripHorizontal, Layers, LayoutGrid } from 'lucide-react';
 import { all } from '../plans/paper';
 import { art } from '../plans/artwork';
 import { Mark } from '../plans/Tools';
@@ -9,25 +9,34 @@ import { isFinished, orderedPlans, shortDay } from './history';
 import { useScene } from './useScene';
 import type { AlbumData } from './Album';
 
-function Note({ plan }: { plan: Plan }) {
+function Note({ plan, detail = false }: { plan: Plan; detail?: boolean }) {
   const date = plan.keepsake?.finished ?? plan.completions?.at(-1);
-  const steps = isFinished(plan)
-    ? all(plan)
-    : (plan.keepsake?.lastRound?.flatMap((stage) =>
-        stage.steps.map((s) => ({ id: s.id, label: s.text, art: art(s.fill) })),
-      ) ?? []);
+  const steps = !detail
+    ? []
+    : isFinished(plan)
+      ? all(plan)
+      : (plan.keepsake?.lastRound?.flatMap((stage) =>
+          stage.steps.map((s) => ({ id: s.id, label: s.text, art: art(s.fill) })),
+        ) ?? []);
   const limit = plan.keepsake?.after ? 2 : 3;
   return (
     <>
-      {plan.keepsake?.after && <img draggable={false} src={plan.keepsake.after} alt="" />}
-      <strong title={plan.title}>{plan.title}</strong>
+      {plan.keepsake?.after && (
+        <img loading="lazy" decoding="async" draggable={false} src={plan.keepsake.after} alt="" />
+      )}
+      <strong title={plan.title}>{plan.title || 'Sin título'}</strong>
       {steps.slice(0, limit).map((step) => (
         <span className="scrap-step" key={step.id}>
           <Mark art={step.art} />
           <span title={step.label}>{step.label}</span>
         </span>
       ))}
-      {(date||steps.length>limit) && <small>{date&&shortDay(date)}{steps.length>limit&&<span>+{steps.length-limit}</span>}</small>}
+      {(date || steps.length > limit) && (
+        <small>
+          {date && shortDay(date)}
+          {steps.length > limit && <span>+{steps.length - limit}</span>}
+        </small>
+      )}
     </>
   );
 }
@@ -43,28 +52,48 @@ type Drag = {
   left: number;
   top: number;
 };
-export function PlanPile({ plans, visit, stacked }: { stacked: boolean; plans: Plan[]; visit: AlbumData['visit'] }) {
+export function PlanPile({
+  plans,
+  visit,
+  stacked,
+  initialId,
+}: {
+  initialId?: string;
+  stacked: boolean;
+  plans: Plan[];
+  visit: AlbumData['visit'];
+}) {
   const { scene, save, state, error } = useScene();
   const [pile, stack] = useState(stacked);
-  const [front, show] = useState(0);
+  const [frontId, setFrontId] = useState(initialId);
   const [source, select] = useState('');
   const [drag, preview] = useState<Drag>();
-  const suppressTap=useRef(false);
+  const suppressTap = useRef(false);
   const grid = useRef<HTMLDivElement>(null);
   const held = useRef<Drag | undefined>(undefined);
   const reduced = useReducedMotion();
   const list = orderedPlans(plans, scene.order);
-  const sequence = pile ? [...list.slice(front), ...list.slice(0, front)] : list.slice();
-  if (drag) sequence.splice(drag.to, 0, ...sequence.splice(drag.index, 1));
+  const front = frontId
+    ? Math.max(
+        0,
+        list.findIndex((p) => p.id === frontId),
+      )
+    : 0;
+  const show = (index: number) => setFrontId(list[index]?.id);
+  const sequence = pile
+    ? Array.from({ length: Math.min(4, list.length) }, (_, i) => list[(front + i) % list.length])
+    : list.slice();
+  const dragging = drag && list[drag.index]?.id === drag.id && drag.slots.length === list.length ? drag : undefined;
+  if (dragging) sequence.splice(dragging.to, 0, ...sequence.splice(dragging.index, 1));
   function place(from: number, to: number) {
     select('');
-    if (from === to || from < 0 || to < 0 || to >= list.length) return;
+    if (state !== 'ready' || from === to || from < 0 || to < 0 || to >= list.length) return;
     const ids = list.map((p) => p.id);
     ids.splice(to, 0, ...ids.splice(from, 1));
     void save({ ...scene, order: ids });
   }
   function start(e: PointerEvent<HTMLButtonElement>, i: number) {
-    if (!e.isPrimary || e.button !== 0 || !grid.current || state !== 'ready') return;
+    if (held.current || !e.isPrimary || e.button !== 0 || !grid.current || state !== 'ready') return;
     const slots = Array.from(grid.current.children, (node) => node.getBoundingClientRect());
     const rect = grid.current.getBoundingClientRect();
     held.current = {
@@ -100,8 +129,9 @@ export function PlanPile({ plans, visit, stacked }: { stacked: boolean; plans: P
     if (!d || d.pointer !== e.pointerId) return;
     held.current = undefined;
     if (e.type === 'pointerup') {
-      if (drag) place(d.index, d.to);
-      else if (source)
+      if (drag) {
+        if (dragging) place(d.index, d.to);
+      } else if (source)
         place(
           list.findIndex((p) => p.id === source),
           d.index,
@@ -114,28 +144,28 @@ export function PlanPile({ plans, visit, stacked }: { stacked: boolean; plans: P
   return (
     <>
       <div className="pile-top">
-        <span>
-          {list.length} {list.length === 1 ? 'plan terminado' : 'planes terminados'}
-        </span>
-        <button
-          onClick={() => {
-            select('');
-            stack(!pile);
-            show(0);
-          }}
-        >
-          {pile ? (
-            <>
-              <LayoutGrid size={16} />
-              Extender
-            </>
-          ) : (
-            <>
-              <Layers size={16} />
-              Apilar
-            </>
-          )}
-        </button>
+        <span>{list.length === 1 ? '1 plan terminado' : list.length + ' planes terminados'}</span>
+        {list.length > 1 && (
+          <button
+            onClick={() => {
+              select('');
+              stack(!pile);
+              if (source) setFrontId(source);
+            }}
+          >
+            {pile ? (
+              <>
+                <LayoutGrid size={16} />
+                Extender
+              </>
+            ) : (
+              <>
+                <Layers size={16} />
+                Apilar
+              </>
+            )}
+          </button>
+        )}
       </div>
       <div
         ref={grid}
@@ -146,7 +176,7 @@ export function PlanPile({ plans, visit, stacked }: { stacked: boolean; plans: P
         onPointerCancel={end}
         onLostPointerCapture={end}
       >
-        {sequence.slice(0, pile ? 9 : sequence.length).map((plan, i) => (
+        {sequence.map((plan, i) => (
           <motion.div
             className="sheet-slot"
             key={plan.id}
@@ -156,42 +186,50 @@ export function PlanPile({ plans, visit, stacked }: { stacked: boolean; plans: P
             style={{ zIndex: pile ? 10 - i : undefined }}
           >
             <motion.div
-                drag={pile && i === 0 && list.length > 1 ? 'x' : false}
-                dragConstraints={{ left: 0, right: 0 }}
-                dragElastic={0.8}
-                dragSnapToOrigin
-                dragMomentum={false}
-                onPointerDownCapture={()=>{suppressTap.current=false}}
-                onDragStart={()=>{suppressTap.current=true}}
-                onDragEnd={(_, info) => {
-                  if (Math.abs(info.offset.x) > 38)
-                    show((front + (info.offset.x < 0 ? 1 : list.length - 1)) % list.length);
-                }}
+              drag={pile && i === 0 && list.length > 1 ? 'x' : false}
+              dragConstraints={{ left: 0, right: 0 }}
+              dragElastic={0.8}
+              dragSnapToOrigin
+              dragMomentum={false}
+              onPointerDownCapture={() => {
+                suppressTap.current = false;
+              }}
+              onDragStart={() => {
+                suppressTap.current = true;
+              }}
+              onDragEnd={(_, info) => {
+                if (Math.abs(info.offset.x) > 38)
+                  show((front + (info.offset.x < 0 ? 1 : list.length - 1)) % list.length);
+              }}
               className="scrap"
               data-chosen={source === plan.id}
               style={{
-                touchAction: pile?'pan-y':undefined,
+                touchAction: pile ? 'pan-y' : undefined,
                 backgroundColor: fill(plan),
-                rotate: (pile ? [-3, 6, -8, 10, -11, 12, -13, 14, -15][i] : i % 2 ? 2 : -2) + 'deg',
-                opacity: drag?.id === plan.id ? 0.16 : 1,
+                rotate: (pile ? [-2, 4, -5, 6][i] : i % 2 ? 1 : -1) + 'deg',
+                opacity: dragging?.id === plan.id ? 0.16 : 1,
               }}
             >
               <motion.button
                 className="read-paper"
+                aria-label={
+                  source
+                    ? 'Mover aquí, ' + (plan.title || 'plan sin título')
+                    : 'Abrir ' + (plan.title || 'plan sin título')
+                }
                 onClick={(event) => {
-                  if(event.detail&&suppressTap.current)return;
+                  if (event.detail && suppressTap.current) return;
                   if (source)
                     place(
                       list.findIndex((p) => p.id === source),
                       i,
                     );
-                  else if (pile && list.length > 1) show((front + 1) % list.length);
                   else visit('plans', plan.id);
                 }}
               >
-                <Note plan={plan} />
+                <Note plan={plan} detail={pile && i === 0} />
               </motion.button>
-              {!pile && (
+              {!pile && list.length > 1 && (
                 <button
                   className="scrap-tape"
                   aria-label={'Mover ' + plan.title}
@@ -202,9 +240,12 @@ export function PlanPile({ plans, visit, stacked }: { stacked: boolean; plans: P
                     if (e.detail === 0) select(source === plan.id ? '' : plan.id);
                   }}
                   onKeyDown={(e) => {
-                    const delta = ({ ArrowLeft: -1, ArrowRight: 1, ArrowUp: -2, ArrowDown: 2 } as Record<string, number>)[
-                      e.key
-                    ];
+                    const columns = grid.current
+                      ? getComputedStyle(grid.current).gridTemplateColumns.split(' ').length
+                      : 2;
+                    const delta = (
+                      { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -columns, ArrowDown: columns } as Record<string, number>
+                    )[e.key];
                     if (delta) {
                       e.preventDefault();
                       place(i, i + delta);
@@ -217,33 +258,40 @@ export function PlanPile({ plans, visit, stacked }: { stacked: boolean; plans: P
             </motion.div>
           </motion.div>
         ))}
-        {drag && (
+        {dragging && (
           <div
             aria-hidden="true"
             className="scrap ghost"
             style={{
-              backgroundColor: fill(list[drag.index]),
-              width: drag.slots[drag.index].width,
-              height: drag.slots[drag.index].height,
-              transform: 'translate3d(' + drag.left + 'px,' + drag.top + 'px,0) rotate(-5deg) scale(1.04)',
+              backgroundColor: fill(list[dragging.index]),
+              width: dragging.slots[dragging.index].width,
+              height: dragging.slots[dragging.index].height,
+              transform: 'translate3d(' + dragging.left + 'px,' + dragging.top + 'px,0) rotate(-5deg) scale(1.04)',
             }}
           >
             <div className="read-paper">
-              <Note plan={list[drag.index]} />
+              <Note plan={list[dragging.index]} />
             </div>
           </div>
         )}
       </div>
-      {pile ? (
+      {pile && list.length > 1 && (
         <div className="pile-top">
-          <span>
+          <button aria-label="Plan anterior" onClick={() => show((front + list.length - 1) % list.length)}>
+            <ChevronLeft size={18} />
+          </button>
+          <span aria-live="polite" aria-atomic="true">
             {front + 1} de {list.length}
-            {list.length > 1 ? ' / Toca o desliza' : ''}
           </span>
-          <button onClick={() => visit('plans', sequence[0].id)}>Abrir plan</button>
+          <button aria-label="Plan siguiente" onClick={() => show((front + 1) % list.length)}>
+            <ChevronRight size={18} />
+          </button>
         </div>
-      ) : (
-        <small className="text-center">{source ? 'Toca su nuevo sitio' : 'Arrastra la cinta para ordenar'}</small>
+      )}
+      {source && (
+        <small role="status" className="text-center">
+          Toca su nuevo sitio
+        </small>
       )}
       {error && <p role="alert">{error}</p>}
     </>

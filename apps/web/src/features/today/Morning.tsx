@@ -88,7 +88,7 @@ export function MorningFocus() {
   const reduced = useReducedMotion();
   const pause = state?.pause;
   useEffect(() => {
-    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') pause?.(); };
+    const key = (e: KeyboardEvent) => { if (e.key === 'Escape' && !e.defaultPrevented && !document.querySelector('[role="dialog"],dialog[open]')) pause?.(); };
     window.addEventListener('keydown', key);
     return () => window.removeEventListener('keydown', key);
   }, [pause]);

@@ -1,4 +1,4 @@
-import { Check, ChevronDown, Pencil, Play, Plus, X } from 'lucide-react';
+import { Check, ChevronDown, Pencil, Play, X } from 'lucide-react';
 import { motion, useReducedMotion } from 'motion/react';
 import { useId, useMemo } from 'react';
 import {
@@ -140,11 +140,11 @@ export function TrainingRoutineHeader({
                 type="button"
                 onClick={onOpenMobileSheet}
                 aria-haspopup="dialog"
-                aria-label={template.name + ', abrir secciones de entreno'}
-                className="inline-flex max-w-full cursor-pointer items-center gap-1.5 text-left text-2xl font-semibold tracking-[-0.025em] text-[var(--ink)]"
+                aria-label={template.name + ', cambiar rutina'}
+                className="inline-flex min-h-11 max-w-full cursor-pointer items-center gap-1.5 rounded-xl text-left text-2xl font-semibold tracking-[-0.025em] text-[var(--ink)]"
               >
                 <span className="break-words [overflow-wrap:anywhere]">{template.name}</span>
-                <ChevronDown size={19} className="shrink-0 text-[var(--ink-soft)]" />
+                <ChevronDown size={22} className="shrink-0 text-[var(--accent)]" />
               </button>
             )}
           </div>
@@ -293,31 +293,7 @@ export function TrainingRoutineHeader({
             className="tr-press inline-flex h-12 min-h-12 flex-1 items-center justify-center gap-2 px-5 text-base!">
             <Play size={18} /> Empezar
           </Button>
-          {!isMobility && <Button type="button" variant="quiet" onClick={() => onStartWorkout(template, true)}
-            className="tr-press min-h-12 rounded-full px-3 text-sm">Adaptar hoy</Button>}
         </div>
-        {(onOpenQuickSession || onOpenGuide) && (
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            {onOpenQuickSession ? (
-              <button
-                type="button"
-                onClick={onOpenQuickSession}
-                className="inline-flex !min-h-8 !min-w-0 cursor-pointer items-center gap-1 px-1 text-xs font-medium text-[var(--ink-soft)] transition-colors hover:text-[var(--ink)]"
-              >
-                <Plus size={13} aria-hidden="true" /> Sesión libre
-              </button>
-            ) : <span />}
-            {onOpenGuide && (
-              <button
-                type="button"
-                onClick={onOpenGuide}
-                className="!min-h-8 !min-w-0 cursor-pointer px-1 text-xs text-[var(--ink-soft)] underline decoration-[var(--line)] underline-offset-4 transition-colors hover:text-[var(--ink)]"
-              >
-                ¿Por dónde empiezo?
-              </button>
-            )}
-          </div>
-        )}
       </div>
       <TrainingExercisePreviewList
         template={template}
@@ -327,7 +303,19 @@ export function TrainingRoutineHeader({
         onHoverExercise={onHoverExercise}
         onSelectExercise={onSelectExercise}
       />
-
+      {(!isMobility || onOpenQuickSession || onOpenGuide) && (
+        <details className="group">
+          <summary className="flex !min-h-11 cursor-pointer list-none items-center justify-between rounded-xl px-2 text-sm text-[var(--ink-soft)] hover:bg-[var(--bg-inset)]">
+            {isMobility ? 'Otras opciones' : 'Alternativas y guía'}
+            <ChevronDown size={16} className="group-open:rotate-180" />
+          </summary>
+          <div className="flex flex-wrap gap-x-4 px-2 text-sm text-[var(--ink)]">
+            {!isMobility && <button type="button" className="min-h-11" onClick={() => onStartWorkout(template, true)}>Adaptar hoy</button>}
+            {onOpenQuickSession && <button type="button" className="min-h-11" onClick={onOpenQuickSession}>Sesión libre</button>}
+            {onOpenGuide && <button type="button" className="min-h-11" onClick={onOpenGuide}>¿Por dónde empiezo?</button>}
+          </div>
+        </details>
+      )}
     </div>
   );
 }

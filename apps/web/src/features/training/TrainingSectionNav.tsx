@@ -46,7 +46,7 @@ export function TrainingSectionNav({
                 if (!active) triggerHaptic('selection');
                 onSelect(item.id);
               }}
-              className={`relative !min-h-10 !min-w-0 cursor-pointer px-3 pb-2.5 pt-1 text-sm font-medium transition-colors ${
+              className={`relative !min-h-10 !min-w-0 cursor-pointer px-1.5 min-[400px]:px-3 pb-2.5 pt-1 text-sm font-medium transition-colors ${
                 active ? 'text-[var(--ink)]' : 'text-[var(--ink-soft)] hover:text-[var(--ink)]'
               }`}
             >
@@ -81,7 +81,7 @@ export function TrainingSectionNav({
               onClick={onNewTemplate}
               aria-label="Nueva rutina"
               title="Nueva rutina"
-              className="tr-press inline-flex !min-h-9 !min-w-9 cursor-pointer items-center justify-center rounded-full bg-[var(--accent)] text-[var(--accent-ink)]"
+              className="tr-press inline-flex !min-h-9 !min-w-9 cursor-pointer items-center justify-center rounded-full bg-[var(--bg-inset)] text-[var(--ink)]"
             >
               <Plus size={15} aria-hidden="true" />
             </button>
@@ -90,10 +90,10 @@ export function TrainingSectionNav({
           <button
             type="button"
             onClick={section === 'exercises' ? onNewExercise : onNewNote}
-            className="tr-press inline-flex !min-h-9 !min-w-0 cursor-pointer items-center gap-1 rounded-full bg-[var(--accent)] px-3 text-xs font-medium text-[var(--accent-ink)]"
+            className="tr-press inline-flex !min-h-9 !min-w-0 cursor-pointer items-center gap-1 rounded-full bg-[var(--bg-inset)] px-3 text-xs font-medium text-[var(--ink)]"
           >
             <Plus size={13} aria-hidden="true" />
-            <span>{section === 'exercises' ? 'Nuevo' : 'Apunte'}</span>
+            <span className="max-[370px]:sr-only">{section === 'exercises' ? 'Nuevo' : 'Apunte'}</span>
           </button>
         )}
       </div>

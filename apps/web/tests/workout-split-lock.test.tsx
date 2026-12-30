@@ -191,7 +191,7 @@ describe('Active workout scratchpad & E2EE Split-Lock', () => {
     );
     expect(html).toContain('Bóveda bloqueada');
     expect(html).toContain('Fondos');
-    expect(html).toContain('Descansa. Te avisamos al llegar a 00:00. Sigue Fondos.');
+    expect(html).toContain('Te avisamos al terminar. Sigue Fondos.');
     expect(html).not.toContain('+ Nota');
     expect(html).not.toContain('Navegación principal');
     expect(html).not.toContain('Navegación móvil');

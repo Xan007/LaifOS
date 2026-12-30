@@ -6,6 +6,7 @@ import type {
   ProgressionSuggestion,
   WorkoutSession,
 } from '@laifos/core';
+import { TrainingDisclosure } from '../../components/ui/TrainingDisclosure';
 import { Button } from '../../components/ui/Controls';
 import { AnatomicalBodyMap } from './AnatomicalBodyMap';
 import { playWorkoutSound } from '../../lib/workout-audio';
@@ -70,7 +71,7 @@ export function WorkoutSummaryView({
   };
 
   return (
-    <div className="training-scope mx-auto w-full max-w-2xl space-y-5 py-2 pb-24 sm:pb-6">
+    <div className="training-scope mx-auto w-full max-w-lg space-y-3 py-2 pb-24 sm:pb-6">
       <div className="space-y-1.5 text-center">
         <h2 className="text-2xl font-semibold tracking-tight text-[var(--ink)]">
           {isMobility ? `Movilidad completada (${durationMin} min)` : 'Sesión guardada'}
@@ -90,11 +91,14 @@ export function WorkoutSummaryView({
         )}
       </div>
 
-      {!isMobility && <AnatomicalBodyMap muscleMap={muscleMap} bodyModel={bodyModel} compact />}
+      {!isMobility && (
+        <TrainingDisclosure label="Mapa muscular">
+          <AnatomicalBodyMap muscleMap={muscleMap} bodyModel={bodyModel} compact />
+        </TrainingDisclosure>
+      )}
 
       {!isMobility && suggestions.length > 0 && (
-        <section aria-label="Sugerencias para la próxima" className="space-y-2.5 border-t border-[var(--line)] pt-4">
-          <p className="text-sm font-medium text-[var(--ink-faint)]">Para la próxima (opcional)</p>
+        <TrainingDisclosure label="Para la próxima">
           <ul className="divide-y divide-[var(--line)]">
             {suggestions.slice(0, 2).map((s) => {
               const key = `${s.exerciseId}:${s.kind}`;
@@ -133,7 +137,7 @@ export function WorkoutSummaryView({
               );
             })}
           </ul>
-        </section>
+        </TrainingDisclosure>
       )}
 
       <div className="space-y-3 border-t border-[var(--line)] pt-4">
@@ -142,10 +146,10 @@ export function WorkoutSummaryView({
             <div className="space-y-0.5">
               <p className="text-sm font-medium text-[var(--ink)]">¿Cómo te dejó la sesión?</p>
               <p className="text-sm text-[var(--ink-soft)]">
-                Ajusta el tiempo estimado de recuperación de los músculos trabajados.
+                Ajusta tu estimación de recuperación.
               </p>
             </div>
-            <div className="flex flex-wrap gap-2">
+            <div className="grid grid-cols-2 gap-2 min-[480px]:grid-cols-4">
               {FEEL_AFTER_OPTIONS.map((opt) => {
                 const active = feel === opt.id;
                 return (
@@ -157,7 +161,7 @@ export function WorkoutSummaryView({
                       setFeel(opt.id);
                     }}
                     aria-pressed={active}
-                    className={`tr-press min-h-9 cursor-pointer rounded-full px-3.5 text-sm font-medium transition-colors ${
+                    className={`tr-press !min-h-11 cursor-pointer rounded-full px-2 text-sm font-medium transition-colors ${
                       active
                         ? 'bg-[var(--ink)] text-[var(--bg-canvas)]'
                         : 'bg-[var(--bg-inset)] text-[var(--ink-soft)] hover:text-[var(--ink)]'
@@ -171,6 +175,7 @@ export function WorkoutSummaryView({
           </>
         )}
         <input
+          aria-label="Nota breve"
           type="text"
           value={note}
           onChange={(e) => setNote(e.target.value)}

@@ -9,17 +9,20 @@ export function useNowMinutes(): number {
   const [minutes, setMinutes] = useState(readNowMinutes);
 
   useEffect(() => {
-    const refresh = () => setMinutes(readNowMinutes());
-    const id = window.setInterval(refresh, 30_000);
-    const onVisibility = () => {
-      if (document.visibilityState === 'visible') refresh();
-    };
+    let timer: number | undefined;
+    function refresh() {
+      window.clearTimeout(timer);
+      if (document.hidden) return;
+      setMinutes(readNowMinutes());
+      timer = window.setTimeout(refresh, 60_000 - Date.now() % 60_000);
+    }
+    refresh();
     window.addEventListener('focus', refresh);
-    document.addEventListener('visibilitychange', onVisibility);
+    document.addEventListener('visibilitychange', refresh);
     return () => {
-      window.clearInterval(id);
+      window.clearTimeout(timer);
       window.removeEventListener('focus', refresh);
-      document.removeEventListener('visibilitychange', onVisibility);
+      document.removeEventListener('visibilitychange', refresh);
     };
   }, []);
 

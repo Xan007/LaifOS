@@ -9,12 +9,13 @@ import { VideoReferenceCard } from './VideoReferenceCard';
 
 const DEMO_PREF_KEY = 'laifos:training:showWorkoutDemo';
 
-function readShowDemoPref(): boolean {
-  if (typeof window === 'undefined') return true;
+function readShowDemoPref(): boolean | null {
+  if (typeof window === 'undefined') return null;
   try {
-    return window.localStorage.getItem(DEMO_PREF_KEY) !== '0';
+    const value = window.localStorage.getItem(DEMO_PREF_KEY);
+    return value === null ? null : value === '1';
   } catch {
-    return true;
+    return null;
   }
 }
 
@@ -44,7 +45,9 @@ export function ActiveExerciseHeading({
   onSwapExercise: (ex: CalisthenicsExercise) => void;
 }) {
   const reduced = useReducedMotion();
-  const [showDemo, setShowDemo] = useState<boolean>(readShowDemoPref);
+  const [demoPreference, setDemoPreference] = useState(readShowDemoPref);
+  const showDemo = demoPreference ?? showGuide;
+  const hasVariants = Boolean(easierEx || harderEx);
 
   const motionSpec = useMemo(
     () => getExerciseMotion(exercise ?? { id: '', name }),
@@ -62,15 +65,12 @@ export function ActiveExerciseHeading({
 
   const toggleDemo = () => {
     triggerHaptic('selection');
-    setShowDemo((prev) => {
-      const next = !prev;
-      try {
-        window.localStorage.setItem(DEMO_PREF_KEY, next ? '1' : '0');
-      } catch {
-        /* ignore */
-      }
-      return next;
-    });
+    setDemoPreference(!showDemo);
+    try {
+      window.localStorage.setItem(DEMO_PREF_KEY, showDemo ? '0' : '1');
+    } catch {
+      // Keep the preference for this exercise when storage is unavailable.
+    }
   };
 
   return (
@@ -108,34 +108,38 @@ export function ActiveExerciseHeading({
 
         {(motionSpec || cueNeedsExpand || easierEx || harderEx) && (
           <div className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1 pt-0.5 text-xs">
-            {motionSpec && (
+            {motionSpec && (showGuide || !cueNeedsExpand || demoPreference === true) && (
               <button
                 type="button"
                 aria-pressed={showDemo}
                 onClick={toggleDemo}
-                className="!min-h-8 !min-w-0 cursor-pointer rounded-full px-2 text-[var(--ink-faint)] transition-colors hover:text-[var(--ink)]"
+                className="!min-h-11 !min-w-0 cursor-pointer rounded-full px-2 text-[var(--ink-soft)] transition-colors hover:text-[var(--ink)]"
               >
                 {showDemo ? 'Ocultar forma' : 'Ver forma'}
               </button>
             )}
-            {cueNeedsExpand && (
+            {(cueNeedsExpand || hasVariants) && (
               <button
                 type="button"
                 aria-expanded={showGuide}
                 onClick={onToggleGuide}
-                className="!min-h-8 !min-w-0 cursor-pointer rounded-full px-2 font-medium text-[var(--ink-soft)] transition-colors hover:text-[var(--ink)]"
+                className="!min-h-11 !min-w-0 cursor-pointer rounded-full px-2 font-medium text-[var(--ink-soft)] transition-colors hover:text-[var(--ink)]"
               >
-                {showGuide ? 'Ocultar técnica' : 'Cómo hacerlo'}
+                {showGuide ? 'Cerrar' : hasVariants ? (cueNeedsExpand ? 'Técnica y variantes' : 'Variantes') : 'Cómo hacerlo'}
               </button>
             )}
+          </div>
+        )}
+        {showGuide && hasVariants && (
+          <div className="flex flex-wrap justify-center gap-2 text-xs">
             {easierEx && (
               <button
                 type="button"
                 title={`Cambiar a ${easierEx.name}`}
                 onClick={() => { triggerHaptic('selection'); onSwapExercise(easierEx); }}
-                className="!min-h-8 !min-w-0 cursor-pointer rounded-full px-2 text-[var(--ink-faint)] transition-colors hover:text-[var(--ink)]"
+                className="!min-h-11 !min-w-0 cursor-pointer rounded-full px-2 text-[var(--ink-soft)] transition-colors hover:text-[var(--ink)]"
               >
-                Más fácil
+                Más fácil / {easierEx.name}
               </button>
             )}
             {harderEx && (
@@ -143,9 +147,9 @@ export function ActiveExerciseHeading({
                 type="button"
                 title={`Cambiar a ${harderEx.name}`}
                 onClick={() => { triggerHaptic('selection'); onSwapExercise(harderEx); }}
-                className="!min-h-8 !min-w-0 cursor-pointer rounded-full px-2 text-[var(--ink-faint)] transition-colors hover:text-[var(--ink)]"
+                className="!min-h-11 !min-w-0 cursor-pointer rounded-full px-2 text-[var(--ink-soft)] transition-colors hover:text-[var(--ink)]"
               >
-                Más difícil
+                Más difícil / {harderEx.name}
               </button>
             )}
           </div>

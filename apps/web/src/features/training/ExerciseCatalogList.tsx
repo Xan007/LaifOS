@@ -1,7 +1,8 @@
-import { useDeferredValue, useMemo, useState } from 'react';
+import { useDeferredValue, useId, useMemo, useState } from 'react';
 import { matchesExercise, normalizeExerciseText } from './discoveryCatalog';
 import type { CalisthenicsExercise, MovementPattern } from '@laifos/core';
-import { ExerciseFilters, ExerciseHeading, ExerciseRow, NoExerciseMatches } from './ExerciseBrowser';
+import { ChevronDown } from 'lucide-react';
+import { ExerciseSearch, ExerciseHeading, ExerciseRow, NoExerciseMatches } from './ExerciseBrowser';
 
 export type ExerciseCategoryKey = 'push' | 'pull' | 'legs' | 'core' | 'mobility' | 'other';
 
@@ -53,52 +54,57 @@ export function ExerciseCatalogList({
   onSelectExercise: (id: string) => void;
 }) {
   const [query, setQuery] = useState('');
-  const [selectedCategory, setSelectedCategory] = useState<'all' | ExerciseCategoryKey>('all');
+  const [expanded, setExpanded] = useState<ExerciseCategoryKey | null>(null);
+  const id = useId();
   const deferredQuery = useDeferredValue(query);
-
-  const availableCategories = useMemo(() => {
-    const present = new Set<ExerciseCategoryKey>(exercises.map((ex) => categoryForPattern(ex.pattern)));
-    return EXERCISE_CATEGORIES.filter((cat) => present.has(cat.key));
-  }, [exercises]);
-
-  const effectiveCategory =
-    selectedCategory === 'all' || availableCategories.some((cat) => cat.key === selectedCategory)
-      ? selectedCategory
-      : 'all';
+  const searching = Boolean(deferredQuery.trim());
 
   const filteredSections = useMemo(() => {
     const q = normalizeExerciseText(deferredQuery.trim());
     const labelByKey = new Map(EXERCISE_CATEGORIES.map((c) => [c.key, normalizeExerciseText(c.label)]));
     const matching = exercises.filter((ex) => {
       const cat = categoryForPattern(ex.pattern);
-      if (effectiveCategory !== 'all' && cat !== effectiveCategory) return false;
       if (!q) return true;
       return matchesExercise(ex, q) || labelByKey.get(cat)?.includes(q);
     });
     return groupExercisesByCategory(matching);
-  }, [exercises, deferredQuery, effectiveCategory]);
+  }, [exercises, deferredQuery]);
 
   return (
-    <div className="space-y-4">
-      <ExerciseFilters<'all' | ExerciseCategoryKey>
-        query={query}
-        onQueryChange={setQuery}
-        label="Filtrar ejercicios por categoría"
-        options={[{ key: 'all', label: 'Todos' }, ...availableCategories]}
-        active={effectiveCategory}
-        onSelect={setSelectedCategory}
-      />
+    <div className="space-y-3">
+      <ExerciseSearch query={query} onQueryChange={setQuery} />
       {!filteredSections.length && <NoExerciseMatches />}
-      {filteredSections.map((group) => (
-        <section key={group.key} aria-label={group.label} className="space-y-1">
-          <ExerciseHeading title={group.label}>{group.items.length}</ExerciseHeading>
-          <ul className="grid grid-cols-1 gap-x-5 sm:grid-cols-2 lg:grid-cols-3">
-            {group.items.map((ex) => (
-              <ExerciseRow key={ex.id} exercise={ex} onOpen={onSelectExercise} />
-            ))}
-          </ul>
-        </section>
-      ))}
+      <div className="divide-y divide-[var(--line)]">
+        {filteredSections.map((group) => {
+          const collapsible = !searching && filteredSections.length > 1 && exercises.length > 6;
+          const open = !collapsible || expanded === group.key;
+          const listId = id + group.key;
+          return (
+            <section key={group.key} aria-label={group.label}>
+              {collapsible ? (
+                <button
+                  type="button"
+                  aria-expanded={open}
+                  aria-controls={listId}
+                  onClick={() => setExpanded(open ? null : group.key)}
+                  className="flex !min-h-12 w-full cursor-pointer items-center gap-3 rounded-xl px-2 text-sm font-medium hover:bg-[var(--bg-inset)] aria-expanded:text-[var(--accent)]"
+                >
+                  {group.label}
+                  <span className="ml-auto text-xs tabular-nums text-[var(--ink-soft)]">{group.items.length}</span>
+                  <ChevronDown aria-hidden size={16} className={open ? 'rotate-180' : ''} />
+                </button>
+              ) : (
+                <div className="pt-2"><ExerciseHeading title={group.label}>{group.items.length}</ExerciseHeading></div>
+              )}
+              <ul id={listId} className={`${open ? 'grid' : 'hidden'} grid-cols-1 gap-x-5 sm:grid-cols-2 lg:grid-cols-3`} hidden={!open}>
+                {group.items.map((ex) => (
+                  <ExerciseRow key={ex.id} exercise={ex} onOpen={onSelectExercise} />
+                ))}
+              </ul>
+            </section>
+          );
+        })}
+      </div>
     </div>
   );
 }

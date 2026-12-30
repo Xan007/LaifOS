@@ -99,6 +99,17 @@ it.each([pc, mobile])('explores empty space on $width without leaving the viewpo
     ),
   ).toBe(true);
 });
+it('counts time spent walking back from the edge on narrow screens', () => {
+  const random = vi.spyOn(Math, 'random').mockReturnValue(0.999);
+  try {
+    const engine = new RuntimeEngine(profile, 0.5);
+    const poses = Array.from({ length: 1650 }, () => engine.tick(64, mobile));
+    expect(poses.some(pose => pose.climbing)).toBe(true);
+  } finally {
+    random.mockRestore();
+  }
+});
+
 it('can climb to a distant ledge and land from a jump', () => {
   const random = vi.spyOn(Math, 'random').mockReturnValue(0.25);
   try {

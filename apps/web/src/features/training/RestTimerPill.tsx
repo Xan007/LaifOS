@@ -28,15 +28,10 @@ export function RestTimerPill({
   const secs = safe % 60;
   const progress = total > 0 ? Math.min(1, Math.max(0, 1 - remaining / total)) : 0;
   const nextName = hint?.replace(/^Sigue:\s*/i, '').trim() || '';
+  const guidance = autoFlow ? 'Inicio automático' : 'Te avisamos al terminar';
   const restGuidance = paused
     ? `En pausa. Reanuda para seguir${nextName ? ' con ' + nextName : ''}`
-    : autoFlow
-    ? nextName
-      ? `Descansa. Al llegar a 00:00 arranca solo. Sigue ${nextName}.`
-      : 'Descansa. Al llegar a 00:00 arranca solo.'
-    : nextName
-      ? `Descansa. Te avisamos al llegar a 00:00. Sigue ${nextName}.`
-      : 'Descansa. Te avisamos al llegar a 00:00.';
+    : nextName ? guidance + '. Sigue ' + nextName + '.' : guidance;
 
   return (
     <motion.div
@@ -44,21 +39,19 @@ export function RestTimerPill({
       animate={{ opacity: 1, y: 0, scale: 1 }}
       exit={reduced ? { opacity: 0 } : { opacity: 0, y: 8, scale: 0.96 }}
       transition={SPRING_TACTILE}
-      role="status"
-      aria-live="polite"
       className="relative overflow-hidden rounded-2xl border border-[var(--line)] bg-[var(--bg-elevated)] px-3.5 py-2.5"
     >
       <div className="flex flex-col items-center justify-center gap-1 text-center">
         <div className="min-w-0">
           <div className="flex flex-col gap-0.5">
             <span className="text-sm text-[var(--ink-soft)]">
-              {paused ? null : autoFlow ? 'Descanso automático' : 'Descanso'}
+              Descanso
             </span>
-            <span className="text-xl font-semibold tabular-nums text-[var(--ink)]">
+            <span role="timer" aria-live="off" className="text-3xl font-semibold tabular-nums text-[var(--ink)]">
               {String(mins).padStart(2, '0')}:{String(secs).padStart(2, '0')}
             </span>
           </div>
-          <p className="break-words text-xs text-[var(--ink-soft)]">{restGuidance}</p>
+          <p role="status" className="break-words text-xs text-[var(--ink-soft)]">{restGuidance}</p>
         </div>
         <div className="mx-auto flex flex-wrap items-center justify-center gap-1.5">
           <button

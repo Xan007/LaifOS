@@ -49,15 +49,15 @@
 
 @media (prefers-reduced-motion: no-preference) {
   .tree-sway {
-    animation: tree-branch-sway var(--sway-dur, 6s) ease-in-out var(--sway-delay, 0s) infinite;
+    animation: tree-branch-sway var(--sway-dur, 6s) ease-in-out var(--sway-delay, 0s) 1 both;
   }
 
   .tree-bud-halo {
-    animation: tree-bud-pulse 1.9s ease-in-out infinite;
+    animation: tree-bud-pulse 1.9s ease-in-out 2 both;
   }
 
   .tree-dock-leaf {
-    animation: tree-leaf-float 2.8s ease-in-out infinite;
+    animation: tree-leaf-float 2.8s ease-in-out 1 both;
   }
 
   .tree-root[data-vitality="autumn"] .tree-sway {
@@ -148,8 +148,8 @@
   g[role=button]:hover > .tree-radicle { fill: oklch(72% .12 65); }
 }
 @media (prefers-reduced-motion:no-preference) {
-  .tree-fan { animation: tree-branch-sway 4.7s ease-in-out infinite; }
-  .tree-drift { animation: tree-fall 8s infinite; }
+  .tree-fan { animation: tree-branch-sway 4.7s ease-in-out 1 both; }
+  .tree-drift { animation: tree-fall 8s 1; }
   .tree-down { animation: sap-down .68s ease-out; }
   [data-paused=true] :is(.tree-drift,.tree-fan),
   [data-vitality=dormant] :is(.tree-fan,.tree-sway) { animation-play-state: paused; }
@@ -159,7 +159,7 @@
     background: radial-gradient(circle at 8% 55%,oklch(89% .12 94), transparent 2px),
       radial-gradient(circle at 68% 22%,oklch(89% .12 94), transparent 2px),
       radial-gradient(circle at 91% 73%,oklch(89% .12 94), transparent 2px);
-    animation: fireflies 6s ease-in-out infinite alternate;
+    animation: fireflies 4s ease-in-out 2 alternate both;
   }
   [data-paused=true] .garden-hills::after { animation-play-state: paused; }
 }
@@ -181,6 +181,6 @@
 
 @media (prefers-reduced-motion: no-preference) {
   .leaf-cloud { transition: opacity .9s ease; }
-  .willow-veil { animation: tree-branch-sway 7.8s ease-in-out infinite; --sway-deg: 2.3deg; }
+  .willow-veil { animation: tree-branch-sway 7.8s ease-in-out 1 both; --sway-deg: 2.3deg; }
   [data-paused=true] .willow-veil { animation-play-state: paused; }
 }

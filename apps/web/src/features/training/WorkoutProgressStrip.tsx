@@ -22,7 +22,7 @@ export function WorkoutProgressStrip({
   const shortNames = isCircuit ? shortenWorkoutExerciseNames(exerciseNames) : [];
 
   return (
-    <div className="flex flex-col items-center gap-2 text-center">
+    <div className="flex max-w-full flex-wrap items-center justify-center gap-3 text-center">
       <div className="flex items-baseline gap-1.5 text-sm font-medium tracking-tight text-[var(--ink)]">
         <span>{isCircuit ? 'Vuelta' : 'Serie'}</span>
         <span className="tabular-nums font-semibold text-[var(--accent)]">
@@ -59,7 +59,7 @@ export function WorkoutProgressStrip({
       {isCircuit && exerciseNames.length > 1 ? (
         <div
           data-no-swipe="true"
-          className="no-scrollbar flex max-w-full items-center gap-0.5 overflow-x-auto px-1 pt-0.5 text-sm"
+          className="no-scrollbar flex w-full max-w-full items-center gap-0.5 overflow-x-auto px-1 pt-0.5 text-sm"
           aria-label="Orden de la vuelta"
         >
           {shortNames.map((shortName, idx) => {
@@ -89,10 +89,6 @@ export function WorkoutProgressStrip({
             );
           })}
         </div>
-      ) : exerciseNames.length > 1 ? (
-        <p className="text-sm tabular-nums text-[var(--ink-faint)]">
-          Ejercicio {focusIdx + 1} de {exerciseNames.length}
-        </p>
       ) : null}
     </div>
   );

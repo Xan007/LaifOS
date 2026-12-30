@@ -37,19 +37,19 @@ function useUpdates() {
     setMessage('');
   }, []);
 
-  const check = useCallback(async (manual = false) => {
+  const check = useCallback(async (manual = false, failedVersion?: string) => {
     if (!service || busy.current) return;
     if (!manual && (document.hidden || !navigator.onLine || Date.now() - last.current < interval)) return;
     busy.current = true;
     last.current = Date.now();
-    if (manual) {
-      setChecking(true);
-      setMessage('');
-    }
+    setChecking(true);
+    if (manual) setMessage('');
     try {
       const next = await service.check();
       if (next && !web && !newerVersion(next, installed)) throw Error('invalid_update');
-      if (next) announce(next, manual);
+      if (next) {
+        if (next !== failedVersion) announce(next, manual);
+      }
       else {
         setVersion('');
         if (manual) setMessage('Ya tienes la última versión.');
@@ -92,6 +92,7 @@ function useUpdates() {
   async function install() {
     if (!version || !service || busy.current) return;
     busy.current = true;
+    let refresh = false;
     setInstalling(true);
     setMessage('');
     try {
@@ -100,9 +101,13 @@ function useUpdates() {
       if (result === 'installer') setMessage('Confirma la actualización en Android.');
     } catch {
       setMessage('No se pudo actualizar. Vuelve a intentarlo.');
+      // A rolling release may have changed between the check and the download.
+      refresh = true;
+      last.current = 0;
     } finally {
       setInstalling(false);
       busy.current = false;
+      if (refresh) void check(false, version);
     }
   }
   return { supported: !!service, version, hidden, checking, installing, message, install, check, later };

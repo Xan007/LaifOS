@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, CornerDownLeft } from 'lucide-react';
 import { motion, useReducedMotion } from 'motion/react';
 import type { Tasks } from '../plans/types';
@@ -65,17 +65,17 @@ export function Jar({ count, pick, drop = false }: { count: number; pick?: (inde
 }
 
 export function PaperHistory({ tasks }: { tasks: Tasks }) {
-  const items = papers(tasks.list);
-  const groups = jarGroups(items);
+  const groups = useMemo(() => jarGroups(papers(tasks.list)), [tasks.list]);
   const [chosen, turn] = useState<number>();
   const latest = Math.max(groups.length - 1, 0);
   const batch = Math.min(chosen ?? latest, latest);
   const group = groups[batch] ?? [];
   const full = group.length === capacity;
+  const first = Math.max(0, Math.min(batch - 3, groups.length - 7));
   const shelf = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const row = shelf.current;
-    const button = row?.children[batch];
+    const button = row?.children[batch - first];
     if (!row || !(button instanceof HTMLElement)) return;
     const center = () => {
       row.scrollLeft = button.offsetLeft - (row.clientWidth - button.offsetWidth) / 2;
@@ -84,12 +84,16 @@ export function PaperHistory({ tasks }: { tasks: Tasks }) {
     const resize = new ResizeObserver(center);
     resize.observe(row);
     return () => resize.disconnect();
-  }, [batch, groups.length]);
+  }, [batch, first, groups.length]);
   const [selected, pick] = useState<string>();
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(false);
   const [draft, set] = useState('');
-  const active = group.find((row) => row.id === selected);
+  const [added, setAdded] = useState<string>();
+  const selectedRow = useRef<HTMLButtonElement>(null);
+  useLayoutEffect(() => {
+    if (selected && selected !== added) selectedRow.current?.scrollIntoView({ block: 'nearest' });
+  }, [selected, added]);
   async function add() {
     if (!draft.trim() || saving) return;
     setSaving(true);
@@ -110,6 +114,7 @@ export function PaperHistory({ tasks }: { tasks: Tasks }) {
         throw Error();
       set('');
       turn(undefined);
+      setAdded(id + ':0');
       pick(id + ':0');
       setError(false);
     } catch {
@@ -120,104 +125,112 @@ export function PaperHistory({ tasks }: { tasks: Tasks }) {
   }
   return (
     <>
-      <div className="jar-stage">
-        <button
-          disabled={!batch}
-          aria-label="Frasco anterior"
-          onClick={() => {
-            turn(batch - 1);
-            pick(undefined);
-          }}
-        >
-          <ChevronLeft size={18} />
-        </button>
-        <div key={batch}>
-          {full ? (
-            <div className="jar-finish" key={group[0].id}>
-              <div className="jar-last">
-                <Jar count={capacity} drop />
+      <div className="collection-jar">
+        <div className="jar-stage">
+          <button
+            style={{ visibility: groups.length < 2 ? 'hidden' : undefined }}
+            disabled={!batch}
+            aria-label="Frasco anterior"
+            onClick={() => {
+              turn(batch - 1);
+              setAdded(undefined);
+              pick(undefined);
+            }}
+          >
+            <ChevronLeft size={18} />
+          </button>
+          <div key={batch}>
+            {full ? (
+              <div className="jar-finish" key={group[0].id}>
+                <Reveal index={batch} group={group} celebrate={added === group[0].id} />
               </div>
-              <Reveal index={batch} group={group} />
-            </div>
-          ) : (
-            <>
-              <Jar count={group.length} drop pick={(i) => pick(group[i].id)} />
-              <strong>
-                {group.length} de {capacity}
-              </strong>
-              <small>
-                {group.length === 9 ? 'Un papelito más y se revela la figura' : 'Al llenarlo aparece una figura de papel'}
-              </small>
-            </>
-          )}
+            ) : (
+              <>
+                <Jar count={group.length} drop={!!added && added === group[0]?.id} pick={(i) => pick(group[i].id)} />
+                <strong>
+                  {group.length} de {capacity}
+                </strong>
+                <small>
+                  {group.length === 9
+                    ? 'Un papelito más y se revela la figura'
+                    : 'Al llenarlo aparece una figura de papel'}
+                </small>
+              </>
+            )}
+          </div>
+          <button
+            style={{ visibility: groups.length < 2 ? 'hidden' : undefined }}
+            disabled={batch === latest}
+            aria-label="Frasco siguiente"
+            onClick={() => {
+              setAdded(undefined);
+              turn(batch + 1);
+              pick(undefined);
+            }}
+          >
+            <ChevronRight size={18} />
+          </button>
         </div>
-        <button
-          disabled={batch === latest}
-          aria-label="Frasco siguiente"
-          onClick={() => {
-            turn(batch + 1);
-            pick(undefined);
+        {groups.length > 3 && (
+          <div ref={shelf} className="fold-shelf">
+            {groups.slice(first, first + 7).map((g, offset) => {
+              const i = first + offset;
+              return (
+                <button
+                  key={i}
+                  aria-label={'Frasco ' + (i + 1)}
+                  aria-pressed={i === batch}
+                  onClick={() => {
+                    setAdded(undefined);
+                    turn(i);
+                    pick(undefined);
+                  }}
+                >
+                  {g.length === capacity ? <Origami index={i} /> : <Jar count={g.length} />}
+                </button>
+              );
+            })}
+          </div>
+        )}
+      </div>
+      <div className="collection-papers">
+        <form
+          className="memory-add"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void add();
           }}
         >
-          <ChevronRight size={18} />
-        </button>
-      </div>
-      {groups.length > 1 && (
-        <div ref={shelf} className="fold-shelf">
-          {groups.map((g, i) => (
+          <input
+            disabled={saving}
+            maxLength={280}
+            placeholder="Algo que ya hice…"
+            aria-label="Algo que ya hice"
+            value={draft}
+            onChange={(e) => set(e.target.value)}
+          />
+          <button aria-label="Guardar papelito" disabled={saving || !draft.trim()}>
+            <CornerDownLeft size={17} />
+          </button>
+        </form>
+        {error && <p role="alert">No se pudo guardar. Inténtalo otra vez.</p>}
+        {group.map((row, i) => (
+          <div key={row.id}>
+            {group[i - 1]?.day !== row.day && <h3 className="paper-day">{shortDay(row.day)}</h3>}
             <button
-              key={i}
-              aria-label={'Frasco ' + (i + 1)}
-              aria-pressed={i === batch}
-              onClick={() => {
-                turn(i);
-                pick(undefined);
-              }}
+              className="memory-row"
+              ref={row.id === selected ? selectedRow : undefined}
+              aria-expanded={row.id === selected}
+              onClick={() => pick(row.id === selected ? undefined : row.id)}
             >
-              {g.length === capacity ? <Origami index={i} /> : <Jar count={g.length} />}
+              <span>
+                {row.text}
+                {row.id === selected && row.note && <small>{row.note}</small>}
+              </span>
             </button>
-          ))}
-        </div>
-      )}
-      {active && (
-        <div className="unfold" key={active.id}>
-          {active.text}
-          <small>{active.note}</small>
-        </div>
-      )}
-      <form
-        className="memory-add"
-        onSubmit={(e) => {
-          e.preventDefault();
-          void add();
-        }}
-      >
-        <input
-          maxLength={280}
-          placeholder="Algo que ya hice…"
-          aria-label="Algo que ya hice"
-          value={draft}
-          onChange={(e) => set(e.target.value)}
-        />
-        <button aria-label="Guardar papelito" disabled={saving || !draft.trim()}>
-          <CornerDownLeft size={17} />
-        </button>
-      </form>
-      {error && <p role="alert">No se pudo guardar. Inténtalo otra vez.</p>}
-      {group.map((row) => (
-        <button
-          className="memory-row"
-          key={row.id}
-          aria-pressed={row.id === selected}
-          onClick={() => pick(row.id === selected ? undefined : row.id)}
-        >
-          <span>
-            {row.text}
-            {row.id === selected && <small>{row.note}</small>}
-          </span>
-          <small>{shortDay(row.day)}</small>
-        </button>
-      ))}
+          </div>
+        ))}
+      </div>
     </>
   );
 }

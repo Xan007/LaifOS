@@ -41,9 +41,9 @@ export function ExerciseProgressChart({
   const margin = 50 / points.length;
 
   return (
-    <section aria-label="Tu progreso" className="space-y-3 border-t border-[var(--line)] pt-4 tabular-nums">
+    <details key={exerciseId} className="space-y-3 border-t border-[var(--line)] tabular-nums">
+      <summary className="min-h-11 cursor-pointer py-3 text-sm font-medium">Tu progreso</summary>
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h3 className="text-sm font-medium">Tu progreso</h3>
         <p className="text-xs text-[var(--ink-soft)]">Mejor marca en una serie <strong className="text-[var(--ink)]">{history.bestSet}{unit}</strong></p>
       </div>
       {points.length > 1 && (
@@ -115,6 +115,6 @@ export function ExerciseProgressChart({
           </div>
         </div>
       )}
-    </section>
+    </details>
   );
 }

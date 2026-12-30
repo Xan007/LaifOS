@@ -87,6 +87,12 @@ class UpdatesPlugin : Plugin() {
         return manifest
     }
 
+    private fun compatible(manifest: JSONObject): Boolean {
+        val min = manifest.optString("min_native", "")
+        val max = manifest.optString("max_native", min)
+        return nativeSatisfiesMin(BuildConfig.VERSION_NAME, min) && nativeSatisfiesMin(max, BuildConfig.VERSION_NAME)
+    }
+
     private fun activeWebOtaVersion(): String? {
         if (otaPrefs.getInt("native_code", -1) != BuildConfig.VERSION_CODE) return null
         val ver = otaPrefs.getString("version", null) ?: return null
@@ -107,13 +113,14 @@ class UpdatesPlugin : Plugin() {
                     return@execute call.resolve(result)
                 }
                 val web = latestWebOta()
-                if (web != null && nativeSatisfiesMin(BuildConfig.VERSION_NAME, web.optString("min_native", ""))) {
+                if (web != null && compatible(web)) {
                     val candidate = web.getString("version")
                     val current = activeWebOtaVersion()
                     if (current == null || candidate > current) {
                         result.put("version", candidate)
                     }
                 }
+                require(nativeRelease != null || result.has("version"))
                 call.resolve(result)
             } catch (_: Exception) { call.reject("update_check") }
         }
@@ -150,7 +157,9 @@ class UpdatesPlugin : Plugin() {
             try {
                 val manifest = requireNotNull(latestWebOta())
                 require(manifest.getString("version") == version)
-                require(nativeSatisfiesMin(BuildConfig.VERSION_NAME, manifest.optString("min_native", "")))
+                require(compatible(manifest))
+                val previous = activeWebOtaVersion()
+                require(previous == null || version > previous)
                 val zipOut = ByteArrayOutputStream()
                 require(download("/download/web-ota/LaifOS-Web.zip", zipOut, MAX_WEB_OTA_BYTES) == 200)
                 val zipBytes = zipOut.toByteArray()
@@ -167,7 +176,8 @@ class UpdatesPlugin : Plugin() {
 
                 tmpDir.deleteRecursively()
                 finalDir.deleteRecursively()
-                tmpDir.mkdirs()
+                require(tmpDir.mkdirs())
+                val buffer = ByteArray(16384)
                 val canonicalTmp = tmpDir.canonicalPath + File.separator
                 var unpacked = 0
                 ZipInputStream(ByteArrayInputStream(zipBytes)).use { zis ->
@@ -180,7 +190,7 @@ class UpdatesPlugin : Plugin() {
                         require(outFile.canonicalPath.startsWith(canonicalTmp))
                         outFile.parentFile?.mkdirs()
                         outFile.outputStream().use { out ->
-                            val buf = ByteArray(16384)
+                            val buf = buffer
                             while (true) {
                                 val n = zis.read(buf)
                                 if (n == -1) break
@@ -201,7 +211,7 @@ class UpdatesPlugin : Plugin() {
                     .apply()
 
                 otaRoot.listFiles()?.forEach { child ->
-                    if (child.isDirectory && child != finalDir) child.deleteRecursively()
+                    if (child.isDirectory && child != finalDir && child.name != previous) child.deleteRecursively()
                 }
 
                 activity.runOnUiThread {
@@ -280,6 +290,8 @@ class UpdatesPlugin : Plugin() {
             Regex("^web-[0-9]{14}$").matches(version)
 
         fun nativeSatisfiesMin(current: String, minNative: String): Boolean {
+            val semver = Regex("""[0-9]+\.[0-9]+\.[0-9]+""")
+            if (!semver.matches(current) || !semver.matches(minNative)) return false
             val cur = current.split('.').mapNotNull { it.toIntOrNull() }
             val min = minNative.split('.').mapNotNull { it.toIntOrNull() }
             if (cur.size != 3 || min.size != 3) return false

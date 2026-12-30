@@ -47,7 +47,7 @@ export function ExerciseLibrary({ exercises, onSelect, save, bodyModel }: {
   };
 
   return (
-    <div className="space-y-4">
+    <div className={explore ? 'space-y-3' : 'mx-auto max-w-3xl space-y-3'}>
       {save && (
         <div role="group" aria-label="Biblioteca" className="inline-flex rounded-full bg-[var(--bg-inset)] p-1">
           {['Mis ejercicios', 'Progresiones'].map((label, index) => (

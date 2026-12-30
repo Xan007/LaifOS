@@ -173,9 +173,16 @@ describe('exercise biomechanical motion engine', () => {
       />,
     );
 
-    expect(html).toContain('Demostración visual de Plancha lateral');
-    expect(html).toContain('Ocultar forma');
+    expect(html).not.toContain('Demostración visual de Plancha lateral');
     expect(html).toContain('Cómo hacerlo');
+    const expanded = renderToStaticMarkup(
+      <ActiveExerciseHeading
+        name="Plancha lateral" cue="Codo debajo del hombro." vaultLocked={false}
+        showGuide onToggleGuide={() => {}} onSwapExercise={() => {}}
+      />,
+    );
+    expect(expanded).toContain('Demostración visual de Plancha lateral');
+    expect(expanded).toContain('Ocultar forma');
   });
 
   it('renders accessible motion demo SVG with phase cue and pause control', () => {
@@ -331,7 +338,7 @@ describe('exercise biomechanical motion engine', () => {
         cue="Codos pegados al tronco."
         exercise={customExercise}
         vaultLocked={false}
-        showGuide={false}
+        showGuide
         onToggleGuide={() => {}}
         onSwapExercise={() => {}}
       />,

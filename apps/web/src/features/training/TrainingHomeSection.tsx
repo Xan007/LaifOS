@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { ChevronDown, Plus } from 'lucide-react';
 import {
   computeTrainingProgress,
@@ -94,14 +94,15 @@ export function TrainingHomeSection({
   const { isDesktop } = useWorkspaceShell();
   const { nextSession, muscleMap, settings } = store;
 
+  const [panel, setPanel] = useState<'muscles' | 'week' | null>(null);
   const progress = useMemo(
     () => computeTrainingProgress(store.sessions, store.exercises),
     [store.sessions, store.exercises],
   );
 
   return (
-    <div className="space-y-4">
-      {onSelectTemplate && store.templates.length > 0 && (
+    <div className="mx-auto w-full max-w-3xl space-y-3">
+      {(isDesktop || !onOpenMobileSheet || !selectedTemplate) && onSelectTemplate && store.templates.length > 0 && (
         <TrainingRoutineStrip
           templates={store.templates}
           selectedId={selectedTemplate?.id}
@@ -112,7 +113,7 @@ export function TrainingHomeSection({
         />
       )}
 
-      <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)] lg:items-start lg:gap-10">
+      <div className="mx-auto max-w-xl">
         {selectedTemplate ? (
           <TrainingRoutineHeader
             store={store}
@@ -175,22 +176,38 @@ export function TrainingHomeSection({
           </div>
         )}
 
-        <AnatomicalBodyMap defaultMode="routine"
-          muscleMap={muscleMap}
-          routineMuscles={routineMuscles}
-          focusedMuscles={focusedMuscles}
-          activeMuscle={isDesktop ? (desktopSelection?.muscle ?? null) : null}
-          bodyModel={settings.bodyModel}
-          onSelectMuscle={onSelectMuscle}
-        />
-      </div>
-
-      <div className="flex items-start justify-between gap-2">
-        <details className="min-w-0 flex-1">
-          <summary className="min-h-11 cursor-pointer py-3 text-sm text-[var(--ink-soft)]">Mi semana</summary>
-          <WeeklyBalanceStrip {...progress} />
-        </details>
-        <button type="button" onClick={onOpenHistory} className="min-h-11 px-2 text-sm text-[var(--ink-soft)]">Historial</button>
+        <div className="border-t border-[var(--line)]">
+          <div className="flex flex-wrap items-center justify-between text-sm text-[var(--ink-soft)]">
+            {(['muscles', 'week'] as const).map((key) => (
+              <button
+                key={key}
+                type="button"
+                aria-expanded={panel === key}
+                onClick={() => {
+                  onClearDesktopMuscle();
+                  setPanel(panel === key ? null : key);
+                }}
+                className="inline-flex !min-h-11 cursor-pointer items-center gap-1 rounded-xl px-2 hover:text-[var(--ink)] aria-expanded:text-[var(--accent)]"
+              >
+                {key === 'muscles' ? 'Músculos' : 'Mi semana'}
+                <ChevronDown aria-hidden size={14} className={panel === key ? 'rotate-180' : ''} />
+              </button>
+            ))}
+            <button type="button" onClick={onOpenHistory} className="!min-h-11 cursor-pointer rounded-xl px-2 hover:text-[var(--ink)]">Historial</button>
+          </div>
+          {panel === 'muscles' && (
+            <AnatomicalBodyMap
+              defaultMode="routine"
+              muscleMap={muscleMap}
+              routineMuscles={routineMuscles}
+              focusedMuscles={focusedMuscles}
+              activeMuscle={isDesktop ? (desktopSelection?.muscle ?? null) : null}
+              bodyModel={settings.bodyModel}
+              onSelectMuscle={onSelectMuscle}
+            />
+          )}
+          {panel === 'week' && <WeeklyBalanceStrip {...progress} />}
+        </div>
       </div>
 
       {isDesktop && (

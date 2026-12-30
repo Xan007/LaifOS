@@ -244,16 +244,17 @@ export function ExerciseDetailView({
         <ExerciseProgressChart exerciseId={exercise.id} mode={exercise.mode} sessions={sessions} />
 
         {exercise.mediaLinks.length > 0 && (
-          <div className="space-y-3 border-t border-[var(--line)] pt-5">
+          <details key={'media-' + exercise.id} className="space-y-3 border-t border-[var(--line)]">
+            <summary className="min-h-11 cursor-pointer py-3 text-sm font-medium">Vídeos</summary>
             {exercise.mediaLinks.map((link) => (
               <VideoReferenceCard key={link.id} link={link} />
             ))}
-          </div>
+          </details>
         )}
 
         {chain.length > 1 && (
-          <section aria-label="Progresión" className="space-y-2 border-t border-[var(--line)] pt-4">
-            <p className="text-xs font-medium text-[var(--ink-soft)]">Progresión</p>
+          <details key={exercise.id} className="border-t border-[var(--line)]">
+            <summary className="min-h-11 cursor-pointer py-3 text-sm font-medium">Progresión</summary>
             <ol className="relative space-y-0.5">
               <span
                 aria-hidden="true"
@@ -312,7 +313,7 @@ export function ExerciseDetailView({
                 </li>
               ))}
             </ol>
-          </section>
+          </details>
         )}
       </article>
 

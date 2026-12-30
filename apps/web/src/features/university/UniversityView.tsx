@@ -124,7 +124,7 @@ function UniversityContent({
 
   useWorkspaceHeader({
     breadcrumbs: [{ id: 'university', label: 'Universidad' }],
-    actions: (
+    actions: campus.classes.length > 0 && (
       <Button
         variant="primary"
         disabled={!data}
@@ -145,7 +145,7 @@ function UniversityContent({
     <div className="workspace-page mx-auto max-w-4xl space-y-6 pb-24 md:pb-8">
       <header className="workspace-header md:!hidden">
         <h1 className="workspace-title">Universidad</h1>
-        <Button
+        {campus.classes.length > 0 && <Button
           variant="primary"
           disabled={!data}
           className="workspace-action inline-flex items-center gap-1.5"
@@ -153,7 +153,7 @@ function UniversityContent({
         >
           <Plus size={16} />
           Clase
-        </Button>
+        </Button>}
       </header>
 
       {error && !sheet && (

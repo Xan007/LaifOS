@@ -11,6 +11,7 @@ Set-Location (Split-Path $PSScriptRoot -Parent)
 
 $desktop = Get-Content 'apps/desktop/src-tauri/tauri.conf.json' -Raw | ConvertFrom-Json
 $minNativeVer = if ($MinNative) { $MinNative } else { $desktop.version }
+if ([version]$minNativeVer -gt [version]$desktop.version) { throw "MinNative exceeds the current shell version." }
 if ($minNativeVer -notmatch '^\d+\.\d+\.\d+$') {
     throw "Invalid MinNative version: $minNativeVer"
 }
@@ -33,8 +34,12 @@ if (Test-Path $zip) { Remove-Item $zip -Force }
 if (Test-Path $sigFile) { Remove-Item $sigFile -Force }
 
 Write-Host "[2/3] Empaquetando y firmando bundle web..." -ForegroundColor Cyan
+if (!(Test-Path 'apps/web/dist/index.html' -PathType Leaf)) { throw 'Missing web entry point.' }
+$size = (Get-ChildItem 'apps/web/dist' -Recurse -File | Measure-Object Length -Sum).Sum
+if ($size -gt 50MB) { throw 'Unpacked bundle exceeds the OTA limit.' }
 Compress-Archive -Path 'apps/web/dist/*' -DestinationPath $zip -Force
 
+if ((Get-Item $zip).Length -gt 25MB) { throw 'Compressed bundle exceeds the OTA limit.' }
 $keys = Join-Path $env:LOCALAPPDATA 'LaifOS\Signing'
 $windowsKey = Join-Path $keys 'windows-updater.key'
 $androidP12 = Join-Path $keys 'android-release.p12'
@@ -78,6 +83,7 @@ $sha256 = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLowerInvariant()
 $manifest = [ordered]@{
     version     = $webVersion
     min_native  = $minNativeVer
+    max_native  = $desktop.version
     sha256      = $sha256
     signature   = (Get-Content $sigFile -Raw).Trim()
     android_sig = $androidSig
@@ -99,7 +105,9 @@ if (-not $exists) {
     & gh release create web-ota --prerelease --title 'LaifOS Web OTA' --notes 'Signed web bundle channel for fast Windows and Android updates.' $zip $sigFile $manifestPath
     if ($LASTEXITCODE) { throw 'No se pudo crear el release web-ota.' }
 } else {
-    & gh release upload web-ota $zip $sigFile $manifestPath --clobber
+    & gh release upload web-ota $zip $sigFile --clobber
+    if ($LASTEXITCODE) { throw 'No se pudo subir el paquete.' }
+    & gh release upload web-ota $manifestPath --clobber
     if ($LASTEXITCODE) { throw 'No se pudo subir el bundle web-ota.' }
 }
 

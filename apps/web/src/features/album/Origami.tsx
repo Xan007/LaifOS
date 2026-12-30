@@ -1,6 +1,7 @@
 import { motion, useReducedMotion } from 'motion/react';
+import type { Plan } from '../plans/types';
 import { useState } from 'react';
-import { shortDay, capacity, jarGroups, papers } from './history';
+import { shortDay, capacity, papers } from './history';
 
 const shapes = [
   {
@@ -75,37 +76,20 @@ export function Origami({ index, play = false, delay = 0 }: { index: number; pla
           key={points}
           points={points}
           fill={'oklch(' + [80, 61, 74, 69, 88, 57, 35][i] + '% .15 ' + (hue + (i % 3) * 12) + ')'}
-          initial={play && !reduce ? { opacity: 0, scale: 0.1, rotate: i % 2 ? -80 : 80 } : false}
+          initial={play && !reduce ? { opacity: 0, scale: 0.85, rotate: i % 2 ? -18 : 18 } : false}
           animate={{ opacity: 1, scale: 1, rotate: 0 }}
           style={{ transformOrigin: '50% 50%' }}
-          transition={{ type: 'spring', stiffness: 260, damping: 17, delay: delay + i * 0.045 }}
+          transition={{ type: 'spring', stiffness: 420, damping: 31, delay: delay + i * 0.03 }}
         />
       ))}
     </svg>
   );
 }
-export function Reveal({ index, group }: { index: number; group: Papers }) {
-  const reduce = useReducedMotion();
+export function Reveal({ index, group, celebrate }: { index: number; group: Papers; celebrate: boolean }) {
   const [round, replay] = useState(0);
   return (
-    <button key={round} className="folded" onClick={() => replay(round + 1)} aria-label="Volver a doblar">
-      {!reduce &&
-        Array.from({ length: capacity }, (_, i) => (
-          <motion.i
-            aria-hidden="true"
-            key={i}
-            style={{ backgroundColor: 'oklch(80% .13 ' + i * 36 + ')' }}
-            initial={{ opacity: 0 }}
-            animate={{
-              x: Math.cos(i * 0.628) * 96,
-              y: Math.sin(i * 0.628) * 75,
-              rotate: 180 + i * 33,
-              opacity: [0, 1, 0],
-            }}
-            transition={{ duration: 0.75, delay: round ? 0 : 0.69, ease: 'easeOut' }}
-          />
-        ))}
-      <Origami play delay={round ? 0 : 0.65} index={index} />
+    <button className="folded" onClick={() => replay(round + 1)} aria-label="Volver a doblar">
+      <Origami key={round} play={celebrate || round > 0} index={index} />
       <strong>{shapes[index % shapes.length].name} de papel</strong>
       <small>
         Frasco {index + 1} del {shortDay(group[0].day)}
@@ -115,38 +99,38 @@ export function Reveal({ index, group }: { index: number; group: Papers }) {
 }
 export function Collection({
   items,
-  titles,
+  plans,
   open,
 }: {
   items: Papers;
-  titles: string[];
+  plans: Plan[];
   open: (page: 'stack' | 'jar') => void;
 }) {
-  const finished = jarGroups(items).filter((g) => g.length === capacity);
+  const finished = Math.floor(items.length / capacity);
   return (
     <div className="keepsakes">
-      {!!titles.length && (
+      {!!plans.length && (
         <button aria-label="Abrir pila de planes" onClick={() => open('stack')} className="mini-stack">
-          {titles
+          {plans
             .slice(0, 4)
             .reverse()
-            .map((title, i, arr) => (
+            .map((plan, i, arr) => (
               <span
                 key={i}
                 style={{
                   rotate: [0, -10, 8, -5][arr.length - i - 1] - 5 + 'deg',
-                  backgroundColor: 'oklch(90% .08 ' + (65 + i * 82) + ')',
+                  backgroundColor: 'oklch(91% .078 ' + plan.hue + ')',
                 }}
               >
-                {i===arr.length-1 && <span className="mini-title">{title}</span>}
+                {i === arr.length - 1 && <span className="mini-title">{plan.title || 'Sin título'}</span>}
               </span>
             ))}
         </button>
       )}
-      {!!finished.length && (
+      {finished > 0 && (
         <button aria-label="Figuras de papel" onClick={() => open('jar')} className="mini-figures">
-          {finished.slice(-3).map((_, i, list) => (
-            <Origami play key={i} index={finished.length - list.length + i} />
+          {Array.from({ length: Math.min(3, finished) }, (_, i) => (
+            <Origami key={i} index={Math.max(0, finished - 3) + i} />
           ))}
         </button>
       )}

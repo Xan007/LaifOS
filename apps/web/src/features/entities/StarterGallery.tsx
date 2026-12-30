@@ -18,10 +18,28 @@ function Idle({ name }: { name: Starter }) {
       index = (index + 1) % images.length;
     }
     show();
-    const timer = window.setInterval(() => {
-      if (!document.hidden && !reduced.matches) show();
-    }, 1000 / sequence.fps);
-    return () => clearInterval(timer);
+    const row = ref.current!.parentElement!;
+    let timer: number | undefined;
+    const update = () => {
+      clearInterval(timer);
+      if (
+        document.hidden ||
+        reduced.matches ||
+        !(row.matches(':focus-within') || (matchMedia('(hover: hover)').matches && row.matches(':hover')))
+      )
+        return;
+      timer = window.setInterval(show, 1000 / sequence.fps);
+    };
+    const events = ['mouseenter', 'mouseleave', 'focusin', 'focusout'];
+    events.forEach((event) => row.addEventListener(event, update));
+    document.addEventListener('visibilitychange', update);
+    reduced.addEventListener('change', update);
+    return () => {
+      clearInterval(timer);
+      events.forEach((event) => row.removeEventListener(event, update));
+      document.removeEventListener('visibilitychange', update);
+      reduced.removeEventListener('change', update);
+    };
   }, [name]);
   return (
     <canvas
@@ -44,7 +62,7 @@ export function StarterGallery({
 }) {
   return (
     <section className="my-4 border-t border-[var(--line)] pt-4 text-sm">
-      <h3 className="mb-3 font-medium">Empezar desde un garabato listo</h3>
+      <h3 className="mb-3 font-medium">Garabatos</h3>
       <div className="grid gap-3 sm:grid-cols-2">
         {(['trazos', 'mote'] as const).map((name) => (
           <div key={name} className="flex items-center gap-3">

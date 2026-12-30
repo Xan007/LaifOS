@@ -118,8 +118,12 @@ impl<R: Runtime> OtaAssets<R> {
 
 fn sanitize_asset_rel(raw: &str) -> Option<PathBuf> {
     let trimmed = raw.trim_start_matches('/');
-    let rel = if trimmed.is_empty() { "index.html" } else { trimmed };
-    if rel.contains('\0') || rel.contains('\\') {
+    let rel = if trimmed.is_empty() {
+        "index.html"
+    } else {
+        trimmed
+    };
+    if rel.contains(':') || rel.contains('\0') || rel.contains('\\') {
         return None;
     }
     let path = Path::new(rel);
@@ -178,6 +182,9 @@ pub fn is_web_ota_version(version: &str) -> bool {
 }
 
 pub fn parse_semver(version: &str) -> Option<(u32, u32, u32)> {
+    if !version.bytes().all(|b| b.is_ascii_digit() || b == b'.') {
+        return None;
+    }
     let mut parts = version.split('.');
     let major = parts.next()?.parse::<u32>().ok()?;
     let minor = parts.next()?.parse::<u32>().ok()?;
@@ -201,7 +208,11 @@ fn load_active(root: &Path) -> Option<ActiveOta> {
 }
 
 fn verify_minisign(zip_bytes: &[u8], sig_b64: &str, pubkey_b64: &str) -> Result<(), ()> {
-    let pk = PublicKey::from_base64(pubkey_b64.trim()).map_err(|_| ())?;
+    // Tauri encodes the complete two-line Minisign public key file.
+    let key = base64::engine::general_purpose::STANDARD
+        .decode(pubkey_b64.trim())
+        .map_err(|_| ())?;
+    let pk = PublicKey::decode(std::str::from_utf8(&key).map_err(|_| ())?).map_err(|_| ())?;
     let decoded = base64::engine::general_purpose::STANDARD
         .decode(sig_b64.trim())
         .map_err(|_| ())?;
@@ -236,6 +247,12 @@ pub fn verify_and_extract(
     }
     verify_minisign(zip_bytes, sig_b64, pubkey_b64)?;
 
+    if state
+        .active_version()
+        .is_some_and(|v| version <= v.as_str())
+    {
+        return Err(());
+    }
     let root = state.root();
     fs::create_dir_all(root).map_err(|_| ())?;
     let tmp_dir = root.join(format!("{version}.tmp"));
@@ -247,7 +264,7 @@ pub fn verify_and_extract(
     let mut archive = ZipArchive::new(Cursor::new(zip_bytes)).map_err(|_| ())?;
     let mut total_unpacked: usize = 0;
     for i in 0..archive.len() {
-        let mut entry = archive.by_index(i).map_err(|_| ())?;
+        let entry = archive.by_index(i).map_err(|_| ())?;
         let name = entry.name().map_err(|_| ())?.replace('\\', "/");
         if name.ends_with('/') {
             continue;
@@ -258,7 +275,10 @@ pub fn verify_and_extract(
             fs::create_dir_all(parent).map_err(|_| ())?;
         }
         let mut buf = Vec::new();
-        entry.read_to_end(&mut buf).map_err(|_| ())?;
+        entry
+            .take((MAX_WEB_OTA_BYTES * 2 - total_unpacked + 1) as u64)
+            .read_to_end(&mut buf)
+            .map_err(|_| ())?;
         total_unpacked = total_unpacked.saturating_add(buf.len());
         if total_unpacked > MAX_WEB_OTA_BYTES * 2 {
             let _ = fs::remove_dir_all(&tmp_dir);
@@ -278,13 +298,16 @@ pub fn verify_and_extract(
         native_version: state.native_version().to_string(),
     };
     let json = serde_json::to_string(&active).map_err(|_| ())?;
-    fs::write(root.join("active.json"), json).map_err(|_| ())?;
+    let pending = root.join("active.json.tmp");
+    fs::write(&pending, json).map_err(|_| ())?;
+    fs::rename(pending, root.join("active.json")).map_err(|_| ())?;
+    let previous = state.active_dir();
 
     // Clean up older OTA directories so disk usage stays bounded.
     if let Ok(entries) = fs::read_dir(root) {
         for item in entries.flatten() {
             let path = item.path();
-            if path.is_dir() && path != final_dir {
+            if path.is_dir() && path != final_dir && previous.as_ref() != Some(&path) {
                 let _ = fs::remove_dir_all(&path);
             }
         }
@@ -298,6 +321,39 @@ mod tests {
     use super::*;
 
     #[test]
+    #[ignore = "requires a locally staged signed web release"]
+    fn verifies_staged_release() {
+        let path = Path::new("../../../.private/web-ota");
+        let mut bytes = fs::read(path.join("LaifOS-Web.zip")).unwrap();
+        let sig = fs::read_to_string(path.join("LaifOS-Web.zip.sig")).unwrap();
+        let config: serde_json::Value =
+            serde_json::from_str(include_str!("../tauri.conf.json")).unwrap();
+        let key = config["plugins"]["updater"]["pubkey"].as_str().unwrap();
+        let manifest: serde_json::Value =
+            serde_json::from_slice(&fs::read(path.join("web-latest.json")).unwrap()).unwrap();
+        let version = manifest["version"].as_str().unwrap();
+        let sha = manifest["sha256"].as_str().unwrap();
+        let root = std::env::temp_dir().join(format!(
+            "laifos-ota-test-{}-{}",
+            std::process::id(),
+            chrono::Utc::now().timestamp_micros()
+        ));
+        fs::create_dir(&root).unwrap();
+        let state = OtaState::new(root.clone(), "1.0.0".into());
+        let dir = verify_and_extract(&bytes, sha, &sig, key, &state, version).unwrap();
+        assert!(dir.join("index.html").is_file());
+        let restarted = OtaState::new(root.clone(), "1.0.0".into());
+        assert_eq!(restarted.active_version().as_deref(), Some(version));
+        assert!(verify_and_extract(&bytes, sha, &sig, key, &restarted, version).is_err());
+        assert!(dir.join("index.html").is_file());
+        let upgraded = OtaState::new(root.clone(), "1.0.1".into());
+        assert!(upgraded.active_version().is_none());
+        assert!(!root.exists());
+        bytes[0] ^= 1;
+        assert!(verify_minisign(&bytes, &sig, key).is_err());
+    }
+
+    #[test]
     fn validates_web_ota_versions_and_semver_floor() {
         assert!(is_web_ota_version("web-20261230193000"));
         assert!(!is_web_ota_version("0.1.13"));
@@ -307,13 +363,18 @@ mod tests {
         assert!(native_satisfies_min("0.1.13", "0.1.13"));
         assert!(native_satisfies_min("0.2.0", "0.1.13"));
         assert!(!native_satisfies_min("0.1.12", "0.1.13"));
+        assert!(!native_satisfies_min("0.1.13", "0.+1.12"));
     }
 
     #[test]
     fn rejects_path_traversal_in_asset_keys() {
         assert_eq!(sanitize_asset_rel("/"), Some(PathBuf::from("index.html")));
-        assert_eq!(sanitize_asset_rel("/assets/app.js"), Some(PathBuf::from("assets/app.js")));
+        assert_eq!(
+            sanitize_asset_rel("/assets/app.js"),
+            Some(PathBuf::from("assets/app.js"))
+        );
         assert_eq!(sanitize_asset_rel("../secret"), None);
+        assert_eq!(sanitize_asset_rel("assets/app.js:stream"), None);
         assert_eq!(sanitize_asset_rel("a\\b"), None);
     }
 }

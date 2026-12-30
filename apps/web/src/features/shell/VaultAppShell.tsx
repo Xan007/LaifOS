@@ -1,3 +1,4 @@
+import { VaultAlbum } from '../album/VaultAlbum';
 import { MorningContext, useMorning } from '../today/hooks/useMorning';
 import { MorningFocus } from '../today/Morning';
 import { routeNames } from '../chat/chatConsent';
@@ -314,6 +315,8 @@ export function VaultAppShell() {
       <ConfirmationHost/>
       <VoiceNavigation.Provider value={() => openSettings('voice')}>
       <VaultMediaProvider value={{ unsplashKey: resolveUnsplashKey(vault.settings.apiKeys.unsplash), klipyKey: resolveKlipyKey(vault.settings.apiKeys.klipy), onOpenSettings: () => openSettings('integrations') }}>
+        <VaultAlbum plansState={plansState} journalState={journalState} habitsState={habitsState}
+          sidebar={sidebar} openEntry={openEntry}>
         <UnifiedAppFrame
           sidebar={sidebar} docked={quick && !expanded}
           minimalChrome={minimal}
@@ -408,6 +411,7 @@ export function VaultAppShell() {
           </ArrivalFocus.Provider>
           </MorningContext.Provider>
         </UnifiedAppFrame>
+        </VaultAlbum>
       </VaultMediaProvider>
       </VoiceNavigation.Provider>
     </AgentRoute.Provider>

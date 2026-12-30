@@ -1,0 +1,124 @@
+/* Keep the photo and every sticker in the same coordinate space. */
+.collection-screen .scene {
+  border-radius: 18px;
+  outline: 1px solid color-mix(in oklch, var(--ink) 9%, transparent);
+  outline-offset: -1px;
+}
+.collection-screen .scene-objects[inert] {
+  opacity: .65;
+  pointer-events: none;
+}
+.scene-objects .mini-stack {
+  left: 10%;
+  top: 18%;
+  filter: drop-shadow(1px 5px 5px oklch(24% .04 52 / .2));
+}
+.scene-objects .mini-stack > span:last-child {
+  background-image: linear-gradient(160deg, oklch(100% 0 0 / .16), transparent 68%, oklch(34% .06 60 / .045));
+}
+.scene-objects .mini-stack > span:last-child:before {
+  background: oklch(98% .036 84 / .76);
+  clip-path: polygon(0 0, 100% 0, 97% 30%, 100% 52%, 97% 78%, 100% 100%, 0 100%, 3% 68%, 0 46%, 3% 22%);
+}
+.scene-objects .mini-figures .origami {
+  filter: drop-shadow(2px 5px 3px oklch(22% .04 38 / .26));
+}
+.scene-objects .mini-figures { right: 6%; bottom: 7%; }
+.scene-objects .scene-jar { filter: drop-shadow(1px 4px 2px oklch(24% .04 52 / .17)); }
+.scene-links {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+  margin: 22px -5px 24px;
+}
+.scene-links button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: clamp(13px, 3.6vw, 15px);
+  font-weight: 500;
+  gap: 8px;
+  min-height: 46px;
+}
+.scene-links > button { flex-direction: column; min-height: 84px; }
+.scene-links > button > svg, .more-symbol {
+  width: 40px;
+  height: 40px;
+  margin: 0;
+}
+.more-symbol {
+  display: grid;
+  place-items: center;
+  color: var(--ink-soft);
+  background: var(--bg-inset);
+  border-radius: 50%;
+}
+.scene-links button[aria-expanded=true] .more-symbol {
+  color: var(--accent);
+  background: color-mix(in oklch, var(--accent) 13%, var(--bg-canvas));
+}
+.extra-links {
+  display: flex;
+  grid-column: 1 / -1;
+  gap: 8px;
+  margin-top: 6px;
+}
+.extra-links button { flex: 1; color: var(--ink-soft); background: var(--bg-inset); }
+.collection-side .memory-row {
+  padding: 20px 6px;
+  gap: 16px;
+}
+.collection-side .memory-row > span {
+  font: 500 clamp(22px, 3vw, 26px)/1.2 'Newsreader', Georgia, serif;
+  -webkit-line-clamp: 3;
+}
+.collection-side .memory-row small {
+  font: 500 13px/1.5 var(--font-sans, sans-serif);
+  margin: 0 0 6px;
+}
+.collection-side .memory-row > svg { color: var(--ink-soft); }
+.collection-date {
+  flex: none;
+  width: 34px;
+  display: grid;
+  justify-items: center;
+  line-height: 1.1;
+  font-size: 13px;
+  color: var(--accent);
+}
+.collection-date b { font: 500 30px/1 'Newsreader', Georgia, serif; }
+.memory .collection-empty {
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  padding: 12dvh 0;
+}
+.collection-empty svg { width: 80px; }
+.collection-empty p { max-width: 28ch; }
+.collection-empty button { min-height: 44px; padding-inline: 16px; background: var(--bg-inset); }
+@media (min-width: 840px) {
+  .collection-screen[data-page=room] .collection-content {
+    padding-block: 0;
+    min-height: calc(100dvh - 160px);
+  }
+  .scene-links { grid-template-columns: 1fr; margin: 0 0 16px; }
+  .scene-links > button {
+    flex-direction: row;
+    justify-content: flex-start;
+    gap: 18px;
+    padding-inline: 12px;
+    font-size: 17px;
+    min-height: 66px;
+  }
+  .extra-links button { font-size: 14px; }
+}
+@media (hover: hover) and (pointer: fine) {
+  .scene-links button:hover { background: var(--bg-inset); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .scene-links button > svg, .more-symbol { transition: transform 160ms cubic-bezier(.23, 1, .32, 1); }
+  .scene-links button:active > svg, .scene-links button:active .more-symbol { transform: scale(.92); }
+}
+@media (prefers-reduced-motion: no-preference) and (hover: hover) and (pointer: fine) {
+  .scene-links > button:hover > svg { transform: translateY(-2px) rotate(-5deg); }
+}

@@ -1,4 +1,5 @@
-import { Eye, EyeOff, PencilLine, Plus, Trash2 } from 'lucide-react';
+import { useState } from 'react';
+import { ChevronDown, Eye, EyeOff, PencilLine, Plus, Trash2 } from 'lucide-react';
 import { Button, IconButton } from '../../components/ui/Controls';
 import type { EntityProfile } from '@laifos/entities';
 import { fresh } from './types';
@@ -17,6 +18,7 @@ type Props = {
   error: string;
 };
 export function EntityList({ add, profiles, active, open, toggle, remove, busy, error }: Props) {
+  const [expanded, expand] = useState(false);
   const visible = new Set(active.map((p) => p.id));
   return (
     <div className="border-b border-[var(--line)] pb-4 text-sm">
@@ -38,12 +40,7 @@ export function EntityList({ add, profiles, active, open, toggle, remove, busy, 
                 {active.length} de {profiles.length} en pantalla
               </p>
             </div>
-            <Button
-              variant="quiet"
-              className="flex items-center gap-1"
-              disabled={busy}
-              onClick={() => open(fresh())}
-            >
+            <Button variant="quiet" className="flex items-center gap-1" disabled={busy} onClick={() => open(fresh())}>
               <Plus size={14} />
               Nueva entidad
             </Button>
@@ -89,7 +86,18 @@ export function EntityList({ add, profiles, active, open, toggle, remove, busy, 
           </div>
         );
       })}
-      <StarterGallery choose={add} busy={busy} label="Añadir a mi bóveda" />
+      {profiles.length > 0 && (
+        <Button
+          variant="quiet"
+          aria-expanded={expanded}
+          onClick={() => expand(!expanded)}
+          className="mt-2 flex min-h-11 items-center gap-2"
+        >
+          <ChevronDown size={16} className={expanded ? 'rotate-180' : ''} />
+          Ver garabatos
+        </Button>
+      )}
+      {(!profiles.length || expanded) && <StarterGallery choose={add} busy={busy} label="Añadir" />}
       {error && <p role="alert">{error}</p>}
     </div>
   );

@@ -1,30 +1,32 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { albumSceneSchema, type AlbumScene } from '@laifos/core';
 import { useOptionalVault } from '../vault/vaultAccess';
 
-let preview: AlbumScene = {
+const empty: AlbumScene = {
   id: 'album-scene',
-  background: 'twilight',
+  background: 'green',
   stickers: [],
   updatedAt: new Date().toISOString(),
 };
 
+let preview = empty;
+
 export function useScene() {
   const vault = useOptionalVault();
   const getRepo = vault?.getRepo;
-  const [scene, set] = useState<AlbumScene>(
-    getRepo ? { ...preview, stickers: [], background: 'twilight', custom: undefined } : preview,
-  );
+  const [scene, set] = useState<AlbumScene>(getRepo ? empty : preview);
   const [state, status] = useState<'ready' | 'loading' | 'saving' | 'failed'>(getRepo ? 'loading' : 'ready');
+  const saving = useRef(false);
   const [error, report] = useState('');
   useEffect(() => {
     if (!getRepo) return;
     let active = true;
-    void getRepo()
-      .get('album_scene', albumSceneSchema, 'album-scene')
+    status('loading');
+    void Promise.resolve()
+      .then(() => (active ? getRepo().get('album_scene', albumSceneSchema, 'album-scene') : undefined))
       .then((item) => {
         if (!active) return;
-        if (item) set(item);
+        set(item ?? empty);
         status('ready');
       })
       .catch(() => {
@@ -35,7 +37,8 @@ export function useScene() {
     };
   }, [getRepo]);
   async function save(draft: AlbumScene) {
-    if (state !== 'ready') return false;
+    if (saving.current || state !== 'ready') return false;
+    saving.current = true;
     status('saving');
     report('');
     try {
@@ -52,6 +55,7 @@ export function useScene() {
       report('No se pudo guardar. Prueba con una imagen más pequeña.');
       return false;
     } finally {
+      saving.current = false;
       status('ready');
     }
   }

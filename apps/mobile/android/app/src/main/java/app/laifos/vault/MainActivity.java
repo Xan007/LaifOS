@@ -58,7 +58,10 @@ public class MainActivity extends BridgeActivity {
         SharedPreferences prefs = getSharedPreferences(UpdatesPlugin.OTA_PREFS, MODE_PRIVATE);
         int savedCode = prefs.getInt("native_code", -1);
         String savedPath = prefs.getString("path", null);
-        if (savedPath != null && savedCode == BuildConfig.VERSION_CODE && new File(savedPath, "index.html").isFile()) {
+        String version = prefs.getString("version", "");
+        File expected = new File(new File(getFilesDir(), "web-ota"), version);
+        if (UpdatesPlugin.Companion.isWebOtaVersion(version) && expected.getAbsolutePath().equals(savedPath)
+                && savedCode == BuildConfig.VERSION_CODE && new File(savedPath, "index.html").isFile()) {
             if (!savedPath.equals(bridge.getServerBasePath())) {
                 bridge.setServerBasePath(savedPath);
             }

@@ -62,12 +62,12 @@ export function ActiveExerciseSets({
   onAddSet?: () => void;
 }) {
   const reduced = useReducedMotion();
-  const [metaOpen, setMetaOpen] = useState(Boolean(loadNote || exerciseNote));
+  const [metaOpen, setMetaOpen] = useState(false);
   const isHold = exercise?.mode === 'hold';
   const step = isHold ? 5 : 1;
   const safeIdx = Math.max(0, Math.min(activeSetIdx, Math.max(0, sets.length - 1)));
   const activeSet = sets[safeIdx];
-  const prevActive = activeSet ? getPreviousReps(sessions, exerciseId, safeIdx) : null;
+  const prevActive = activeSet && sets.length === 1 ? getPreviousReps(sessions, exerciseId, safeIdx) : null;
   const isActivePr = Boolean(activeSet?.completed && isPersonalRecord(exerciseId, activeSet.repsOrSec, sessions));
   const lastSetCompleted = sets.length > 0 && Boolean(sets[sets.length - 1]?.completed);
 
@@ -115,18 +115,14 @@ export function ActiveExerciseSets({
             </button>
           </div>
 
-          {(prevActive !== null || isActivePr) && (
-            <div className="flex flex-wrap items-center justify-center gap-3 text-sm tabular-nums">
-              {prevActive !== null && (
-                <span className="text-[var(--ink-faint)]">
-                  Anterior: {prevActive}{isHold ? ' seg' : ''}
-                </span>
-              )}
-              {isActivePr && <span className="font-medium text-[var(--accent)]">Nueva marca</span>}
-            </div>
-          )}
+          <div className="flex flex-wrap items-center justify-center gap-x-4 text-sm tabular-nums">
+            {prevActive !== null && (
+              <span className="text-[var(--ink-faint)]">
+                Anterior: {prevActive}{isHold ? ' seg' : ''}
+              </span>
+            )}
+            {isActivePr && <span className="font-medium text-[var(--accent)]">Nueva marca</span>}
 
-          <div className="flex flex-wrap items-center justify-center gap-5 pt-1 text-sm">
             {!hidePrivateNotes && (
               <button
                 type="button"
@@ -134,7 +130,7 @@ export function ActiveExerciseSets({
                 onClick={() => { triggerHaptic('selection'); setMetaOpen((v) => !v); }}
                 className="min-h-12 cursor-pointer font-medium text-[var(--ink-soft)] transition-colors hover:text-[var(--ink)] hover:underline"
               >
-                {loadNote.trim() ? loadNote.trim() : '+ Nota'}
+                {loadNote.trim() || (exerciseNote.trim() ? 'Ver nota' : '+ Nota')}
               </button>
             )}
             {sets.length > 1 && (
@@ -143,7 +139,7 @@ export function ActiveExerciseSets({
                 onClick={onToggleShowAllSets}
                 className="min-h-12 cursor-pointer font-medium text-[var(--ink-soft)] transition-colors hover:text-[var(--ink)] hover:underline"
               >
-                Ver todas
+                Ver series
               </button>
             )}
           </div>

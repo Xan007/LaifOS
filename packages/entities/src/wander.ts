@@ -73,6 +73,8 @@ export class Wander {
   ): EntityState {
     const width = Math.max(1, b.width - size);
     const floor = this.body.support?.top ?? b.height - b.dock;
+    // Walking back from an edge still counts toward the exploration interval.
+    this.elapsed += dt;
     // Give a peek time to finish, then walk clear before planning another jump.
     if (this.body.grounded && !this.ascent && !this.requested && width > 1) {
       const margin = Math.min(0.14, size / width);
@@ -90,7 +92,6 @@ export class Wander {
       }
       this.returning = false;
     }
-    this.elapsed += dt;
     const wait =
       level === 'quiet'
         ? 120 + 40 * this.delay

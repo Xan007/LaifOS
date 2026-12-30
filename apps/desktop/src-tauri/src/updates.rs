@@ -4,15 +4,38 @@ use std::time::Duration;
 use tauri::{AppHandle, Manager, State};
 use tauri_plugin_updater::{Update, UpdaterExt};
 
-const WEB_OTA_PUBKEY: &str = "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEUwMkEyMzQzRjZDQjBFMDQKUldRRURzdjJReU1xNE8xbEpvaXZnN0Y4YnBTMythWkV1M08yQ0ZTL1h5OFJ1ZytDWGpsQ3lYZzIK";
+static INSTALL: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+
+async fn limited_body(mut response: reqwest::Response, limit: usize) -> Result<Vec<u8>, ()> {
+    if response.content_length().is_some_and(|n| n > limit as u64) {
+        return Err(());
+    }
+    let mut bytes = Vec::new();
+    while let Some(chunk) = response.chunk().await.map_err(|_| ())? {
+        if chunk.len() > limit - bytes.len() {
+            return Err(());
+        }
+        bytes.extend_from_slice(&chunk);
+    }
+    Ok(bytes)
+}
 
 #[derive(Debug, Deserialize)]
 struct WebOtaManifest {
     version: String,
     min_native: String,
+    max_native: Option<String>,
     sha256: String,
     signature: String,
     url: String,
+}
+
+impl WebOtaManifest {
+    fn supports(&self, native: &str) -> bool {
+        let ceiling = self.max_native.as_deref().unwrap_or(&self.min_native);
+        ota::native_satisfies_min(native, &self.min_native)
+            && ota::native_satisfies_min(ceiling, native)
+    }
 }
 
 fn valid_asset(base: &str, version: &str, url: &str) -> bool {
@@ -68,7 +91,8 @@ async fn fetch_web_ota_manifest() -> Result<Option<WebOtaManifest>, ()> {
     if !resp.status().is_success() {
         return Err(());
     }
-    let manifest: WebOtaManifest = resp.json().await.map_err(|_| ())?;
+    let manifest: WebOtaManifest =
+        serde_json::from_slice(&limited_body(resp, 65536).await?).map_err(|_| ())?;
     if !valid_web_ota_manifest(base, &manifest) {
         return Err(());
     }
@@ -76,14 +100,18 @@ async fn fetch_web_ota_manifest() -> Result<Option<WebOtaManifest>, ()> {
 }
 
 #[tauri::command]
-pub async fn check_update(app: AppHandle, ota_state: State<'_, OtaState>) -> Result<Option<String>, ()> {
+pub async fn check_update(
+    app: AppHandle,
+    ota_state: State<'_, OtaState>,
+) -> Result<Option<String>, ()> {
     // 1. Prefer native installer when a newer native shell is released.
-    if let Ok(Some(native)) = latest_native(&app).await {
-        return Ok(Some(native.version));
+    let native_check = latest_native(&app).await;
+    if let Ok(Some(native)) = &native_check {
+        return Ok(Some(native.version.clone()));
     }
     // 2. Otherwise check signed Web OTA bundle.
     if let Some(web) = fetch_web_ota_manifest().await? {
-        if ota::native_satisfies_min(ota_state.native_version(), &web.min_native) {
+        if web.supports(ota_state.native_version()) {
             let current = ota_state.active_version();
             let is_newer = match current.as_deref() {
                 Some(active) => web.version.as_str() > active,
@@ -94,7 +122,7 @@ pub async fn check_update(app: AppHandle, ota_state: State<'_, OtaState>) -> Res
             }
         }
     }
-    Ok(None)
+    native_check.map(|_| None)
 }
 
 // The webview cannot supply an installer URL or a verification key.
@@ -104,12 +132,13 @@ pub async fn install_update(
     ota_state: State<'_, OtaState>,
     version: String,
 ) -> Result<(), ()> {
+    let _install = INSTALL.try_lock().map_err(|_| ())?;
     if ota::is_web_ota_version(&version) {
         let manifest = fetch_web_ota_manifest()
             .await?
             .filter(|m| m.version == version)
             .ok_or(())?;
-        if !ota::native_satisfies_min(ota_state.native_version(), &manifest.min_native) {
+        if !manifest.supports(ota_state.native_version()) {
             return Err(());
         }
         let client = reqwest::Client::builder()
@@ -120,15 +149,19 @@ pub async fn install_update(
         if !resp.status().is_success() {
             return Err(());
         }
-        let bytes = resp.bytes().await.map_err(|_| ())?;
-        if bytes.len() > MAX_WEB_OTA_BYTES {
-            return Err(());
-        }
+        let bytes = limited_body(resp, MAX_WEB_OTA_BYTES).await?;
+        let key = app
+            .config()
+            .plugins
+            .0
+            .get("updater")
+            .and_then(|config| config["pubkey"].as_str())
+            .ok_or(())?;
         let dir = ota::verify_and_extract(
             &bytes,
             &manifest.sha256,
             &manifest.signature,
-            WEB_OTA_PUBKEY,
+            key,
             ota_state.inner(),
             &manifest.version,
         )?;
@@ -172,11 +205,15 @@ mod tests {
         let good = WebOtaManifest {
             version: "web-20261230193000".into(),
             min_native: "0.1.13".into(),
+            max_native: None,
             sha256: "a".repeat(64),
             signature: "sig".into(),
             url: format!("{base}/download/web-ota/LaifOS-Web.zip"),
         };
         assert!(valid_web_ota_manifest(base, &good));
+        assert!(good.supports("0.1.13"));
+        assert!(!good.supports("0.1.14"));
+        assert!(!good.supports("0.1.12"));
         let bad_url = WebOtaManifest {
             url: "https://evil.example/LaifOS-Web.zip".into(),
             ..good

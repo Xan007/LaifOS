@@ -118,7 +118,7 @@ describe('Entreno simplification & clock precision', () => {
       />,
     );
     expect(pendingHtml).toContain('reps');
-    expect(pendingHtml).toContain('Ver todas');
+    expect(pendingHtml).toContain('Ver series');
     expect(pendingHtml).toContain('+ Nota');
     expect(pendingHtml).not.toContain('Objetivo actual');
     expect(pendingHtml).not.toContain('Marcar serie');

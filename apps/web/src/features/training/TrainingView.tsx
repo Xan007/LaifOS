@@ -1,5 +1,5 @@
 import { WorkoutCheck } from './WorkoutCheck';
-import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
+import { Activity, lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import {
   buildFreeSessionTemplate, buildMobilityPresetFromTemplate,
   buildShortSessionTemplate, buildTodayAdjustedTemplate,
@@ -196,6 +196,7 @@ export function TrainingView({
     else { const note = store.wikiNotes.find((n) => n.id === id); if (note) { store.saveWikiNote({ ...note, mediaLinks: [...note.mediaLinks, link] }); setSelectedNoteId(note.id); setEditingNote(null); setSection('notes'); setDesktopDetailOpen(true); } }
   };
 
+  const showList = section !== 'routines' && !editingNote && (isDesktop ? !desktopDetailOpen : mobileSubView === 'list');
   if (store.loadFailed) return <p role="alert" className="py-10 text-center text-sm text-[var(--ink-soft)]">No se pudieron cargar tus datos de entrenamiento.</p>;
   if (inFocus) {
     return (
@@ -218,7 +219,6 @@ export function TrainingView({
     muscleSheet || historyOpen || quickSessionOpen || warmupEditorOpen || confirmDeleteSpec || timerSetupOpen ||
     equipmentOpen || swapOpen || gentleOpen || editingExercise || editingTemplate || incomingShare || aiSheet,
   );
-  const showList = section !== 'routines' && !editingNote && (isDesktop ? !desktopDetailOpen : mobileSubView === 'list');
   const showSectionNav = !editingNote && (isDesktop || section === 'routines' || mobileSubView === 'list');
   return (
     <div className="training-scope mx-auto w-full max-w-5xl">
@@ -265,17 +265,20 @@ export function TrainingView({
           onOpenQuickSession={() => setQuickSessionOpen(true)}
           onOpenGuide={handleOpenGuide}
         />
-      ) : showList ? (
-        <TrainingMobileList
-          saveExercise={store.saveExercise} bodyModel={store.settings.bodyModel} ai={ai} openGuide={openGuide}
-          kind={section === 'exercises' ? 'exercises' : 'notes'} desktop={isDesktop} embedded exercises={store.exercises} notes={store.wikiNotes}
-          onSelectExercise={(id) => { setFromRoutine(false); setSelectedExId(id); setMobileSubView('detail'); setDesktopDetailOpen(true); }}
-          onSelectNote={(id) => { setSelectedNoteId(id); setMobileSubView('detail'); setDesktopDetailOpen(true); }}
-          onNewExercise={() => { setPrefill(null); setEditingExercise('new'); }}
-          onNewNote={() => { setPrefill(null); setEditingNote('new'); }}
-          onBackToHome={() => setSection('routines')}
-        />
-      ) : (
+      ) : (showList || (section === 'exercises' && !fromRoutine)) && (
+        <Activity mode={showList ? 'visible' : 'hidden'}>
+          <TrainingMobileList
+            saveExercise={store.saveExercise} bodyModel={store.settings.bodyModel} ai={ai} openGuide={openGuide}
+            kind={section === 'exercises' ? 'exercises' : 'notes'} desktop={isDesktop} embedded exercises={store.exercises} notes={store.wikiNotes}
+            onSelectExercise={(id) => { setFromRoutine(false); setSelectedExId(id); setMobileSubView('detail'); setDesktopDetailOpen(true); }}
+            onSelectNote={(id) => { setSelectedNoteId(id); setMobileSubView('detail'); setDesktopDetailOpen(true); }}
+            onNewExercise={() => { setPrefill(null); setEditingExercise('new'); }}
+            onNewNote={() => { setPrefill(null); setEditingNote('new'); }}
+            onBackToHome={() => setSection('routines')}
+          />
+        </Activity>
+      )}
+      {section !== 'routines' && !showList && (
         <Suspense fallback={null}>
           {section === 'exercises' ? (
             selectedExercise ? (

@@ -61,15 +61,15 @@ describe('ActiveWorkoutView radical simplification & Uno a uno vs Rotando', () =
         onCancel={() => {}}
       />,
     );
-    expect(html).toContain('Uno a uno');
+    expect(html).not.toContain('Uno a uno');
     expect(html).toContain('Serie');
     expect(html).toContain('Ejercicio 1 de');
     expect(html).toContain('Serie hecha');
-    expect(html).toContain('aria-label="Modo de ejecución"');
-    expect(html).toContain('Rotando');
+    expect(html).toContain('aria-label="Más opciones de la sesión"');
+    expect(html).not.toContain('aria-label="Modo de ejecución"');
     expect(html).toContain('min-h-14');
     expect(html).toContain('+ Nota');
-    expect(html).toContain('Ver todas');
+    expect(html).toContain('Ver series');
     // Pruned clutter must be absent
     expect(html).not.toContain('Objetivo actual');
     expect(html).not.toContain('Restar serie');
@@ -89,7 +89,7 @@ describe('ActiveWorkoutView radical simplification & Uno a uno vs Rotando', () =
         onCancel={() => {}}
       />,
     );
-    expect(html).toContain('Rotando');
+    expect(html).not.toContain('Uno a uno');
     expect(html).toContain('Vuelta');
     expect(html).toContain('Orden de la vuelta');
     expect(html).toContain('Sigue:');

@@ -103,7 +103,16 @@ export function useStage(
         }
       }
     }
-    void load();
+    // Do not run a permanent frame loop when every sprite failed to decode.
+    void load().then(() => {
+      if (done || images.size) return;
+      cancelAnimationFrame(raf);
+      button.hidden = true;
+      canvas.width = 0;
+      delete button.dataset.state;
+      line.textContent = '';
+      unavailable = true;
+    });
     const unsubscribe = subscribe((event) => {
       if (event.type === 'journal:typing') typing = event.payload.active;
       if (event.type === 'app:view_changed') typing = false;
@@ -119,16 +128,18 @@ export function useStage(
     const refresh = () => {
       layout = 0;
     };
-    let suspendedAt = 0;
+    let unavailable = false;
+    let suspendedAt = document.hidden || desktop?.paused ? performance.now() : 0;
     let airborne = false;
     const resume = () => {
-      if (desktop?.paused && !suspendedAt) suspendedAt = performance.now();
-      if (!desktop?.paused && suspendedAt) {
+      const inactive = document.hidden || desktop?.paused;
+      if (inactive && !suspendedAt) suspendedAt = performance.now();
+      if (!inactive && suspendedAt) {
         start += performance.now() - suspendedAt;
         suspendedAt = 0;
       }
       cancelAnimationFrame(raf);
-      if (done || document.hidden || desktop?.paused) return;
+      if (done || unavailable || inactive) return;
       raf = requestAnimationFrame(step);
       time = performance.now();
       activity();
@@ -164,7 +175,7 @@ export function useStage(
         );
       }
       engine.behavior = world.behavior;
-      const pose = engine.tick(paused.current ? 0 : Math.min(50, now - time), b, reduced.matches);
+      const pose = engine.tick(paused.current ? 0 : Math.max(0, Math.min(50, now - time)), b, reduced.matches);
       time = now;
       const sprite =
         images.get(pose.clip.spriteBlobId) ?? images.get(idle.spriteBlobId) ?? images.values().next().value;
@@ -210,7 +221,7 @@ export function useStage(
         if (canvas.height !== clip.frameHeight) canvas.height = clip.frameHeight;
         button.dataset.state = last;
       }
-      const elapsed = reduced.matches ? 0 : Math.floor(((now - start) * clip.fps) / 1000);
+      const elapsed = reduced.matches ? 0 : Math.floor((Math.max(0, now - start) * clip.fps) / 1000);
       const frame = frames[clip.loop ? elapsed % clip.frameCount : Math.min(elapsed, clip.frameCount - 1)];
       if (previous !== frame) {
         const ctx = context(canvas),
@@ -246,6 +257,7 @@ export function useStage(
     }
     if (!desktop?.paused && !document.hidden) raf = requestAnimationFrame(step);
     function stop() {
+      if (done) return;
       done = true;
       world.remove(engine);
       unsubscribe();

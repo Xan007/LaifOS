@@ -12,12 +12,12 @@ export function useDesktopHits(control: PlatformWindowControl, active: boolean) 
     function report(now: number) {
       const menu = document.querySelector('.pet-menu');
       const lock = !!menu || !!document.querySelector('.pet[data-captured]');
-      const petEls = Array.from(document.querySelectorAll<HTMLElement>('.pet:not([hidden])'));
-      const rects = Array.from(
+      const measured = Array.from(
         document.querySelectorAll<HTMLElement>('.pet:not([hidden]),.pet-menu,.pet-control'),
-      ).flatMap((el) => {
+        el => ({ el, r: el.getBoundingClientRect() }),
+      );
+      const rects = measured.flatMap(({ el, r }) => {
         if (el.style.pointerEvents === 'none') return [];
-        const r = el.getBoundingClientRect();
         const pad = el.classList.contains('pet') ? 7 : 0;
         return r.width && r.height
           ? [
@@ -39,8 +39,8 @@ export function useDesktopHits(control: PlatformWindowControl, active: boolean) 
       }
       if (control.petProbes && now - lastProbe >= 55) {
         lastProbe = now;
-        const probes = petEls.flatMap((el) => {
-          const r = el.getBoundingClientRect();
+        const probes = measured.flatMap(({ el, r }) => {
+          if (!el.classList.contains('pet')) return [];
           if (!r.width || !r.height) return [];
           const line = el.querySelector('.pet-line:not(:empty)')?.getBoundingClientRect();
           const isGrounded = el.dataset.supported === 'true';

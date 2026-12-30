@@ -15,7 +15,7 @@ const MODE_OPTIONS: ReadonlyArray<{
 ];
 
 export function ActiveWorkoutHeader({
-  progress,
+  progress, position,
   voiceControl,
   manualWake,
   executionStyle,
@@ -29,6 +29,7 @@ export function ActiveWorkoutHeader({
   onRemoveCurrent,
 }: {
   progress: number;
+  position?: string;
   voiceControl?: ReactNode;
   manualWake: boolean;
   executionStyle: WorkoutExecutionStyle;
@@ -66,35 +67,7 @@ export function ActiveWorkoutHeader({
           )}
         </div>
 
-        <div
-          role="group"
-          aria-label="Modo de ejecución"
-          className="relative grid grid-cols-2 justify-self-center rounded-full bg-[var(--bg-inset)] p-1"
-        >
-          <motion.span
-            aria-hidden
-            initial={false}
-            className="absolute inset-y-1 left-1 w-[calc(50%-4px)] rounded-full bg-[var(--accent)]"
-            animate={{ x: executionStyle === 'circuit' ? '100%' : '0%' }}
-            transition={reduced ? { duration: 0 } : SPRING_TACTILE}
-          />
-          {MODE_OPTIONS.map((opt) => (
-            <button
-              key={opt.id}
-              type="button"
-              aria-pressed={executionStyle === opt.id}
-              title={opt.hint}
-              aria-description={opt.hint}
-              className="relative min-h-12 cursor-pointer whitespace-nowrap rounded-full px-2 text-xs font-medium text-[var(--ink-soft)] aria-pressed:text-[var(--accent-ink)] sm:px-3.5 sm:text-sm"
-              onClick={() => {
-                setMenuOpen(false);
-                if (executionStyle !== opt.id) onSelectExecutionStyle(opt.id);
-              }}
-            >
-              {opt.label}
-            </button>
-          ))}
-        </div>
+        <span className="text-xs tabular-nums text-[var(--ink-soft)]">{position}</span>
 
         <div className="relative flex items-center justify-self-end">
           {voiceControl}
@@ -109,6 +82,36 @@ export function ActiveWorkoutHeader({
           </button>
           <Popover open={menuOpen} onClose={() => setMenuOpen(false)} label="Opciones de la sesión">
             <div className="flex min-w-52 flex-col gap-0.5 text-sm">
+              <div
+                role="group"
+                aria-label="Modo de ejecución"
+                className="relative grid grid-cols-2 justify-self-center rounded-full bg-[var(--bg-inset)] p-1"
+              >
+                <motion.span
+                  aria-hidden
+                  initial={false}
+                  className="absolute inset-y-1 left-1 w-[calc(50%-4px)] rounded-full bg-[var(--accent)]"
+                  animate={{ x: executionStyle === 'circuit' ? '100%' : '0%' }}
+                  transition={reduced ? { duration: 0 } : SPRING_TACTILE}
+                />
+                {MODE_OPTIONS.map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    aria-pressed={executionStyle === opt.id}
+                    title={opt.hint}
+                    aria-description={opt.hint}
+                    className="relative min-h-12 cursor-pointer whitespace-nowrap rounded-full px-2 text-xs font-medium text-[var(--ink-soft)] aria-pressed:text-[var(--accent-ink)] sm:px-3.5 sm:text-sm"
+                    onClick={() => {
+                      setMenuOpen(false);
+                      if (executionStyle !== opt.id) onSelectExecutionStyle(opt.id);
+                    }}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+
               <button
                 type="button"
                 aria-pressed={manualWake}

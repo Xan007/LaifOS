@@ -5,7 +5,7 @@ import {
   type WorkoutTemplate,
 } from '@laifos/core';
 
-const MOBILE_PREVIEW_LIMIT = 5;
+const MOBILE_PREVIEW_LIMIT = 3;
 
 export function TrainingExercisePreviewList({
   template,
@@ -39,9 +39,10 @@ export function TrainingExercisePreviewList({
     );
   }
 
-  const shouldTruncate = !isDesktop && !expanded && template.exercises.length > MOBILE_PREVIEW_LIMIT;
+  const limit = isDesktop ? 5 : MOBILE_PREVIEW_LIMIT;
+  const shouldTruncate = !expanded && template.exercises.length > limit;
   const visibleItems = shouldTruncate
-    ? template.exercises.slice(0, MOBILE_PREVIEW_LIMIT)
+    ? template.exercises.slice(0, limit)
     : template.exercises;
 
   return (
@@ -100,7 +101,7 @@ export function TrainingExercisePreviewList({
         <button
           type="button"
           onClick={() => setExpanded(true)}
-          className="cursor-pointer text-xs text-[var(--ink-soft)] transition-colors hover:text-[var(--ink)] hover:underline"
+          className="min-h-11 cursor-pointer text-sm text-[var(--ink-soft)] transition-colors hover:text-[var(--ink)] hover:underline"
         >
           Ver los {template.exercises.length} ejercicios
         </button>

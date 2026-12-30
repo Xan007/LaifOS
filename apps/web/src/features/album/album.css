@@ -115,16 +115,6 @@
   width: 34px;
   margin: 0;
 }
-.unfold {
-  margin: 8px auto;
-  max-width: 80%;
-  text-align: center;
-  padding: 12px;
-  background: oklch(94% 0.063 87);
-  color: oklch(32% 0.03 50);
-  rotate: -2deg;
-}
-.unfold small,
 .scrap small {
   color: oklch(40% 0.03 50);
 }
@@ -210,8 +200,7 @@
   rotate: -5deg;
   background: oklch(84% 0.045 90 / 0.75);
 }
-.scrap strong,
-.unfold {
+.scrap strong {
   font:
     400 21px/1.12 'Patrick Hand',
     cursive;
@@ -308,7 +297,7 @@
     background: white;
   }
 }
-@media (prefers-reduced-motion: no-preference) {
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
   .desk button span,
   .album-grid:not(.piled) .scrap {
     transition: transform 0.18s ease-out;
@@ -317,15 +306,42 @@
   .album-grid:not(.piled) .scrap:hover {
     transform: translateY(-3px);
   }
-  .unfold {
-    animation: open-paper 0.23s ease-out;
-  }
-  @keyframes open-paper {
-    from {
-      transform: scaleY(0.4);
-      opacity: 0;
-    }
-  }
+}
+.memory .paper-day {
+  margin-block: 20px 6px;
+  font-size: 13px;
+  color: var(--ink-soft);
+}
+.collection-papers .memory-row {
+  gap: 14px;
+  padding-inline: 10px;
+}
+.collection-papers .memory-row::before {
+  content: '';
+  flex: none;
+  width: 14px;
+  height: 12px;
+  background: oklch(81% .095 82);
+  border-radius: 3px 2px 4px 2px;
+  rotate: -10deg;
+}
+.collection-papers > div:nth-of-type(3n + 2) .memory-row::before { background: oklch(78% .068 164); rotate: 8deg; }
+.collection-papers > div:nth-of-type(3n) .memory-row::before { background: oklch(78% .09 35); rotate: -6deg; }
+.collection-papers button.memory-row[aria-expanded=true] {
+  background: oklch(94% .055 87);
+  color: oklch(32% .03 50);
+  font: 400 22px/1.25 'Patrick Hand', cursive;
+  border-radius: 3px 4px 12px 4px;
+  margin-block: 6px;
+  padding: 16px;
+  scroll-margin-block: 12px;
+}
+.collection-papers button[aria-expanded=true] > span { display: block; white-space: pre-wrap; }
+.collection-papers button[aria-expanded=true] small { color: inherit; font: 14px/1.5 var(--font-sans, sans-serif); }
+.memory .journal-memory { gap: 22px; font: 500 22px/1.25 'Newsreader', Georgia, serif; }
+.journal-memory svg { color: var(--ink-soft); }
+@media (prefers-reduced-motion: no-preference) {
+  .collection-papers button[aria-expanded=true] span { animation: collection-enter 160ms cubic-bezier(.23, 1, .32, 1); }
 }
 
 .paper-catch .paper-jar {

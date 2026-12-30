@@ -109,12 +109,14 @@ describe('Live QA fixes across Entreno', () => {
     const normalHtml = renderToStaticMarkup(
       <RestTimerPill remaining={60} total={90} hint="Sigue: Dominadas" onAdjust={() => {}} onSkip={() => {}} />,
     );
-    expect(normalHtml).toContain('Descansa. Te avisamos al llegar a 00:00. Sigue Dominadas.');
+    expect(normalHtml).toContain('role="timer" aria-live="off"');
+    expect(normalHtml).toContain('<p role="status"');
+    expect(normalHtml).toContain('Te avisamos al terminar. Sigue Dominadas.');
 
     const autoHtml = renderToStaticMarkup(
       <RestTimerPill remaining={60} total={90} hint="Sigue: Dominadas" autoFlow onAdjust={() => {}} onSkip={() => {}} />,
     );
-    expect(autoHtml).toContain('Descansa. Al llegar a 00:00 arranca solo. Sigue Dominadas.');
+    expect(autoHtml).toContain('Inicio automático. Sigue Dominadas.');
   });
 
   it('renders WorkoutExitSheet copy with progress counts and safe choices', () => {
@@ -166,13 +168,15 @@ describe('Live QA fixes across Entreno', () => {
     expect(headerHtml).toContain('¿Por dónde empiezo?');
   });
 
-  it('wraps exercise filter chips on desktop so Core and Movilidad never clip', () => {
+  it('offers direct search and collapsed exercise categories without horizontal scrolling', () => {
     const mobility = createMobilityPresetData('mob-full-8', NOW);
     const html = renderToStaticMarkup(
       <ExerciseCatalogList exercises={[...exercises, ...mobility.exercises]} onSelectExercise={() => {}} />,
     );
-    expect(html).toContain('md:flex-wrap');
-    expect(html).toContain('data-no-swipe="true"');
+    expect(html).toContain('aria-label="Buscar ejercicio, músculo o equipo"');
+    expect(html).toContain('aria-expanded="false"');
+    expect(html).toContain('aria-label="Movilidad"');
+    expect(html).not.toContain('overflow-x-auto');
   });
 
   it('does not suggest restarting a progression after saving its last exercise', () => {

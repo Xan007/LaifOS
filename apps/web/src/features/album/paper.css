@@ -10,7 +10,7 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  min-height: 42px;
+  min-height: 44px;
   padding: 0 12px;
   color: var(--ink);
   background: var(--bg-inset);
@@ -33,6 +33,7 @@
 }
 .memory .read-paper {
   padding: 22px 12px 11px;
+  min-height: 125px;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
@@ -115,12 +116,12 @@
   max-height: 88px;
 }
 @media (prefers-reduced-motion: no-preference) {
-  .piled .sheet-slot:first-child .scrap {
-    animation: leaf-through 0.34s ease-out;
+  .piled .sheet-slot:first-child .read-paper {
+    animation: leaf-through 0.2s cubic-bezier(0.23, 1, 0.32, 1);
   }
   @keyframes leaf-through {
     from {
-      transform: translateX(25px) rotate(8deg);
+      transform: translateX(9px) rotate(2deg);
       opacity: 0.4;
     }
   }
@@ -156,13 +157,7 @@
   flex-direction: column;
   padding-bottom: 5px;
 }
-.folded i {
-  width: 10px;
-  height: 7px;
-  position: absolute;
-  top: 36%;
-  border-radius: 2px;
-}
+
 .origami {
   display: block;
   width: 40px;
@@ -248,7 +243,7 @@
 .mini-figures .origami:first-child {
   rotate: -12deg;
 }
-@media (prefers-reduced-motion: no-preference) {
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
   .mini-figures:hover .origami {
     transform: translateY(-6px);
   }
@@ -264,47 +259,7 @@
 .jar-finish {
   position: relative;
 }
-.jar-last {
-  display: none;
-}
 @media (prefers-reduced-motion: no-preference) {
-  .jar-last {
-    display: block;
-    pointer-events: none;
-    position: absolute;
-    inset: 0;
-    animation: paper-release 0.79s both;
-  }
-  .jar-finish .folded strong,
-  .jar-finish .folded small {
-    animation: paper-caption 0.25s 0.72s both;
-  }
-  @keyframes paper-release {
-    0%,
-    46% {
-      transform: translateY(0) scale(1);
-    }
-    57% {
-      transform: translateY(5px) scale(1.07, 0.94) rotate(-5deg);
-    }
-    71% {
-      transform: translateY(-5px) rotate(5deg);
-    }
-    85% {
-      opacity: 1;
-      transform: scale(0.78) rotate(-4deg);
-    }
-    100% {
-      opacity: 0;
-      transform: scale(0.12);
-    }
-  }
-  @keyframes paper-caption {
-    from {
-      opacity: 0;
-      transform: translateY(6px);
-    }
-  }
   .memory .read-paper:active {
     scale: 0.98;
   }
@@ -317,15 +272,6 @@
 .piled .sheet-slot:first-child .read-paper:active { cursor: grabbing; }
 .memory .scrap.ghost { transition:none; }
 
-.collection-view > header {
-  position: sticky;
-  top: -16px;
-  background:var(--bg-elevated);
-  z-index:50;
-  padding-block:6px;
-  margin-top:-6px;
-}
-@media(min-width:640px){.collection-view > header {top:-24px}}
 .memory .read-paper strong,.mini-title {
   display:-webkit-box;
   -webkit-box-orient:vertical;
@@ -346,6 +292,11 @@
 .piled .scrap strong {font-size:23px}
 .piled .read-paper>img {max-height:80px}
 .memory .read-paper>*{flex-shrink:0}
+.memory .piled .read-paper:has(> img) > img { flex-shrink: 1; min-height: 0; }
+.memory .album-grid:not(.piled) .read-paper:has(img) { min-height: 0; }
+.memory-row > span { overflow-wrap: anywhere; }
+.memory-row > span { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.memory .memory-add button { width: 44px; height: 44px; }
 .memory-row > small {flex:none}
 @media(max-width:380px){
  .album-grid:not(.piled){gap:25px 12px;padding-inline:3px}
