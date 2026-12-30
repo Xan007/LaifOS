@@ -93,7 +93,7 @@ $manifest = [ordered]@{
 $manifestPath = Join-Path $stage.FullName 'web-latest.json'
 [IO.File]::WriteAllText($manifestPath, ($manifest | ConvertTo-Json -Depth 4), [Text.UTF8Encoding]::new($false))
 
-Write-Host "[3/3] Publicando $webVersion en release rolling 'web-ota'..." -ForegroundColor Cyan
+Write-Host "[3/4] Publicando $webVersion en release rolling 'web-ota'..." -ForegroundColor Cyan
 $exists = $true
 $prevErr = $ErrorActionPreference
 $ErrorActionPreference = 'Continue'
@@ -111,4 +111,20 @@ if (-not $exists) {
     if ($LASTEXITCODE) { throw 'No se pudo subir el bundle web-ota.' }
 }
 
-Write-Host "Listo: $webVersion publicado (min_native=$minNativeVer, sha256=$($sha256.Substring(0, 12))...)." -ForegroundColor Green
+Write-Host "[4/4] Desplegando PWA en Cloudflare Pages..." -ForegroundColor Cyan
+$prevAccount = $env:CLOUDFLARE_ACCOUNT_ID
+if (-not $env:CLOUDFLARE_ACCOUNT_ID -and (Test-Path '.private/cloudflare-account-id')) {
+    $env:CLOUDFLARE_ACCOUNT_ID = (Get-Content '.private/cloudflare-account-id' -Raw).Trim()
+}
+try {
+    & npx wrangler pages deploy apps/web/dist --project-name=laifos --branch=main --commit-dirty=true
+    if ($LASTEXITCODE) { throw 'No se pudo desplegar en Cloudflare Pages.' }
+} finally {
+    if ($null -eq $prevAccount) {
+        Remove-Item Env:CLOUDFLARE_ACCOUNT_ID -ErrorAction SilentlyContinue
+    } else {
+        $env:CLOUDFLARE_ACCOUNT_ID = $prevAccount
+    }
+}
+
+Write-Host "Listo: $webVersion publicado en web-ota y Cloudflare Pages (min_native=$minNativeVer, sha256=$($sha256.Substring(0, 12))...)." -ForegroundColor Green
