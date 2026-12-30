@@ -2,7 +2,6 @@ import { leaves } from '../habits/leaves';
 import { Album } from '../album/Album';
 import { journalDate } from '@laifos/core';
 import { serializeJournalForAi, type Thought } from '@laifos/core';
-import { AnimatePresence } from 'motion/react';
 import type { ReactNode } from 'react';
 import type { NavigationController } from '../../lib/navigation-history';
 import type { TrainingSidebarSection } from '../training/TrainingSidebar';
@@ -96,7 +95,6 @@ export function VaultViewContent(p: VaultViewContentProps) {
         }
       }
     })}>
-    <AnimatePresence mode="popLayout" initial={false}>
       {!p.studioActive &&
         (p.activeIsToday ? (
           <ViewTransition key="today-view" kind="today" source={p.habitsState} className="flex flex-1 flex-col">
@@ -259,7 +257,6 @@ export function VaultViewContent(p: VaultViewContentProps) {
             <VaultSettingsView studioLink={p.studioLink} initialTab={p.settingsTab} />
           </ViewTransition>
         ))}
-    </AnimatePresence>
     </Album>
   );
 }

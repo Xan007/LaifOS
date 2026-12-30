@@ -199,7 +199,7 @@ export function JournalWorkspace({
           disabled={!!focused || thoughtDetailOpen}
         >
           {subView === 'thoughts' ? (
-            <LoadSurface key="journal-thoughts" kind="thoughts">
+            <LoadSurface key="journal-thoughts" kind="thoughts" defer>
               <ThoughtsView
                 thoughts={activeThoughts.thoughts}
                 emotions={emotions}
@@ -224,7 +224,7 @@ export function JournalWorkspace({
               />
             </LoadSurface>
           ) : subView === 'map' ? (
-            <LoadSurface key="journal-map" kind="map">
+            <LoadSurface key="journal-map" kind="map" defer>
               <EmotionMapView
                 onOpenSettings={onOpenSettings}
                 entries={entries}

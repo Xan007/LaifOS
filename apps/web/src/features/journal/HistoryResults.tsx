@@ -1,9 +1,16 @@
-import { useEffect, useRef } from 'react';
-import { arrive, hover } from '../../lib/motion';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Button } from '../../components/ui/Controls';
 import { type JournalHistoryProps } from './types';
 import { formatEntryDateShort, stripHtml } from './journal';
 import { type useHistoryFilters } from './hooks/useHistoryFilters';
+
+const PAGE_SIZE = 16;
+
+function buildExcerpt(html: string): string {
+  const withoutImages = html.replace(/<img\b[^>]*>/gi, ' ').slice(0, 1200);
+  const withoutHeadings = withoutImages.replace(/<h[12][^>]*>[\s\S]*?<\/h[12]>/gi, ' ');
+  return stripHtml(withoutHeadings) || stripHtml(withoutImages);
+}
 
 export function HistoryResults({
   state,
@@ -13,8 +20,48 @@ export function HistoryResults({
   props: JournalHistoryProps;
 }) {
   const { query, setQuery, filteredResults, activeFilterCount, clearFilters } = state;
-  const labels = new Map<string, number>();
-  for (const entry of entries) labels.set(entry.date, (labels.get(entry.date) ?? 0) + 1);
+  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
+  const sentinelRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    setVisibleCount(PAGE_SIZE);
+  }, [query, viewMode, activeFilterCount]);
+
+  const effectiveVisibleCount = useMemo(() => {
+    if (!selectedId) return visibleCount;
+    const selectedIndex = filteredResults.findIndex(({ entry }) => entry.id === selectedId);
+    if (selectedIndex >= visibleCount) return selectedIndex + 1;
+    return visibleCount;
+  }, [filteredResults, selectedId, visibleCount]);
+
+  const visibleResults = useMemo(
+    () => filteredResults.slice(0, effectiveVisibleCount),
+    [filteredResults, effectiveVisibleCount],
+  );
+  const remainingCount = Math.max(0, filteredResults.length - visibleResults.length);
+
+  useEffect(() => {
+    if (remainingCount <= 0 || typeof IntersectionObserver === 'undefined') return;
+    const node = sentinelRef.current;
+    if (!node) return;
+    const observer = new IntersectionObserver(
+      (items) => {
+        if (items.some((item) => item.isIntersecting)) {
+          setVisibleCount((prev) => Math.max(prev, effectiveVisibleCount) + PAGE_SIZE);
+        }
+      },
+      { rootMargin: '200px' },
+    );
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [remainingCount, effectiveVisibleCount]);
+
+  const labels = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const entry of entries) counts.set(entry.date, (counts.get(entry.date) ?? 0) + 1);
+    return counts;
+  }, [entries]);
+
   const year = String(new Date().getFullYear());
   function historyDate(entry: JournalHistoryProps['entries'][number]) {
     const parts = [formatEntryDateShort(entry.date)];
@@ -24,6 +71,16 @@ export function HistoryResults({
     }
     return parts.join(' ');
   }
+
+  const excerpts = useMemo(() => {
+    if (viewMode !== 'grid') return null;
+    const map = new Map<string, string>();
+    for (const { entry } of visibleResults) {
+      map.set(entry.id, buildExcerpt(entry.contentHtml));
+    }
+    return map;
+  }, [viewMode, visibleResults]);
+
   const list = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const container = list.current;
@@ -34,12 +91,22 @@ export function HistoryResults({
     if (item.top < rect.top) container.scrollTop += item.top - rect.top;
     else if (item.bottom > rect.bottom) container.scrollTop += item.bottom - rect.bottom;
   }, [selectedId, expanded, viewMode]);
+
   return (
-    <div ref={list} className={'flex-1 border-t border-[var(--line)] pt-3 ' +
-      (expanded ? '' : 'lg:max-h-[max(20rem,calc(100dvh-20rem))] lg:overflow-y-auto lg:overscroll-contain lg:[scrollbar-width:none]')}>
+    <div
+      ref={list}
+      className={
+        'flex-1 border-t border-[var(--line)] pt-3 ' +
+        (expanded
+          ? ''
+          : 'lg:max-h-[max(20rem,calc(100dvh-20rem))] lg:overflow-y-auto lg:overscroll-contain lg:[scrollbar-width:none]')
+      }
+    >
       {filteredResults.length === 0 ? (
         <div className="space-y-2 py-10 text-center">
-          <p className="text-xs text-[var(--ink-soft)]">{entries.length ? 'No hay entradas con esos filtros.' : 'Aún no hay entradas.'}</p>
+          <p className="text-xs text-[var(--ink-soft)]">
+            {entries.length ? 'No hay entradas con esos filtros.' : 'Aún no hay entradas.'}
+          </p>
           {(activeFilterCount > 0 || query.trim()) && (
             <Button
               type="button"
@@ -56,20 +123,16 @@ export function HistoryResults({
       ) : viewMode === 'list' ? (
         /* Calm List View: title, short date, optional sticker, faint cover behind */
         <div className="space-y-2">
-          {filteredResults.map(({ entry }, index) => {
+          {visibleResults.map(({ entry }) => {
             const active = selectedId === entry.id;
 
             return (
-              <Button
-                {...arrive(index, 6)}
-                layout="position"
-                layoutDependency={viewMode + expanded}
-                whileHover={hover.list}
+              <button
                 key={entry.id}
                 type="button"
                 aria-current={active ? 'true' : undefined}
                 onClick={() => onSelectEntry(entry.id)}
-                className={`group relative flex w-full cursor-pointer items-center gap-3 overflow-hidden rounded-[var(--radius-inner)] border px-3 py-3.5 text-left transition-colors ${
+                className={`group relative flex w-full cursor-pointer items-center gap-3 overflow-hidden rounded-[var(--radius-inner)] border px-3 py-3.5 text-left transition-colors duration-150 ${
                   active
                     ? 'border-[var(--accent)]/40 bg-[var(--bg-elevated)]'
                     : 'border-[var(--line)] bg-[var(--bg-elevated)]/45 hover:bg-[var(--bg-elevated)]/80'
@@ -82,7 +145,9 @@ export function HistoryResults({
                       src={entry.coverUrl}
                       alt=""
                       aria-hidden="true"
-                      className={`pointer-events-none absolute inset-0 h-full w-full object-cover transition-opacity ${
+                      loading="lazy"
+                      decoding="async"
+                      className={`pointer-events-none absolute inset-0 h-full w-full object-cover transition-opacity duration-150 ${
                         dark
                           ? active
                             ? 'opacity-55'
@@ -107,7 +172,13 @@ export function HistoryResults({
                 {/* Left sticker thumbnail (if set) */}
                 {entry.stickerUrl && (
                   <div className="relative z-10 h-9 w-9 shrink-0 overflow-hidden rounded-xl border border-[var(--line)] bg-[var(--bg-canvas)]">
-                    <img src={entry.stickerUrl} alt="" className="h-full w-full object-cover" />
+                    <img
+                      src={entry.stickerUrl}
+                      alt=""
+                      loading="lazy"
+                      decoding="async"
+                      className="h-full w-full object-cover"
+                    />
                   </div>
                 )}
 
@@ -127,30 +198,24 @@ export function HistoryResults({
                     </div>
                   </div>
                 </div>
-              </Button>
+              </button>
             );
           })}
         </div>
       ) : (
         /* Calm Grid View: cover (if set), title, short date, 2-line excerpt */
         <div className={`grid gap-3 ${expanded ? 'grid-cols-2 sm:grid-cols-3' : 'grid-cols-2'}`}>
-          {filteredResults.map(({ entry }, index) => {
+          {visibleResults.map(({ entry }) => {
             const active = selectedId === entry.id;
-            const excerpt =
-              stripHtml(entry.contentHtml.replace(/<h[12][^>]*>.*?<\/h[12]>/gi, ' ')) ||
-              stripHtml(entry.contentHtml);
+            const excerpt = excerpts?.get(entry.id) ?? '';
 
             return (
-              <Button
-                {...arrive(index, 6)}
-                layout="position"
-                layoutDependency={viewMode + expanded}
-                whileHover={hover.grid}
+              <button
                 key={entry.id}
                 type="button"
                 aria-current={active ? 'true' : undefined}
                 onClick={() => onSelectEntry(entry.id)}
-                className={`group flex cursor-pointer flex-col overflow-hidden rounded-[var(--radius-inner)] border text-left transition-colors ${
+                className={`group flex cursor-pointer flex-col overflow-hidden rounded-[var(--radius-inner)] border text-left transition-colors duration-150 ${
                   active
                     ? 'border-[var(--accent)]/45 bg-[var(--bg-elevated)]'
                     : 'border-[var(--line)] bg-[var(--bg-elevated)]/60 hover:bg-[var(--bg-elevated)]'
@@ -162,7 +227,9 @@ export function HistoryResults({
                     <img
                       src={entry.coverUrl}
                       alt=""
-                      className="h-full w-full object-cover transition-transform group-hover:scale-[1.03]"
+                      loading="lazy"
+                      decoding="async"
+                      className="h-full w-full object-cover transition-transform duration-150 group-hover:scale-[1.03]"
                     />
                     <div
                       aria-hidden="true"
@@ -177,6 +244,8 @@ export function HistoryResults({
                     <img
                       src={entry.stickerUrl}
                       alt=""
+                      loading="lazy"
+                      decoding="async"
                       className="h-11 w-11 rounded-xl border border-[var(--line)] object-cover"
                     />
                   </div>
@@ -190,19 +259,27 @@ export function HistoryResults({
                     </span>
                   </div>
 
-                  <span className="tabular-nums text-xs text-[var(--ink-soft)]">
-                    {historyDate(entry)}
-                  </span>
+                  <span className="tabular-nums text-xs text-[var(--ink-soft)]">{historyDate(entry)}</span>
 
                   {excerpt && (
-                    <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-[var(--ink-soft)]">
-                      {excerpt}
-                    </p>
+                    <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-[var(--ink-soft)]">{excerpt}</p>
                   )}
                 </div>
-              </Button>
+              </button>
             );
           })}
+        </div>
+      )}
+
+      {remainingCount > 0 && (
+        <div ref={sentinelRef} className="pt-3 text-center">
+          <button
+            type="button"
+            onClick={() => setVisibleCount((prev) => Math.max(prev, effectiveVisibleCount) + PAGE_SIZE)}
+            className="cursor-pointer rounded-full px-3.5 py-2 text-xs font-medium text-[var(--ink-soft)] transition-colors duration-150 hover:bg-[var(--bg-elevated)] hover:text-[var(--ink)]"
+          >
+            Ver más entradas ({remainingCount} restantes)
+          </button>
         </div>
       )}
     </div>

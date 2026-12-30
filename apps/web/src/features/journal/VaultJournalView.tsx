@@ -2,8 +2,8 @@ import { useArrivalFocus } from '../today/arrival/ArrivalFocus';
 import { HiddenTags } from './hooks/useContextTags';
 import { JournalRecipients, routeNames } from './JournalRecipients';
 import { ReadingRepo } from './map/PeriodReading';
-import { useMemo, useState } from 'react';
-import { detectDuplicateJournalGroups, type JournalEntry } from '@laifos/core';
+import { useEffect, useMemo, useState } from 'react';
+import { detectDuplicateJournalGroups, type DuplicateJournalGroup, type JournalEntry } from '@laifos/core';
 import { Button } from '../../components/ui/Controls';
 import { useVault } from '../vault/VaultContext';
 import { useVaultAi } from '../vault/useVaultAi';
@@ -45,10 +45,16 @@ export function VaultJournalView({
   const { hasConfiguredModel, runChat } = useVaultAi();
   const state = useVaultJournalWorkspace(journal, selectedEntryId, onSelectEntryId);
   const [duplicateReviewOpen, setDuplicateReviewOpen] = useState(false);
-  const duplicateGroups = useMemo(
-    () => detectDuplicateJournalGroups(journal.entries),
-    [journal.entries],
-  );
+  const [duplicateGroups, setDuplicateGroups] = useState<DuplicateJournalGroup[]>([]);
+  useEffect(() => {
+    const compute = () => setDuplicateGroups(detectDuplicateJournalGroups(journal.entries));
+    if (typeof window !== 'undefined' && typeof window.requestIdleCallback === 'function') {
+      const id = window.requestIdleCallback(compute);
+      return () => window.cancelIdleCallback(id);
+    }
+    const timer = window.setTimeout(compute, 120);
+    return () => window.clearTimeout(timer);
+  }, [journal.entries]);
   const current = journal.entries.find((entry) => entry.id === state.selectedEntry?.id);
   const existingEmotions = useMemo(
     () => journal.emotions.map((item) => item.label),

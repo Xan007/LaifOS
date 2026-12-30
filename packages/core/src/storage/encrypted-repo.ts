@@ -245,6 +245,9 @@ export class EncryptedRepo {
         }),
       );
       entries.push(...decoded);
+      if (rawRecords.length > DECRYPT_CONCURRENCY && i + DECRYPT_CONCURRENCY < rawRecords.length) {
+        await new Promise<void>((resolve) => setTimeout(resolve, 0));
+      }
     }
     if (!this.signal.aborted) {
       this.cache.setCollection(entityType, entries);

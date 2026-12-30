@@ -81,7 +81,7 @@ export function VaultPlansView({
   const vault = vaultPlans ?? fallbackVault;
   const plans = useMemo(() => vault.plans.map(fromVault), [vault.plans]);
   return (
-    <LoadSurface kind={subView ?? 'plans'} loading={vault.loading} failed={vault.loadFailed}>
+    <LoadSurface kind={subView ?? 'plans'} defer loading={vault.loading} failed={vault.loadFailed}>
       {vault.error && (
         <p role="alert" className="py-2 text-sm">
           {vault.error}

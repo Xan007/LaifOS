@@ -152,7 +152,7 @@ export function PlansView({
               disabled={Boolean(focused || editing || creating || settings || painting || confirm)}
             >
               {activeTab === 'shopping' ? (
-                <LoadSurface kind="shopping">
+                <LoadSurface kind="shopping" defer>
                   {vault ? (
                     <LazyShopping vault={vault} />
                   ) : (

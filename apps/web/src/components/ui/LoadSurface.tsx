@@ -1,4 +1,4 @@
-import { Suspense, useLayoutEffect, useState, type ReactNode } from 'react';
+import { Suspense, startTransition, useEffect, useLayoutEffect, useState, type ReactNode } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { timing } from '../../lib/motion';
 import { useDelayedLoading } from './hooks/useDelayedLoading';
@@ -16,15 +16,27 @@ type Props = {
   kind: SkeletonKind;
   loading?: boolean;
   failed?: boolean;
+  defer?: boolean;
   children: ReactNode;
 };
 
-export function LoadSurface({ kind, loading = false, failed = false, children }: Props) {
+export function LoadSurface({ kind, loading = false, failed = false, defer = false, children }: Props) {
   const [readyKind, setReadyKind] = useState<SkeletonKind | null>(null);
+  const [mountedKind, setMountedKind] = useState<SkeletonKind | null>(defer ? null : kind);
 
+  const shouldMount = !failed && !loading && (!defer || mountedKind === kind);
   const ready = readyKind === kind;
   const rawPending = !failed && (loading || !ready);
-  const showSkeleton = useDelayedLoading(rawPending, { showDelayMs: 120, minDisplayMs: 200 });
+  const delayedPending = useDelayedLoading(defer ? false : rawPending, { showDelayMs: 120, minDisplayMs: 200 });
+  const showSkeleton = defer ? rawPending : delayedPending;
+
+  useEffect(() => {
+    if (!defer || failed || loading || mountedKind === kind) return;
+    const frame = window.requestAnimationFrame(() => {
+      startTransition(() => setMountedKind(kind));
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [defer, failed, loading, kind, mountedKind]);
 
   return (
     <div className="relative flex min-h-0 w-full min-w-0 flex-1 flex-col" aria-busy={rawPending}>
@@ -47,7 +59,7 @@ export function LoadSurface({ kind, loading = false, failed = false, children }:
           No se pudo leer esta sección. Vuelve a abrir la bóveda para intentarlo de nuevo.
         </p>
       ) : (
-        !loading && (
+        shouldMount && (
           <Suspense fallback={null}>
             <motion.div
               key="content"

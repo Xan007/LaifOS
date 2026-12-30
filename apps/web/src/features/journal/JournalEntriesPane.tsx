@@ -12,6 +12,7 @@ import { JournalHistory } from './JournalHistory';
 import { JournalHistoryDockedPanel, JournalHistoryDrawer } from './JournalHistoryDrawer';
 import { JournalDateNavigator, JournalDayBar } from './JournalDayBar';
 import { lazy, Suspense } from 'react';
+import { Skeleton } from '../../components/ui/Skeleton';
 import { demoAnalysis } from './mocks/demoAnalysis';
 import type { useJournal } from './hooks/useJournal';
 import { useJournalHistoryPanel } from './hooks/useJournalHistoryPanel';
@@ -24,7 +25,7 @@ const LazyCanvas = lazy(() => import('./EntryCanvas').then(m => ({ default: m.En
 
 function EntryCanvas(props: React.ComponentProps<typeof LazyCanvas>) {
   return (
-    <Suspense fallback={<div className="min-h-64" role="status">Abriendo entrada…</div>}>
+    <Suspense fallback={<Skeleton kind="journal" immediate />}>
       <LazyCanvas {...props} />
     </Suspense>
   );

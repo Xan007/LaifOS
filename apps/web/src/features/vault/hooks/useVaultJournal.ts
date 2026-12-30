@@ -34,6 +34,7 @@ export function useVaultJournal() {
   const [saveState, setSaveState] = useState<'idle' | 'saving' | 'saved'>('idle');
   const [offlineBanner, setOfflineBanner] = useState<string | null>(null);
   const persistedIdsRef = useRef<Set<string>>(new Set());
+  const loadedSnapshotsRef = useRef<Map<string, JournalEntry>>(new Map());
 
   const saver = useDebouncedEntitySave<JournalEntry>({
     debounceMs: LOCAL_AUTOSAVE_DEBOUNCE_MS,
@@ -72,6 +73,7 @@ export function useVaultJournal() {
   useEffect(() => {
     if (status !== 'unlocked') {
       persistedIdsRef.current.clear();
+      loadedSnapshotsRef.current.clear();
       setEntries([]);
       setTemplates([]);
       setEmotions([]);
@@ -115,7 +117,7 @@ export function useVaultJournal() {
       for (const loaded of loadedEntries) {
         persistedIdsRef.current.add(loaded.id);
         if (!saver.isDirty(loaded.id)) {
-          saver.markSaved(loaded.id, journalEntryFingerprint(loaded));
+          loadedSnapshotsRef.current.set(loaded.id, loaded);
         }
       }
       setEntries((current) => {
@@ -178,7 +180,7 @@ export function useVaultJournal() {
       scheduleEntry(entry);
       return entry;
     },
-    [scheduleEntry],
+    [saver, scheduleEntry],
   );
 
   const openOrCreateTodayEntry = useCallback((): JournalEntry => {
@@ -194,6 +196,11 @@ export function useVaultJournal() {
       setEntries((prev) => {
         const nextList = prev.map((item) => {
           if (item.id !== id) return item;
+          const snapshot = loadedSnapshotsRef.current.get(id);
+          if (snapshot) {
+            saver.markSaved(id, journalEntryFingerprint(snapshot));
+            loadedSnapshotsRef.current.delete(id);
+          }
           const next: JournalEntry = { ...item, ...patch, updatedAt: nowIso };
           scheduleEntry(next);
           return next;
@@ -206,7 +213,7 @@ export function useVaultJournal() {
         return nextList;
       });
     },
-    [scheduleEntry],
+    [saver, scheduleEntry],
   );
 
   const deleteEntry = useCallback(

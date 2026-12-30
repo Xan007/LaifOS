@@ -174,7 +174,7 @@ export function HabitsView(p: HabitsViewProps) {
           disabled={Boolean(tabs.length < 2 || focusWorkout || editor)}
         >
           {trainingStore && activeSubView === 'training' ? (
-            <LoadSurface key="habits-training" kind="training">
+            <LoadSurface key="habits-training" kind="training" defer>
               <LazyTrainingView
                 store={trainingStore}
                 ai={trainingAi}

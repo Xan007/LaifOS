@@ -16,7 +16,7 @@ import { CommandPalette, AskAssistant } from '../chat/CommandPalette';
 import { QuickAssistantDrawer } from '../chat/QuickAssistantDrawer';
 import { useEntityBridge } from '../entities/EntityBridge';
 import { prepareView } from './viewModules';
-import { useEffect, useMemo, useRef, useState, useCallback, startTransition } from 'react';
+import { useEffect, useMemo, useRef, useState, useCallback } from 'react';
 import { useSharedTrainingLink } from '../training/hooks/useSharedTrainingLink';
 import { usePendingWorkoutRecovery } from '../training/hooks/usePendingWorkoutRecovery';
 import type { SharedTrainingLink } from '../training/types';
@@ -123,41 +123,37 @@ export function VaultAppShell() {
   }, [view]);
   const selectTab = (next: ViewId) => {
     if (view !== next) navigationHistory?.pushView(routeKey(next));
-    startTransition(() => selectRawTab(next));
+    selectRawTab(next);
   };
   useEffect(() => {
     if (!navigationHistory) return;
     navigationHistory.setViewListener((viewId) => {
       const raw = viewId ?? 'today';
-      startTransition(() => {
-        setSimpleView(false);
-        if (raw === 'journal:map' || raw === 'journal:thoughts') {
-          setJournalSubView(raw === 'journal:map' ? 'map' : 'thoughts'); setRawView('journal', true);
-        } else if (raw === 'journal') {
-          setJournalSubView('entries'); setRawView('journal', true);
-        } else if (raw === 'plans:pending' || raw === 'plans:shopping') {
-          setPlansSubView(raw === 'plans:shopping' ? 'shopping' : 'pending'); setRawView('plans', true);
-        } else if (raw === 'plans') {
-          setPlansSubView('plans'); setRawView('plans', true);
-        } else if (raw === 'habits:training') {
-          setHabitsSubView('training'); setRawView('habits', true);
-        } else if (raw === 'habits') {
-          setHabitsSubView('trees'); setRawView('habits', true);
-        } else {
-          setRawView(raw as ViewId, true);
-        }
-      });
+      setSimpleView(false);
+      if (raw === 'journal:map' || raw === 'journal:thoughts') {
+        setJournalSubView(raw === 'journal:map' ? 'map' : 'thoughts'); setRawView('journal', true);
+      } else if (raw === 'journal') {
+        setJournalSubView('entries'); setRawView('journal', true);
+      } else if (raw === 'plans:pending' || raw === 'plans:shopping') {
+        setPlansSubView(raw === 'plans:shopping' ? 'shopping' : 'pending'); setRawView('plans', true);
+      } else if (raw === 'plans') {
+        setPlansSubView('plans'); setRawView('plans', true);
+      } else if (raw === 'habits:training') {
+        setHabitsSubView('training'); setRawView('habits', true);
+      } else if (raw === 'habits') {
+        setHabitsSubView('trees'); setRawView('habits', true);
+      } else {
+        setRawView(raw as ViewId, true);
+      }
     });
     return () => navigationHistory.setViewListener(null);
   }, [navigationHistory, setRawView]);
   useBackHandler(simpleView, () => setSimpleView(false), 'despejar-view');
-  const navigate = (next: ViewId) => startTransition(() => setView(next));
+  const navigate = (next: ViewId) => setView(next);
   const openSettings = (tab?: SettingsTab) => {
-    startTransition(() => {
-      if (tab) setSettingsTab(tab);
-      setSimpleView(false);
-      setView('settings');
-    });
+    if (tab) setSettingsTab(tab);
+    setSimpleView(false);
+    setView('settings');
   };
   const todayBase = useVaultToday(vault.phrases, vault.boundaries);
   const dayTools = useDayTools(vault.status === 'unlocked');

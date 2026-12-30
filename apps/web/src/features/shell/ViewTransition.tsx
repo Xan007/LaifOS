@@ -25,7 +25,7 @@ export function ViewTransition({ ref, className, children, kind, source }: ViewP
       className={className}
     >
       {kind === 'plans' ? children : (
-        <LoadSurface kind={kind} loading={source?.loading} failed={source?.loadFailed}>
+        <LoadSurface kind={kind} defer loading={source?.loading} failed={source?.loadFailed}>
           {children}
         </LoadSurface>
       )}
