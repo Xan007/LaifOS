@@ -1,6 +1,11 @@
 import { AnimatePresence, motion } from 'motion/react';
 import { ArrowLeftRight, Check, Trash2 } from 'lucide-react';
-import type { PriceBookEntry, ShoppingItem, ShoppingPreferences } from '@laifos/core';
+import {
+  computeShoppingItemTotalCop,
+  type PriceBookEntry,
+  type ShoppingItem,
+  type ShoppingPreferences,
+} from '@laifos/core';
 import { SPRING_GENTLE, timing } from '../../lib/motion';
 import { playCheckSoft, triggerHaptic } from '../../lib/sound-haptics';
 import { ProductImage } from '../../components/ui/ProductImage';
@@ -28,6 +33,8 @@ export function ShoppingRow({
   store = false,
   fresh,
   delay,
+  showSwipeHint = false,
+  visuallyChecked,
   selecting,
   selected,
   priceOpen,
@@ -44,6 +51,8 @@ export function ShoppingRow({
   store?: boolean;
   fresh: boolean;
   delay: number;
+  showSwipeHint?: boolean;
+  visuallyChecked?: boolean;
   selecting: boolean;
   selected: boolean;
   priceOpen: boolean;
@@ -57,8 +66,10 @@ export function ShoppingRow({
   const { money } = useCurrency();
   const verdict = prefs.careAboutSodium && x.nutrition?.healthVerdict;
   const alert = verdict === 'avoid' ? 'Alto en sodio' : verdict === 'watch' && prefs.strictSodium ? 'Revisar' : '';
-  const checked = selecting ? selected : x.inCart;
+  const checked = selecting ? selected : (visuallyChecked ?? x.inCart);
   const amount = x.confirmedPriceCop ?? x.estimatedPriceCop;
+  const lineTotal = amount != null ? computeShoppingItemTotalCop(x) : undefined;
+  const showUnitBreakdown = amount != null && lineTotal != null && lineTotal !== amount;
   const isStorePrice = x.priceSource === 'store' && amount != null;
   const isEstimatedPrice = !isStorePrice && amount != null;
   const hasDiscount = x.listPriceCop != null && amount != null && x.listPriceCop > amount;
@@ -76,8 +87,9 @@ export function ShoppingRow({
     >
       <SwipeableRow
         disabled={selecting || priceOpen}
-        checked={x.inCart}
+        checked={checked}
         itemName={x.name}
+        showHint={showSwipeHint}
         onToggleCheck={onToggleMark}
         onDelete={onDelete}
       >
@@ -153,8 +165,9 @@ export function ShoppingRow({
               {hasDiscount && <s className="price-list">{money(x.listPriceCop)}</s>}
               <span className="price-main">
                 {store && isStorePrice && <Check size={11} strokeWidth={2.5} className="price-check" />}
-                {money(amount)}
+                {money(lineTotal)}
               </span>
+              {showUnitBreakdown && <span className="price-unit-hint">{money(amount)} c/u</span>}
             </Button>
 
             {!selecting && (
@@ -175,6 +188,9 @@ export function ShoppingRow({
                 name={x.name}
                 amount={amount}
                 priceSource={x.priceSource}
+                quantity={x.quantity}
+                itemUnit={x.unit}
+                measureLabel={qtyText}
                 close={onTogglePrice}
                 save={onConfirmPrice}
               />

@@ -1,4 +1,4 @@
-import { Plus, Trash2 } from 'lucide-react';
+import { ArrowLeft, Plus, Trash2 } from 'lucide-react';
 import { IconButton } from '../../components/ui/Controls';
 import { SegmentedSubTabs } from '../../components/ui/SegmentedSubTabs';
 
@@ -14,6 +14,7 @@ export function PlansHeader({
   activeTab,
   onTabChange,
   editing,
+  onBack,
   onNewPlan,
   canCleanDone,
   onCleanDone,
@@ -21,12 +22,18 @@ export function PlansHeader({
   activeTab: PlansTabId;
   onTabChange: (next: PlansTabId) => void;
   editing: boolean;
+  onBack?: () => void;
   onNewPlan: () => void;
   canCleanDone: boolean;
   onCleanDone: () => void;
 }) {
   return (
     <header className="mb-4 flex items-center gap-2 md:hidden">
+      {activeTab === 'plans' && onBack && (
+        <IconButton aria-label="Volver a mis planes" onClick={onBack}>
+          <ArrowLeft size={18} />
+        </IconButton>
+      )}
       <SegmentedSubTabs
         items={TABS}
         active={activeTab}
@@ -35,7 +42,7 @@ export function PlansHeader({
         ariaLabel="Sección de Planes"
         disabled={editing}
       />
-      {activeTab === 'plans' ? (
+      {activeTab === 'plans' && !onBack ? (
         <IconButton
           type="button"
           disabled={editing}

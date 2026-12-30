@@ -110,6 +110,24 @@ export function playCheckSoft(): void {
   if (ctx) tone(ctx, jitter(510, 0.03), 0.06, 0.036, 'triangle', 0, jitter(660, 0.03));
 }
 
+export function playWheelTick(progress: number): void {
+  const ctx = getCtx();
+  if (!ctx) return;
+  const clamped = Math.max(0, Math.min(1, progress));
+  const freq = jitter(280 + clamped * 280, 0.02);
+  tone(ctx, freq, 0.022, 0.034, 'triangle', 0, freq * 1.15);
+}
+
+export function playWheelLand(lucky = false): void {
+  const ctx = getCtx();
+  if (!ctx) return;
+  const root = jitter(440, 0.02);
+  tone(ctx, root, 0.15, 0.052, 'sine', 0);
+  tone(ctx, root * 1.259, 0.18, 0.04, 'triangle', 0.045);
+  tone(ctx, root * 1.498, 0.22, 0.036, 'sine', 0.095);
+  if (lucky) tone(ctx, root * 2, 0.26, 0.032, 'sine', 0.14);
+}
+
 export function triggerHaptic(style: 'light' | 'medium' | 'selection' = 'light'): void {
   if (typeof window === 'undefined') return;
   const haptics = (window as unknown as WinAudio).Capacitor?.Plugins?.Haptics;

@@ -33,14 +33,15 @@ export function WikiReadView({
       className="mx-auto w-full max-w-[640px] space-y-6 pb-12"
     >
       {onBack && (
-        <button
+        <Button
           type="button"
+          variant="quiet"
           onClick={onBack}
-          className="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-full px-1 text-sm font-medium text-[var(--ink-soft)] hover:text-[var(--ink)] md:hidden"
+          className="inline-flex !min-h-9 !min-w-0 items-center gap-1.5 whitespace-nowrap px-2.5 py-1.5 text-[13px] text-[var(--ink-soft)] hover:text-[var(--ink)]"
         >
-          <ArrowLeft size={16} />
+          <ArrowLeft size={15} aria-hidden="true" />
           <span>Apuntes</span>
-        </button>
+        </Button>
       )}
       <header className="flex items-start justify-between gap-3">
         <div className="min-w-0 space-y-1">

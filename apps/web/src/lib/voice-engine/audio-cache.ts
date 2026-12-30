@@ -41,6 +41,8 @@ export function bindVoiceCache(key?: CryptoKey) {
   vaultKey = key;
 }
 
+export const DYNAMIC_ENCRYPTED_SLOT = 'dynamic-encrypted';
+
 // Use only the stock slot as an index. The exact spoken text is authenticated
 // as AAD, never saved in the clear. An edited phrase invalidates the old clip.
 function isAllowedPrivateSlot(cue?: string): boolean {
@@ -49,11 +51,23 @@ function isAllowedPrivateSlot(cue?: string): boolean {
   return fixed.has(lower) || /^cheer:\d+$/.test(lower);
 }
 
-function storageSlot(key: string, cue?: string) {
+async function resolveStorageSlot(key: string, cue?: string): Promise<string | null> {
   if (isPublicClip(key)) return key;
-  if (!vaultKey || !cue || !isAllowedPrivateSlot(cue)) return null;
-  const prefix = /^(?:fish:s3-pro(?:-free)?:[\w-]+|gemini:[\w-]+):\d\.\d{2}:/.exec(key)?.[0];
-  return prefix ? 'private:' + prefix + cue.toLowerCase() : null;
+  if (!vaultKey || !cue) return null;
+  if (isAllowedPrivateSlot(cue)) {
+    const prefix = /^(?:fish:s3-pro(?:-free)?:[\w-]+|gemini:[\w-]+):\d\.\d{2}:/.exec(key)?.[0];
+    return prefix ? 'private:' + prefix + cue.toLowerCase() : null;
+  }
+  if (cue === DYNAMIC_ENCRYPTED_SLOT) {
+    if (typeof crypto === 'undefined' || !crypto.subtle?.digest) return null;
+    const digest = await crypto.subtle.digest(
+      'SHA-256',
+      new TextEncoder().encode('laifos-voice-dyn|' + key),
+    );
+    const hex = Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('');
+    return 'private:dyn:' + hex;
+  }
+  return null;
 }
 
 const memoryCache = new Map<string, Uint8Array>();
@@ -126,9 +140,9 @@ export async function getCachedClip(key: string, storedOnly = false, cue?: strin
     return mem;
   }
 
-  const slot = storageSlot(key, cue);
-  if (!slot) return null;
   const session = vaultKey;
+  const slot = await resolveStorageSlot(key, cue);
+  if (!slot || session !== vaultKey) return null;
   const record = await readRecord(slot);
   if (!record || session !== vaultKey) return null;
   try {
@@ -169,9 +183,9 @@ async function readRecord(key: string): Promise<CachedClipRecord | null> {
 export async function putCachedClip(key: string, pcm: Uint8Array, cue?: string): Promise<void> {
   if (pcm.byteLength < 64 || pcm.byteLength > 2 * 1024 * 1024) return;
   setMemory(key, pcm);
-  const slot = storageSlot(key, cue);
-  if (!slot) return;
   const session = vaultKey;
+  const slot = await resolveStorageSlot(key, cue);
+  if (!slot || session !== vaultKey) return;
   const record: CachedClipRecord = { key: slot, lastUsedAt: Date.now(), size: pcm.byteLength };
   if (slot === key) record.pcm = toArrayBuffer(pcm);
   else if (session) {
@@ -245,7 +259,7 @@ export function clearSessionAudio() {
 export async function deleteCachedClip(key: string, cue?: string): Promise<void> {
   memoryCache.delete(key);
   clearDecodedAudioCache();
-  const slot = storageSlot(key, cue);
+  const slot = await resolveStorageSlot(key, cue);
   if (!slot) return;
   const db = await openCacheDb();
   if (!db) return;

@@ -1,4 +1,4 @@
-import { MotionSheet } from '../../components/ui/MotionSheet';
+import { Sheet } from '../../components/ui/Sheet';
 import { Button } from '../../components/ui/Controls';
 import { Preferences } from '../compras/Preferences';
 import { UpdateNotice } from '../updates/UpdateNotice';
@@ -13,7 +13,10 @@ import { useVault } from '../vault/VaultContext';
 import { DevicePanel } from './DevicePanel';
 import { VoicePage } from './VoicePage';
 import { IntegrationsSection } from './IntegrationsSection';
+import { MorningSettings } from './MorningSettings';
 import { MyBaseSection } from './MyBaseSection';
+import { ArrivalSettingsSection } from './ArrivalSettingsSection';
+import { useVaultAi } from '../vault/useVaultAi';
 import { RemindersSection } from './RemindersSection';
 import { SecuritySection } from './SecuritySection';
 import { SoundPreferenceRow } from './SoundPreferenceRow';
@@ -29,6 +32,7 @@ export function VaultSettingsView({
   initialTab?: SettingsTab;
 }) {
   const vault = useVault();
+  const { hasConfiguredModel } = useVaultAi();
   const platform = usePlatform();
   const [tab, setTab] = useState<SettingsTab>(initialTab ?? 'base');
   const [integrationsDirty, setIntegrationsDirty] = useState(false);
@@ -98,17 +102,25 @@ export function VaultSettingsView({
       {(tab === 'widgets' || tab === 'reminders') && <DevicePanel tab={tab}/>}
       {tab === 'base' && <NativeAccess />}
       {tab === 'base' ? (
-        <MyBaseSection
-          phrases={vault.phrases}
-          boundaries={vault.boundaries}
-          onAddPhrase={vault.addPhrase}
-          onTogglePhrase={vault.togglePhrase}
-          onDeletePhrase={vault.deletePhrase}
-          onAddBoundary={vault.addBoundary}
-          onToggleBoundary={vault.toggleBoundary}
-          onDeleteBoundary={vault.deleteBoundary}
-          onMoveBoundary={vault.moveBoundary}
-        />
+        <div className="space-y-8">
+          <MorningSettings />
+          <ArrivalSettingsSection
+            arrival={vault.settings.arrival}
+            hasConfiguredModel={hasConfiguredModel}
+            onSave={vault.saveSettings}
+          />
+          <MyBaseSection
+            phrases={vault.phrases}
+            boundaries={vault.boundaries}
+            onAddPhrase={vault.addPhrase}
+            onTogglePhrase={vault.togglePhrase}
+            onDeletePhrase={vault.deletePhrase}
+            onAddBoundary={vault.addBoundary}
+            onToggleBoundary={vault.toggleBoundary}
+            onDeleteBoundary={vault.deleteBoundary}
+            onMoveBoundary={vault.moveBoundary}
+          />
+        </div>
       ) : tab === 'voice' ? (
         <VoicePage onIntegrations={() => handleSelectTab('integrations')} settings={vault.settings} onSave={vault.saveSettings} onDirtyChange={setIntegrationsDirty} />
       ) : tab === 'integrations' ? (
@@ -131,17 +143,26 @@ export function VaultSettingsView({
           onImportBackup={vault.importBackup}
         />
       ) : null}
-      <MotionSheet open={pending !== null} label="¿Salir sin guardar?" size="sm" onClose={() => defer(null)}>
-        <div className="space-y-4 p-5">
-          <p>Tienes cambios sin guardar en {tab === 'voice' ? 'Voz de entreno' : 'Integraciones'}.</p>
-          <Button variant="quiet" onClick={() => defer(null)}>Seguir editando</Button>
-          <Button variant="primary" onClick={() => {
-            if (pending) setTab(pending);
-            setIntegrationsDirty(false);
-            defer(null);
-          }}>Salir sin guardar</Button>
-        </div>
-      </MotionSheet>
+      <Sheet
+        open={pending !== null}
+        label="¿Salir sin guardar?"
+        size="sm"
+        onClose={() => defer(null)}
+        footer={(
+          <div className="app-sheet-actions">
+            <Button variant="quiet" onClick={() => defer(null)}>Seguir editando</Button>
+            <Button variant="primary" onClick={() => {
+              if (pending) setTab(pending);
+              setIntegrationsDirty(false);
+              defer(null);
+            }}>Salir sin guardar</Button>
+          </div>
+        )}
+      >
+        <p className="text-sm text-[var(--ink-soft)]">
+          Tienes cambios sin guardar en {tab === 'voice' ? 'Voz' : 'Integraciones'}.
+        </p>
+      </Sheet>
     </SettingsLayout>
   );
 }

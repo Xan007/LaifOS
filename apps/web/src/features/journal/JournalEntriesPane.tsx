@@ -1,3 +1,4 @@
+import { useArrivalFocus } from '../today/arrival/ArrivalFocus';
 import { History, Plus } from 'lucide-react';
 import type { AiChatRequest, AiChatResponse, Thought } from '@laifos/core';
 import { Button, IconButton } from '../../components/ui/Controls';
@@ -56,6 +57,7 @@ export function JournalEntriesPane({
   onOpenThought: (thought: Thought) => void;
   onSaveAsThought?: (entry: JournalEntry) => void;
 }) {
+  const focused = useArrivalFocus();
   const { isDesktop, assistantDocked } = useWorkspaceShell();
   const { isWideDesktop, historyOpen, setHistoryOpen, toggleHistory, closeHistory } =
     useJournalHistoryPanel(isDesktop, assistantDocked);
@@ -167,14 +169,14 @@ export function JournalEntriesPane({
         </Button>
       </>
     ),
-    leftPanel: isWideDesktop ? (
+    leftPanel: !focused && isWideDesktop ? (
       <JournalHistoryDockedPanel open={historyOpen} onClose={closeHistory}>
         {historyNode()}
       </JournalHistoryDockedPanel>
     ) : null,
   });
 
-  if (isDesktop) {
+  if (isDesktop || focused) {
     return (
       <div className="journal mx-auto w-full max-w-2xl">
         {selectedEntry ? (
@@ -203,7 +205,7 @@ export function JournalEntriesPane({
         ) : (
           empty
         )}
-        {!isWideDesktop && (
+        {!focused && !isWideDesktop && (
           <JournalHistoryDrawer open={historyOpen} onClose={closeHistory}>
             {historyNode(() => {
               closeHistory();

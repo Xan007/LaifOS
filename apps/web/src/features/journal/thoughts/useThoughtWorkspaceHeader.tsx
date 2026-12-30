@@ -1,6 +1,6 @@
 import { Focus, Plus } from 'lucide-react';
-import type { Thought } from '@laifos/core';
-import { Button, Chip, IconButton } from '../../../components/ui/Controls';
+import type { Thought, ThoughtRereadMode } from '@laifos/core';
+import { Button, IconButton } from '../../../components/ui/Controls';
 import { useWorkspaceHeader } from '../../../components/layout/WorkspaceHeaderContext';
 import { ThoughtActionsMenu } from './ThoughtActionsMenu';
 import { getThoughtHeadline } from './thoughtContent';
@@ -10,15 +10,14 @@ export function useThoughtWorkspaceHeader({
   activeThought,
   writeTitle,
   writeSaveState,
-  showFormat,
   focusMode,
-  onToggleFormat,
   onToggleFocus,
   onNavigateToEntries,
   onGoList,
   onOpenWrite,
   onFinishWrite,
   onTogglePin,
+  onChangeMode,
   onDuplicate,
   onDelete,
 }: {
@@ -26,15 +25,14 @@ export function useThoughtWorkspaceHeader({
   activeThought: Thought | null;
   writeTitle: string;
   writeSaveState: 'idle' | 'saving' | 'saved';
-  showFormat: boolean;
   focusMode: boolean;
-  onToggleFormat: () => void;
   onToggleFocus: () => void;
   onNavigateToEntries?: () => void;
   onGoList: () => void;
   onOpenWrite: (id?: string) => void;
   onFinishWrite: () => void;
   onTogglePin: (thought: Thought) => void | Promise<void>;
+  onChangeMode: (thought: Thought, mode: ThoughtRereadMode) => void | Promise<void>;
   onDuplicate: (thought: Thought) => void | Promise<void>;
   onDelete: (id: string) => void | Promise<void>;
 }) {
@@ -77,6 +75,7 @@ export function useThoughtWorkspaceHeader({
               <ThoughtActionsMenu
                 thought={activeThought}
                 onTogglePin={onTogglePin}
+                onChangeMode={onChangeMode}
                 onDuplicate={onDuplicate}
                 onDelete={onDelete}
               />
@@ -97,19 +96,6 @@ export function useThoughtWorkspaceHeader({
                     {writeSaveState === 'saving' ? 'Guardando…' : 'Guardado'}
                   </span>
                 )}
-                <Chip
-                  type="button"
-                  onClick={onToggleFormat}
-                  aria-label="Formato de texto"
-                  aria-pressed={showFormat}
-                  className={`inline-flex h-8 min-w-8 cursor-pointer items-center justify-center rounded-full px-2.5 text-xs font-semibold transition-colors ${
-                    showFormat
-                      ? 'bg-[var(--accent)] text-[var(--accent-ink)]'
-                      : 'text-[var(--ink-soft)] hover:bg-[var(--bg-inset)] hover:text-[var(--ink)]'
-                  }`}
-                >
-                  Aa
-                </Chip>
                 {focusToggleButton}
                 <Button
                   type="button"

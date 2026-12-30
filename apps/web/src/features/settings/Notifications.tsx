@@ -56,10 +56,19 @@ export function Notifications() {
   }
   return <section className="max-w-xl space-y-2 text-[var(--ink)]">
     <h2 className="font-semibold">Notificaciones</h2>
-    <p className="text-sm text-[var(--ink-soft)]">{android?'Los avisos se programan en este teléfono para recordarte el cierre del día o el fin de un descanso.':'Vista previa de Android. Los cambios de esta sección son de prueba.'}</p>
+    <p className="text-sm text-[var(--ink-soft)]">{android?'Los avisos se programan en este teléfono para el arranque, el cierre del día y los descansos.':'Vista previa de Android. Los cambios de esta sección son de prueba.'}</p>
     {toggle('enabled','Activar notificaciones')}
     {p.enabled && <div className="divide-y divide-[var(--line)]">
-      <div>{toggle('morning','Ancla de mañana')}{p.morning && time('start','A las')}</div>
+      <div>
+        {toggle('morning','Arranque de mañana')}
+        {p.morning && <>
+          <p className="text-xs text-[var(--ink-soft)]">
+            Una pista sin abrir la app. Los avisos se espacian y paran a las tres semanas.
+            Apaga y vuelve a encender esta opción para empezar otro ciclo.
+          </p>
+          {time('start','A las')}
+        </>}
+      </div>
       <div>{toggle('closing','Cierre del día')}{p.closing && time('end','A las')}</div>
       {toggle('workout','Avisos de descanso en entreno')}
       {toggle('returns','Vuelta suave tras días sin entrar')}

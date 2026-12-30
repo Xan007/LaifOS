@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { DuplicateJournalGroup } from '@laifos/core';
 import { Button } from '../../components/ui/Controls';
-import { Modal } from '../../components/ui/Modal';
+import { Sheet } from '../../components/ui/Sheet';
 
 const REASON_LABEL: Record<DuplicateJournalGroup['reason'], string> = {
   prefix: 'Fragmento parcial',
@@ -40,9 +40,24 @@ export function DuplicateReviewModal({
   };
 
   return (
-    <Modal open={open} onClose={onClose} label="Revisar posibles duplicados">
+    <Sheet open={open} onClose={onClose} label="Revisar posibles duplicados"
+      footer={(
+        <div className="app-sheet-actions">
+          <Button type="button" variant="quiet" onClick={onClose}>
+            Cancelar
+          </Button>
+          <Button
+            type="button"
+            variant="primary"
+            disabled={confirming || allDuplicateIds.length === 0}
+            onClick={handleConfirm}
+          >
+            {allDuplicateIds.length === 1 ? 'Quitar 1 duplicado' : `Quitar ${allDuplicateIds.length} duplicados`}
+          </Button>
+        </div>
+      )}
+    >
       <div className="space-y-4">
-        <h2 className="text-base font-semibold text-[var(--ink)]">Revisar posibles duplicados</h2>
         <p className="text-sm text-[var(--ink-soft)]">
           Encontramos {groups.length === 1 ? '1 grupo' : `${groups.length} grupos`} con copias parciales o repetidas.
           No se ha borrado nada automáticamente. Si confirmas, las copias duplicadas se enviarán a la papelera de sincronización.
@@ -70,21 +85,7 @@ export function DuplicateReviewModal({
             </div>
           ))}
         </div>
-
-        <div className="flex flex-wrap justify-end gap-2 border-t border-[var(--line)] pt-3">
-          <Button type="button" variant="quiet" onClick={onClose}>
-            Cancelar
-          </Button>
-          <Button
-            type="button"
-            variant="primary"
-            disabled={confirming || allDuplicateIds.length === 0}
-            onClick={handleConfirm}
-          >
-            {allDuplicateIds.length === 1 ? 'Quitar 1 duplicado' : `Quitar ${allDuplicateIds.length} duplicados`}
-          </Button>
-        </div>
       </div>
-    </Modal>
+    </Sheet>
   );
 }

@@ -1,3 +1,4 @@
+import { resolveScopes } from "./scopes.ts";
 import { DEFAULT_KDF_PARAMS, toBase64Url } from "@laifos/crypto";
 import { Hono } from "hono";
 import { z } from "zod";
@@ -133,7 +134,8 @@ oauthRoutes.get("/oauth/authorize", async (c) => {
   const state = params.get("state");
   const codeChallenge = params.get("code_challenge")?.trim() ?? "";
   const codeChallengeMethod = params.get("code_challenge_method")?.trim() ?? "";
-  const scope = params.get("scope")?.trim() || DEFAULT_SCOPES;
+  const scope = resolveScopes(params.get("scope") ?? DEFAULT_SCOPES);
+  if (!scope) return c.json({ error: "invalid_scope" }, 400);
   const resource = params.get("resource")?.trim() || null;
 
   if (responseType !== "code") return c.json({ error: "unsupported_response_type" }, 400);

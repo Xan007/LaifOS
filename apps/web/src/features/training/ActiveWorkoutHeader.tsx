@@ -43,7 +43,6 @@ export function ActiveWorkoutHeader({
 }) {
   const reduced = useReducedMotion();
   const [menuOpen, setMenuOpen] = useState(false);
-  const activeOption = MODE_OPTIONS.find((opt) => opt.id === executionStyle) ?? MODE_OPTIONS[0]!;
 
   return (
     <div className="mx-auto w-full max-w-xl space-y-2">
@@ -162,8 +161,6 @@ export function ActiveWorkoutHeader({
           </Popover>
         </div>
       </div>
-
-      <p className="text-center text-xs text-[var(--ink-faint)]">{activeOption.hint}</p>
 
       <div className="h-1 w-full overflow-hidden rounded-full bg-[var(--bg-inset)]">
         <motion.div

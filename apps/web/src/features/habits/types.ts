@@ -3,7 +3,7 @@ export type HabitKind = 'positive' | 'negative' | 'dual';
 export type HabitRhythm = 'free' | 'weekly';
 
 export interface Habit extends Pick<CoreHabit,
-  'successDefinition' | 'minimalDefinition' | 'contextNote' | 'whyWant' | 'whyAvoid' | 'fullLeafHue' | 'minimalLeafHue' | 'roots'> {
+  'successDefinition' | 'minimalDefinition' | 'contextNote' | 'whyWant' | 'whyAvoid' | 'species' | 'fullLeafHue' | 'minimalLeafHue' | 'generations' | 'roots'> {
   id: string;
   label: string;
   kind: HabitKind;
@@ -21,6 +21,7 @@ export interface Habit extends Pick<CoreHabit,
   paused: boolean;
   log: Record<string, Mark[]>;
   /** Optional branch slotId chosen by the user per calendar dateKey. */
+  leafNotes?: Record<string, string>;
   leafSlots?: Record<string, string>;
 }
 
@@ -30,5 +31,6 @@ export type RecordAction =
   | 'undo'
   | 'undoNegative'
   | { friction: string }
-  | { leaf: 'full' | 'minimal'; slotId?: string };
-export type HabitDraft = Omit<Habit, 'id' | 'paused' | 'log' | 'leafSlots'>;
+  | { editLeaf: { date: string; leafType: 'full' | 'minimal'; note: string } | null }
+  | { leaf: 'full' | 'minimal'; slotId?: string; note?: string };
+export type HabitDraft = Omit<Habit, 'id' | 'paused' | 'log' | 'leafSlots' | 'leafNotes' | 'generations'>;

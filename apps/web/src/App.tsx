@@ -1,5 +1,6 @@
 import { UpdateProvider } from './features/updates/UpdateNotice';
 import { OpeningFrame } from './features/shell/AppFrame';
+import { AppErrorBoundary } from './components/ui/AppErrorBoundary';
 import { lazy, Suspense } from 'react';
 import { MotionConfig } from 'motion/react';
 import { PlatformProvider } from '@laifos/platform';
@@ -36,7 +37,7 @@ function isDesktopPetRoute(): boolean {
   return params.get('mode') === 'desktop-pet' || window.location.hash.startsWith('#/desktop-pet');
 }
 
-export function App() {
+function AppRoutes() {
   if (isDevUiRoute()) {
     return (
       <MotionConfig reducedMotion="user">
@@ -81,5 +82,13 @@ export function App() {
         </NavigationHistoryProvider>
       </PlatformProvider>
     </MotionConfig>
+  );
+}
+
+export function App() {
+  return (
+    <AppErrorBoundary>
+      <AppRoutes />
+    </AppErrorBoundary>
   );
 }

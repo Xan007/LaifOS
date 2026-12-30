@@ -1,9 +1,9 @@
 import { useState } from 'react';
-import { BookOpen, X } from 'lucide-react';
+import { BookOpen } from 'lucide-react';
 import { SCIENCE_REFERENCES, EMOTION_GUIDE, guidancePreview, emotionScience, findEmotionGuide, guidancePayload,
   guidancePrompt, guidanceResult, type EmotionCheckIn } from '@laifos/core';
-import { Button, IconButton } from '../../../components/ui/Controls';
-import { Modal } from '../../../components/ui/Modal';
+import { Button } from '../../../components/ui/Controls';
+import { Sheet } from '../../../components/ui/Sheet';
 import { useJournalAnalysis } from '../hooks/useJournalAnalysis';
 import { EmotionVisual } from './EmotionVisual';
 import type { EntryCanvasProps } from '../types';
@@ -41,16 +41,12 @@ export function EmotionGuideSheet({mode,emotion,checks,assistant,situations,clos
       return guidanceResult(data,response.content);
     });
   }
-  return <Modal elevated open label={title} size="lg" onClose={close}>
+  return <Sheet closeLabel="Cerrar guía" elevated open label={title} size="lg" onClose={close}>
     <div className="space-y-4 text-sm leading-relaxed text-[var(--ink-soft)]">
-      <header data-sheet-grip className="flex items-center gap-3">
-        {choice && <EmotionVisual emotion={choice} size={72}/>}
-        <div className="min-w-0 flex-1">
-          <p className="text-xs">{title}</p>
-          <h2 className="text-xl font-semibold tracking-tight text-[var(--ink)]">{choice || 'Elige una emoción'}</h2>
-        </div>
-        <IconButton variant="close" aria-label="Cerrar guía" onClick={close}><X size={17}/></IconButton>
-      </header>
+      {choice && <div className="flex items-center gap-3">
+        <EmotionVisual emotion={choice} size={56} />
+        <h3 className="text-base font-semibold text-[var(--ink)]">{choice}</h3>
+      </div>}
       {!choice ? <div className="grid grid-cols-2 gap-1">
         {EMOTION_GUIDE.map(item=><button key={item.id} className={link} onClick={()=>choose(item.label)}>
           <EmotionVisual emotion={item.label} size={28}/>{item.label}
@@ -100,5 +96,5 @@ export function EmotionGuideSheet({mode,emotion,checks,assistant,situations,clos
         <p className="text-xs">Si estás en crisis, busca ayuda profesional.</p>
       </>}
     </div>
-  </Modal>;
+  </Sheet>;
 }

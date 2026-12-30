@@ -1,11 +1,13 @@
 .skeleton {
   pointer-events: none;
   user-select: none;
-  animation: skeleton-in var(--motion-quick) var(--loading-delay) backwards;
 }
 
-.skeleton-immediate {
-  animation-delay: 0ms;
+.skeleton-ready {
+  animation: skeleton-in var(--motion-quick, 160ms) backwards;
+}
+.skeleton-figure {
+  color: color-mix(in oklch, var(--ink) 11%, transparent);
 }
 
 .skeleton-bar {
@@ -28,44 +30,12 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .skeleton-bar::after {
-    content: '';
-    position: absolute;
-    inset: 0;
-    background: linear-gradient(
-      102deg,
-      transparent 0%,
-      transparent 24%,
-      color-mix(in oklch, white 46%, transparent) 50%,
-      transparent 76%,
-      transparent 100%
-    );
-    transform: translate3d(-100%, 0, 0);
-    animation: skeleton-sweep var(--loading-sweep, 1.85s) cubic-bezier(0.4, 0, 0.2, 1) var(--loading-delay) infinite;
+  .skeleton-bar, .skeleton-figure {
+    animation: skeleton-breathe var(--loading-sweep, 2.35s) ease-in-out infinite alternate;
   }
-
-  :root.dark .skeleton-bar::after {
-    background: linear-gradient(
-      102deg,
-      transparent 0%,
-      transparent 24%,
-      color-mix(in oklch, var(--ink) 5.5%, transparent) 50%,
-      transparent 76%,
-      transparent 100%
-    );
-  }
-
-  .skeleton-immediate .skeleton-bar::after {
-    animation-delay: 0ms;
-  }
-
-  @keyframes skeleton-sweep {
-    0% {
-      transform: translate3d(-100%, 0, 0);
-    }
-    100% {
-      transform: translate3d(100%, 0, 0);
-    }
+  @keyframes skeleton-breathe {
+    from { opacity: .72; }
+    to { opacity: 1; }
   }
 }
 

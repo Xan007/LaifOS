@@ -96,6 +96,12 @@ export async function executeTrainingMutate(repo: McpVaultRepo, args: TrainingMu
         mediaLinks: args.mediaLinks ?? existing.data.mediaLinks,
         easierId: args.easierId === null ? undefined : (args.easierId ?? existing.data.easierId),
         harderId: args.harderId === null ? undefined : (args.harderId ?? existing.data.harderId),
+        motionSpec:
+          args.clearMotionSpec === true || args.motionSpec === null
+            ? undefined
+            : args.motionSpec !== undefined
+              ? { ...args.motionSpec, id: args.motionSpec.id ?? existing.data.id }
+              : existing.data.motionSpec,
         updatedAt: now,
         deletedAt,
       };
@@ -105,11 +111,13 @@ export async function executeTrainingMutate(repo: McpVaultRepo, args: TrainingMu
     }
     if (!args.name) throw new Error("NAME_REQUIRED");
     const singleEq: TrainingEquipment = typeof args.equipment === "string" ? args.equipment : "none";
+    const createdId = crypto.randomUUID();
     const created = {
-      id: crypto.randomUUID(), name: args.name, alias: args.alias, pattern: args.pattern ?? "other",
+      id: createdId, name: args.name, alias: args.alias, pattern: args.pattern ?? "other",
       mode: args.mode ?? "reps", equipment: singleEq, primaryMuscles: args.primaryMuscles ?? [],
       secondaryMuscles: args.secondaryMuscles ?? [], cue: args.cue, notes: args.notes,
       mediaLinks: args.mediaLinks ?? [], easierId: args.easierId ?? undefined, harderId: args.harderId ?? undefined,
+      ...(args.motionSpec ? { motionSpec: { ...args.motionSpec, id: args.motionSpec.id ?? createdId } } : {}),
       createdAt: now, updatedAt: now, deletedAt: null,
     };
     await repo.put("training_exercise", calisthenicsExerciseSchema, created, { baseVersion: 0, updatedAt: now });
@@ -132,6 +140,7 @@ export async function executeTrainingMutate(repo: McpVaultRepo, args: TrainingMu
         name: args.name ?? existing.data.name,
         kind: args.kind ?? existing.data.kind,
         executionStyle: args.executionStyle ?? existing.data.executionStyle,
+        familyId: args.familyId ?? existing.data.familyId,
         orderIndex: args.orderIndex ?? existing.data.orderIndex,
         exercises: nextExercises,
         notes: args.notes ?? existing.data.notes,
@@ -151,7 +160,7 @@ export async function executeTrainingMutate(repo: McpVaultRepo, args: TrainingMu
     const created = {
       id: crypto.randomUUID(), name: args.name, kind: args.kind ?? "strength",
       executionStyle: args.executionStyle ?? (args.kind === "mobility" ? "circuit" : "sets"),
-      orderIndex: args.orderIndex ?? all.length, exercises: initialExercises,
+      familyId: args.familyId, orderIndex: args.orderIndex ?? all.length, exercises: initialExercises,
       notes: args.notes, mediaLinks: args.mediaLinks ?? [],
       customWarmup: normalizeWarmupSteps(args.customWarmup ?? args.warmupSteps), warmupMode: args.warmupMode ?? undefined,
       archived: args.archived ?? false, createdAt: now, updatedAt: now, deletedAt: null,

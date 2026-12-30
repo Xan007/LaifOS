@@ -65,6 +65,8 @@ export function useLabEntities(settings: boolean, navigate: () => void) {
     }
   }
   return {
+    repo,
+    profiles: [...profiles.current.values()],
     stage: profile && selected && !(editing && settings) && (
       <EntityStage
         key={profile.id}

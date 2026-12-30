@@ -108,8 +108,10 @@ export function PrepareVoice({
           ? `Faltan ${missing} ${missing === 1 ? 'aviso base' : 'avisos base'} (${target.providerLabel})`
           : `${total} avisos base listos (${target.providerLabel})`;
 
+  if (isDevice && bytes === 0 && !busy && !prep.notice) return null;
+
   return (
-    <div>
+    <div className="border-t border-[var(--line)] pt-3">
       {target && !busy && missing > 0 && (
         <p className="mb-2 text-xs leading-relaxed text-[var(--ink-soft)]">
           Enviar a {[target, ...backups].map(item => item.providerLabel).join(' → ')}
@@ -118,7 +120,7 @@ export function PrepareVoice({
       )}
       <div className="flex flex-wrap items-center gap-1 text-xs sm:text-sm">
         <span role="status" className="mr-auto text-[var(--ink-soft)] tabular-nums">
-          {status}{bytes > 0 && ` — ${formatVoiceBytes(bytes)}`}
+          {status}{bytes > 0 && ` (${formatVoiceBytes(bytes)})`}
         </span>
         {busy ? (
           <Button type="button" variant="quiet" className="min-h-11 shrink-0 px-2! text-xs sm:text-sm" onClick={cancelVoicePrep}>

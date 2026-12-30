@@ -29,6 +29,76 @@
         } catch (e) {}
       })();
     </script>
+    <script>
+      (function () {
+        var KEY = 'laifos:boot-recovery-at';
+        var COOLDOWN = 30000;
+        var handled = false;
+        function clearCachesAndReload() {
+          var tasks = [];
+          try {
+            if (navigator.serviceWorker && navigator.serviceWorker.getRegistrations) {
+              tasks.push(navigator.serviceWorker.getRegistrations().then(function (regs) {
+                return Promise.all(regs.map(function (reg) { return reg.unregister(); }));
+              }));
+            }
+          } catch (e) {}
+          try {
+            if (window.caches && caches.keys) {
+              tasks.push(caches.keys().then(function (keys) {
+                return Promise.all(keys.map(function (key) { return caches.delete(key); }));
+              }));
+            }
+          } catch (e) {}
+          Promise.all(tasks).finally(function () { location.reload(); });
+        }
+        function showFallback() {
+          var root = document.getElementById('root');
+          if (!root || root.childElementCount > 0) return;
+          root.innerHTML =
+            '<main style="min-height:100svh;display:grid;place-content:center;padding:24px;background:var(--bg-canvas);color:var(--ink);font-family:system-ui,-apple-system,sans-serif">' +
+              '<div style="max-width:420px;display:grid;gap:14px">' +
+                '<h1 style="margin:0;font-size:20px;font-weight:600">No se pudo cargar LaifOS</h1>' +
+                '<p style="margin:0;font-size:14px;line-height:1.5;opacity:0.8">Tus datos cifrados siguen intactos en este dispositivo. Puedes recargar o limpiar la caché del navegador.</p>' +
+                '<div style="display:flex;flex-wrap:wrap;gap:10px">' +
+                  '<button id="laifos-boot-reload" type="button" style="min-height:44px;padding:0 16px;border:0;border-radius:12px;background:var(--accent);color:var(--accent-ink);font-size:14px;font-weight:500;cursor:pointer">Recargar</button>' +
+                  '<button id="laifos-boot-clear" type="button" style="min-height:44px;padding:0 16px;border:1px solid var(--line);border-radius:12px;background:var(--bg-elevated);color:var(--ink);font-size:14px;font-weight:500;cursor:pointer">Limpiar caché</button>' +
+                '</div>' +
+              '</div>' +
+            '</main>';
+          var r = document.getElementById('laifos-boot-reload');
+          var c = document.getElementById('laifos-boot-clear');
+          if (r) r.addEventListener('click', function () { location.reload(); });
+          if (c) c.addEventListener('click', clearCachesAndReload);
+        }
+        function recover() {
+          if (handled || window.__LAIFOS_BOOTED__) return;
+          handled = true;
+          var canAutoReload = false;
+          try {
+            if (navigator.onLine !== false) {
+              var last = Number(sessionStorage.getItem(KEY) || '0');
+              if (!last || Date.now() - last >= COOLDOWN) {
+                sessionStorage.setItem(KEY, String(Date.now()));
+                canAutoReload = true;
+              }
+            }
+          } catch (e) {}
+          if (canAutoReload) clearCachesAndReload();
+          else showFallback();
+        }
+        window.addEventListener('error', function (event) {
+          var target = event && event.target;
+          if (target && target.tagName === 'SCRIPT' && typeof target.src === 'string' && target.src.indexOf('/assets/') !== -1 && !window.__LAIFOS_BOOTED__) {
+            recover();
+          }
+        }, true);
+        setTimeout(function () {
+          var root = document.getElementById('root');
+          if (!window.__LAIFOS_BOOTED__ && root && root.childElementCount === 0) recover();
+        }, 10000);
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

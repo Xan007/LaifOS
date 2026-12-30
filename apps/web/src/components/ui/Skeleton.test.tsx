@@ -12,6 +12,7 @@ const ALL_KINDS: readonly SkeletonKind[] = [
   'habits',
   'training',
   'plans',
+  'pending',
   'shopping',
   'off-search',
   'offers',

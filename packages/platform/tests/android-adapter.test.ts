@@ -167,6 +167,7 @@ describe('@laifos/platform android adapter', () => {
   });
 
   it('parses widget and notification app actions', () => {
+    expect(parseAppActionUrl('laifos://open?tab=morning')).toBe('morning');
     expect(parseAppActionUrl('laifos://open?action=ugly-entry')).toBe('ugly-entry');
     expect(parseAppActionUrl('laifos://open?action=gentle-return')).toBe('gentle-return');
     expect(parseAppActionUrl('laifos://open?action=unknown')).toBeNull();

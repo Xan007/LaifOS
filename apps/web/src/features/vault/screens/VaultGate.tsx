@@ -19,6 +19,11 @@ import {
   readActiveWorkoutScratchpad,
   type ActiveWorkoutScratchpad,
 } from '../../training/activeWorkoutScratchpad';
+import {
+  ACTIVE_SHOPPING_CHANGED_EVENT,
+  readActiveShoppingScratchpad,
+  type ActiveShoppingScratchpad,
+} from '../../compras/shoppingScratchpad';
 
 const FolderRestore = lazy(() => import('../../sync/FolderOptions').then((m) => ({ default: m.FolderRestore })));
 const ConnectCloudScreen = lazy(() => import('../../sync/ConnectCloudScreen').then((m) => ({ default: m.ConnectCloudScreen })));
@@ -29,6 +34,9 @@ const SealedAppShell = lazy(() =>
 );
 const LockedWorkoutShell = lazy(() =>
   import('../../training/LockedWorkoutShell').then((m) => ({ default: m.LockedWorkoutShell })),
+);
+const LockedShoppingShell = lazy(() =>
+  import('../../compras/LockedShoppingShell').then((m) => ({ default: m.LockedShoppingShell })),
 );
 import { getResolvedDarkSnapshot, updateAppearance } from '../../../lib/appearance';
 
@@ -52,6 +60,10 @@ export function VaultGate({ children, prepare }: { children: ReactNode; prepare:
     readActiveWorkoutScratchpad(),
   );
   const [exitedLockedWorkout, setExitedLockedWorkout] = useState(false);
+  const [shoppingScratchpad, setShoppingScratchpad] = useState<ActiveShoppingScratchpad | null>(() =>
+    readActiveShoppingScratchpad(),
+  );
+  const [exitedLockedShopping, setExitedLockedShopping] = useState(false);
   const platform = usePlatform();
   const hasOpened = useRef(false);
   useEffect(() => { if (vault.status === 'unlocked') hasOpened.current = true; }, [vault.status]);
@@ -78,6 +90,25 @@ export function VaultGate({ children, prepare }: { children: ReactNode; prepare:
     window.addEventListener(ACTIVE_WORKOUT_CHANGED_EVENT, refresh);
     return () => window.removeEventListener(ACTIVE_WORKOUT_CHANGED_EVENT, refresh);
   }, [vault.status, platform]);
+
+  useEffect(() => {
+    const refreshShopping = () => {
+      const active = readActiveShoppingScratchpad();
+      setShoppingScratchpad((prev) =>
+        prev?.status === 'active' &&
+        active?.status === 'active' &&
+        prev.kind === active.kind &&
+        prev.startedAt === active.startedAt &&
+        vault.status === 'locked'
+          ? prev
+          : active,
+      );
+    };
+    setShoppingScratchpad(readActiveShoppingScratchpad());
+    if (vault.status === 'locked') setExitedLockedShopping(false);
+    window.addEventListener(ACTIVE_SHOPPING_CHANGED_EVENT, refreshShopping);
+    return () => window.removeEventListener(ACTIVE_SHOPPING_CHANGED_EVENT, refreshShopping);
+  }, [vault.status]);
   const welcome = shouldWelcome(platform.runtime, vault.status, invite);
   useEffect(() => {
     if (platform.runtime !== 'android') return;
@@ -159,6 +190,21 @@ export function VaultGate({ children, prepare }: { children: ReactNode; prepare:
     );
   }
 
+  if (vault.status === 'locked' && shoppingScratchpad?.status === 'active' && !exitedLockedShopping) {
+    return (
+      <Suspense fallback={<OpeningFrame />}>
+        <LockedShoppingShell
+          scratchpad={shoppingScratchpad}
+          onExitToUnlock={() => setExitedLockedShopping(true)}
+          onFinishedPendingSave={(pending) => {
+            setShoppingScratchpad(pending);
+            setExitedLockedShopping(true);
+          }}
+        />
+      </Suspense>
+    );
+  }
+
   const screenKey =
     vault.status === 'checking'
       ? 'checking'
@@ -209,6 +255,11 @@ export function VaultGate({ children, prepare }: { children: ReactNode; prepare:
                     pendingWorkoutName={scratchpad?.status === 'pending_save' ? scratchpad.templateName : null}
                     resumableWorkoutName={scratchpad?.status === 'active' ? scratchpad.templateName : null}
                     onResumeLockedWorkout={scratchpad?.status === 'active' ? () => setExitedLockedWorkout(false) : undefined}
+                    pendingShopping={shoppingScratchpad?.kind === 'store' && shoppingScratchpad.status === 'pending_save'}
+                    resumableShoppingKind={shoppingScratchpad?.status === 'active' ? shoppingScratchpad.kind : null}
+                    onResumeLockedShopping={
+                      shoppingScratchpad?.status === 'active' ? () => setExitedLockedShopping(false) : undefined
+                    }
                   />
                 ) : (
                   <Suspense fallback={<Skeleton kind="access" />}>

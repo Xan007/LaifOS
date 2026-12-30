@@ -250,8 +250,14 @@ export class RuntimeEngine {
     if (reduced || !this.available || this.mode !== 'wander' || this.until > this.time) this.wander.stop();
     if (this.clear || (this.sleeping && !this.focus && !this.typing)) state = 'sleep';
     else if (this.typing || this.focus) {
-      const factor = reduced ? 1 : 1 - Math.exp(-10 * dt);
-      this.body.x += ((this.body.x < 0.5 ? 0 : 1) - this.body.x) * factor;
+      // Autosaves are brief. Don't fling a companion across the workspace.
+      const side = this.body.x < 0.5 ? 0 : 1;
+      const inset = Math.min(0.1, 24 / Math.max(1, width));
+      const distance = side ? 1 - inset - this.body.x : inset - this.body.x;
+      const travel = 64 * dt / Math.max(1, width);
+      if (reduced) this.body.x = side;
+      else if (this.mode === 'wander' && this.behavior?.preset !== 'minimal')
+        this.body.x += Math.max(-travel, Math.min(travel, distance));
       state = this.focus ? 'focus' : 'idle';
     } else if (this.held) state = 'dragged';
     else if (this.inactive) state = 'sleep';

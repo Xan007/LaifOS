@@ -45,11 +45,11 @@ describe('LeafActions 2-button flow & badge-free Canopy', () => {
     expect(minHtml).not.toContain('Cambiar a completa');
   });
 
-  it('omits gamified stage badges (Brote/Joven/Frondoso/Maduro) from the tree caption', () => {
+  it('shows the current stage and count as plain text in the tree caption', () => {
     const html = renderToStaticMarkup(
       <Canopy habit={makeHabit({ log: { [dayKey()]: ['pos'] } })} />,
     );
-    expect(html).not.toContain('Brote');
+    expect(html).toContain('Brote con 1 hoja');
     expect(html).not.toContain('Joven');
     expect(html).not.toContain('Frondoso');
     expect(html).not.toContain('Maduro');

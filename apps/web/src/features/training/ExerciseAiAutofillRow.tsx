@@ -71,7 +71,7 @@ export function ExerciseAiAutofillRow({
         )}
       </div>
 
-      {busy && <Skeleton kind="ai-thinking" immediate label="Buscando datos del ejercicio…" />}
+      {busy && <Skeleton kind="ai-thinking" label="Buscando datos del ejercicio…" />}
 
       <details className="tr-disclosure">
         <summary className="cursor-pointer text-[11px] text-[var(--ink-faint)] hover:text-[var(--ink-soft)]">

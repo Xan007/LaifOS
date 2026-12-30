@@ -137,8 +137,15 @@ export function Scanner({
           nutrition: n,
         }),
       );
-    } catch {
-      say('Revisa el nombre y la configuración de Gemini. También puedes completar la ficha manualmente.');
+    } catch (err) {
+      const msg = err instanceof Error && err.message ? err.message : '';
+      say(
+        msg && msg !== 'Consulta cancelada.'
+          ? `${msg} También puedes completar la ficha manualmente.`
+          : msg === 'Consulta cancelada.'
+            ? ''
+            : 'Revisa el nombre y la configuración de IA en Ajustes. También puedes completar la ficha manualmente.',
+      );
     } finally {
       setBusy(false);
     }
@@ -162,8 +169,8 @@ export function Scanner({
       />
 
       <div className="scanner-card">
-        <h3>Etiqueta o foto del producto</h3>
-        <small>Toma una foto de la tabla nutricional o del código de barras para leerlo automáticamente.</small>
+        <h3>Etiqueta o código del producto</h3>
+        <small>Toma una foto de la tabla nutricional o del código de barras para leerlo en un paso.</small>
         <Button variant="primary" className="scanner-capture-btn" onClick={() => fileRef.current?.click()}>
           <Camera size={18} />
           Tomar foto / Subir etiqueta
@@ -185,92 +192,91 @@ export function Scanner({
         )}
       </div>
 
-      <div className="scanner-card">
-        <h3>Buscar en Open Food Facts por nombre</h3>
-        <div className="bar">
-          <Input
-            placeholder="Ej. Crema de leche Alquería"
-            value={name}
-            onChange={(e) => label(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' && name.trim()) void lookupByName(name);
-            }}
-          />
-          <Button disabled={!name.trim() || busy} onClick={() => void lookupByName(name)}>
-            <Search size={15} />
-            Buscar
-          </Button>
-        </div>
-        {!!hits.length && (
-          <div>
-            {hits.map((h, i) => {
-              const v = hitVerdict(h);
-              const sodiumMg = hitSodiumMg(h);
-              const thumb = safeHttpsUrl(h.imageThumbUrl) ?? safeHttpsUrl(h.imageUrl);
-              return (
-                <Button key={(h.ean ?? h.code ?? h.name ?? '') + i} className="book-row compact" onClick={() => openHit(h)}>
-                  <span className="off-row grow">
-                    <ProductImage src={thumb} className="off-thumb" />
-                    <span className="grow">
-                      {h.name}
-                      <span className="meta">
-                        {h.brand && <span>{h.brand}</span>}
-                        {h.quantityLabel && <span>{h.quantityLabel}</span>}
-                        {sodiumMg != null && <span>{sodiumMg} mg sodio/100g</span>}
-                        {v !== 'unknown' && <span className={'sodium ' + v}>{verdicts[v]}</span>}
+      <details className="scanner-alt" open={Boolean(hits.length || validEan)}>
+        <summary>O buscar por nombre o código EAN</summary>
+        <div className="scanner-alt-body">
+          <div className="bar">
+            <Input
+              placeholder="Nombre (ej. Crema de leche Alquería)"
+              value={name}
+              onChange={(e) => label(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && name.trim()) void lookupByName(name);
+              }}
+            />
+            <Button disabled={!name.trim() || busy} onClick={() => void lookupByName(name)}>
+              <Search size={15} />
+              Buscar
+            </Button>
+          </div>
+          {!!hits.length && (
+            <div>
+              {hits.map((h, i) => {
+                const v = hitVerdict(h);
+                const sodiumMg = hitSodiumMg(h);
+                const thumb = safeHttpsUrl(h.imageThumbUrl) ?? safeHttpsUrl(h.imageUrl);
+                return (
+                  <Button key={(h.ean ?? h.code ?? h.name ?? '') + i} className="book-row compact" onClick={() => openHit(h)}>
+                    <span className="off-row grow">
+                      <ProductImage src={thumb} className="off-thumb" />
+                      <span className="grow">
+                        {h.name}
+                        <span className="meta">
+                          {h.brand && <span>{h.brand}</span>}
+                          {h.quantityLabel && <span>{h.quantityLabel}</span>}
+                          {sodiumMg != null && <span>{sodiumMg} mg sodio/100g</span>}
+                          {v !== 'unknown' && <span className={'sodium ' + v}>{verdicts[v]}</span>}
+                        </span>
                       </span>
                     </span>
-                  </span>
-                  <ChevronRight size={16} />
-                </Button>
-              );
-            })}
-          </div>
-        )}
-      </div>
-
-      <div className="scanner-card">
-        <h3>Código de barras (EAN)</h3>
-        <div className="bar">
-          <Input
-            placeholder="Ej. 7702001001234"
-            inputMode="numeric"
-            value={ean}
-            onChange={(e) => set(e.target.value)}
-          />
-          {hasDetector && (
-            <Button
-              title="Escanear código con cámara"
-              aria-label="Escanear código con cámara"
-              onClick={() => fileRef.current?.click()}
-            >
-              <ScanBarcode size={17} />
-            </Button>
+                    <ChevronRight size={16} />
+                  </Button>
+                );
+              })}
+            </div>
           )}
+
+          <div className="bar">
+            <Input
+              placeholder="Código EAN (ej. 7702001001234)"
+              inputMode="numeric"
+              value={ean}
+              onChange={(e) => set(e.target.value)}
+            />
+            {hasDetector && (
+              <Button
+                title="Escanear código con cámara"
+                aria-label="Escanear código con cámara"
+                onClick={() => fileRef.current?.click()}
+              >
+                <ScanBarcode size={17} />
+              </Button>
+            )}
+          </div>
+          <div className="bar">
+            <Button disabled={!validEan || busy} onClick={() => void lookupByEan(ean.trim())}>
+              <Search size={15} />
+              Buscar por EAN
+            </Button>
+            <Button
+              disabled={!name.trim() || name.length > 160 || (!!ean.trim() && !validEan)}
+              onClick={() =>
+                show(
+                  (ean.trim() && book.find((x) => x.ean === ean.trim() && x.store === prefs.preferredStore)) ||
+                    priceBookSchema.parse({
+                      id: crypto.randomUUID(),
+                      name: name.trim(),
+                      ean: ean.trim() || undefined,
+                      store: prefs.preferredStore,
+                    }),
+                )
+              }
+            >
+              Completar a mano
+            </Button>
+          </div>
         </div>
-        <div className="bar">
-          <Button disabled={!validEan || busy} onClick={() => void lookupByEan(ean.trim())}>
-            <Search size={15} />
-            Buscar por EAN
-          </Button>
-          <Button
-            disabled={!name.trim() || name.length > 160 || (!!ean.trim() && !validEan)}
-            onClick={() =>
-              show(
-                (ean.trim() && book.find((x) => x.ean === ean.trim() && x.store === prefs.preferredStore)) ||
-                  priceBookSchema.parse({
-                    id: crypto.randomUUID(),
-                    name: name.trim(),
-                    ean: ean.trim() || undefined,
-                    store: prefs.preferredStore,
-                  }),
-              )
-            }
-          >
-            Completar a mano
-          </Button>
-        </div>
-      </div>
+      </details>
 
       {message && <p role="status">{message}</p>}
     </div>

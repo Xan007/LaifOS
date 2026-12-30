@@ -1,4 +1,5 @@
 import {
+  inferRecentEmotionalContext,
   matchWritingsForMoment,
   serializeJournalHtml,
   type RecentEntryLike,
@@ -105,6 +106,7 @@ export function searchThoughts(thoughts: readonly Thought[], rawQuery: string): 
       item.anchorQuote ?? '',
       thoughtBodyToPlainText(item.body),
       postscriptsText,
+      ...(item.linkedTriggers ?? []),
       ...(item.topics ?? []),
       ...(item.linkedEmotions ?? []),
     ]
@@ -114,39 +116,40 @@ export function searchThoughts(thoughts: readonly Thought[], rawQuery: string): 
   });
 }
 
+export function resolveMoment(entries: readonly RecentEntryLike[], catalog: readonly { id: string; label: string }[]) {
+  const labels = new Map(catalog.map((item) => [item.id, item.label]));
+  return inferRecentEmotionalContext(
+    entries.map((entry) => ({
+      ...entry,
+      emotions: entry.emotions?.map((value) => labels.get(value) ?? value),
+    })),
+  );
+}
+
 export function pickTodaySuggestedThought(
   thoughts: readonly Thought[],
-  todayEntries: readonly (RecentEntryLike & { emotions?: readonly string[] })[],
+  entries: readonly RecentEntryLike[],
+  catalog: readonly { id: string; label: string }[] = [],
+  lowEnergy = false,
 ): Thought | null {
-  const active = thoughts.filter((item) => item.deletedAt === null || item.deletedAt === undefined);
-  if (active.length === 0) return null;
-
-  const todayEmotions = new Set<string>();
-  const todayTriggers = new Set<string>();
-  for (const entry of todayEntries) {
-    for (const checkIn of entry.emotionCheckIns ?? []) {
-      if (checkIn.emotion.trim()) todayEmotions.add(checkIn.emotion.trim());
-      for (const tag of checkIn.triggerTags ?? []) {
-        if (tag.trim()) todayTriggers.add(tag.trim());
-      }
-    }
-    for (const label of entry.emotions ?? []) {
-      if (label.trim()) todayEmotions.add(label.trim());
-    }
-  }
-
-  if (todayEmotions.size > 0 || todayTriggers.size > 0) {
-    const matched = matchWritingsForMoment(
-      { emotions: [...todayEmotions], triggers: [...todayTriggers], limit: 1 },
-      active,
-    )[0];
-    if (matched && matched.score > 0) return matched.thought;
-  }
-
-  const pinned = active
-    .filter((item) => item.pinned)
-    .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
-  return pinned[0] ?? null;
+  const active = thoughts.filter((item) => !item.deletedAt && item.rereadMode !== 'manual');
+  if (!active.length) return null;
+  const moment = resolveMoment(entries, catalog);
+  const today = moment.source === 'today';
+  const match = matchWritingsForMoment(
+    {
+      emotions: today ? moment.emotions : [],
+      triggers: today ? moment.triggers : [],
+      queryText: today ? moment.queryText || undefined : undefined,
+      lowEnergy,
+      limit: 1,
+    },
+    active,
+  )[0];
+  if (match) return match.thought;
+  const ongoing = active.find((item) => item.rereadMode === 'untilReady');
+  if (ongoing || today || lowEnergy) return ongoing ?? null;
+  return active.find((item) => item.pinned) ?? null;
 }
 
 export function formatThoughtDate(iso: string): string {

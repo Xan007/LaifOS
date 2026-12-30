@@ -2,7 +2,6 @@ import { useContext, useState, useSyncExternalStore } from 'react';
 import { ArrowRight, Play, Volume2, VolumeX } from 'lucide-react';
 import { motion, useReducedMotion } from 'motion/react';
 import type { WorkoutAudioMode, WorkoutSecPerRep, WorkoutVoicePrefs } from '@laifos/core';
-import { MotionSheet } from '../../components/ui/MotionSheet';
 import { Popover } from '../../components/ui/Popover';
 import { VoiceSelector } from '../../components/ui/VoiceSelector';
 import { useSheetMotion } from '../../components/ui/hooks/useSheetMotion';
@@ -210,15 +209,9 @@ export function WorkoutVoicePopover({
         {prefs.mode === 'muted' ? <VolumeX size={15} /> : <Volume2 size={15} />}
         <span className="hidden sm:inline">{mode}</span>
       </button>
-      {desktop ? (
-        <Popover compact desktopAlign="end" open={open} onClose={close} label="Voz y sonidos">
-          {content}
-        </Popover>
-      ) : (
-        <MotionSheet size="sm" open={open} onClose={close} label="Voz y sonidos">
-          <div className="px-4 pb-4">{content}</div>
-        </MotionSheet>
-      )}
+      <Popover compact size="sm" desktopAlign="end" open={open} onClose={close} label="Voz y sonidos">
+        {content}
+      </Popover>
     </div>
   );
 }

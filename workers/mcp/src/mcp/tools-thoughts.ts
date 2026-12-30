@@ -1,4 +1,4 @@
-import { thoughtSchema, type Thought } from "@laifos/core";
+import { thoughtRereadModeSchema, thoughtSchema, type Thought } from "@laifos/core";
 import { z } from "zod";
 import type { McpToolDef } from "./tools.ts";
 
@@ -18,10 +18,11 @@ const thoughtUpsertArgs = z.object({
   title: z.string().max(240).optional(),
   body: z.string().max(40_000).optional(),
   topics: z.array(z.string().min(1).max(60)).max(24).optional(),
+  rereadMode: thoughtRereadModeSchema.optional(),
   pinned: z.boolean().optional(),
   readWhen: z.string().max(240).optional(),
   linkedEmotions: z.array(z.string().min(1).max(80)).max(24).optional(),
-  linkedTriggers: z.array(z.string().min(1).max(80)).max(24).optional(),
+  linkedTriggers: z.array(z.string().min(1).max(140)).max(24).optional(),
   tinyStep: z.string().max(280).optional(),
   anchorQuote: z.string().max(320).optional(),
   markHelpful: z.boolean().optional(),
@@ -46,7 +47,7 @@ export const THOUGHT_TOOLS: readonly McpToolDef[] = [
         query: { type: "string" },
         topic: { type: "string" },
         pinnedOnly: { type: "boolean" },
-        limit: { type: "number" },
+        limit: { type: "integer", minimum: 1, maximum: 30, description: "Máximo de escritos (1-30, defecto 15)." },
       },
     },
     execute: async (repo, rawArgs) => {
@@ -101,6 +102,7 @@ export const THOUGHT_TOOLS: readonly McpToolDef[] = [
         title: { type: "string" },
         body: { type: "string" },
         topics: { type: "array", items: { type: "string" } },
+        rereadMode: { type: "string", enum: ["context", "untilReady", "manual"] },
         pinned: { type: "boolean" },
         readWhen: { type: "string" },
         linkedEmotions: { type: "array", items: { type: "string" } },
@@ -117,12 +119,17 @@ export const THOUGHT_TOOLS: readonly McpToolDef[] = [
       if (args.id) {
         const existing = await repo.get("thought", thoughtSchema, args.id);
         if (!existing) throw new Error("THOUGHT_NOT_FOUND");
-        const deletedAt = args.delete ? now : null;
+        if (args.delete) {
+          const tombstone = thoughtSchema.parse({ id: existing.data.id, createdAt: now, updatedAt: now, deletedAt: now });
+          await repo.put("thought", thoughtSchema, tombstone, { baseVersion: existing.version, updatedAt: now, deletedAt: now });
+          return { deleted: existing.data.id };
+        }
         const updated: Thought = {
           ...existing.data,
           title: args.title ?? existing.data.title,
           body: args.body ?? existing.data.body,
           topics: args.topics ?? existing.data.topics,
+          rereadMode: args.rereadMode ?? existing.data.rereadMode,
           pinned: args.pinned ?? existing.data.pinned,
           readWhen: args.readWhen ?? existing.data.readWhen,
           linkedEmotions: args.linkedEmotions ?? existing.data.linkedEmotions,
@@ -132,9 +139,9 @@ export const THOUGHT_TOOLS: readonly McpToolDef[] = [
           helpfulCount: args.markHelpful ? (existing.data.helpfulCount ?? 0) + 1 : existing.data.helpfulCount,
           lastHelpfulAt: args.markHelpful ? now : existing.data.lastHelpfulAt,
           updatedAt: now,
-          deletedAt,
+          deletedAt: null,
         };
-        await repo.put("thought", thoughtSchema, updated, { baseVersion: existing.version, updatedAt: now, deletedAt });
+        await repo.put("thought", thoughtSchema, updated, { baseVersion: existing.version, updatedAt: now, deletedAt: null });
         return { updated };
       }
       const created: Thought = {
@@ -142,6 +149,7 @@ export const THOUGHT_TOOLS: readonly McpToolDef[] = [
         title: args.title ?? "",
         body: args.body ?? "",
         topics: args.topics ?? [],
+        ...(args.rereadMode ? { rereadMode: args.rereadMode } : {}),
         pinned: args.pinned ?? false,
         ...(args.readWhen ? { readWhen: args.readWhen } : {}),
         ...(args.linkedEmotions ? { linkedEmotions: args.linkedEmotions } : {}),
@@ -161,6 +169,8 @@ export const THOUGHT_TOOLS: readonly McpToolDef[] = [
     name: "laifos_thought_postscript",
     description: "Añade una posdata (postscript) fechada a un Escrito existente.",
     action: "write",
+    destructive: false,
+    idempotent: false,
     entityType: "thought",
     inputSchema: {
       type: "object",

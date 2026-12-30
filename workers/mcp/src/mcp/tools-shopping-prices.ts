@@ -1,6 +1,8 @@
 import {
   aisles,
   evaluateProductComparison,
+  getEffectivePrice,
+  inferShoppingAisle,
   nutritionSchema,
   priceBookSchema,
   stores,
@@ -64,19 +66,22 @@ const shoppingCompareArgs = z.object({
 export const SHOPPING_PRICES_TOOLS: readonly McpToolDef[] = [
   {
     name: "laifos_price_book",
+    title: "Libro de precios",
     description:
-      "Consulta (action='search') o actualiza en lote (action='upsert') tu libro de precios (caché de productos con precios web/tienda, PLU, EAN, tamaño, pasillo y nutrición). Respeta siempre precios confirmados en tienda.",
+      "Busca (search) o guarda en lote (upsert) precios en caché. Consúltalo antes de buscar en web; nunca sobreescribe precios confirmados en tienda.",
     action: "write",
     entityType: "price_book",
     inputSchema: {
       type: "object",
+      required: ["action"],
       properties: {
-        action: { type: "string", enum: ["search", "upsert"], default: "search" },
-        query: { type: "string" },
+        action: { type: "string", enum: ["search", "upsert"], description: "search para consultar, upsert para guardar." },
+        query: { type: "string", description: "Texto, marca, PLU o EAN a buscar." },
         store: { type: "string", enum: ["exito", "ara", "d1", "fruver", "otro"] },
-        limit: { type: "number" },
+        limit: { type: "integer", minimum: 1, maximum: 40 },
         items: {
           type: "array",
+          description: "Productos a guardar o actualizar cuando action='upsert'.",
           items: {
             type: "object",
             required: ["name"],
@@ -90,11 +95,13 @@ export const SHOPPING_PRICES_TOOLS: readonly McpToolDef[] = [
                 type: "string",
                 enum: ["proteinas", "frutas_verduras", "despensa", "lacteos", "bebidas", "aseo", "panaderia", "otros"],
               },
-              packageSize: { type: "number" },
+              packageSize: { type: "number", description: "Tamaño del empaque en g o ml." },
               unit: { type: "string", enum: ["und", "g", "kg", "ml", "l", "paq"] },
-              onlinePriceCop: { type: "number" },
-              listPriceCop: { type: "number" },
-              confirmedStorePriceCop: { type: "number" },
+              imageUrl: { type: "string" },
+              imageThumbUrl: { type: "string" },
+              onlinePriceCop: { type: "integer" },
+              listPriceCop: { type: "integer" },
+              confirmedStorePriceCop: { type: "integer" },
             },
           },
         },
@@ -111,6 +118,7 @@ export const SHOPPING_PRICES_TOOLS: readonly McpToolDef[] = [
         const touched: PriceBookEntry[] = [];
 
         for (const item of args.items) {
+          const resolvedAisle = item.aisle === "otros" ? inferShoppingAisle(item.name) : item.aisle;
           let res = upsertPriceBookFromItem(
             book,
             {
@@ -119,9 +127,11 @@ export const SHOPPING_PRICES_TOOLS: readonly McpToolDef[] = [
               store: item.store,
               plu: item.plu,
               ean: item.ean,
-              aisle: item.aisle,
+              aisle: resolvedAisle,
               packageSize: item.packageSize,
               unit: item.unit,
+              imageUrl: item.imageUrl,
+              imageThumbUrl: item.imageThumbUrl,
               listPriceCop: item.listPriceCop,
               nutrition: item.nutrition,
             },
@@ -151,14 +161,24 @@ export const SHOPPING_PRICES_TOOLS: readonly McpToolDef[] = [
           if (q && !`${p.name}\n${p.brand ?? ""}\n${p.plu ?? ""}\n${p.ean ?? ""}`.toLowerCase().includes(q)) return false;
           return true;
         })
-        .slice(0, args.limit);
+        .slice(0, args.limit)
+        .map((p) => {
+          const eff = getEffectivePrice(p);
+          return {
+            ...p,
+            effectivePriceCop: eff.priceCop,
+            effectivePriceSource: eff.source,
+            pricePer100Unit: eff.pricePer100Unit,
+          };
+        });
       return { count: filtered.length, items: filtered };
     },
   },
   {
     name: "laifos_shopping_compare",
+    title: "Comparar productos",
     description:
-      "Compara de 2 a 4 productos (precio real por 100g/100ml/und, costo por 10g de proteína, sodio/nutrición e historial real en tu PriceBook) y devuelve un veredicto anti-estrés claro.",
+      "Compara 2 a 4 productos por precio por 100g/ml/und, proteína, sodio e historial real y devuelve un veredicto simple.",
     action: "read",
     entityType: "price_book",
     inputSchema: {
@@ -177,7 +197,7 @@ export const SHOPPING_PRICES_TOOLS: readonly McpToolDef[] = [
               priceCop: { type: "number" },
               listPriceCop: { type: "number" },
               quantity: { type: "number" },
-              packCount: { type: "number" },
+              packCount: { type: "integer", minimum: 1, maximum: 100 },
               unit: { type: "string", enum: ["und", "g", "kg", "ml", "l", "paq"] },
               aisle: {
                 type: "string",
@@ -188,7 +208,7 @@ export const SHOPPING_PRICES_TOOLS: readonly McpToolDef[] = [
               sodiumMgPer100g: { type: "number" },
               proteinGPer100g: { type: "number" },
               sugarsGPer100g: { type: "number" },
-              novaGroup: { type: "number", enum: [1, 2, 3, 4] },
+              novaGroup: { type: "integer", enum: [1, 2, 3, 4] },
             },
           },
         },

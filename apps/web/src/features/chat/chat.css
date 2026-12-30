@@ -28,40 +28,6 @@
     transform: scale(1);
   }
 }
-.chat-panel {
-  position: fixed;
-  bottom: 0;
-  left: 0;
-  width: 100%;
-  max-height: 85dvh;
-  z-index: 131;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  border-radius: 24px 24px 0 0;
-  background: var(--bg-elevated);
-  padding: 20px 20px max(20px, env(safe-area-inset-bottom, 0px));
-  overflow-wrap: anywhere;
-  scrollbar-width: none;
-  transition:
-    opacity var(--motion-quick),
-    transform var(--motion-quick);
-}
-.chat-panel[data-starting-style],
-.chat-panel[data-ending-style] {
-  opacity: 0;
-  transform: translateY(16px);
-}
-@media (min-width: 640px) {
-  .chat-panel {
-    width: 440px;
-    top: 50%;
-    bottom: auto;
-    left: 50%;
-    translate: -50% -50%;
-    border-radius: 24px;
-    padding: 24px;
-  }
-}
 .chat-panel button.row {
   display: flex;
   justify-content: space-between;

@@ -1,8 +1,8 @@
 import { useState, useMemo } from 'react';
-import { Copy, X } from 'lucide-react';
+import { Copy } from 'lucide-react';
 import { EntityState } from '@laifos/entities';
 import { Button } from '../../components/ui/Controls';
-import { Modal } from '../../components/ui/Modal';
+import { Sheet } from '../../components/ui/Sheet';
 import { ImageFrame } from './ImageFrame';
 import { labels } from './types';
 import { visible, canvas } from './canvas';
@@ -44,14 +44,25 @@ export function CopyDrawing({ t, applied }: { t: Timeline; applied: () => void }
         Copiar de otra animación
       </Button>
       {open && (
-        <Modal open label="Copiar de otra animación" onClose={() => show(false)} compact>
-          <div className="space-y-4 text-sm">
-            <div className="flex items-center justify-between gap-3">
-              <h2 className="text-base font-semibold">Copiar a {labels[t.state]}</h2>
-              <Button variant="close" aria-label="Cerrar" onClick={() => show(false)}>
-                <X size={18} />
+        <Sheet
+          heading={`Copiar a ${labels[t.state]}`}
+          open
+          label="Copiar de otra animación"
+          onClose={() => show(false)}
+          footer={current ? (
+            <div className="app-sheet-actions">
+              {body && visible({ body, ink: canvas(), linked: false }) && (
+                <Button variant="quiet" onClick={() => apply(true)}>
+                  Copiar solo el cuerpo
+                </Button>
+              )}
+              <Button variant="primary" onClick={() => apply(false)}>
+                {populated ? 'Reemplazar dibujo' : 'Copiar dibujo'}
               </Button>
             </div>
+          ) : undefined}
+        >
+          <div className="space-y-4 text-sm">
             {current ? (
               <>
                 <p className="text-[var(--ink-soft)]">
@@ -75,16 +86,6 @@ export function CopyDrawing({ t, applied }: { t: Timeline; applied: () => void }
                     Se reemplazará el fotograma {t.index + 1} de {labels[t.state]}. Puedes deshacer el cambio.
                   </p>
                 )}
-                <div className="flex flex-wrap justify-end gap-2">
-                  {body && visible({ body, ink: canvas(), linked: false }) && (
-                    <Button variant="quiet" onClick={() => apply(true)}>
-                      Copiar solo el cuerpo
-                    </Button>
-                  )}
-                  <Button variant="primary" onClick={() => apply(false)}>
-                    {populated ? 'Reemplazar dibujo' : 'Copiar dibujo'}
-                  </Button>
-                </div>
               </>
             ) : (
               <p>
@@ -93,7 +94,7 @@ export function CopyDrawing({ t, applied }: { t: Timeline; applied: () => void }
               </p>
             )}
           </div>
-        </Modal>
+        </Sheet>
       )}
     </div>
   );

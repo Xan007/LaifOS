@@ -1,8 +1,9 @@
 import { useState } from 'react';
-import { Camera, ChefHat, Layers, Plus } from 'lucide-react';
+import { Camera, ChefHat, Layers, Plus, Search } from 'lucide-react';
 import {
   classifySodium,
   getEffectivePrice,
+  inferShoppingAisle,
   mergeGroupsIntoShoppingList,
   parseRecipeOrPromptToShoppingItems,
   upsertPriceBookFromItem,
@@ -21,17 +22,8 @@ import { fromBook, measure, suggestions, normalized } from './presentation';
 import { useCurrency } from './currency';
 import { type Controls } from './types';
 
-function inferAisle(name: string): PriceBookEntry['aisle'] {
-  const s = normalized(name);
-  if (/leche|yogur|queso|mantequilla|crema de leche|kumis|kefir/.test(s)) return 'lacteos';
-  if (/pollo|pechuga|carne|res|cerdo|pescado|atun|salmon|huevo|jamon/.test(s)) return 'proteinas';
-  if (/banano|manzana|aguacate|tomate|cebolla|papa|limon|cilantro|espinaca|zanahoria|brocoli|fruta|verdura/.test(s))
-    return 'frutas_verduras';
-  if (/pan|arepa|tortilla|galleta|ponque|croissant/.test(s)) return 'panaderia';
-  if (/agua|jugo|gaseosa|cafe|te\b|cerveza|vino|bebida/.test(s)) return 'bebidas';
-  if (/jabon|detergente|shampoo|papel|aseo|cloro|desinfectante/.test(s)) return 'aseo';
-  return 'despensa';
-}
+const RECIPE_PROMPT_RE =
+  /\n|\b(receta|presupuesto|men[uú]|prep[aá]rame|prepara|sugiere|prop[oó]n|mercado semanal|quiero cocinar)\b/i;
 
 export function Universal({
   data: { list, book, groups },
@@ -45,22 +37,47 @@ export function Universal({
   const { money } = useCurrency();
   const [focused, focus] = useState(false);
   const q = text.trim();
+  const parsedItems = q ? parseRecipeOrPromptToShoppingItems(q) : [];
+  const validParsed = parsedItems.filter((x) => x.name && x.quantity > 0 && x.quantity <= 100000);
   const recipe =
-    /[\n;,]|\b(mercado|receta|presupuesto|semana|prepara|quiero|necesito|comprar)\b/i.test(text) ||
-    q.length > 42 ||
-    q.split(/\s+/).length > 5;
-  const localHits = suggestions(q, book);
-  const groupHits = q.length >= 2 && !recipe
-    ? groups.filter((g) => normalized(g.name).includes(normalized(q))).slice(0, 3)
-    : [];
-  const off = useOffSearch(vault, q, focused && q.length >= 2 && !recipe);
+    Boolean(q) &&
+    (RECIPE_PROMPT_RE.test(text) ||
+      q.length > 72 ||
+      (parsedItems.length === 1 && q.split(/\s+/).length > 7));
+  const multiLocal = !recipe && validParsed.length > 1;
+  const localHits = !recipe && !multiLocal ? suggestions(q, book) : [];
+  const groupHits =
+    q.length >= 2 && !recipe && !multiLocal
+      ? groups.filter((g) => normalized(g.name).includes(normalized(q))).slice(0, 3)
+      : [];
+  const off = useOffSearch(vault, q, focused && q.length >= 2 && !recipe && !multiLocal, { autoSearch: false });
   const showOffSkeleton = useDelayedLoading(off.status === 'loading', { showDelayMs: 120, minDisplayMs: 220 });
   const visible = focused && !!q && !recipe;
   useBackHandler(visible, () => focus(false));
 
   async function addLocal(p?: PriceBookEntry) {
+    if (!p && multiLocal) {
+      let nextBook = book;
+      for (const item of validParsed) {
+        nextBook = upsertPriceBookFromItem(nextBook, {
+          ...item,
+          store: item.store ?? prefs.preferredStore,
+        }).book;
+      }
+      const items = mergeGroupsIntoShoppingList(
+        list.items,
+        [{ id: crypto.randomUUID(), name: 'Lista', items: validParsed, store: prefs.preferredStore }],
+        nextBook,
+      );
+      if (await save({ list: { ...list, items }, book: nextBook })) {
+        set('');
+        focus(false);
+      }
+      return;
+    }
+
     const found = p ?? localHits.find((x) => normalized(x.name) === normalized(q) || x.ean === q);
-    const x = found ? fromBook(found) : parseRecipeOrPromptToShoppingItems(q)[0];
+    const x = found ? fromBook(found) : validParsed[0];
     if (!x || x.quantity <= 0 || x.quantity > 100000) {
       open('Receta / IA');
       return;
@@ -73,7 +90,10 @@ export function Universal({
       [{ id: crypto.randomUUID(), name: 'Lista', items: [x], store: prefs.preferredStore }],
       nextBook,
     );
-    if (await save({ list: { ...list, items }, book: nextBook })) set('');
+    if (await save({ list: { ...list, items }, book: nextBook })) {
+      set('');
+      focus(false);
+    }
   }
 
   async function addGroup(g: ShoppingGroup) {
@@ -93,7 +113,7 @@ export function Universal({
       quantity: 1,
       unit: unit as PriceBookEntry['unit'],
       packageSize: p.packageSize,
-      aisle: inferAisle(p.name),
+      aisle: inferShoppingAisle(p.name),
       store: prefs.preferredStore,
       imageUrl: p.imageUrl,
       imageThumbUrl: p.imageThumbUrl,
@@ -112,7 +132,7 @@ export function Universal({
       focus(false);
     }
 
-    // Silent background hydration of full nutrition from OFF v3
+    // Hydrate full nutrition only for products explicitly picked from Open Food Facts
     if (item.ean) {
       void fetchOffProduct(vault, item.ean).then((res) => {
         const prod = res.product;
@@ -140,6 +160,8 @@ export function Universal({
     }
   }
 
+  const exactLocalMatch = !multiLocal && localHits.some((p) => normalized(p.name) === normalized(q));
+
   return (
     <div
       className="universal"
@@ -156,7 +178,8 @@ export function Universal({
         onFocus={() => focus(true)}
         onClick={() => focus(true)}
         onChange={(e) => {
-          set(e.target.value);
+          const val = e.target.value;
+          set(!val.trim() && /[\r\n]/.test(val) ? '' : val);
           focus(true);
         }}
         onKeyDown={(e) => {
@@ -175,19 +198,35 @@ export function Universal({
       <Button title="Escanear código de barras" aria-label="Cámara" onClick={() => open('Cámara')}>
         <Camera size={19} />
       </Button>
-      {recipe && (
+      {(recipe || multiLocal) && (
         <Button
           className="order"
-          title="Importar como receta o lista"
-          aria-label="Importar como receta"
+          title={recipe ? 'Proponer ingredientes con IA o editar lista' : 'Revisar lista antes de agregar'}
+          aria-label={recipe ? 'Proponer con IA' : 'Importar lista'}
           onClick={() => open('Receta / IA')}
         >
           <ChefHat size={17} />
-          Importar
+          {recipe ? 'Con IA' : 'Importar'}
         </Button>
       )}
       {visible && (
         <div className="suggestions" onMouseDown={(e) => e.preventDefault()}>
+          {multiLocal ? (
+            <Button className="suggestion-primary" onClick={() => void addLocal()}>
+              <span>
+                Agregar {validParsed.length} productos
+                <small>{validParsed.map((item) => item.name).join(', ')}</small>
+              </span>
+              <Plus size={16} />
+            </Button>
+          ) : (
+            !exactLocalMatch && (
+              <Button className="suggestion-primary" onClick={() => void addLocal()}>
+                <span>Agregar «{q}»</span>
+                <Plus size={16} />
+              </Button>
+            )
+          )}
           {groupHits.map((g) => (
             <Button key={'g-' + g.id} onClick={() => void addGroup(g)}>
               <span className="off-row">
@@ -214,6 +253,14 @@ export function Universal({
               {money(getEffectivePrice(p).priceCop)}
             </Button>
           ))}
+          {!multiLocal && q.length >= 2 && off.status === 'idle' && (
+            <Button className="suggestion-off-trigger" onClick={off.triggerNow}>
+              <span className="off-row">
+                <Search size={15} />
+                <span>Buscar en catálogo de alimentos (Open Food Facts)</span>
+              </span>
+            </Button>
+          )}
           {(off.status === 'loading' || off.status === 'ok' || off.status === 'empty' || off.status === 'error') && (
             <div className="suggestions-section-label">
               {off.status === 'loading'
@@ -231,28 +278,23 @@ export function Universal({
               <span>Reintentar búsqueda</span>
             </Button>
           )}
-          {!showOffSkeleton && off.results.map((p) => (
-            <Button key={'off-' + p.code} onClick={() => void addOffProduct(p)}>
-              <span className="off-row">
-                <ProductImage src={p.imageThumbUrl} className="off-thumb" />
-                <span>
-                  {p.name}
-                  <small>
-                    {[p.brand, p.quantityLabel, p.novaGroup ? `NOVA ${p.novaGroup}` : '']
-                      .filter(Boolean)
-                      .join(' — ')}
-                  </small>
+          {!showOffSkeleton &&
+            off.results.map((p) => (
+              <Button key={'off-' + p.code} onClick={() => void addOffProduct(p)}>
+                <span className="off-row">
+                  <ProductImage src={p.imageThumbUrl} className="off-thumb" />
+                  <span>
+                    {p.name}
+                    <small>
+                      {[p.brand, p.quantityLabel, p.novaGroup ? `NOVA ${p.novaGroup}` : '']
+                        .filter(Boolean)
+                        .join(' — ')}
+                    </small>
+                  </span>
                 </span>
-              </span>
-              <Plus size={15} />
-            </Button>
-          ))}
-          {!localHits.some((p) => normalized(p.name) === normalized(q)) && (
-            <Button onClick={() => void addLocal()}>
-              <span>Agregar «{q}» tal cual</span>
-              <Plus size={16} />
-            </Button>
-          )}
+                <Plus size={15} />
+              </Button>
+            ))}
         </div>
       )}
     </div>

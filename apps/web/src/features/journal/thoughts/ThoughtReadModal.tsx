@@ -1,7 +1,5 @@
-import { X } from 'lucide-react';
 import type { Thought } from '@laifos/core';
-import { IconButton } from '../../../components/ui/Controls';
-import { Modal } from '../../../components/ui/Modal';
+import { Sheet } from '../../../components/ui/Sheet';
 import { ThoughtReadView } from './ThoughtReadView';
 
 export function ThoughtReadModal({
@@ -18,7 +16,7 @@ export function ThoughtReadModal({
   onAppendPostscript: (id: string, text: string) => void | Promise<void>;
 }) {
   return (
-    <Modal
+    <Sheet heading="Escrito" closeLabel="Cerrar escrito"
       open={Boolean(thought)}
       onClose={onClose}
       label={thought?.title || thought?.readWhen || 'Escrito'}
@@ -26,12 +24,6 @@ export function ThoughtReadModal({
     >
       {thought && (
         <div className="space-y-3">
-          <div data-sheet-grip className="mx-auto -mt-1 mb-1 h-1 w-10 rounded-full bg-[var(--line)] sm:hidden" />
-          <div className="flex justify-end">
-            <IconButton type="button" variant="close" onClick={onClose} aria-label="Cerrar escrito">
-              <X className="h-4 w-4" aria-hidden="true" />
-            </IconButton>
-          </div>
           <ThoughtReadView
             thought={thought}
             compact
@@ -41,6 +33,6 @@ export function ThoughtReadModal({
           />
         </div>
       )}
-    </Modal>
+    </Sheet>
   );
 }

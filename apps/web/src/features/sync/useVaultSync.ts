@@ -40,17 +40,19 @@ export function useVaultSync({
   pendingCountRef.current = pendingCount;
   const schedulerRef = useRef<SyncScheduler | null>(null);
   const manualNextRef = useRef(false);
+  const completedRef = useRef(false);
   const spinner = useSyncSpinner();
-
-  const refreshMeta = useCallback(async () => {
+  const refreshMeta = useCallback(async (verified = false) => {
     const st = await storage.getSyncState();
     const state = await storage.folder.load();
     const count = st || state ? await storage.countSyncOutbox() : 0;
     if (!manager.isUnlocked()) return;
+    const lastSyncedAt = verified ? new Date().toISOString() : state?.lastSyncedAt ?? null;
     setFolder((prev) => {
       if (!state) return prev === null ? prev : null;
-      if (prev && prev.provider === state.provider && prev.lastSyncedAt === state.lastSyncedAt) return prev;
-      return { provider: state.provider, lastSyncedAt: state.lastSyncedAt };
+      // A successful no-op folder sync deliberately skips the IndexedDB checkpoint.
+      if (prev?.provider === state.provider && (prev.lastSyncedAt ?? '') >= (lastSyncedAt ?? '')) return prev;
+      return { provider: state.provider, lastSyncedAt };
     });
     setSyncState(st);
     setPendingCount(count);
@@ -110,8 +112,8 @@ export function useVaultSync({
       setSyncError(null);
       spinner.start(showSpinnerImmediately);
       const changed = await engine.syncNow();
-      await refreshMeta();
       if (changed) await onRemoteDataApplied();
+      await refreshMeta(true);
       setSyncStatus('idle');
       return true;
     } catch (err) {
@@ -179,6 +181,7 @@ export function useVaultSync({
     }
   }, [engine, refreshMeta, spinner.start, spinner.stop]);
 
+  const checkRemoteSyncStatus = useCallback(() => engine.checkRemoteSyncStatus(), [engine]);
   const provider = unlocked ? providerKind(folder, syncState) : 'local';
 
   useEffect(() => {
@@ -193,7 +196,8 @@ export function useVaultSync({
       runSync: async () => {
         const manual = manualNextRef.current;
         manualNextRef.current = false;
-        await syncNow(manual);
+        completedRef.current = false;
+        completedRef.current = Boolean(await syncNow(manual));
       },
       onRateLimitChange: (until) => {
         if (active) setRateLimitUntil(until);
@@ -218,7 +222,7 @@ export function useVaultSync({
     });
     const onVisible = () => {
       if (document.visibilityState === 'visible') {
-        void scheduler.triggerIfStale({ hasPendingChanges: pendingCountRef.current > 0 });
+        void scheduler.triggerIfStale({ staleMs: 60_000, hasPendingChanges: pendingCountRef.current > 0 });
       } else if (document.visibilityState === 'hidden' && pendingCountRef.current > 0) {
         void scheduler.triggerNow({ force: true });
       }
@@ -240,9 +244,22 @@ export function useVaultSync({
     if (schedulerRef.current) {
       manualNextRef.current = true;
       await schedulerRef.current.triggerNow({ force: true });
-      return true;
+      return completedRef.current;
     }
     return syncNow(true);
+  }, [syncNow]);
+
+  const refreshIfStale = useCallback(() => {
+    return schedulerRef.current?.triggerIfStale({ staleMs: 25_000 });
+  }, []);
+
+  const syncQuiet = useCallback(async () => {
+    if (schedulerRef.current) {
+      manualNextRef.current = false;
+      await schedulerRef.current.triggerNow({ force: true });
+      return completedRef.current;
+    }
+    return syncNow(false);
   }, [syncNow]);
 
   const shoppingInbox = useMemo(
@@ -259,7 +276,7 @@ export function useVaultSync({
     () => ({
       shoppingInbox,
       registerStandaloneInbox: registerStandalone,
-      provider,
+      provider, checkRemoteSyncStatus,
       access,
       folder,
       syncState: unlocked ? syncState : null,
@@ -271,6 +288,7 @@ export function useVaultSync({
       pendingCount,
       sessions: unlocked ? cloudSessions.sessions : [],
       syncNow: syncNowManual,
+      syncQuiet, refreshIfStale,
       countRemoteFiles,
       compactCloudFolder,
       refreshMeta,
@@ -285,9 +303,9 @@ export function useVaultSync({
       disableTotp: cloudSessions.disableTotp,
     }),
     [
-      shoppingInbox, registerStandalone, provider, access, folder, unlocked, syncState,
+      shoppingInbox, registerStandalone, provider, checkRemoteSyncStatus, access, folder, unlocked, syncState,
       manager.signal, syncStatus, spinner.visible, syncError, rateLimitUntil, pendingCount, cloudSessions.sessions,
-      syncNowManual, countRemoteFiles, compactCloudFolder, refreshMeta, registerCloudVault,
+      syncNowManual, syncQuiet, refreshIfStale, countRemoteFiles, compactCloudFolder, refreshMeta, registerCloudVault,
       connectExistingCloudVault, disconnectCloud, uploadSealedInBackground,
       cloudSessions.loadSessions, cloudSessions.revokeSession, cloudSessions.setupTotp,
       cloudSessions.verifyTotp, cloudSessions.disableTotp,

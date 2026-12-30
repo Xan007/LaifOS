@@ -76,7 +76,40 @@ export function TimerSetupSheet({
   };
 
   return (
-    <TrainingSheet title="Timer" close={onClose} size="md">
+    <TrainingSheet
+      title="Timer"
+      close={onClose}
+      size="md"
+      footer={(
+        <div className="app-sheet-actions">
+          <div className="app-sheet-actions-start flex items-baseline gap-1.5 text-sm text-[var(--ink-soft)]">
+            <span>{config.mode === 'stopwatch' ? 'Libre' : 'Total'}</span>
+            {config.mode !== 'stopwatch' && (
+              <NumberFlowGroup>
+                <span className="inline-flex items-baseline text-lg font-semibold tabular-nums text-[var(--ink)]">
+                  <NumberFlow value={totalMins} format={{ minimumIntegerDigits: 2 }} />
+                  <span>:</span>
+                  <NumberFlow value={totalRemSec} format={{ minimumIntegerDigits: 2 }} />
+                </span>
+              </NumberFlowGroup>
+            )}
+          </div>
+          <Button type="button" variant="quiet" onClick={() => setSavingOpen((v) => !v)}>
+            Guardar
+          </Button>
+          <Button
+            type="button"
+            variant="primary"
+            onClick={() => {
+              onStart(buildFinalConfig(), name.trim() || TIMER_MODE_LABELS_ES[config.mode]);
+              onClose();
+            }}
+          >
+            Empezar
+          </Button>
+        </div>
+      )}
+    >
       <div className="training-scope space-y-4">
         {savedTimers.length > 0 && (
           <div className="flex flex-wrap gap-1.5">
@@ -248,37 +281,6 @@ export function TimerSetupSheet({
             </Button>
           </div>
         )}
-
-        <div className="flex items-center justify-between gap-3 pt-1">
-          <div className="flex items-baseline gap-1.5 text-sm text-[var(--ink-soft)]">
-            <span>{config.mode === 'stopwatch' ? 'Libre' : 'Total'}</span>
-            {config.mode !== 'stopwatch' && (
-              <NumberFlowGroup>
-                <span className="inline-flex items-baseline text-lg font-semibold tabular-nums text-[var(--ink)]">
-                  <NumberFlow value={totalMins} format={{ minimumIntegerDigits: 2 }} />
-                  <span>:</span>
-                  <NumberFlow value={totalRemSec} format={{ minimumIntegerDigits: 2 }} />
-                </span>
-              </NumberFlowGroup>
-            )}
-          </div>
-          <div className="flex items-center gap-2">
-            <Button type="button" variant="quiet" onClick={() => setSavingOpen((v) => !v)}>
-              Guardar
-            </Button>
-            <Button
-              type="button"
-              variant="primary"
-              onClick={() => {
-                onStart(buildFinalConfig(), name.trim() || TIMER_MODE_LABELS_ES[config.mode]);
-                onClose();
-              }}
-              className="min-h-10 whitespace-nowrap px-5 text-sm font-medium"
-            >
-              Empezar
-            </Button>
-          </div>
-        </div>
       </div>
     </TrainingSheet>
   );

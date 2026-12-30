@@ -134,16 +134,25 @@ export const BASE_TOOLS: readonly McpToolDef[] = [
         return { created };
       }
 
-      if (args.id && args.delete) {
+      if (args.id) {
         const existing = await repo.get("emotion_item", emotionCatalogItemSchema, args.id);
         if (!existing) throw new Error("EMOTION_NOT_FOUND");
-        const updated = { ...existing.data, deletedAt: now };
+        if (args.delete) {
+          const updated = { ...existing.data, deletedAt: now };
+          await repo.put("emotion_item", emotionCatalogItemSchema, updated, {
+            baseVersion: existing.version,
+            updatedAt: now,
+            deletedAt: now,
+          });
+          return { deleted: args.id };
+        }
+        if (!args.text) throw new Error("TEXT_REQUIRED");
+        const updated = { ...existing.data, label: args.text.slice(0, 60), deletedAt: null };
         await repo.put("emotion_item", emotionCatalogItemSchema, updated, {
           baseVersion: existing.version,
           updatedAt: now,
-          deletedAt: now,
         });
-        return { deleted: args.id };
+        return { updated };
       }
       if (!args.text) throw new Error("TEXT_REQUIRED");
       const created = {

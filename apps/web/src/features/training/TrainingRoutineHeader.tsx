@@ -1,8 +1,8 @@
-import { collectTemplateMuscles } from './muscleMapHelpers';
 import { Check, ChevronDown, Pencil, Play, Plus, X } from 'lucide-react';
-import { useMemo } from 'react';
+import { motion, useReducedMotion } from 'motion/react';
+import { useId, useMemo } from 'react';
 import {
-  MUSCLE_LABELS_ES,
+  routineFamily, groupRoutines,
   TRAINING_EQUIPMENT_LABELS_ES,
   estimateMobilityDurationMinutes,
   findIncompatibleExercises,
@@ -15,14 +15,26 @@ import {
   type WorkoutTemplate,
 } from '@laifos/core';
 import { Button, IconButton } from '../../components/ui/Controls';
+import { SPRING_TACTILE } from '../../lib/motion';
+import { triggerHaptic } from '../../lib/sound-haptics';
 import { TrainingExercisePreviewList } from './TrainingExercisePreviewList';
 import { TrainingRoutineMenu } from './TrainingRoutineMenu';
 import type { TrainingStore } from './types';
 
+function formatVariantPillLabel(variant: WorkoutTemplate, rootName?: string): string {
+  if (!variant.familyId) return 'Original';
+  if (rootName && variant.name.startsWith(rootName)) {
+    const rest = variant.name.slice(rootName.length).trim();
+    const match = /^\((.+)\)$/.exec(rest);
+    if (match?.[1]?.trim()) return match[1].trim();
+  }
+  return variant.name;
+}
+
 export function TrainingRoutineHeader({
   store, template, isDesktop, todayWellbeing, todayEquipment, todayOverrides,
   warmupChecked, onToggleWarmup, onOpenWarmup, onClearTodayEquipment,
-  onOpenMobileSheet, onOpenEquipment, onOpenSwap, onStartWorkout,
+  onSelectVariant, onOpenMobileSheet, onOpenEquipment, onOpenSwap, onStartWorkout,
   onOpenGentleDay, onStartMobilityQuick, onClearRestDay, onEditTemplate,
   onRequestDeleteTemplate, onOpenQuickSession, onOpenGuide, onHoverExercise, onSelectExercise,
 }: {
@@ -39,7 +51,8 @@ export function TrainingRoutineHeader({
   onOpenMobileSheet?: () => void;
   onOpenEquipment: () => void;
   onOpenSwap: () => void;
-  onStartWorkout: (tpl: WorkoutTemplate) => void;
+  onSelectVariant?: (id: string) => void;
+  onStartWorkout: (tpl: WorkoutTemplate, adapt?: boolean) => void;
   onOpenGentleDay: () => void;
   onStartMobilityQuick: () => void;
   onClearRestDay: () => void;
@@ -51,7 +64,9 @@ export function TrainingRoutineHeader({
   onHoverExercise?: (ex: CalisthenicsExercise | null) => void;
   onSelectExercise?: (id: string) => void;
 }) {
-  const { nextSession, settings, updateSettings, saveTemplate } = store;
+  const reduced = useReducedMotion();
+  const variantPillId = useId();
+  const { nextSession, settings, updateSettings } = store;
   const isMobility = template.kind === 'mobility';
   const isCircuit = !isMobility && template.executionStyle === 'circuit';
   const circuitRounds = isCircuit && template.exercises.length > 0
@@ -59,7 +74,9 @@ export function TrainingRoutineHeader({
     : 0;
   const isRotation = settings.schedulingMode === 'rotation';
   const isNext = !isMobility && isRotation && nextSession.template?.id === template.id;
-  const strengthCount = store.templates.filter((t) => t.kind !== 'mobility').length;
+  const variants = store.templates.filter(t => routineFamily(t) === routineFamily(template));
+  const rootTemplate = variants.find(v => !v.familyId) ?? variants[0];
+  const strengthCount = groupRoutines(store.templates).filter((t) => t.kind !== 'mobility').length;
   const incompatible = !isMobility ? findIncompatibleExercises(template, store.exercises, todayEquipment) : [];
   const unresolved = incompatible.filter((item) => !todayOverrides[item.templateIndex]);
   const missingEqLabels = Array.from(
@@ -112,8 +129,8 @@ export function TrainingRoutineHeader({
   }
 
   return (
-    <div className="space-y-4">
-      <div className="space-y-1.5">
+    <div className="space-y-2">
+      <div className="space-y-0.5">
         <div className="flex items-center justify-between gap-3">
           <div className="flex min-w-0 items-center gap-2">
             {isDesktop ? (
@@ -137,6 +154,7 @@ export function TrainingRoutineHeader({
             strengthCount={strengthCount}
             settings={settings}
             todayEquipment={todayEquipment}
+            onOpenGentleDay={onOpenGentleDay}
             onEditTemplate={onEditTemplate}
             onOpenEquipment={onOpenEquipment}
             onUpdateSettings={updateSettings}
@@ -144,30 +162,54 @@ export function TrainingRoutineHeader({
           />
         </div>
 
+        {variants.length > 1 && onSelectVariant && (
+          <div
+            role="group"
+            aria-label="Variantes"
+            className="flex min-w-0 items-center gap-1 overflow-x-auto pt-1 pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          >
+            {variants.map((v) => {
+              const active = v.id === template.id;
+              return (
+                <button
+                  type="button"
+                  key={v.id}
+                  aria-pressed={active}
+                  onClick={() => {
+                    if (!active) {
+                      triggerHaptic('selection');
+                      onSelectVariant(v.id);
+                    }
+                  }}
+                  className={`tr-press relative isolate !min-h-8 !min-w-0 max-w-44 shrink-0 cursor-pointer truncate rounded-full px-3 text-xs font-medium transition-colors ${
+                    active ? 'text-[var(--ink)]' : 'text-[var(--ink-soft)] hover:text-[var(--ink)]'
+                  }`}
+                >
+                  {active && (
+                    <motion.span
+                      layoutId={variantPillId}
+                      transition={reduced ? { duration: 0 } : SPRING_TACTILE}
+                      className="absolute inset-0 -z-10 rounded-full bg-[var(--bg-inset)]"
+                    />
+                  )}
+                  <span>{formatVariantPillLabel(v, rootTemplate?.name)}</span>
+                </button>
+              );
+            })}
+          </div>
+        )}
+
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-[var(--ink-soft)]">
           {isNext && <span className="font-medium text-[var(--accent)]">Sigue hoy</span>}
-          {!isMobility && <span>{collectTemplateMuscles(template, store.exercises, todayOverrides).primary
-            .map(muscle => MUSCLE_LABELS_ES[muscle]).join(', ')}</span>}
           <span className="tabular-nums text-[var(--ink)]">
             {isMobility
               ? `${template.exercises.length} posturas, ~${estimateMobilityDurationMinutes(template)} min`
               : `${template.exercises.length} ${template.exercises.length === 1 ? 'ejercicio' : 'ejercicios'}`}
           </span>
           {isCircuit && circuitRounds > 0 && (
-            <button
-              type="button"
-              title="Rotando (toca para cambiar a Uno a uno)"
-              onClick={() =>
-                saveTemplate({
-                  ...template,
-                  executionStyle: 'sets',
-                  updatedAt: new Date().toISOString(),
-                })
-              }
-              className="cursor-pointer rounded-full bg-[var(--bg-inset)] px-2.5 py-0.5 text-[11px] font-medium tabular-nums text-[var(--ink-soft)] transition-colors hover:text-[var(--ink)]"
-            >
+            <span className="text-xs tabular-nums">
               {circuitRounds} {circuitRounds === 1 ? 'vuelta' : 'vueltas'}
-            </button>
+            </span>
           )}
           {todayEquipment !== null && (
             <span className="inline-flex items-center gap-1 rounded-full bg-[var(--bg-inset)] py-0.5 pr-1 pl-2.5 text-[11px] font-medium text-[var(--ink)]">
@@ -247,14 +289,12 @@ export function TrainingRoutineHeader({
             </div>
           )}
         <div className="flex items-center gap-3">
-          <Button type="button" variant="primary" onClick={() => onStartWorkout(template)}
-            className="inline-flex h-14 min-h-14 flex-1 items-center justify-center gap-2 px-5 text-base!">
+          <Button type="button" variant="primary" onClick={() => onStartWorkout(template, unresolved.length > 0)}
+            className="tr-press inline-flex h-12 min-h-12 flex-1 items-center justify-center gap-2 px-5 text-base!">
             <Play size={18} /> Empezar
           </Button>
-          <Button type="button" onClick={onOpenGentleDay}
-            className="min-h-14 cursor-pointer rounded-full bg-[var(--bg-inset)] px-5 text-sm font-medium text-[var(--ink)]">
-            Voy suave
-          </Button>
+          {!isMobility && <Button type="button" variant="quiet" onClick={() => onStartWorkout(template, true)}
+            className="tr-press min-h-12 rounded-full px-3 text-sm">Adaptar hoy</Button>}
         </div>
         {(onOpenQuickSession || onOpenGuide) && (
           <div className="flex flex-wrap items-center justify-between gap-2">

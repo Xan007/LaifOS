@@ -136,6 +136,11 @@ export function buildTaperedBranchPath(
     const pt = evalBezier(curve, t);
     const n = evalBezierNormal(curve, t);
     const radius = evalBranchRadius(t, rStart, rEnd, taperPower, flareAmount, flareSpan);
+    if (flareAmount && i === 0) {
+      left.push({ x: pt.x + radius, y: pt.y });
+      right.push({ x: pt.x - radius, y: pt.y });
+      continue;
+    }
     left.push({ x: pt.x + n.x * radius, y: pt.y + n.y * radius });
     right.push({ x: pt.x - n.x * radius, y: pt.y - n.y * radius });
   }

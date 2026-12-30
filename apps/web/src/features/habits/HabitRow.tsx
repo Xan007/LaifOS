@@ -1,15 +1,21 @@
+import { AnimatePresence } from 'motion/react';
 import { lazy, Suspense, useState } from 'react';
+import { canSowNextGeneration, type HabitGeneration } from '@laifos/core';
 import { ChevronDown, ChevronLeft, ChevronRight, Clock, Pencil, Pin, X } from 'lucide-react';
 import { Button, IconButton } from '../../components/ui/Controls';
 import { useWorkspaceShell } from '../../components/layout/WorkspaceHeaderContext';
-import { describe } from '../schedule/calendar';
+import { playLeafPlant, triggerHaptic } from '../../lib/sound-haptics';
+import { civil, describe } from '../schedule/calendar';
 import { habitDates, habitTiming } from './habitDates';
 import { dayKey, type Habit, type RecordAction } from './habits';
+import { LeafRegister, type LeafTarget } from './LeafEditPopover';
 import { Canopy } from './Canopy';
 import { Roots } from './Roots';
 import { LeafActions } from './LeafActions';
+import { RebirthSheet, type RebirthChoice } from './RebirthSheet';
 import { createRoot } from './rootHelpers';
-import { color, leafFor } from './leaves';
+import { color, currentGenerationLeaves, lastCompletedDate, leafFor, leaves } from './leaves';
+import { leafHues, speciesFor } from './species';
 import type { HabitRootAiContext } from './rootIdeas';
 
 const StartBridgeSheet = lazy(() =>
@@ -30,10 +36,12 @@ const icon = 'grid size-11 shrink-0 place-items-center rounded-full text-[var(--
 
 export function HabitRow({ habit, ai, onEdit, onPin, onOpenMobileList, record, update }: Props) {
   const { isDesktop } = useWorkspaceShell();
+  const [target, open] = useState<LeafTarget>();
   const [picked, setPicked] = useState<string>();
   const [selectedRootId, setSelectedRootId] = useState<string>();
   const [weekOffset, setWeekOffset] = useState(0);
   const [bridgeOpen, setBridgeOpen] = useState(false);
+  const [rebirthOpen, setRebirthOpen] = useState(false);
   const [plantingRequest, setPlantingRequest] = useState<{
     date: string;
     kind: 'full' | 'minimal';
@@ -43,6 +51,38 @@ export function HabitRow({ habit, ai, onEdit, onPin, onOpenMobileList, record, u
   const today = dayKey();
   const timing = habitTiming(habit);
   const success = habit.successDefinition || habit.positiveLabel;
+  const activeLeaves = currentGenerationLeaves(habit);
+  const totalLeaves = leaves(habit).length;
+  const sownToday = Boolean(lastCompletedDate(habit) && lastCompletedDate(habit)! >= civil());
+
+  const handleSowNextGeneration = (choice: RebirthChoice) => {
+    if (!canSowNextGeneration(activeLeaves.length)) return;
+    const currentSpecies = speciesFor(habit);
+    const [currentFullHue, currentMinimalHue] = leafHues(habit, currentSpecies);
+    const fullCount = activeLeaves.filter((l) => l.type === 'full').length;
+    const lastLeafDate = civil(new Date(activeLeaves[activeLeaves.length - 1].date));
+    const nextGen: HabitGeneration = {
+      id: typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : `gen-${Date.now()}`,
+      species: currentSpecies,
+      fullLeafHue: currentFullHue,
+      minimalLeafHue: currentMinimalHue,
+      completedDate: lastLeafDate,
+      completedAt: new Date().toISOString(),
+      leafCount: activeLeaves.length,
+      fullCount,
+      minimalCount: activeLeaves.length - fullCount,
+      note: choice.note,
+    };
+    update({
+      generations: [...(habit.generations ?? []), nextGen],
+      species: choice.species,
+      fullLeafHue: choice.fullLeafHue,
+      minimalLeafHue: choice.minimalLeafHue,
+    });
+    triggerHaptic('medium');
+    playLeafPlant('full');
+    setRebirthOpen(false);
+  };
 
   const handleLeafAction = (date: string, action: RecordAction) => {
     const existingLeaf = leafFor(habit.log[date]);
@@ -62,7 +102,7 @@ export function HabitRow({ habit, ai, onEdit, onPin, onOpenMobileList, record, u
   const rangeLabel =
     weekOffset === 0
       ? 'Últimos 7 días'
-      : `${new Date(visibleDays[0]).toLocaleDateString('es', { day: 'numeric', month: 'short' })} – ${new Date(visibleDays[6]).toLocaleDateString('es', { day: 'numeric', month: 'short' })}`;
+      : `${new Date(visibleDays[0]).toLocaleDateString('es', { day: 'numeric', month: 'short' })} al ${new Date(visibleDays[6]).toLocaleDateString('es', { day: 'numeric', month: 'short' })}`;
 
   return (
     <article className="min-w-0 wrap-anywhere">
@@ -89,8 +129,7 @@ export function HabitRow({ habit, ai, onEdit, onPin, onOpenMobileList, record, u
       <Canopy
         habit={habit}
         selectedDate={picked}
-        onSelectLeaf={(date) => setPicked((prev) => (prev === date ? undefined : date))}
-        onRemoveLeaf={(date) => record(date, 'undo')}
+        onSelectLeaf={(date, anchor) => open({ date, anchor })}
         selectedRootId={selectedRootId}
         onSelectRoot={(id) => {
           setSelectedRootId((prev) => (prev === id ? undefined : id));
@@ -103,9 +142,22 @@ export function HabitRow({ habit, ai, onEdit, onPin, onOpenMobileList, record, u
           record(date, { leaf: kind, slotId });
         }}
         onPlantCancel={() => setPlantingRequest(null)}
+        onRequestRebirth={() => setRebirthOpen(true)}
       />
+      <AnimatePresence>
+        {rebirthOpen && (
+          <RebirthSheet
+            habit={habit}
+            leafCount={activeLeaves.length}
+            generationNumber={(habit.generations?.length ?? 0) + 1}
+            totalHistoricalLeaves={totalLeaves}
+            close={() => setRebirthOpen(false)}
+            sow={handleSowNextGeneration}
+          />
+        )}
+      </AnimatePresence>
       {picked && picked !== today && (
-        <div className="mt-4 flex flex-wrap items-center justify-center gap-2 border-y border-[var(--line)] py-3 text-xs">
+        <div className="mt-4 flex flex-wrap items-center justify-center gap-2 py-3 text-xs">
           <span className="font-medium text-[var(--ink)]">
             {new Date(picked).toLocaleDateString('es', { weekday: 'short', day: 'numeric', month: 'long' })}
           </span>
@@ -120,14 +172,26 @@ export function HabitRow({ habit, ai, onEdit, onPin, onOpenMobileList, record, u
         </div>
       )}
       <div className="mt-5 flex flex-wrap justify-center gap-2">
-        <LeafActions habit={habit} record={action => handleLeafAction(today, action)}/>
+        {sownToday ? (
+          <p className="text-center text-xs text-[var(--ink-soft)]">
+            Tu nuevo brote ya está listo. Mañana podrás plantar su primera hoja.
+          </p>
+        ) : (
+          <LeafActions habit={habit} record={action => handleLeafAction(today, action)}/>
+        )}
       </div>
+      <LeafRegister habit={habit} open={open} target={target} record={record}/>
       {!leafFor(habit.log[today]) && (success || habit.minimalDefinition) &&
-        <div className="mt-2 flex flex-wrap justify-center gap-x-5 gap-y-1 text-xs text-[var(--ink-soft)]">
-          {success && <span>Completa — {success}</span>}
-          {habit.minimalDefinition && <span>Mínima — {habit.minimalDefinition}</span>}
-        </div>}
-      <div className="mt-2 flex justify-center">
+        <details className="text-center text-xs text-[var(--ink-soft)]">
+          <summary className="inline-flex min-h-10 cursor-pointer items-center gap-1 rounded-xl px-2">
+            ¿Qué cuenta como hoja?<ChevronDown size={13}/>
+          </summary>
+          <div className="flex flex-wrap justify-center gap-x-5 gap-y-1">
+          {success && <span><strong>Completa</strong> {success}</span>}
+          {habit.minimalDefinition && <span><strong>Mínima</strong> {habit.minimalDefinition}</span>}
+          </div>
+        </details>}
+      <div className="flex justify-center">
         <Button
           type="button"
           onClick={() => setBridgeOpen(true)}
@@ -147,6 +211,7 @@ export function HabitRow({ habit, ai, onEdit, onPin, onOpenMobileList, record, u
             onRecordLeaf={(leaf) => record(today, leaf)}
             onSaveFrictionRoot={(text) => {
               const nextRoot = createRoot('friction', text);
+              setRootPulseKey(n => n + 1);
               update({ roots: [...(habit.roots ?? []), nextRoot] });
               record(today, { friction: nextRoot.text });
             }}
@@ -162,7 +227,7 @@ export function HabitRow({ habit, ai, onEdit, onPin, onOpenMobileList, record, u
         onSaveContextNote={(contextNote) => update({ contextNote })}
         save={(roots, friction) => {
           const prevWorking = new Set((habit.roots ?? []).filter((r) => r.status === 'working').map((r) => r.id));
-          if (roots.some((r) => r.status === 'working' && !prevWorking.has(r.id))) {
+          if (roots.length > (habit.roots?.length ?? 0) || roots.some((r) => r.status === 'working' && !prevWorking.has(r.id))) {
             setRootPulseKey((n) => n + 1);
           }
           update({ roots });
@@ -171,7 +236,7 @@ export function HabitRow({ habit, ai, onEdit, onPin, onOpenMobileList, record, u
       />
       <details className="mt-4 text-xs text-[var(--ink-soft)]">
         <summary className="group flex min-h-11 w-fit cursor-pointer list-none items-center gap-2 rounded-lg">
-          <ChevronDown size={14} className="group-open:rotate-180"/> Historial de hojas
+          <ChevronDown size={14} className="group-open:rotate-180"/> Vista semanal
         </summary>
         {(timing || habit.reminder) && (
           <div className="mb-3 flex flex-wrap items-center gap-3">
@@ -219,9 +284,6 @@ export function HabitRow({ habit, ai, onEdit, onPin, onOpenMobileList, record, u
             );
           })}
         </div>
-        <p className="mt-2 text-[11px] text-[var(--ink-faint)]">
-          Toca cualquier día (o una hoja del árbol) para cambiarla o quitarla.
-        </p>
       </details>
     </article>
   );

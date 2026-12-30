@@ -1,4 +1,4 @@
-import { useId, type ComponentProps } from 'react';
+import { useId, type ComponentProps, type ReactNode } from 'react';
 import { motion } from 'motion/react';
 import { Button as BaseButton, Input, SegmentedControl } from '../../components/ui/Controls';
 import { springs, press } from '../../lib/motion';
@@ -21,7 +21,7 @@ export function Switcher<T extends string | number>({
   options: readonly T[];
   current: T;
   select: (x: T) => void;
-  format?: (x: T) => string;
+  format?: (x: T) => ReactNode;
 }) {
   const id = useId();
   return (

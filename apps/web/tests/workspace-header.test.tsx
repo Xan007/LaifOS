@@ -43,7 +43,7 @@ describe('AppSidebar state, persistence, immersive mode & WorkspaceTopHeader', (
     );
     expect(headerHtml).toContain('Abrir menú');
     expect(headerHtml).toContain('Hábitos');
-    expect(headerHtml).toContain('Apariencia');
+    expect(headerHtml).not.toContain('Apariencia');
     expect(headerHtml).toContain('Buscar');
     expect(headerHtml).toContain('Asistente');
     expect(headerHtml).not.toContain('Buscar o preguntar');
@@ -66,6 +66,7 @@ describe('AppSidebar state, persistence, immersive mode & WorkspaceTopHeader', (
       />,
     );
     expect(mobileDrawerContent).toContain('Cerrar menú');
+    expect(mobileDrawerContent).toContain('Apariencia');
     expect(mobileDrawerContent).toContain('Buscar');
     expect(mobileDrawerContent).toContain('Asistente');
     expect(mobileDrawerContent).not.toContain('Buscar o preguntar');

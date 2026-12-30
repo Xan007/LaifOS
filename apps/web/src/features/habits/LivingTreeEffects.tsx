@@ -1,80 +1,69 @@
+import { useId } from 'react';
 import { motion } from 'motion/react';
-import { SPRING_GENTLE, SPRING_TACTILE } from '../../lib/motion';
+import { SPRING_TACTILE } from '../../lib/motion';
+import type { TreeVitality } from './leaves';
 import {
   LEAF_PATHS,
-  ROOT_BOUNDS,
+
   type DrawnRoot,
   type TreeSlot,
   type TreeStageInfo,
 } from './treeGeometry';
-import type { FlyingLeafState, PlantingBurst } from './useLeafPlanting';
-
-const MOTES = [
-  { cx: 112, cy: 84, r: 2.1, mx: '7px', my: '-11px', dur: '7.2s', delay: '0s' },
-  { cx: 248, cy: 76, r: 1.8, mx: '-6px', my: '-9px', dur: '8.1s', delay: '1.1s' },
-  { cx: 184, cy: 52, r: 2.3, mx: '5px', my: '-12px', dur: '6.8s', delay: '2.2s' },
-  { cx: 88, cy: 146, r: 1.7, mx: '8px', my: '-8px', dur: '7.6s', delay: '0.6s' },
-  { cx: 278, cy: 132, r: 2, mx: '-7px', my: '-10px', dur: '8.5s', delay: '1.8s' },
-] as const;
-
-const BURST_VECTORS = [
-  { dx: -22, dy: -16, r: 2.4 },
-  { dx: 20, dy: -18, r: 2.2 },
-  { dx: -14, dy: -26, r: 1.9 },
-  { dx: 12, dy: -28, r: 2.1 },
-  { dx: -26, dy: 4, r: 1.8 },
-  { dx: 26, dy: 2, r: 1.9 },
-  { dx: 0, dy: -30, r: 2.3 },
-] as const;
+import type { FlyingLeafState } from './useLeafPlanting';
 
 export function TreeAtmosphere({
   stage,
-  haloColor,
-  reduce,
+  auraColor,
+  vitality,
 }: {
   stage: TreeStageInfo;
-  haloColor: string;
-  reduce: boolean;
+  auraColor: string;
+  vitality: TreeVitality;
 }) {
+  const gradId = `laifos-aura-${useId().replace(/:/g, '')}`;
+  const auraOpacity =
+    vitality === 'vibrant'
+      ? 'var(--tree-aura-op, 0.15)'
+      : vitality === 'autumn'
+        ? 'calc(var(--tree-aura-op, 0.15) * 0.45)'
+        : '0';
+  const radius = Math.round(stage.haloRadius * 0.92);
+
   return (
     <g aria-hidden="true">
-      <defs>
-        <radialGradient id="laifos-tree-halo" cx="50%" cy="50%" r="50%">
-          <stop offset="0%" stopColor={haloColor} stopOpacity="0.85" />
-          <stop offset="62%" stopColor={haloColor} stopOpacity="0.22" />
-          <stop offset="100%" stopColor={haloColor} stopOpacity="0" />
-        </radialGradient>
-      </defs>
-      <circle
-        cx={180}
-        cy={126}
-        r={stage.haloRadius}
-        fill="url(#laifos-tree-halo)"
-        className="tree-halo"
-        style={{ ['--halo-op' as string]: stage.haloOpacity }}
-      />
-      {!reduce &&
-        MOTES.slice(0, stage.moteCount).map((mote, idx) => (
+      {vitality !== 'dormant' && (
+        <>
+          <defs>
+            <radialGradient id={gradId} cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stopColor={auraColor} stopOpacity="1" />
+              <stop offset="58%" stopColor={auraColor} stopOpacity="0.28" />
+              <stop offset="100%" stopColor={auraColor} stopOpacity="0" />
+            </radialGradient>
+          </defs>
           <circle
-            key={idx}
-            cx={mote.cx}
-            cy={mote.cy}
-            r={mote.r}
-            fill={haloColor}
-            className="tree-mote"
-            style={{
-              ['--mx' as string]: mote.mx,
-              ['--my' as string]: mote.my,
-              ['--mote-dur' as string]: mote.dur,
-              ['--mote-delay' as string]: mote.delay,
-            }}
+            cx={180}
+            cy={138}
+            r={radius}
+            fill={`url(#${gradId})`}
+            className="tree-aura"
+            style={{ opacity: auraOpacity }}
           />
-        ))}
+        </>
+      )}
+      <ellipse
+        cx={180}
+        cy={246}
+        rx={Math.round(stage.haloRadius * 0.62)}
+        ry={5}
+        fill="var(--ink-faint)"
+        opacity={0.08}
+      />
     </g>
   );
 }
 
 export function TreeRootsLayer({
+  sprout,
   drawnRoots,
   selectedRootId,
   onSelectRoot,
@@ -82,6 +71,7 @@ export function TreeRootsLayer({
   rootPulseKey,
   reduce,
 }: {
+  sprout?: boolean;
   drawnRoots: readonly DrawnRoot[];
   selectedRootId?: string;
   onSelectRoot?: (id: string) => void;
@@ -89,26 +79,24 @@ export function TreeRootsLayer({
   rootPulseKey?: number;
   reduce: boolean;
 }) {
-  const defaultRootFill = 'color-mix(in oklab, var(--ink) 44%, oklch(52% .08 58))';
+  const gradient = useId();
+  const defaultRootFill = 'oklch(var(--tree-bark-l) .087 54)';
 
   return (
-    <g aria-label="Raíces subterráneas">
+    <g aria-label="Raíces subterráneas" transform={sprout ? 'translate(180 244) scale(.69 .8) translate(-180 -244)' : undefined}>
       <defs>
-        <clipPath id="laifos-roots-clip">
-          <rect
-            x={16}
-            y={ROOT_BOUNDS.soilY - 3}
-            width={328}
-            height={ROOT_BOUNDS.clipBottomY - ROOT_BOUNDS.soilY + 3}
-          />
-        </clipPath>
+        <linearGradient id={gradient} gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="244" y2="317">
+          <stop stopColor={defaultRootFill}/>
+          <stop offset=".62" stopColor="oklch(57% .07 57)" stopOpacity=".75"/>
+          <stop offset="1" stopColor="oklch(56% .06 57)" stopOpacity="0"/>
+        </linearGradient>
       </defs>
-      <g clipPath="url(#laifos-roots-clip)">
-        {drawnRoots.map(({ root, tier, d, centerline, tipX, tipY, opacity }) => {
+      <g>
+        {drawnRoots.map(({ root, d, centerline, opacity }, index) => {
           const isSelected = selectedRootId === root.id;
           const isWorking = root.status === 'working';
           const isCrossed = root.status === 'crossed';
-          const fill = isWorking ? workingColor : defaultRootFill;
+          const fill = isSelected ? workingColor : 'url(#' + gradient + ')';
           const baseOpacity = isSelected ? 1 : isCrossed ? opacity * 0.42 : opacity;
 
           return (
@@ -131,80 +119,16 @@ export function TreeRootsLayer({
               className={onSelectRoot ? 'cursor-pointer focus:outline-none' : undefined}
             >
               <title>{root.text}</title>
-              {tier !== 'node' && d && (
-                <motion.path
-                  d={d}
-                  fill={fill}
-                  stroke={isSelected ? 'var(--ink)' : 'none'}
-                  strokeWidth={isSelected ? 1.1 : 0}
-                  initial={reduce ? false : { opacity: 0, scaleY: 0.65 }}
-                  animate={{ opacity: baseOpacity, scaleY: 1 }}
-                  transition={reduce ? { duration: 0 } : SPRING_GENTLE}
-                  style={{ transformOrigin: `180px ${ROOT_BOUNDS.soilY}px` }}
-                />
-              )}
-              {tier !== 'node' && isCrossed && centerline && (
-                <path
-                  d={centerline}
-                  fill="none"
-                  stroke="var(--bg-canvas)"
-                  strokeWidth={0.85}
-                  strokeDasharray="2.5 5"
-                  opacity={0.42}
-                />
-              )}
-              {isWorking && (
-                <circle
-                  cx={tipX}
-                  cy={tipY}
-                  r={tier === 'node' ? 4.5 : 5.8}
-                  fill={workingColor}
-                  opacity={0.22}
-                />
-              )}
-              <circle
-                cx={tipX}
-                cy={tipY}
-                r={isSelected ? 3.8 : isWorking ? 2.8 : tier === 'primary' ? 1.9 : 1.5}
-                fill={fill}
-                opacity={baseOpacity}
-              />
+              <path className="tree-radicle" d={d} fill={fill} opacity={isWorking ? 1 : baseOpacity}/>
+              <path d={centerline} stroke="transparent" strokeWidth="7" fill="none"/>
+              {!!rootPulseKey && !reduce && index === drawnRoots.length - 1 &&
+                <motion.path key={rootPulseKey} d={centerline} stroke="oklch(75% .13 68)" fill="none"
+                  strokeWidth="2" initial={{pathLength: 0}} animate={{pathLength: 1, opacity: [0,1,0]}}
+                  transition={{duration: .85}}/>}
             </g>
           );
         })}
       </g>
-      {rootPulseKey && !reduce ? (
-        <motion.path
-          key={rootPulseKey}
-          d="M180 264 C178 220 176 176 179 132 Q181 96 178 62"
-          fill="none"
-          stroke={workingColor}
-          strokeWidth={3.2}
-          strokeLinecap="round"
-          initial={{ pathLength: 0, opacity: 0.9 }}
-          animate={{ pathLength: 1, opacity: [0.9, 0.75, 0] }}
-          transition={{ duration: 0.75, ease: [0.22, 1, 0.36, 1] }}
-        />
-      ) : null}
-    </g>
-  );
-}
-
-export function TreeParticleBurst({ burst }: { burst: PlantingBurst }) {
-  return (
-    <g key={burst.key} aria-hidden="true">
-      {BURST_VECTORS.map((v, idx) => (
-        <motion.circle
-          key={idx}
-          cx={burst.x}
-          cy={burst.y}
-          r={v.r}
-          fill={burst.color}
-          initial={{ x: 0, y: 0, opacity: 0.92, scale: 0.9 }}
-          animate={{ x: v.dx, y: v.dy, opacity: 0, scale: 0.45 }}
-          transition={{ duration: 0.54, ease: [0.22, 1, 0.36, 1] }}
-        />
-      ))}
     </g>
   );
 }
@@ -215,6 +139,7 @@ export function TreePlantingOverlay({
   budColor,
   flying,
   flyingColor,
+  leafPath = LEAF_PATHS[0],
   onSelectBud,
 }: {
   availableBuds: readonly TreeSlot[];
@@ -222,7 +147,8 @@ export function TreePlantingOverlay({
   budColor: string;
   flying: FlyingLeafState | null;
   flyingColor: string;
-  onSelectBud: (slot: TreeSlot) => void;
+  leafPath?: string;
+  onSelectBud: (slot: TreeSlot, pointer?: { x: number; y: number }) => void;
 }) {
   return (
     <>
@@ -236,7 +162,7 @@ export function TreePlantingOverlay({
               role="button"
               tabIndex={0}
               aria-label={`Plantar en brote ${bud.id}`}
-              onClick={() => onSelectBud(bud)}
+              onClick={event => onSelectBud(bud, event.detail ? { x: event.clientX, y: event.clientY } : undefined)}
               onKeyDown={(e) => {
                 if (e.key === 'Enter' || e.key === ' ') {
                   e.preventDefault();
@@ -285,7 +211,7 @@ export function TreePlantingOverlay({
           }}
           transition={SPRING_TACTILE}
         >
-          <path d={LEAF_PATHS[0]} fill={flyingColor} />
+          <path d={leafPath} fill={flyingColor} />
         </motion.g>
       )}
     </>

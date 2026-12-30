@@ -1,3 +1,4 @@
+import { useArrivalFocus } from '../today/arrival/ArrivalFocus';
 import { ContextHistory } from './hooks/useContextTags';
 import { lazy, useCallback, useEffect, useRef, useState } from 'react';
 import { LoadSurface } from '../../components/ui/LoadSurface';
@@ -80,6 +81,7 @@ export function JournalWorkspace({
   createEntryRequestKey?: number;
 }) {
   const [localSubView, setLocalSubView] = useState<'entries' | 'thoughts' | 'map'>('entries');
+  const focused = useArrivalFocus();
   const subView = controlledSubView ?? localSubView;
   const setSubView = useCallback(
     (next: 'entries' | 'thoughts' | 'map') => {
@@ -118,7 +120,7 @@ export function JournalWorkspace({
     handleCreateEmotion,
   } = state;
 
-  const lastCreateEntryKey = useRef(createEntryRequestKey);
+  const lastCreateEntryKey = useRef(focused && demo ? 0 : createEntryRequestKey);
   useEffect(() => {
     if (createEntryRequestKey > lastCreateEntryKey.current) {
       lastCreateEntryKey.current = createEntryRequestKey;
@@ -182,19 +184,19 @@ export function JournalWorkspace({
     <MotionConfig reducedMotion="user">
       <ContextHistory.Provider value={entries}>
       <div className="workspace-page">
-        <JournalWorkspaceHeader
+        {!focused && <JournalWorkspaceHeader
           subView={subView}
           setSubView={setSubView}
           thoughtDetailOpen={thoughtDetailOpen}
           onNewThought={() => setCreateThoughtKey((prev) => prev + 1)}
           onNewEntry={handleNewEntry}
-        />
+        />}
 
         <SwipeableSubTabs
           tabs={['entries', 'thoughts', 'map'] as const}
           active={subView}
           onChange={setSubView}
-          disabled={thoughtDetailOpen}
+          disabled={!!focused || thoughtDetailOpen}
         >
           {subView === 'thoughts' ? (
             <LoadSurface key="journal-thoughts" kind="thoughts">

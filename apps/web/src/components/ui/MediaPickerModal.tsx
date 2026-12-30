@@ -1,4 +1,4 @@
-import { Modal } from './Modal';
+import { Sheet } from './Sheet';
 import { Skeleton } from './Skeleton';
 import { lazy, Suspense, useEffect, useState } from 'react';
 import type { MediaSelection } from './types';
@@ -25,9 +25,9 @@ export function MediaPickerModal(props: MediaPickerModalProps) {
   if (!visited && !props.open) return null;
   return (
     <Suspense fallback={
-      <Modal open={props.open} onClose={props.onClose} portalTarget={props.portalTarget} size="lg" label="Multimedia">
+      <Sheet open={props.open} onClose={props.onClose} portalTarget={props.portalTarget} size="lg" label="Multimedia">
         <Skeleton kind="media" />
-      </Modal>
+      </Sheet>
     }>
       <MediaPicker {...props} />
     </Suspense>

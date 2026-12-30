@@ -103,8 +103,17 @@ export function upsertPriceBookFromItem(
 
   if (!existing && !hasUsefulMeta) return { entry: undefined, book };
 
+  const inferredPackageSize =
+    x.packageSize ??
+    ((x.unit === "g" || x.unit === "ml") &&
+    x.quantity != null &&
+    x.quantity > 0 &&
+    (options?.priceCop != null || x.confirmedPriceCop != null || x.estimatedPriceCop != null)
+      ? x.quantity
+      : undefined);
+
   const baseUnit =
-    x.packageSize != null && x.unit === "paq"
+    inferredPackageSize != null && x.unit === "paq"
       ? existing?.unit ?? "g"
       : x.unit ?? existing?.unit ?? "und";
   let entry: PriceBookEntry = existing
@@ -114,7 +123,7 @@ export function upsertPriceBookFromItem(
         ean: x.ean ?? existing.ean,
         plu: x.plu ?? existing.plu,
         aisle: x.aisle && x.aisle !== "otros" ? x.aisle : existing.aisle,
-        packageSize: x.packageSize ?? existing.packageSize,
+        packageSize: inferredPackageSize ?? existing.packageSize,
         unit: existing.packageSize ? existing.unit : baseUnit,
         listPriceCop: x.listPriceCop ?? existing.listPriceCop,
         imageUrl: x.imageUrl ?? existing.imageUrl,
@@ -130,7 +139,7 @@ export function upsertPriceBookFromItem(
         store,
         aisle: x.aisle ?? "otros",
         unit: baseUnit,
-        packageSize: x.packageSize,
+        packageSize: inferredPackageSize,
         listPriceCop: x.listPriceCop,
         imageUrl: x.imageUrl,
         imageThumbUrl: x.imageThumbUrl,

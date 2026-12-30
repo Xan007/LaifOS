@@ -1,7 +1,7 @@
 import { Home, BookOpen, LayoutGrid, Repeat } from 'lucide-react';
 
 export type NavSectionId = 'today' | 'journal' | 'habits' | 'plans';
-export type ViewId = NavSectionId | 'settings' | 'chat';
+export type ViewId = NavSectionId | 'university' | 'settings' | 'chat';
 
 export const SECTIONS: { id: NavSectionId; label: string; icon: typeof Home }[] = [
   { id: 'today', label: 'Hoy', icon: Home },

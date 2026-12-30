@@ -1,3 +1,4 @@
+import { groupRoutines } from '@laifos/core';
 import { useMemo, useState } from 'react';
 import { matchesExercise } from './discoveryCatalog';
 import { motion, useReducedMotion } from 'motion/react';
@@ -103,7 +104,7 @@ export function TrainingSidebar({
           </div>
 
           <ul className="space-y-0.5">
-            {templates.map((tpl) => {
+            {groupRoutines(templates, selectedTemplateId).map((tpl) => {
               const active = tpl.id === selectedTemplateId;
               const isMobility = tpl.kind === 'mobility';
               const isNext = !isMobility && schedulingMode === 'rotation' && tpl.id === nextTemplateId;

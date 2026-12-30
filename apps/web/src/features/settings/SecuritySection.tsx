@@ -1,9 +1,9 @@
 import { downloadBackup } from '../vault/downloadBackup';
-import { useRef, useState, type FormEvent } from 'react';
+import { useId, useRef, useState, type FormEvent } from 'react';
 import { Download, KeyRound, Lock, ShieldCheck, Upload } from 'lucide-react';
 import type { UserSettings } from '@laifos/core';
 import { Button } from '../../components/ui/Controls';
-import { Modal } from '../../components/ui/Modal';
+import { Sheet } from '../../components/ui/Sheet';
 import { PasswordField } from '../vault/screens/PasswordField';
 import { AutoLockOptions } from './AutoLockOptions';
 import { formatVaultError } from '../vault/vaultErrors';
@@ -25,6 +25,7 @@ export function SecuritySection({
   onExportBackup: () => Promise<Uint8Array>;
   onImportBackup: (password: string, fileBytes: Uint8Array) => Promise<void>;
 }) {
+  const importFormId = useId();
   const [passwordModalOpen, setPasswordModalOpen] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [exporting, setExporting] = useState(false);
@@ -191,54 +192,47 @@ export function SecuritySection({
         onChangePassword={onChangePassword}
       />
 
-      <Modal
+      <Sheet
         open={pendingFile !== null}
         onClose={closeImportModal}
         label="Confirmar importación .laifos"
         size="sm"
-      >
-        <div className="space-y-4">
-          <div
-            data-sheet-grip
-            className="mx-auto mb-1 h-1 w-10 rounded-full bg-[var(--line)] sm:hidden"
-          />
-          <h3 data-sheet-grip className="text-base font-semibold tracking-[-0.015em] text-[var(--ink)]">
-            Confirmar importación .laifos
-          </h3>
-          <form onSubmit={handleImportSubmit} className="space-y-4">
-            <p className="text-sm leading-relaxed text-[var(--ink-soft)]">
-              Se verificará <strong className="text-[var(--ink)]">{pendingFile?.name}</strong> y, si
-              la contraseña coincide, reemplazará los datos locales actuales.
-            </p>
-            <PasswordField
-              id="import-backup-password"
-              label="Contraseña del respaldo"
-              value={importPassword}
-              onChange={setImportPassword}
-              autoComplete="current-password"
+        footer={(
+          <div className="app-sheet-actions">
+            <Button
+              type="button"
+              variant="quiet"
+              onClick={closeImportModal}
               disabled={importing}
-            />
-            {importError && (
-              <p role="alert" className="text-xs text-[var(--ink)] underline decoration-[var(--accent)] underline-offset-4">
-                {importError}
-              </p>
-            )}
-            <div className="flex justify-end gap-2 pt-2">
-              <Button
-                type="button"
-                variant="quiet"
-                onClick={closeImportModal}
-                disabled={importing}
-              >
-                Cancelar
-              </Button>
-              <Button type="submit" variant="primary" disabled={importing || !importPassword}>
-                {importing ? 'Restaurando…' : 'Reemplazar y restaurar'}
-              </Button>
-            </div>
-          </form>
-        </div>
-      </Modal>
+            >
+              Cancelar
+            </Button>
+            <Button type="submit" form={importFormId} variant="primary" disabled={importing || !importPassword}>
+              {importing ? 'Restaurando…' : 'Reemplazar y restaurar'}
+            </Button>
+          </div>
+        )}
+      >
+        <form id={importFormId} onSubmit={handleImportSubmit} className="space-y-4">
+          <p className="text-sm leading-relaxed text-[var(--ink-soft)]">
+            Se verificará <strong className="text-[var(--ink)]">{pendingFile?.name}</strong> y, si
+            la contraseña coincide, reemplazará los datos locales actuales.
+          </p>
+          <PasswordField
+            id="import-backup-password"
+            label="Contraseña del respaldo"
+            value={importPassword}
+            onChange={setImportPassword}
+            autoComplete="current-password"
+            disabled={importing}
+          />
+          {importError && (
+            <p role="alert" className="text-xs text-[var(--ink)] underline decoration-[var(--accent)] underline-offset-4">
+              {importError}
+            </p>
+          )}
+        </form>
+      </Sheet>
     </section>
   );
 }

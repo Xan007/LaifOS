@@ -6,13 +6,29 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class WidgetSceneTest {
-    private fun scene(vararg entries: Pair<String, Any>): WidgetScene {
+    private fun scene(vararg entries: Pair<String, Any>, training: Boolean = true, hour: Int = 8): WidgetScene {
         val values = mapOf(*entries)
         val type = SharedPreferences::class.java
         val preferences = Proxy.newProxyInstance(type.classLoader, arrayOf(type)) { _, _, args ->
             values[args[0]] ?: args[1]
         } as SharedPreferences
-        return WidgetScene(preferences, true)
+        return WidgetScene(preferences, training, hour)
+    }
+
+    @Test fun publicWeekChangesWithoutOpeningTheApp() {
+        val week = (2..8).map { morningCue("2026-02-0$it") }
+        assertEquals(7, week.distinct().size)
+        assertEquals(false, week.first() == morningCue("2026-02-09"))
+    }
+
+    @Test fun morningResetsOnlyOnNextDay() {
+        val today = "date" to LaifosWidgetStore.today()
+        assertEquals("morning", scene(today, "morning" to "pending", training = false).target)
+        assertEquals("Seguir", scene(today, "morning" to "in_progress", training = false).chip)
+        assertEquals("hoy", scene(today, "morning" to "completed", training = false).target)
+        assertEquals("morning", scene("date" to "old", "morning" to "dismissed", training = false).target)
+        assertEquals("hoy", scene(today, "morning" to "pending", training = false, hour = 13).target)
+        assertEquals("entreno", scene(today, "morning" to "pending").target)
     }
 
     @Test fun staleRoutineIsHidden() {

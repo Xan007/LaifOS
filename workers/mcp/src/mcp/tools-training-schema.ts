@@ -3,6 +3,7 @@ import {
   dailyWellbeingSchema,
   exerciseEffortSchema,
   exerciseModeSchema,
+  exerciseMotionSpecSchema,
   idSchema,
   movementPatternSchema,
   muscleFeelStatusSchema,
@@ -18,6 +19,7 @@ import {
   workoutTemplateExerciseSchema,
 } from "@laifos/core";
 import { z } from "zod";
+import { EXERCISE_MOTION_SPEC_JSON_SCHEMA } from "./tools-training-motion-schema.ts";
 
 export const sessionEntryInputSchema = z
   .object({
@@ -102,9 +104,12 @@ export const trainingMutateArgsSchema = z
     mediaLinks: z.array(trainingMediaLinkSchema).max(12).optional(),
     easierId: z.string().min(1).max(128).nullable().optional(),
     harderId: z.string().min(1).max(128).nullable().optional(),
+    motionSpec: exerciseMotionSpecSchema.nullable().optional(),
+    clearMotionSpec: z.boolean().optional(),
     kind: workoutKindSchema.optional(),
     executionStyle: z.enum(["sets", "circuit"]).optional(),
     rounds: z.number().int().min(1).max(20).optional(),
+    familyId: z.string().min(1).max(128).optional(),
     orderIndex: z.number().int().min(0).optional(),
     exercises: z.array(workoutTemplateExerciseSchema).max(40).optional(),
     customWarmup: z.array(warmupStepInputSchema).max(20).nullable().optional(),
@@ -149,9 +154,9 @@ const WARMUP_STEPS_JSON_SCHEMA = {
     properties: {
       id: { type: "string", description: "Opcional: se genera automáticamente si se omite." },
       name: { type: "string" },
-      durationSeconds: { type: "number" },
+      durationSeconds: { type: "integer", minimum: 5, maximum: 600 },
       cue: { type: "string" },
-      transitionSeconds: { type: "number" },
+      transitionSeconds: { type: "integer", minimum: 0, maximum: 60 },
     },
   },
 };
@@ -201,10 +206,16 @@ export const TRAINING_MUTATE_INPUT_SCHEMA = {
     notes: { type: "string" },
     easierId: { type: "string" },
     harderId: { type: "string" },
+    motionSpec: EXERCISE_MOTION_SPEC_JSON_SCHEMA,
+    clearMotionSpec: {
+      type: "boolean",
+      description: "Envía true en update_exercise para quitar la animación personalizada y volver a la de fábrica si existe.",
+    },
     kind: { type: "string", enum: ["strength", "mobility"] },
     executionStyle: { type: "string", enum: ["sets", "circuit"], description: "sets (Uno a uno) o circuit (Rotando en vueltas)." },
-    rounds: { type: "number", description: "Ajusta de una vez el número de vueltas/series (1-20) de todos los ejercicios de la rutina." },
-    orderIndex: { type: "number" },
+    rounds: { type: "integer", minimum: 1, maximum: 20, description: "Ajusta de una vez el número de vueltas/series (1-20) de todos los ejercicios de la rutina." },
+    familyId: { type: "string", description: "Para una variante usa familyId o, si falta, el id de la rutina original." },
+    orderIndex: { type: "integer", minimum: 0 },
     exercises: {
       type: "array",
       items: {
@@ -212,11 +223,11 @@ export const TRAINING_MUTATE_INPUT_SCHEMA = {
         required: ["exerciseId"],
         properties: {
           exerciseId: { type: "string" },
-          targetSets: { type: "number" },
-          targetRepsOrSec: { type: "number" },
-          restSeconds: { type: "number" },
-          repRangeMin: { type: "number" },
-          repRangeMax: { type: "number" },
+          targetSets: { type: "integer", minimum: 1 },
+          targetRepsOrSec: { type: "integer", minimum: 1 },
+          restSeconds: { type: "integer", minimum: 0 },
+          repRangeMin: { type: "integer", minimum: 1 },
+          repRangeMax: { type: "integer", minimum: 1 },
           tempo: { type: "string" },
           note: { type: "string" },
           groupId: { type: "string" },

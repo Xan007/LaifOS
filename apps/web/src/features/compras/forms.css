@@ -52,10 +52,19 @@
   & .more-details-toggle svg { transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1); }
   & .more-details-body { overflow: hidden; display: flex; flex-direction: column; gap: 14px; padding-top: 10px; }
   & .more-details-section { display: flex; flex-direction: column; gap: 8px; padding-top: 10px; border-top: 1px solid var(--line); }
-  & .sheet-footer-actions { flex: none; display: flex; align-items: center; justify-content: flex-end; gap: 8px; padding: 12px 4px 0; }
+  & .sheet-footer-actions {
+    flex: none;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0.5rem;
+    border-top: 1px solid var(--line);
+    padding: 0.75rem var(--sheet-gutter, 1rem) var(--sheet-bottom, 1rem);
+  }
   & .sheet-footer-actions .remove { margin-right: auto; }
   & .sheet-footer-actions .confirm-inline-group { display: flex; align-items: center; gap: 6px; margin-right: auto; }
-  & .sheet-footer-actions .sheet-save-btn { min-height: 42px; padding: 0 20px; font-size: 14px; }
+  & .sheet-footer-actions .sheet-save-btn { min-height: 44px; padding: 0 20px; font-size: 0.875rem; }
   & .price-pair { align-items: flex-start; gap: 12px; }
   & .price-pair > * { flex: 1; min-width: 0; }
   & .history-line {

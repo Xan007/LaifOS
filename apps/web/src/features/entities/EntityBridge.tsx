@@ -19,6 +19,8 @@ export function useEntityBridge(
   simple: boolean,
   settings: () => void,
   saveState: 'idle' | 'saving' | 'saved',
+  onAskGuide?: () => void,
+  quietEntry = false,
 ) {
   const { agentRevision, getRepo, sync, status, saveSettings, settings: preferences } = useVault();
   const dirty = useRef(false);
@@ -131,7 +133,7 @@ export function useEntityBridge(
 
   world.behavior = preferences.petBehavior ?? behaviors.calm;
   useLocalSurfaces(world, mounted && !desktop && world.behavior.dom);
-  useEntityEvents(mounted, view, simple, saveState, repo);
+  useEntityEvents(mounted, view, simple, saveState, repo, quietEntry);
   async function open(initial: EntityProfile) {
     if (!repo || busy) return;
     settings();
@@ -286,6 +288,7 @@ export function useEntityBridge(
             profile={p}
             start={active.length === 1 ? 0.18 : 0.06 + (0.88 * i) / (active.length - 1)}
             open={() => open(p)}
+            askGuide={onAskGuide}
             resize={(scale) => void savePreference(p, { scale })}
             sleep={(sleeping) => void savePreference(p, { sleeping })}
             changeMode={(movementMode) => void savePreference(p, { movementMode })}

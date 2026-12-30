@@ -29,13 +29,13 @@ export function RestTimerPill({
   const progress = total > 0 ? Math.min(1, Math.max(0, 1 - remaining / total)) : 0;
   const nextName = hint?.replace(/^Sigue:\s*/i, '').trim() || '';
   const restGuidance = paused
-    ? `Descanso en pausa — reanuda para seguir${nextName ? ' con ' + nextName : ''}`
+    ? `En pausa. Reanuda para seguir${nextName ? ' con ' + nextName : ''}`
     : autoFlow
     ? nextName
-      ? `Descansa. Al llegar a 00:00 arranca solo — sigue ${nextName}.`
+      ? `Descansa. Al llegar a 00:00 arranca solo. Sigue ${nextName}.`
       : 'Descansa. Al llegar a 00:00 arranca solo.'
     : nextName
-      ? `Descansa. Te avisamos al llegar a 00:00 — sigue ${nextName}.`
+      ? `Descansa. Te avisamos al llegar a 00:00. Sigue ${nextName}.`
       : 'Descansa. Te avisamos al llegar a 00:00.';
 
   return (

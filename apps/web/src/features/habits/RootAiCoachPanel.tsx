@@ -230,7 +230,6 @@ export function RootAiCoachPanel({
           >
             <Skeleton
               kind="ai-thinking"
-              immediate
               label={phase === 'asking' ? 'Leyendo este bloqueo…' : 'Ajustando ideas a tu respuesta…'}
             />
           </motion.div>

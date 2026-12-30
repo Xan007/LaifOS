@@ -3,7 +3,9 @@ import { Menu } from '@base-ui/react/menu';
 import {
   mergeGroupsIntoShoppingList,
   createGroupFromItems,
+  filterShoppingGroups,
   upsertPriceBookFromItem,
+  type RecipeFilterOptions,
   type ShoppingGroup,
 } from '@laifos/core';
 import { Plus, Pencil, Minus, ChefHat, BookmarkPlus, Ellipsis, Trash2 } from 'lucide-react';
@@ -11,6 +13,7 @@ import { TactileCheck } from '../../components/ui/TactileCheck';
 import { Button, Input } from './Controls';
 import { groupEstimate } from './pricing';
 import { useCurrency } from './currency';
+import { EFFORT_LABELS, RecipeFilters } from './RecipeFilters';
 import { type Controls } from './types';
 
 export { GroupEditor } from './GroupEditor';
@@ -81,6 +84,12 @@ export function Groups({
   const { money } = useCurrency();
   const [quickId, setQuickId] = useState('');
   const [excluded, setExcluded] = useState<string[]>([]);
+  const [filters, setFilters] = useState<RecipeFilterOptions>({});
+
+  const hasDiscoveryMeta =
+    groups.filter((g) => g.effort || g.mealType || g.prepMinutes || g.onePan).length >= 2;
+  const showFilters = groups.length >= 4 || hasDiscoveryMeta;
+  const visibleGroups = showFilters ? filterShoppingGroups(groups, filters) : groups;
 
   function openQuickAdd(g: ShoppingGroup) {
     if (quickId === g.id) {
@@ -88,7 +97,7 @@ export function Groups({
       setExcluded([]);
     } else {
       setQuickId(g.id);
-      setExcluded([]);
+      setExcluded(g.items.filter((it) => it.pantryStaple).map((it) => it.name));
     }
   }
 
@@ -115,22 +124,30 @@ export function Groups({
         )}
       </div>
 
+      {showFilters && <RecipeFilters filters={filters} onChange={setFilters} />}
+
       {!groups.length && (
         <p className="empty-list">
           Guarda tus compras frecuentes o recetas con pasos para añadirlas a tu lista en un toque.
         </p>
       )}
 
+      {!!groups.length && !visibleGroups.length && (
+        <p className="empty-list">No hay recetas con ese filtro.</p>
+      )}
+
       <div className="groups-list">
-        {groups.map((g) => {
+        {visibleGroups.map((g) => {
           const stepsCount = g.steps?.length ?? 0;
           const isRecipe = g.kind === 'recipe' || stepsCount > 0;
           const isQuick = quickId === g.id;
           const estimate = groupEstimate(g, book, list.items, money);
           const countLabel = g.items.length === 1 ? '1 producto' : `${g.items.length} productos`;
           const summaryParts = [
-            countLabel,
+            g.items.length ? countLabel : undefined,
             estimate,
+            g.effort ? EFFORT_LABELS[g.effort] : undefined,
+            g.prepMinutes ? `${g.prepMinutes} min` : undefined,
             stepsCount > 0 ? (stepsCount === 1 ? '1 paso' : `${stepsCount} pasos`) : '',
           ].filter(Boolean);
 
@@ -148,14 +165,14 @@ export function Groups({
                 </Button>
 
                 <div className="group-row-actions">
-                  <Button
+                  {g.items.length > 0 && <Button
                     className="load-group"
                     aria-expanded={isQuick}
                     onClick={() => openQuickAdd(g)}
                   >
                     <Plus size={14} />
                     A la lista
-                  </Button>
+                  </Button>}
                   <GroupRowMenu
                     group={g}
                     hasSteps={stepsCount > 0}

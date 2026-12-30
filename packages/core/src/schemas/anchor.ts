@@ -1,5 +1,6 @@
 import { shoppingPreferencesSchema } from "./shopping.ts";
 import { voiceSettingsSchema } from "./voice.ts";
+import { morningStartSettingsSchema } from "./morning-start.ts";
 import { PetBehaviorConfig } from '@laifos/entities';
 import { z } from "zod";
 import { idSchema, isoTimestampSchema } from "./common.ts";
@@ -142,8 +143,17 @@ export const apiKeysSettingsSchema = z.object({
   unsplash: z.string().max(512).optional(),
 });
 
+export const arrivalFrequencySchema = z.enum(["slot", "daily", "manual"]);
+
+export const arrivalSettingsSchema = z.object({
+  frequency: arrivalFrequencySchema.default("slot"),
+  aiEnrich: z.boolean().default(false),
+});
+
 export const userSettingsSchema = z.object({
   shopping: shoppingPreferencesSchema.optional(),
+  arrival: arrivalSettingsSchema.optional(),
+  morningStart: morningStartSettingsSchema.optional(),
   id: z.literal("settings"),
   theme: themeModeSchema,
   palette: paletteSettingsSchema,
@@ -219,4 +229,6 @@ export type AiProviderConfig = z.infer<typeof aiProviderConfigSchema>;
 export type AiProvidersSettings = z.infer<typeof aiProvidersSettingsSchema>;
 export type AiFallbackEntry = z.infer<typeof aiFallbackEntrySchema>;
 export type ApiKeysSettings = z.infer<typeof apiKeysSettingsSchema>;
+export type ArrivalFrequency = z.infer<typeof arrivalFrequencySchema>;
+export type ArrivalSettings = z.infer<typeof arrivalSettingsSchema>;
 export type UserSettings = z.infer<typeof userSettingsSchema>;

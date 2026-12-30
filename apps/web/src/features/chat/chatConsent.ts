@@ -24,6 +24,11 @@ export function recipients(settings: UserSettings) {
     }));
 }
 
+export function routeNames(settings: UserSettings) {
+  return Array.from(new Set(recipients(settings).map(r =>
+    r.provider + (r.viaWorker ? ' vía Worker' : '')))).join(' → ');
+}
+
 // A grant covers only the exact conversation already exchanged in this unlocked session.
 export class ChatConsent {
   private threads = new Map<string, { route: string; messages: readonly AiChatMessage[] }>();

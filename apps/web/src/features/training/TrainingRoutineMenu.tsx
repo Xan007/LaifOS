@@ -17,7 +17,7 @@ export function TrainingRoutineMenu({
   strengthCount,
   settings,
   todayEquipment,
-  onEditTemplate,
+  onEditTemplate, onOpenGentleDay,
   onOpenEquipment,
   onUpdateSettings,
   onRequestDeleteTemplate,
@@ -26,6 +26,7 @@ export function TrainingRoutineMenu({
   strengthCount: number;
   settings: TrainingSettings;
   todayEquipment: TodayEquipmentSelection;
+  onOpenGentleDay: () => void;
   onEditTemplate: (tpl: WorkoutTemplate) => void;
   onOpenEquipment: () => void;
   onUpdateSettings: (patch: Partial<Omit<TrainingSettings, 'id'>>) => void;
@@ -43,9 +44,6 @@ export function TrainingRoutineMenu({
 
   return (
     <div className="relative flex shrink-0 items-center">
-      <button type="button" className="min-h-12 cursor-pointer rounded-full px-2 text-sm font-medium text-[var(--accent)]"
-        onPointerDown={() => void import('./TrainingOverlays').catch(() => undefined)}
-        onClick={() => onEditTemplate(template)}>Editar</button>
       <IconButton
         type="button"
         aria-label="Más opciones"
@@ -58,6 +56,15 @@ export function TrainingRoutineMenu({
 
       <Popover open={menuOpen} onClose={() => setMenuOpen(false)} label="Opciones de entreno">
         <div className="flex min-w-52 flex-col gap-0.5 text-sm">
+          <button type="button" className="min-h-11 rounded-xl px-3 text-left hover:bg-[var(--bg-inset)]"
+            onClick={() => run(() => onEditTemplate(template))}>Editar rutina</button>
+          <button type="button" className="min-h-11 rounded-xl px-3 text-left hover:bg-[var(--bg-inset)]"
+            onClick={() => run(() => onEditTemplate({
+              ...template, familyId: template.familyId ?? template.id, id: crypto.randomUUID(),
+              name: template.name.slice(0, 106) + ' (variante)', createdAt: '',
+            }))}>Crear variante</button>
+          <button type="button" className="min-h-11 rounded-xl px-3 text-left hover:bg-[var(--bg-inset)]"
+            onClick={() => run(onOpenGentleDay)}>Día suave o descanso</button>
           <button
             type="button"
             onClick={() => run(onOpenEquipment)}

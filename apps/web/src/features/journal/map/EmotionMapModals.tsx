@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import { Check, Copy, X } from 'lucide-react';
-import { Button, IconButton } from '../../../components/ui/Controls';
-import { Modal } from '../../../components/ui/Modal';
+import { Check, Copy } from 'lucide-react';
+import { Button } from '../../../components/ui/Controls';
+import { Sheet } from '../../../components/ui/Sheet';
 
 export function SessionSummaryModal({
   open,
@@ -37,23 +37,9 @@ export function SessionSummaryModal({
   };
 
   return (
-    <Modal open={open} onClose={onClose} label="Resumen para sesión" size="lg">
-      <div className="space-y-4">
-        <div className="flex items-center justify-between gap-2">
-          <h3 className="text-[17px] font-semibold tracking-[-0.02em] text-[var(--ink)]">
-            Resumen para sesión
-          </h3>
-          <IconButton type="button" variant="close" aria-label="Cerrar" onClick={onClose}>
-            <X className="h-4 w-4" />
-          </IconButton>
-        </div>
-
-        <pre ref={summary} className="max-h-72 overflow-y-auto whitespace-pre-wrap break-words border-y border-[var(--line)] py-4 font-sans text-[13px] leading-relaxed text-[var(--ink)]">
-          {text}
-        </pre>
-        {manual && <p role="status">Selecciona el resumen y usa Copiar en tu dispositivo.</p>}
-
-        <div className="flex justify-end gap-2">
+    <Sheet open={open} onClose={onClose} label="Resumen para sesión" size="lg"
+      footer={(
+        <div className="app-sheet-actions">
           <Button type="button" variant="quiet" onClick={onClose}>
             Cerrar
           </Button>
@@ -67,7 +53,14 @@ export function SessionSummaryModal({
             <span>{copied ? 'Copiado' : 'Copiar texto'}</span>
           </Button>
         </div>
+      )}
+    >
+      <div className="space-y-4">
+        <pre ref={summary} className="max-h-72 overflow-y-auto whitespace-pre-wrap break-words border-y border-[var(--line)] py-4 font-sans text-[13px] leading-relaxed text-[var(--ink)]">
+          {text}
+        </pre>
+        {manual && <p role="status">Selecciona el resumen y usa Copiar en tu dispositivo.</p>}
       </div>
-    </Modal>
+    </Sheet>
   );
 }

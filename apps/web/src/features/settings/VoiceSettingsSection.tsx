@@ -13,7 +13,7 @@ import {
 import { TrainingDisclosure } from '../../components/ui/TrainingDisclosure';
 import { Choice } from '../../components/ui/Choice';
 import { IconButton } from '../../components/ui/Controls';
-import { MotionSheet } from '../../components/ui/MotionSheet';
+import { Sheet } from '../../components/ui/Sheet';
 import { LocalVoiceChoice } from './LocalVoiceChoice';
 import type { useVoicePreview } from './useVoicePreview';
 import { FishVoicePicker } from './FishVoicePicker';
@@ -44,7 +44,7 @@ export function VoiceSettingsSection({
   const order = resolveVoiceProviderOrder(voice);
   const [pickerOpen, setPickerOpen] = useState(false);
   const cleanGeminiKeys = resolveProviderApiKeys(undefined, geminiApiKeys);
-  const { renderTestBtn, stopTest, workerBase, statusMsg } = preview;
+  const { stopTest, workerBase } = preview;
 
   function patch(partial: Partial<VoiceSettings>) {
     stopTest();
@@ -83,7 +83,6 @@ export function VoiceSettingsSection({
   const active = order.includes(selectedProvider) ? selectedProvider : (order[0] ?? 'device');
   const fish = active === 'fish';
   const gemini = active === 'gemini';
-  const ready = fish ? fishReady : !gemini || geminiReady;
 
   return (
     <div className="space-y-3">
@@ -154,7 +153,7 @@ export function VoiceSettingsSection({
             <p className="text-xs text-[var(--ink-soft)]">
               <a href="https://fish.audio/app/api-keys/" target="_blank" rel="noreferrer" className="underline underline-offset-2">
                 Obtener clave
-              </a> — {voice.fishModel === 's3-pro-free' ? 'modelo S3 Pro gratis' : 'S3 Pro usa saldo'}
+              </a>, {voice.fishModel === 's3-pro-free' ? 'modelo S3 Pro gratis' : 'S3 Pro usa saldo'}
             </p>
           </div>
         )}
@@ -203,15 +202,7 @@ export function VoiceSettingsSection({
           ) : (
             <LocalVoiceChoice value={voice.deviceVoiceUri} change={deviceVoiceUri => patch({ deviceVoiceUri })} />
           )}
-          {renderTestBtn(active, 'Probar', !ready)}
         </div>
-
-        {active !== 'device' && !statusMsg && (
-          <p className="text-xs text-[var(--ink-soft)]">
-            {fish ? 'Fish vía Worker' : 'Gemini directo'} — Prueba con «Diez segundos. Tres, dos, uno.»
-          </p>
-        )}
-        {statusMsg && <p role="status" className="text-xs text-[var(--ink-soft)]">{statusMsg.text}</p>}
 
         {fish && (
           <SavedFishVoicesBar
@@ -247,9 +238,9 @@ export function VoiceSettingsSection({
                 />
               </label>
             </TrainingDisclosure>
-            <MotionSheet open={pickerOpen} label="Elegir voz de Fish Audio" onClose={() => setPickerOpen(false)} size="lg">
+            <Sheet open={pickerOpen} label="Elegir voz de Fish Audio" onClose={() => setPickerOpen(false)} size="lg">
               {pickerOpen && (
-                <div className="p-4">
+                <div>
                   <FishVoicePicker
                     apiKey={voice.fishApiKey ?? ''}
                     model={voice.fishModel}
@@ -276,7 +267,7 @@ export function VoiceSettingsSection({
                   />
                 </div>
               )}
-            </MotionSheet>
+            </Sheet>
           </>
         )}
       </div>

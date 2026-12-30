@@ -9,6 +9,7 @@ import { isThoughtBodyEmpty, thoughtBodyToHtml } from './thoughtContent';
 
 export interface ThoughtDraft {
   id?: string;
+  rereadMode?: Thought['rereadMode'];
   title: string;
   body: string;
   readWhen: string;
@@ -24,6 +25,7 @@ function hasThoughtContent(d: ThoughtDraft): boolean {
 
 function thoughtFingerprint(d: ThoughtDraft): string {
   return JSON.stringify({
+    rereadMode: d.rereadMode,
     title: d.title,
     body: d.body,
     readWhen: d.readWhen,
@@ -56,6 +58,7 @@ export function useThoughtDraftSaver({
   const persistedRef = useRef<boolean>(Boolean(initial?.id));
   const draftRef = useRef<ThoughtDraft>({
     id: stableIdRef.current,
+    rereadMode: initial?.rereadMode,
     title: initial?.title ?? '',
     body: thoughtBodyToHtml(initial?.body ?? ''),
     readWhen: initial?.readWhen ?? '',
@@ -65,10 +68,14 @@ export function useThoughtDraftSaver({
     tinyStep: initial?.tinyStep ?? '',
   });
 
+  const failed = useRef(false);
+  const [saveError, setSaveError] = useState(false);
   const saver = useDebouncedEntitySave<ThoughtDraft>({
     debounceMs: LOCAL_AUTOSAVE_DEBOUNCE_MS,
     maxWaitMs: LOCAL_AUTOSAVE_MAX_WAIT_MS,
     save: async (id, snapshot) => {
+      failed.current = false;
+      setSaveError(false);
       if (!hasThoughtContent(snapshot) && !persistedRef.current) return;
       if (persistedRef.current) {
         await onUpdate(id, snapshot);
@@ -78,7 +85,12 @@ export function useThoughtDraftSaver({
       stableIdRef.current = created.id;
       persistedRef.current = true;
     },
+    onError: () => {
+      failed.current = true;
+      setSaveError(true);
+    },
     onStateChange: (next) => {
+      if (failed.current && next === 'saved') next = 'idle';
       setSaveState(next);
       onSaveStateChange?.(next);
     },
@@ -104,6 +116,7 @@ export function useThoughtDraftSaver({
       const next = { ...draftRef.current, ...patch, id: stableIdRef.current };
       draftRef.current = next;
       if (!persistedRef.current && !hasThoughtContent(next)) {
+        saver.cancel(stableIdRef.current);
         setSaveState('idle');
         onSaveStateChange?.('idle');
         return;
@@ -114,7 +127,9 @@ export function useThoughtDraftSaver({
   );
 
   const handleFinish = useCallback(async (target: 'read' | 'list' = 'read') => {
+    if (failed.current) saver.schedule(stableIdRef.current, draftRef.current, thoughtFingerprint(draftRef.current));
     await saver.flush(stableIdRef.current);
+    if (failed.current) return;
     onDone(persistedRef.current ? stableIdRef.current : null, target);
   }, [saver, onDone]);
 
@@ -126,5 +141,5 @@ export function useThoughtDraftSaver({
     };
   }, [finishRef, handleFinish]);
 
-  return { stableId: stableIdRef.current, saveState, updateDraft, handleFinish };
+  return { saveError, stableId: stableIdRef.current, saveState, updateDraft, handleFinish };
 }

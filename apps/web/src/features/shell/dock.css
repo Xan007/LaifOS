@@ -45,7 +45,7 @@
   border: 1px solid var(--line);
   border-radius: 22px;
   background: var(--bg-sidebar);
-  box-shadow: 0 4px 16px oklch(0.1 0.01 var(--hue-a) / 0.12);
+  box-shadow: 0 2px 8px oklch(0.1 0.01 var(--hue-a) / 0.07);
 }
 .dock-track {
   position: absolute;
@@ -61,7 +61,7 @@
   display: block;
   height: 100%;
   border-radius: 18px;
-  background: color-mix(in oklab, var(--bg-inset) 88%, var(--accent));
+  background: color-mix(in oklab, var(--accent) 13%, var(--bg-sidebar));
 }
 .dock-item {
   position: relative;
@@ -75,9 +75,13 @@
   color: var(--ink-soft);
   cursor: pointer;
 }
-.dock-item[data-selected=true] {color: var(--ink);}
+.dock-item[data-selected=true] { color: var(--ink); }
+.dock-item[data-selected=true] .dock-label { font-weight: 600; }
+@media (prefers-reduced-motion: no-preference) {
+  .dock-item, .dock-icon { transition: color 160ms ease-out; }
+}
 .dock-label {
-  font-size: 0.8125rem;
+  font-size: .75rem;
   line-height: 1.25;
   font-weight: 500;
   letter-spacing: -0.01em;

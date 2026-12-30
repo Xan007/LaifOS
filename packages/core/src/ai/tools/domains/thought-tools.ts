@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { thoughtSchema, type Thought } from "../../../schemas/thoughts.ts";
+import { thoughtRereadModeSchema, thoughtSchema, type Thought } from "../../../schemas/thoughts.ts";
 import { matchWritingsForMoment } from "../../../journal/writing-matcher.ts";
 import { byId, now, tool, uuid } from "../base.ts";
 
@@ -11,6 +11,7 @@ function summarizeThought(thought: Thought) {
     linkedEmotions: thought.linkedEmotions ?? [],
     linkedTriggers: thought.linkedTriggers ?? [],
     topics: thought.topics ?? [],
+    rereadMode: thought.rereadMode ?? "context",
     anchorQuote: thought.anchorQuote,
     tinyStep: thought.tinyStep,
     helpfulCount: thought.helpfulCount ?? 0,
@@ -83,9 +84,10 @@ export const thoughtTools = [
       title: z.string().max(240).default(""),
       body: z.string().min(1).max(40_000),
       topics: z.array(z.string().min(1).max(60)).max(24).default([]),
+      rereadMode: thoughtRereadModeSchema.optional(),
       readWhen: z.string().max(240).optional(),
       linkedEmotions: z.array(z.string().min(1).max(80)).max(24).optional(),
-      linkedTriggers: z.array(z.string().min(1).max(80)).max(24).optional(),
+      linkedTriggers: z.array(z.string().min(1).max(140)).max(24).optional(),
       tinyStep: z.string().max(280).optional(),
       anchorQuote: z.string().max(320).optional(),
       pinned: z.boolean().default(false),
@@ -97,6 +99,7 @@ export const thoughtTools = [
         title: input.title,
         body: input.body,
         topics: input.topics,
+        rereadMode: input.rereadMode,
         pinned: input.pinned,
         readWhen: input.readWhen,
         linkedEmotions: input.linkedEmotions,
@@ -127,9 +130,10 @@ export const thoughtTools = [
       title: z.string().max(240).optional(),
       body: z.string().max(40_000).optional(),
       topics: z.array(z.string().min(1).max(60)).max(24).optional(),
+      rereadMode: thoughtRereadModeSchema.optional(),
       readWhen: z.string().max(240).optional(),
       linkedEmotions: z.array(z.string().min(1).max(80)).max(24).optional(),
-      linkedTriggers: z.array(z.string().min(1).max(80)).max(24).optional(),
+      linkedTriggers: z.array(z.string().min(1).max(140)).max(24).optional(),
       tinyStep: z.string().max(280).optional(),
       anchorQuote: z.string().max(320).optional(),
       pinned: z.boolean().optional(),
@@ -147,6 +151,7 @@ export const thoughtTools = [
         ...(input.title !== undefined ? { title: input.title } : {}),
         ...(input.body !== undefined ? { body: input.body } : {}),
         ...(input.topics !== undefined ? { topics: input.topics } : {}),
+        ...(input.rereadMode !== undefined ? { rereadMode: input.rereadMode } : {}),
         ...(input.readWhen !== undefined ? { readWhen: input.readWhen } : {}),
         ...(input.linkedEmotions !== undefined ? { linkedEmotions: input.linkedEmotions } : {}),
         ...(input.linkedTriggers !== undefined ? { linkedTriggers: input.linkedTriggers } : {}),

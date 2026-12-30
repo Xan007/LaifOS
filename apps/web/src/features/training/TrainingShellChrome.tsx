@@ -1,7 +1,7 @@
-import { Plus, Timer, X } from 'lucide-react';
+import { Plus, Timer } from 'lucide-react';
 import type { CalisthenicsExercise, TrainingWikiNote } from '@laifos/core';
-import { Button, IconButton } from '../../components/ui/Controls';
-import { Modal } from '../../components/ui/Modal';
+import { Button } from '../../components/ui/Controls';
+import { Sheet } from '../../components/ui/Sheet';
 import {
   useWorkspaceHeader,
   type BreadcrumbItem,
@@ -16,6 +16,7 @@ export function useTrainingHeader({
   store,
   selectedExercise,
   selectedNote,
+  fromRoutine = false,
   desktopDetailOpen,
   setDesktopDetailOpen,
   editingNote,
@@ -31,6 +32,7 @@ export function useTrainingHeader({
   store: TrainingStore;
   selectedExercise: CalisthenicsExercise | null;
   selectedNote: TrainingWikiNote | null;
+  fromRoutine?: boolean;
   desktopDetailOpen: boolean;
   setDesktopDetailOpen: (next: boolean) => void;
   editingNote: TrainingWikiNote | 'new' | null;
@@ -50,11 +52,13 @@ export function useTrainingHeader({
       ? base
       : section === 'exercises'
         ? desktopDetailOpen && selectedExercise
-          ? [
-              ...base,
-              { id: 'exercises', label: 'Ejercicios', onClick: () => setDesktopDetailOpen(false) },
-              { id: selectedExercise.id, label: selectedExercise.name },
-            ]
+          ? fromRoutine
+            ? [...base, { id: selectedExercise.id, label: selectedExercise.name }]
+            : [
+                ...base,
+                { id: 'exercises', label: 'Ejercicios', onClick: () => setDesktopDetailOpen(false) },
+                { id: selectedExercise.id, label: selectedExercise.name },
+              ]
           : [...base, { id: 'exercises', label: 'Ejercicios' }]
         : (desktopDetailOpen || editingNote) && (editingNote === 'new' || selectedNote)
           ? [
@@ -134,19 +138,7 @@ export function TrainingMobileSheet({
   onSimulateShare?: () => void;
 }) {
   return (
-    <Modal open={open} onClose={onClose} label="Entreno" size="md" flexLayout>
-      <div className="shrink-0 px-4 pt-3 pb-2" data-sheet-grip>
-        <div className="mb-2.5 flex justify-center">
-          <span className="h-1 w-10 rounded-full bg-[var(--line)]" aria-hidden="true" />
-        </div>
-        <div className="flex min-h-10 items-center justify-between gap-2">
-          <h2 className="text-base font-semibold tracking-tight text-[var(--ink)]">Entreno</h2>
-          <IconButton type="button" variant="close" aria-label="Cerrar entreno" onClick={onClose}>
-            <X size={16} />
-          </IconButton>
-        </div>
-      </div>
-      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-[calc(1rem+env(safe-area-inset-bottom,0px))]">
+    <Sheet closeLabel="Cerrar entreno" open={open} onClose={onClose} label="Entreno" size="md">
         <TrainingSidebar
           section={section}
           onSectionChange={onSectionChange}
@@ -171,7 +163,6 @@ export function TrainingMobileSheet({
           onSimulateShare={onSimulateShare}
           closeMobile={onClose}
         />
-      </div>
-    </Modal>
+    </Sheet>
   );
 }

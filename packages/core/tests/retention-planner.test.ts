@@ -29,3 +29,14 @@ it('only alerts during a live background rest',()=>{
   expect(restAlert(100,50,false,prefs)).toBeNull();
   expect(restAlert(100,100,true,prefs)).toBeNull();
 });
+
+it('fades only morning prompts over three weeks without requiring check-ins', () => {
+  const days = Array.from({ length: 28 }, (_, day) => {
+    const date = new Date(2026, 0, day + 1, 6);
+    const items = planRetention(date, prefs, { ...state, morningSince: '2026-01-01' });
+    expect(items.some(item => item.kind === 'closing')).toBe(true);
+    return items.some(item => item.kind === 'morning' && item.at.getDate() === day + 1);
+  });
+  expect([0, 7, 14, 21].map(start => days.slice(start, start + 7).filter(Boolean).length))
+    .toEqual([7, 3, 2, 0]);
+});

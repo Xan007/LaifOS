@@ -180,6 +180,11 @@ export function Preferences({ vault }: { vault?: Vault }) {
         toggle={() => change({ simpleList: !prefs.simpleList })}
       />
       <PreferenceSwitch
+        label="Vista rápida para consultas cortas con IA"
+        on={!!prefs.proactiveAi}
+        toggle={() => change({ proactiveAi: !prefs.proactiveAi })}
+      />
+      <PreferenceSwitch
         label="Avisar si hay mucho sodio"
         on={careAboutSodium}
         toggle={() => change({ careAboutSodium: !careAboutSodium })}

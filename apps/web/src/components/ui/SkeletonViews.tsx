@@ -49,11 +49,12 @@ export function TodaySkeletonGeometry() {
           <SkeletonBar shape="h-4 w-20" />
           <SkeletonBar shape="h-3 w-16" />
         </div>
-        <div className="flex flex-wrap gap-2.5">
-          <SkeletonBar shape="h-10 w-44 rounded-full" />
-          <SkeletonBar shape="h-10 w-48 rounded-full" />
-          <SkeletonBar shape="h-10 w-52 rounded-full" />
-        </div>
+        {['w-1/2','w-2/3','w-2/5'].map(w =>
+          <div className="flex min-h-11 items-center gap-3" key={w}>
+            <SkeletonBar shape="size-6 rounded-lg" soft/>
+            <SkeletonBar shape={'h-3.5 '+w}/>
+            <SkeletonBar shape="ml-auto size-8"/>
+          </div>)}
       </div>
       <div className="pt-5">
         <SkeletonBar shape="h-3.5 w-72 max-w-full" />
@@ -106,8 +107,8 @@ export function MapSkeletonGeometry() {
         <SkeletonBar shape="h-8 w-28" />
       </div>
       <div className="grid grid-cols-7 gap-2">
-        {Array.from({ length: 21 }, (_, i) => (
-          <SkeletonBar key={i} shape="aspect-square rounded-xl" soft />
+        {Array.from({ length: 7 }, (_, i) => (
+          <SkeletonBar key={i} shape="h-14 rounded-full" soft />
         ))}
       </div>
       <div className="space-y-3 pt-4">
@@ -152,8 +153,10 @@ export function TrainingSkeletonGeometry() {
         </div>
         <div className="space-y-4">
           <div className="mx-auto grid max-w-sm grid-cols-2 gap-6 pt-2">
-            <SkeletonBar shape="mx-auto h-60 w-28 rounded-[32px]" soft />
-            <SkeletonBar shape="mx-auto h-60 w-28 rounded-[32px]" soft />
+            {[0,1].map(i => <svg key={i} className="skeleton-figure mx-auto h-60 w-full" viewBox="0 0 108 250" fill="currentColor">
+              <ellipse cx="54" cy="19" rx="14" ry="18"/>
+              <path d="M46 34Q45 40 27 43Q18 45 16 66L4 129Q7 136 13 128L31 73Q39 91 31 114L36 175L37 229L30 240Q27 245 46 243L54 136L62 243Q81 245 78 240L71 229L72 175L77 114Q69 91 77 73L95 128Q101 136 104 129L92 66Q90 45 81 43Q63 40 62 34Z"/>
+            </svg>)}
           </div>
           <div className="mx-auto flex max-w-xs justify-center gap-4">
             <SkeletonBar shape="h-3 w-12" />

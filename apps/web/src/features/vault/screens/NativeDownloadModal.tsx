@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
 import { motion } from 'motion/react';
-import { Bell, Keyboard, LayoutGrid, MousePointer2, PawPrint, Undo2, X } from 'lucide-react';
+import { Bell, Keyboard, LayoutGrid, MousePointer2, PawPrint, Undo2 } from 'lucide-react';
 import { detectClientOs, usePlatform, type ClientOs } from '@laifos/platform';
-import { Modal } from '../../../components/ui/Modal';
-import { Button, IconButton } from '../../../components/ui/Controls';
+import { Sheet } from '../../../components/ui/Sheet';
+import { Button } from '../../../components/ui/Controls';
 import { releases, type NativeTarget } from '../../../config/releases';
 import { qrImage } from '../../../lib/qr';
 import { usePwaInstallPrompt } from '../../../hooks/usePwaInstallPrompt';
@@ -66,13 +66,7 @@ export function NativeDownloadModal({
     };
   }, [link]);
   return (
-    <Modal open={!!target} onClose={() => setTarget()} label="Usar app nativa">
-      <div className="flex items-center justify-between">
-        <h2 className="text-lg font-semibold tracking-tight">Usar app nativa</h2>
-        <IconButton aria-label="Cerrar" onClick={() => setTarget()}>
-          <X size={18} />
-        </IconButton>
-      </div>
+    <Sheet open={!!target} onClose={() => setTarget()} label="Usar app nativa">
       <div className="my-5 flex rounded-2xl bg-[var(--bg-inset)] p-1">
         {targets.map((key) => (
           <button
@@ -139,7 +133,7 @@ export function NativeDownloadModal({
           <figcaption>Escanea para {url ? 'descargar el APK' : 'abrir la web en tu teléfono'}.</figcaption>
         </figure>
       )}
-    </Modal>
+    </Sheet>
   );
 }
 

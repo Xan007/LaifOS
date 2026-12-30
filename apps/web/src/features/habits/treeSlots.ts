@@ -1,3 +1,4 @@
+import { treeStageFor } from '@laifos/core';
 import { clamp, evalBezier, evalBezierTangent, r1, type Vec2 } from './treeMath';
 import type { PlacedLeaf, TreeBranchNode, TreeSkeleton, TreeSlot, TreeStageInfo } from './treeSpecs';
 
@@ -41,11 +42,14 @@ export function makeSlotOnBranch(
   };
 }
 
-export function getTreeStage(totalLeaves: number): TreeStageInfo {
-  if (totalLeaves <= 2) return { id: 'sprout', label: 'Brote', haloRadius: 72, haloOpacity: 0.14, blossomCount: 0, moteCount: 3 };
-  if (totalLeaves <= 9) return { id: 'young', label: 'Joven', haloRadius: 96, haloOpacity: 0.2, blossomCount: totalLeaves >= 7 ? 2 : 0, moteCount: 3 };
-  if (totalLeaves <= 24) return { id: 'lush', label: 'Frondoso', haloRadius: 118, haloOpacity: 0.26, blossomCount: totalLeaves >= 15 ? 4 : 2, moteCount: 4 };
-  return { id: 'mature', label: 'Maduro', haloRadius: 136, haloOpacity: 0.32, blossomCount: totalLeaves >= 30 ? 7 : 5, moteCount: 5 };
+export function getTreeStage(totalLeaves: number, full = totalLeaves): TreeStageInfo {
+  const { id, label } = treeStageFor(totalLeaves);
+  const blossomCount = totalLeaves < 19 ? 0 : Math.min(7, Math.floor(full / 7));
+  if (id === 'sapling') return { id: 'sapling', label, haloRadius: 86, haloOpacity: 0.16, blossomCount, moteCount: 3 };
+  if (id === 'sprout') return { id: 'sprout', label, haloRadius: 72, haloOpacity: 0.14, blossomCount, moteCount: 3 };
+  if (id === 'young') return { id: 'young', label, haloRadius: 96, haloOpacity: 0.2, blossomCount, moteCount: 3 };
+  if (id === 'lush') return { id: 'lush', label, haloRadius: 118, haloOpacity: 0.26, blossomCount, moteCount: 4 };
+  return { id: 'mature', label, haloRadius: 136, haloOpacity: 0.32, blossomCount, moteCount: 5 };
 }
 
 function dayIndex(date: string): number {
@@ -78,6 +82,35 @@ export function makeAnchoredOverflowSlot(
   );
 }
 
+// Fan out crowded blades without moving the petiole the user chose.
+function spreadBlades() {
+  const centers: Vec2[] = [];
+  return (slot: TreeSlot) => {
+    const neighbors = centers.filter(p => Math.abs(p.x - slot.x) < 40 && Math.abs(p.y - slot.y) < 40);
+    let best = slot.angle;
+    let bestScore = -Infinity;
+    let center = { x: slot.x, y: slot.y };
+    for (const offset of [0, 32, -32, 62, -62, 90, -90]) {
+      const angle = slot.angle + offset;
+      const rad = angle * Math.PI / 180;
+      const x = slot.x + 12 * slot.scale * Math.sin(rad);
+      const y = slot.y - 12 * slot.scale * Math.cos(rad);
+      let distance = 21;
+      for (const p of neighbors) distance = Math.min(distance, Math.hypot(x - p.x, y - p.y));
+      const score = distance - Math.abs(offset) * .04;
+      if (score > bestScore) {
+        bestScore = score;
+        best = angle;
+        center = { x, y };
+      }
+      if (distance >= 21) break;
+    }
+    centers.push(center);
+    if (centers.length > 100) centers.shift();
+    return best === slot.angle ? slot : { ...slot, angle: best };
+  };
+}
+
 export function resolveLeafPlacementsForSkeleton(
   items: readonly { date: string; type: 'full' | 'minimal' }[],
   skeleton: TreeSkeleton,
@@ -100,14 +133,14 @@ export function resolveLeafPlacementsForSkeleton(
     if (budMatch && !occupied.has(saved)) {
       const idx = Number(budMatch[1]) * 13 + Number(budMatch[2]);
       occupied.add(saved);
-      resolved.set(item.date, makeAnchoredOverflowSlot(skeleton, saved, idx, idx));
+      resolved.set(item.date, makeAnchoredOverflowSlot(skeleton, saved, idx, saved.startsWith('fan-bud-') ? 0 : idx));
     }
   }
 
   let overflowIdx = 0;
   for (const item of items) {
     if (resolved.has(item.date)) continue;
-    const start = Math.abs(dayIndex(item.date)) % skeleton.slots.length;
+    const start = 0;
     let picked: TreeSlot | undefined;
     for (let offset = 0; offset < skeleton.slots.length; offset += 1) {
       const candidate = skeleton.slots[(start + offset) % skeleton.slots.length];
@@ -123,8 +156,9 @@ export function resolveLeafPlacementsForSkeleton(
     );
   }
 
+  const spread = spreadBlades();
   return items.map((item) => {
-    const slot = resolved.get(item.date)!;
+    const slot = spread(resolved.get(item.date)!);
     return {
       date: item.date,
       type: item.type,
@@ -142,10 +176,15 @@ export function getAvailableBudsForSkeleton(
 ): TreeSlot[] {
   const free = skeleton.slots.filter((slot) => !occupiedSlotIds.has(slot.id));
   if (free.length === 0) {
-    const ring = Math.floor(occupiedSlotIds.size / skeleton.slots.length) + 1;
-    return Array.from({ length: maxBuds }, (_, i) =>
-      makeAnchoredOverflowSlot(skeleton, `outer-bud-${ring}-${i}`, occupiedSlotIds.size + i, i * 3),
-    );
+    let ring = 0;
+    for (const id of occupiedSlotIds) {
+      const match = /^fan-bud-(\d+)-/.exec(id);
+      if (match) ring = Math.max(ring, Number(match[1]) + 1);
+    }
+    return Array.from({ length: maxBuds }, (_, i) => {
+      const index = ring * 13 + i;
+      return makeAnchoredOverflowSlot(skeleton, `fan-bud-${ring}-${i}`, index, 0);
+    });
   }
   if (free.length <= maxBuds) return free;
 

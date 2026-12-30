@@ -64,7 +64,7 @@ function clearedTopRange(
   top: number,
   requireExplicitEffort: boolean,
 ): boolean {
-  if (entry.effort === "failure") return false;
+  if (entry.effort === "failure" || entry.sets.some(s => s.completed && s.effort === "hard")) return false;
   if (requireExplicitEffort && entry.effort !== "easy" && entry.effort !== "target") return false;
   const completed = getCompletedValues(entry);
   if (completed.length < Math.max(1, targetSets)) return false;
@@ -104,7 +104,7 @@ export function computeProgressionSuggestions({
     if (completed.length === 0) continue;
 
     // Sustainable protection: technical failure never triggers an automatic progression bump.
-    if (entry.effort === "failure") continue;
+    if (entry.effort === "failure" || entry.sets.some(s => s.completed && s.effort === "hard")) continue;
 
     const ex = exById.get(entry.exerciseId);
     const tplItem = tplItemByExId.get(entry.exerciseId);

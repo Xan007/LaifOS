@@ -53,6 +53,7 @@ export function ExerciseEditorSheet({
   const [mediaLinks, setMediaLinks] = useState<TrainingMediaLink[]>(exercise?.mediaLinks ?? initialMediaLinks);
   const [easierId, setEasierId] = useState(exercise?.easierId ?? '');
   const [harderId, setHarderId] = useState(exercise?.harderId ?? '');
+  const [motionSpec, setMotionSpec] = useState(exercise?.motionSpec);
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
 
   const otherExercises = allExercises.filter((e) => e.id !== exercise?.id);
@@ -76,6 +77,7 @@ export function ExerciseEditorSheet({
       mediaLinks,
       easierId: easierId || undefined,
       harderId: harderId || undefined,
+      ...(motionSpec ? { motionSpec } : {}),
       createdAt: exercise?.createdAt ?? now,
       updatedAt: now,
       deletedAt: null,
@@ -216,6 +218,22 @@ export function ExerciseEditorSheet({
                 ))}
               </div>
             </div>
+
+            {motionSpec && (
+              <div className="flex items-center justify-between gap-3 border-t border-[var(--line)] pt-3 text-xs">
+                <div className="min-w-0">
+                  <p className="font-medium text-[var(--ink)]">Animación personalizada</p>
+                  <p className="truncate text-[var(--ink-faint)]">{motionSpec.phaseLabel}</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setMotionSpec(undefined)}
+                  className="shrink-0 cursor-pointer text-[var(--ink-soft)] hover:text-[var(--ink)] hover:underline"
+                >
+                  Quitar
+                </button>
+              </div>
+            )}
 
             {otherExercises.length > 0 && (
               <div className="space-y-3">

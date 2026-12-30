@@ -131,7 +131,7 @@ it('C3 retains negatives and formats valid amounts', async()=>{
 it('E2 paused rest names the actual exercise without promising autoplay',async()=>{
   await render(<RestTimerPill remaining={90} total={90} paused autoFlow hint="Flexiones inclinadas"
     onAdjust={noop} onSkip={noop}/>);
-  expect(document.body.textContent).toContain('Descanso en pausa — reanuda para seguir con Flexiones inclinadas');
+  expect(document.body.textContent).toContain('En pausa. Reanuda para seguir con Flexiones inclinadas');
   expect(document.body.textContent).not.toContain('arranca solo');
 });
 
@@ -143,7 +143,7 @@ it('A1 offers both exits and H1 links directly to creation',async()=>{
   expect(enter).toHaveBeenCalledOnce();
   await render(<><QuickTodo write={vi.fn()}/><PinnedHabits pinnedHabits={[]} onLogPositive={noop}
     onLogNegative={noop} onCreateHabit={create} onOpenHabits={noop} onInspectHabit={noop}/></>);
-  await click('+ Apuntar pendiente');
+  await click('Apuntar pendiente');
   expect(document.activeElement?.getAttribute('aria-label')).toBe('Pendiente de hoy');
   await click('Crear primer hábito');
   expect(create).toHaveBeenCalledOnce();

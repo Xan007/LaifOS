@@ -8,10 +8,13 @@ import {
   shoppingItemSchema,
   mergeGroupsIntoShoppingList,
   computeShoppingSummary,
+  computeShoppingItemTotalCop,
   calculateGroupTotalCop,
   finalizeShoppingTrip,
   upsertPriceBookFromItem,
   createGroupFromItems,
+  parseRecipeOrPromptToShoppingItems,
+  inferShoppingAisle,
   classifySodium,
   activeId,
   VaultManager,
@@ -265,4 +268,70 @@ it('calculates accurate group and recipe totals across unit mismatches and activ
     items: [{ name: 'Especia rara', quantity: 1, unit: 'und' }],
   });
   expect(calculateGroupTotalCop(unpriced, book, activeListItems)).toBe(0);
+});
+
+it('never multiplies package weight in grams/ml by shelf price (500 g lentejas @ $3.500 = $3.500)', () => {
+  const parsed = parseRecipeOrPromptToShoppingItems('500 g de lentejas');
+  expect(parsed).toEqual([
+    expect.objectContaining({ name: 'lentejas', quantity: 500, unit: 'g', aisle: 'despensa' }),
+  ]);
+
+  const listItems = mergeGroupsIntoShoppingList([], [{ id: 'g', name: 'Lista', items: parsed }], []);
+  listItems[0].confirmedPriceCop = 3500;
+  listItems[0].estimatedPriceCop = 3500;
+  listItems[0].priceSource = 'store';
+  listItems[0].inCart = true;
+
+  expect(computeShoppingItemTotalCop(listItems[0])).toBe(3500);
+  expect(computeShoppingSummary(listItems, 85000)).toMatchObject({
+    estimatedTotalCop: 3500,
+    inCartTotalCop: 3500,
+    remainingBudgetCop: 81500,
+    overBudgetByCop: 0,
+  });
+
+  // Finalizing stores $3.500 in history (never $1.750.000), normalizes to 1 paq of 500 g, and records packageSize=500g in PriceBook
+  const finalized = finalizeShoppingTrip({ id: activeId, items: listItems }, []);
+  expect(finalized.list.history?.[0]?.totalCop).toBe(3500);
+  expect(finalized.list.history?.[0]?.items[0]).toMatchObject({
+    name: 'lentejas',
+    quantity: 1,
+    unit: 'paq',
+    packageSize: 500,
+  });
+  expect(finalized.book[0]).toMatchObject({
+    name: 'lentejas',
+    unit: 'g',
+    packageSize: 500,
+    confirmedStorePriceCop: 3500,
+  });
+  expect(getEffectivePrice(finalized.book[0]).pricePer100Unit).toBe(700);
+
+  // Scaled weight above known packageSize rounds up packs cleanly (1000g of 500g pack = 2 packs = $7.000)
+  const scaled = { ...listItems[0], quantity: 1000, packageSize: 500 };
+  expect(computeShoppingItemTotalCop(scaled)).toBe(7000);
+});
+
+it('splits natural Spanish lists with conjunctions and infers aisles automatically', () => {
+  const items = parseRecipeOrPromptToShoppingItems('2 leches, pan y huevos');
+  expect(items.map((i) => ({ name: i.name, quantity: i.quantity, unit: i.unit, aisle: i.aisle }))).toEqual([
+    { name: 'leches', quantity: 2, unit: 'und', aisle: 'lacteos' },
+    { name: 'pan', quantity: 1, unit: 'und', aisle: 'panaderia' },
+    { name: 'huevos', quantity: 1, unit: 'und', aisle: 'proteinas' },
+  ]);
+
+  // Preserves genuine compound pantry items while splitting surrounding entries
+  const compound = parseRecipeOrPromptToShoppingItems('sal y pimienta, papel higiénico');
+  expect(compound.map((i) => ({ name: i.name, aisle: i.aisle }))).toEqual([
+    { name: 'sal y pimienta', aisle: 'despensa' },
+    { name: 'papel higiénico', aisle: 'aseo' },
+  ]);
+
+  expect(inferShoppingAisle('1 libra de arroz')).toBe('despensa');
+  expect(parseRecipeOrPromptToShoppingItems('1 libra de arroz')[0]).toMatchObject({
+    name: 'arroz',
+    quantity: 500,
+    unit: 'g',
+    aisle: 'despensa',
+  });
 });

@@ -1,6 +1,6 @@
-import { useState, type FormEvent } from 'react';
+import { useId, useState, type FormEvent } from 'react';
 import { Button } from '../../components/ui/Controls';
-import { Modal } from '../../components/ui/Modal';
+import { Sheet } from '../../components/ui/Sheet';
 import { PasswordField } from '../vault/screens/PasswordField';
 import { formatVaultError } from '../vault/vaultErrors';
 
@@ -13,6 +13,7 @@ export function ChangePasswordModal({
   onClose: () => void;
   onChangePassword: (currentPassword: string, newPassword: string) => Promise<void>;
 }) {
+  const formId = useId();
   const [current, setCurrent] = useState('');
   const [next, setNext] = useState('');
   const [confirm, setConfirm] = useState('');
@@ -55,28 +56,37 @@ export function ChangePasswordModal({
   };
 
   return (
-    <Modal open={open} onClose={resetAndClose} label="Cambiar contraseña maestra" size="sm">
-      <div className="space-y-4">
-        <div
-          data-sheet-grip
-          className="mx-auto mb-1 h-1 w-10 rounded-full bg-[var(--line)] sm:hidden"
-        />
-        <h3 data-sheet-grip className="text-base font-semibold tracking-[-0.015em] text-[var(--ink)]">
-          Cambiar contraseña maestra
-        </h3>
-        {done ? (
-          <div className="space-y-4">
-            <p className="text-sm text-[var(--ink-soft)]">
-              Contraseña actualizada. Todos los registros fueron re-cifrados con una llave nueva.
-            </p>
-            <div className="flex justify-end">
-              <Button type="button" variant="primary" onClick={resetAndClose}>
-                Listo
+    <Sheet
+      open={open}
+      onClose={resetAndClose}
+      label="Cambiar contraseña maestra"
+      size="sm"
+      footer={(
+        <div className="app-sheet-actions">
+          {done ? (
+            <Button type="button" variant="primary" onClick={resetAndClose}>
+              Listo
+            </Button>
+          ) : (
+            <>
+              <Button type="button" variant="quiet" onClick={resetAndClose} disabled={submitting}>
+                Cancelar
               </Button>
-            </div>
-          </div>
+              <Button type="submit" form={formId} variant="primary" disabled={submitting}>
+                {submitting ? 'Re-cifrando…' : 'Cambiar contraseña'}
+              </Button>
+            </>
+          )}
+        </div>
+      )}
+    >
+      <div className="space-y-4">
+        {done ? (
+          <p className="text-sm text-[var(--ink-soft)]">
+            Contraseña actualizada. Todos los registros fueron re-cifrados con una llave nueva.
+          </p>
         ) : (
-          <form onSubmit={handleSubmit} className="space-y-4">
+          <form id={formId} onSubmit={handleSubmit} className="space-y-4">
             <PasswordField
               id="chg-current"
               label="Contraseña actual"
@@ -107,17 +117,9 @@ export function ChangePasswordModal({
                 {error}
               </p>
             )}
-            <div className="flex justify-end gap-2 pt-2">
-              <Button type="button" variant="quiet" onClick={resetAndClose} disabled={submitting}>
-                Cancelar
-              </Button>
-              <Button type="submit" variant="primary" disabled={submitting}>
-                {submitting ? 'Re-cifrando…' : 'Cambiar contraseña'}
-              </Button>
-            </div>
           </form>
         )}
       </div>
-    </Modal>
+    </Sheet>
   );
 }

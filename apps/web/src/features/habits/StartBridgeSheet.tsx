@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
-import { RefreshCw, X } from 'lucide-react';
+import { RefreshCw } from 'lucide-react';
 import { normalizeHabitAnchors } from '@laifos/core';
-import { MotionSheet } from '../../components/ui/MotionSheet';
+import { Sheet } from '../../components/ui/Sheet';
 import { Button, Chip, IconButton } from '../../components/ui/Controls';
 import { timing } from '../../lib/motion';
 import type { Habit } from './types';
@@ -84,29 +84,9 @@ export function StartBridgeSheet({
   }
 
   return (
-    <MotionSheet open={open} onClose={onClose} label="Puente de arranque" size="md">
+    <Sheet heading={phase === 'timer' ? 'En marcha' : phase === 'unblock' ? 'Destrabe rápido' : 'Puente de arranque'} closeLabel="Cerrar puente de arranque" open={open} onClose={onClose} label="Puente de arranque" size="md">
       <div className="space-y-5 text-sm">
-        <div data-sheet-grip className="grid h-5 shrink-0 touch-none place-items-center sm:hidden">
-          <span className="h-1 w-10 rounded-full bg-[var(--ink-faint)]" />
-        </div>
-
-        <header className="flex items-center justify-between gap-3">
-          <div className="min-w-0">
-            <h2 className="truncate text-base font-semibold text-[var(--ink)]">
-              {phase === 'timer' ? 'En marcha' : phase === 'unblock' ? 'Destrabe rápido' : 'Puente de arranque'}
-            </h2>
-            <p className="truncate text-xs text-[var(--ink-soft)]">{habit.label}</p>
-          </div>
-          <IconButton
-            type="button"
-            aria-label="Cerrar puente de arranque"
-            onClick={onClose}
-            className="grid size-10 shrink-0 place-items-center rounded-full text-[var(--ink-soft)] hover:bg-[var(--bg-inset)] hover:text-[var(--ink)]"
-          >
-            <X size={18} aria-hidden="true" />
-          </IconButton>
-        </header>
-
+        <p className="truncate text-xs text-[var(--ink-soft)]">{habit.label}</p>
         <AnimatePresence mode="wait" initial={false}>
           {phase === 'reconnect' && (
             <motion.div
@@ -279,6 +259,6 @@ export function StartBridgeSheet({
           )}
         </AnimatePresence>
       </div>
-    </MotionSheet>
+    </Sheet>
   );
 }

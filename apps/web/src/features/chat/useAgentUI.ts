@@ -15,6 +15,7 @@ const views: Record<string, ViewId> = {
   planes: 'plans',
   pendientes: 'plans',
   habitos: 'habits',
+  universidad: 'university',
   chat: 'chat',
   ajustes: 'settings',
   estudio_entidades: 'settings',

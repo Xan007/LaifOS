@@ -89,7 +89,7 @@ export const planTools = [
   tool('plan', 'get_plan', 'Leer plan y pasos', 'read', byId, async ({ id }, c) =>
     JSON.parse(
       JSON.stringify(await plans.get(c, id), (key, v) =>
-        ['fill', 'defaultFill'].includes(key) ? undefined : v,
+        ['fill', 'defaultFill', 'keepsake'].includes(key) ? undefined : v,
       ),
     ),
   ),

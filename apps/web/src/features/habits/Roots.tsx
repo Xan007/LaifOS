@@ -106,19 +106,16 @@ export function Roots({ habit, ai, roots, selectedRootId, onSelectRoot, onSaveCo
   }
 
   return (
-    <section aria-label="Raíces" className="mt-6 border-t border-[var(--line)] pt-2">
+    <section aria-label="Raíces" className="mt-6">
       <header className="mb-2 flex min-h-11 items-center justify-between gap-4">
         <div className="flex items-baseline gap-2.5">
           <h3 className="text-base font-semibold">Raíces</h3>
           {roots.length > 0 && (
             <span className="text-xs text-[var(--ink-faint)]">
-              {roots.length} {roots.length === 1 ? 'raíz' : 'raíces'}
+              {roots.length}
             </span>
           )}
         </div>
-        <span className="hidden text-xs text-[var(--ink-faint)] sm:inline">
-          Días buenos dan hojas, días difíciles dan raíces
-        </span>
       </header>
 
       <form onSubmit={submitFriction} className="mb-4 flex items-center gap-2">
@@ -128,7 +125,7 @@ export function Roots({ habit, ai, roots, selectedRootId, onSelectRoot, onSaveCo
           maxLength={1000}
           enterKeyHint="send"
           aria-label="Hoy me costó"
-          placeholder="Hoy me costó… (crece una raíz)"
+          placeholder="Hoy me costó…"
           onChange={(event) => setDraft(event.target.value)}
           onKeyDown={(event) => {
             if (event.key === 'Escape' && draft) {
@@ -136,7 +133,7 @@ export function Roots({ habit, ai, roots, selectedRootId, onSelectRoot, onSaveCo
               clearDraft();
             }
           }}
-          className="h-11 min-w-0 flex-1 rounded-xl border border-[var(--line)] bg-[var(--bg-inset)] px-3 text-base placeholder:text-[var(--ink-soft)] sm:text-sm"
+          className="h-11 min-w-0 flex-1 rounded-xl bg-[var(--bg-inset)] px-3 text-base placeholder:text-[var(--ink-soft)] sm:text-sm"
         />
         {draft.trim() && (
           <Button
@@ -160,12 +157,8 @@ export function Roots({ habit, ai, roots, selectedRootId, onSelectRoot, onSaveCo
         )}
       </form>
 
-      {visibleThreads.length === 0 ? (
-        <p className="py-2 text-xs text-[var(--ink-soft)]">
-          Cada vez que algo te frena, anótalo aquí para ver crecer tus raíces y probar ideas distintas.
-        </p>
-      ) : (
-        <div className="divide-y divide-[var(--line)]">
+      {visibleThreads.length > 0 && (
+        <div className="space-y-2">
           {visibleThreads.map((thread) => {
             const nodes = flattenRootThread(thread);
             return (

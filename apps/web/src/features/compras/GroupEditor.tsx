@@ -5,6 +5,8 @@ import {
   same,
   ingredientSchema,
   upsertPriceBookFromItem,
+  type RecipeEffort,
+  type RecipeMealType,
   type RecipeStep,
   type ShoppingGroup,
 } from '@laifos/core';
@@ -41,6 +43,13 @@ export function GroupEditor({
   const [steps, setSteps] = useState<RecipeStep[]>(() => group.steps ?? []);
   const [servings, setServings] = useState(group.servings ? String(group.servings) : '');
   const [prepMinutes, setPrepMinutes] = useState(group.prepMinutes ? String(group.prepMinutes) : '');
+  const [activeMinutes, setActiveMinutes] = useState(group.activeMinutes ? String(group.activeMinutes) : '');
+  const [cookMinutes, setCookMinutes] = useState(group.cookMinutes ? String(group.cookMinutes) : '');
+  const [restMinutes, setRestMinutes] = useState(group.restMinutes ? String(group.restMinutes) : '');
+  const [equipmentText, setEquipmentText] = useState((group.equipment ?? []).join(', '));
+  const [effort, setEffort] = useState<RecipeEffort | undefined>(group.effort);
+  const [mealType, setMealType] = useState<RecipeMealType | undefined>(group.mealType);
+  const [onePan, setOnePan] = useState(Boolean(group.onePan));
   const [stepText, setStepText] = useState('');
   const [stepMinutes, setStepMinutes] = useState('');
   const [editingUnitIdx, setEditingUnitIdx] = useState<number | null>(null);
@@ -94,18 +103,26 @@ export function GroupEditor({
     setShowImport(false);
   }
 
+  const hasDraft = !!stepText.trim();
+  const isRecipe = kind === 'recipe';
+  const validTime = !stepMinutes.trim() || (Number.isInteger(+stepMinutes) && +stepMinutes > 0 && +stepMinutes <= 1440);
+  const stepError = !isRecipe ? '' : !validTime || (stepMinutes.trim() && !hasDraft)
+    ? 'Revisa el paso y sus minutos.'
+    : steps.some((s) => !s.text.trim()) ? 'Completa o quita el paso vacío.'
+    : hasDraft && steps.length >= 40 ? 'Ya hay 40 pasos. Puedes juntar dos.' : '';
+
+  function withDraft() {
+    if (!hasDraft) return steps;
+    return [...steps, {
+      id: crypto.randomUUID(),
+      text: stepText.trim(),
+      durationMinutes: Number(stepMinutes) || undefined,
+    }];
+  }
+
   function addStep() {
-    const trimmed = stepText.trim();
-    if (!trimmed) return;
-    const mins = Number(stepMinutes);
-    setSteps((prev) => [
-      ...prev,
-      {
-        id: crypto.randomUUID(),
-        text: trimmed,
-        durationMinutes: Number.isInteger(mins) && mins > 0 ? mins : undefined,
-      },
-    ]);
+    if (!hasDraft || stepError) return;
+    setSteps(withDraft());
     setStepText('');
     setStepMinutes('');
   }
@@ -171,6 +188,13 @@ export function GroupEditor({
                     <div className="grow">
                       {x.name}
                       <small>
+                        <Button
+                          className="unit-pill"
+                          aria-pressed={Boolean(x.pantryStaple)}
+                          onClick={() => patch({ pantryStaple: x.pantryStaple ? undefined : true })}
+                        >
+                          {x.pantryStaple ? 'Despensa ✓' : 'Despensa'}
+                        </Button>
                         {x.priceBookId ? (
                           measure(x, book)
                         ) : (
@@ -222,6 +246,20 @@ export function GroupEditor({
             setServings={setServings}
             prepMinutes={prepMinutes}
             setPrepMinutes={setPrepMinutes}
+            activeMinutes={activeMinutes}
+            setActiveMinutes={setActiveMinutes}
+            cookMinutes={cookMinutes}
+            setCookMinutes={setCookMinutes}
+            restMinutes={restMinutes}
+            setRestMinutes={setRestMinutes}
+            equipmentText={equipmentText}
+            setEquipmentText={setEquipmentText}
+            effort={effort}
+            setEffort={setEffort}
+            mealType={mealType}
+            setMealType={setMealType}
+            onePan={onePan}
+            setOnePan={setOnePan}
             steps={steps}
             setSteps={setSteps}
             stepText={stepText}
@@ -233,6 +271,7 @@ export function GroupEditor({
         )}
       </div>
 
+      {stepError && <small role="status">{stepError}</small>}
       <div className="sheet-footer-actions">
         {isExisting && onDelete && (
           <Button className="remove" onClick={() => onDelete(group)}>
@@ -242,10 +281,19 @@ export function GroupEditor({
         <Button
           variant="primary"
           className="sheet-save-btn"
-          disabled={!items.length || !name.trim() || items.some((x) => !x.quantity)}
+          disabled={!!stepError || (!items.length && !(isRecipe && (steps.length || hasDraft))) ||
+            !name.trim() || items.some((x) => !x.quantity)}
           onClick={async () => {
             const parsedServings = Number(servings);
             const parsedPrep = Number(prepMinutes);
+            const parsedActive = Number(activeMinutes);
+            const parsedCook = Number(cookMinutes);
+            const parsedRest = Number(restMinutes);
+            const parsedEquipment = equipmentText
+              .split(',')
+              .map((s) => s.trim())
+              .filter(Boolean)
+              .slice(0, 16);
             const g: ShoppingGroup = {
               ...group,
               name: name.trim(),
@@ -253,7 +301,17 @@ export function GroupEditor({
               servings: kind === 'recipe' && parsedServings > 0 ? parsedServings : undefined,
               prepMinutes:
                 kind === 'recipe' && Number.isInteger(parsedPrep) && parsedPrep > 0 ? parsedPrep : undefined,
-              steps: kind === 'recipe' && steps.length > 0 ? steps : undefined,
+              activeMinutes:
+                kind === 'recipe' && Number.isInteger(parsedActive) && parsedActive > 0 ? parsedActive : undefined,
+              cookMinutes:
+                kind === 'recipe' && Number.isInteger(parsedCook) && parsedCook > 0 ? parsedCook : undefined,
+              restMinutes:
+                kind === 'recipe' && Number.isInteger(parsedRest) && parsedRest > 0 ? parsedRest : undefined,
+              equipment: kind === 'recipe' && parsedEquipment.length ? parsedEquipment : undefined,
+              effort: kind === 'recipe' ? effort : undefined,
+              mealType: kind === 'recipe' ? mealType : undefined,
+              onePan: kind === 'recipe' && onePan ? true : undefined,
+              steps: isRecipe && (steps.length || hasDraft) ? withDraft() : undefined,
               items,
               store: group.store ?? prefs.preferredStore,
             };

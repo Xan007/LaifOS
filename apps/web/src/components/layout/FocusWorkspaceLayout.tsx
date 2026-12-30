@@ -9,9 +9,9 @@ import {
   type ReactNode,
 } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
-import { ArrowLeft, PanelLeftClose, PanelLeftOpen, X } from 'lucide-react';
+import { ArrowLeft, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
 import { IconButton } from '../ui/Controls';
-import { Modal } from '../ui/Modal';
+import { Sheet } from '../ui/Sheet';
 import { defaults } from '../../lib/motion';
 import { useBackHandler } from '../../lib/navigation-history';
 
@@ -236,30 +236,9 @@ export function FocusWorkspaceLayout({
         </motion.div>
 
         {!isDesktop && mobilePattern === 'title-switcher' && (
-          <Modal open={mobileOpen} onClose={() => setMobileOpen(false)} label={mobileSheetTitle ?? panelLabel} size="md" flexLayout>
-            <div className="shrink-0 px-4 pt-3 pb-2" data-sheet-grip>
-              <div className="mb-2.5 flex justify-center">
-                <span className="h-1 w-10 rounded-full bg-[var(--line)]" aria-hidden="true" />
-              </div>
-              <div className="flex min-h-10 items-center justify-between gap-2">
-                <h2 className="text-base font-semibold tracking-tight text-[var(--ink)]">{mobileSheetTitle ?? panelLabel}</h2>
-                <div className="flex items-center gap-1">
-                  {panelHeaderAction}
-                  <IconButton
-                    type="button"
-                    variant="close"
-                    aria-label={`Cerrar ${(mobileSheetTitle ?? panelLabel).toLowerCase()}`}
-                    onClick={() => setMobileOpen(false)}
-                  >
-                    <X size={16} />
-                  </IconButton>
-                </div>
-              </div>
-            </div>
-            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-[calc(1rem+env(safe-area-inset-bottom,0px))]">
-              {panelContent}
-            </div>
-          </Modal>
+          <Sheet headerAction={panelHeaderAction} closeLabel={`Cerrar ${(mobileSheetTitle ?? panelLabel).toLowerCase()}`} open={mobileOpen} onClose={() => setMobileOpen(false)} label={mobileSheetTitle ?? panelLabel} size="md">
+            {panelContent}
+          </Sheet>
         )}
       </div>
     </FocusWorkspaceContext.Provider>

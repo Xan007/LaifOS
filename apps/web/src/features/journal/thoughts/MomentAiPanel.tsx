@@ -1,5 +1,5 @@
 import { motion } from 'motion/react';
-import { ChevronRight } from 'lucide-react';
+import { ChevronRight, X } from 'lucide-react';
 import type { EmotionGuideEntry, Thought } from '@laifos/core';
 import { Button } from '../../../components/ui/Controls';
 import { timing } from '../../../lib/motion';
@@ -18,9 +18,11 @@ export function MomentAiPanel({
   demo,
   loading,
   error,
+  aiSearched,
   thoughtsCount,
   aiResults,
   selectedGuides,
+  onRemoveGuide,
   onAskAi,
   onReadThought,
   onOpenSettings,
@@ -38,9 +40,11 @@ export function MomentAiPanel({
   demo: boolean;
   loading: boolean;
   error: string | null;
+  aiSearched: boolean;
   thoughtsCount: number;
   aiResults: ThoughtRescueRecommendation[];
   selectedGuides: EmotionGuideEntry[];
+  onRemoveGuide?: (label: string) => void;
   onAskAi: (e: React.FormEvent) => void;
   onReadThought: (thought: Thought, guides: EmotionGuideEntry[], queryText?: string) => void;
   onOpenSettings?: () => void;
@@ -60,49 +64,72 @@ export function MomentAiPanel({
         <>
           <form onSubmit={onAskAi} className="space-y-3">
             <textarea
+              disabled={loading}
               value={quickText}
               onChange={(event) => setQuickText(event.target.value)}
-              placeholder="Cuéntame qué pasa, cómo te sientes o qué idea buscas..."
+              placeholder="¿Qué tienes en mente?"
               rows={3}
               autoFocus
-              className="w-full resize-none rounded-2xl border border-[var(--line)] bg-[var(--bg-elevated)] px-4 py-3 text-sm leading-relaxed text-[var(--ink)] placeholder:text-[var(--ink-faint)] focus-visible:outline-none"
+              className="w-full resize-none rounded-2xl border border-[var(--line)] bg-[var(--bg-elevated)] px-4 py-3 text-sm leading-relaxed text-[var(--ink)] placeholder:text-[var(--ink-faint)]"
             />
+            {selectedGuides.length > 0 && (
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="text-xs text-[var(--ink-faint)]">Emociones:</span>
+                {selectedGuides.map((guide) => (
+                  <button
+                    key={guide.id}
+                    type="button"
+                    onClick={() => onRemoveGuide?.(guide.label)}
+                    className="inline-flex cursor-pointer items-center gap-1 min-h-10 text-xs font-medium text-[var(--ink)]"
+                  >
+                    <span>{guide.label}</span>
+                    {onRemoveGuide && <X className="h-3 w-3 shrink-0 text-[var(--ink-soft)]" aria-hidden="true" />}
+                  </button>
+                ))}
+              </div>
+            )}
             <div className="flex flex-wrap items-center justify-between gap-2">
               <button
                 type="button"
                 aria-expanded={previewOpen}
                 onClick={() => setPreviewOpen((prev) => !prev)}
-                className="inline-flex cursor-pointer items-center gap-1.5 text-xs text-[var(--ink-faint)] hover:text-[var(--ink-soft)]"
+                className="inline-flex cursor-pointer items-center gap-1.5 text-xs text-[var(--ink-soft)] hover:text-[var(--ink)]"
               >
                 <ChevronRight
                   className={`h-3.5 w-3.5 shrink-0 transition-transform duration-150 ${previewOpen ? 'rotate-90' : ''}`}
                   aria-hidden="true"
                 />
-                <span>Ver qué se enviará</span>
+                <span>Vista previa</span>
               </button>
               <Button
                 type="submit"
                 variant="primary"
-                disabled={loading || thoughtsCount === 0}
-                className="inline-flex shrink-0 items-center whitespace-nowrap"
+                disabled={loading || !previewOpen || thoughtsCount === 0}
+                className="inline-flex shrink-0 items-center whitespace-nowrap disabled:opacity-45"
               >
-                {loading ? 'Buscando…' : 'Buscar con IA'}
+                {loading ? 'Buscando…' : 'Enviar y buscar'}
               </Button>
             </div>
           </form>
 
           {previewOpen && (
-            <div className="space-y-1 border-l border-[var(--line)] pl-3">
-              <p className="max-h-32 overflow-y-auto whitespace-pre-wrap break-words text-xs text-[var(--ink-soft)]">
+            <div className="space-y-1.5 border-l border-[var(--line)] pl-3.5">
+              <p className="max-h-36 overflow-y-auto whitespace-pre-wrap break-words text-xs leading-relaxed text-[var(--ink-soft)]">
                 {preview}
               </p>
               <p className="text-[11px] text-[var(--ink-faint)]">
-                {demo ? 'Simulación local. No se envía nada.' : 'Se enviará a tu proveedor configurado.'}
+                {demo ? 'Simulación local. No se envía nada.' : 'Se enviará exactamente este resumen a tu proveedor configurado.'}
               </p>
             </div>
           )}
 
           {error && <p role="alert" className="text-xs text-[var(--danger)]">{error}</p>}
+
+          {aiSearched && !error && aiResults.length === 0 && (
+            <p role="status" className="text-sm text-[var(--ink-soft)]">
+              Sin coincidencias. Prueba con otro tema.
+            </p>
+          )}
 
           {aiResults.length > 0 && (
             <div className="divide-y divide-[var(--line)] border-t border-[var(--line)]">
@@ -114,10 +141,10 @@ export function MomentAiPanel({
                     onReadThought(thought, selectedGuides, quickText.trim() || undefined);
                     onClose();
                   }}
-                  className="flex w-full cursor-pointer flex-col gap-0.5 py-3 text-left transition-opacity hover:opacity-85"
+                  className="calm-row-hover -mx-2 flex w-[calc(100%+1rem)] cursor-pointer flex-col gap-1 rounded-xl px-2 py-3 text-left"
                 >
                   <span className="text-[15px] font-medium text-[var(--ink)]">{getThoughtHeadline(thought)}</span>
-                  <span className="text-xs text-[var(--ink-soft)]">{reason}</span>
+                  <span className="text-xs leading-relaxed text-[var(--ink-soft)]">{reason}</span>
                 </button>
               ))}
             </div>
@@ -126,7 +153,7 @@ export function MomentAiPanel({
       ) : (
         <div className="flex flex-wrap items-center justify-between gap-2 py-2">
           <p className="text-sm text-[var(--ink-soft)]">
-            Configura un proveedor de IA en Ajustes para buscar entre tus escritos.
+            Activa la IA en Ajustes.
           </p>
           {onOpenSettings && (
             <Button type="button" variant="primary" onClick={() => { onClose(); onOpenSettings(); }}>
@@ -140,9 +167,9 @@ export function MomentAiPanel({
         <button
           type="button"
           onClick={onSwitchToGrid}
-          className="cursor-pointer text-xs text-[var(--ink-faint)] transition-colors hover:text-[var(--ink-soft)]"
+          className="cursor-pointer text-xs text-[var(--ink-soft)] transition-colors hover:text-[var(--ink)]"
         >
-          O elegir en la cuadrícula de emociones
+          Elegir emoción
         </button>
       </div>
     </motion.div>

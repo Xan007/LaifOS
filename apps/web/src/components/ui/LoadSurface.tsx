@@ -24,7 +24,7 @@ export function LoadSurface({ kind, loading = false, failed = false, children }:
 
   const ready = readyKind === kind;
   const rawPending = !failed && (loading || !ready);
-  const showSkeleton = useDelayedLoading(rawPending, { showDelayMs: 150, minDisplayMs: 200 });
+  const showSkeleton = useDelayedLoading(rawPending, { showDelayMs: 120, minDisplayMs: 200 });
 
   return (
     <div className="relative flex min-h-0 w-full min-w-0 flex-1 flex-col" aria-busy={rawPending}>

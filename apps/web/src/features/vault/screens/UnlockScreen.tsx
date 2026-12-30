@@ -14,6 +14,9 @@ export function UnlockScreen({
   pendingWorkoutName,
   resumableWorkoutName,
   onResumeLockedWorkout,
+  pendingShopping,
+  resumableShoppingKind,
+  onResumeLockedShopping,
 }: {
   automatic?: boolean;
   onUnlock: (password: string) => Promise<void>;
@@ -23,6 +26,9 @@ export function UnlockScreen({
   pendingWorkoutName?: string | null;
   resumableWorkoutName?: string | null;
   onResumeLockedWorkout?: () => void;
+  pendingShopping?: boolean;
+  resumableShoppingKind?: 'store' | 'cook' | null;
+  onResumeLockedShopping?: () => void;
 }) {
   const android = usePlatform().runtime === 'android';
   const [manual, setManual] = useState(false);
@@ -110,8 +116,13 @@ export function UnlockScreen({
     <section className="mx-auto max-w-[352px] text-center text-[var(--ink)]">
       <VaultEmblem state={emblemState} typePulse={typePulse} errorKey={errorKey}/>
       <h1 className="mt-4 text-4xl font-semibold tracking-[-0.035em]">LaifOS</h1>
-      <p className="mt-2 mb-8 text-[var(--ink-soft)]">{pendingWorkoutName != null
-        ? 'Desbloquea para guardar tu entreno cifrado' : greeting}</p>
+      <p className="mt-2 mb-8 text-[var(--ink-soft)]">
+        {pendingWorkoutName != null
+          ? 'Desbloquea para guardar tu entreno cifrado'
+          : pendingShopping
+            ? 'Desbloquea para guardar tu compra cifrada'
+            : greeting}
+      </p>
       {!biometric && <form className="space-y-4 text-left" onSubmit={handleUnlock}>
         <PasswordField id="unlock-password" label="Contraseña maestra" value={password}
           onChange={v => { setPassword(v); setError(null); }} autoComplete="current-password"
@@ -128,6 +139,11 @@ export function UnlockScreen({
       {biometric && <button disabled={busy} className={link} onClick={() => setManual(true)}>Usar contraseña</button>}
       <div className="mt-5 flex flex-col items-center">
         {onResumeLockedWorkout && <button className={link} onClick={onResumeLockedWorkout}>Retomar {resumableWorkoutName || 'entreno'}</button>}
+        {onResumeLockedShopping && (
+          <button className={link} onClick={onResumeLockedShopping}>
+            {resumableShoppingKind === 'cook' ? 'Retomar receta en cocina' : 'Retomar compra en tienda'}
+          </button>
+        )}
         <button disabled={busy} className={link} onClick={onEnterSealed}
           onPointerEnter={e => setSealedHover(e.pointerType === 'mouse')} onPointerLeave={() => setSealedHover(false)}>
           Escribir sin desbloquear

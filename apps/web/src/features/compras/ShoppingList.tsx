@@ -5,6 +5,7 @@ import { ChevronDown, Bookmark, ChefHat } from 'lucide-react';
 import {
   aisles,
   computeShoppingSummary,
+  isPackageWeightUnit,
   upsertPriceBookFromItem,
   type ShoppingGroup,
   type ShoppingItem,
@@ -45,16 +46,51 @@ export function ShoppingList({
   const [expanded, expand] = useState(true);
   const [priceId, focus] = useState('');
   const [collapsedGroups, setCollapsedGroups] = useState<string[]>([]);
+  const [settlingIds, setSettlingIds] = useState<string[]>([]);
+  const settleTimers = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
   const { items, budgetCop } = list;
   const previous = useRef(new Set(items.map((x) => x.id)));
   useEffect(() => {
     previous.current = new Set(items.map((x) => x.id));
   }, [items]);
+  useEffect(
+    () => () => {
+      for (const t of settleTimers.current.values()) clearTimeout(t);
+      settleTimers.current.clear();
+    },
+    [],
+  );
   const s = computeShoppingSummary(items, budgetCop);
   useBackHandler(!!priceId, () => focus(''));
   const pending = items.filter((x) => !x.inCart);
   const cart = items.filter((x) => x.inCart);
   const groupedByAisle = store || (!prefs.simpleList && items.length > 5);
+
+  function toggleMarkWithBreath(x: ShoppingItem) {
+    if (selecting) {
+      toggleSelect(x.id);
+      return;
+    }
+    const existingTimer = settleTimers.current.get(x.id);
+    if (existingTimer) {
+      clearTimeout(existingTimer);
+      settleTimers.current.delete(x.id);
+      setSettlingIds((prev) => prev.filter((id) => id !== x.id));
+    }
+    if (x.inCart) {
+      void change(x, { inCart: false });
+      return;
+    }
+    // Brief visual settle so the user sees the tactile check + strike before the row glides to cart
+    setSettlingIds((prev) => (prev.includes(x.id) ? prev : [...prev, x.id]));
+    const timer = setTimeout(() => {
+      settleTimers.current.delete(x.id);
+      setSettlingIds((prev) => prev.filter((id) => id !== x.id));
+      expand(true);
+      void change(x, { inCart: true });
+    }, 300);
+    settleTimers.current.set(x.id, timer);
+  }
 
   function change(row: ShoppingItem, patch: Partial<ShoppingItem>, next = book) {
     return save({
@@ -64,12 +100,29 @@ export function ShoppingList({
   }
 
   async function confirmPrice(row: ShoppingItem, price: number) {
-    const { entry, book: next } = upsertPriceBookFromItem(book, row, { source: 'store', priceCop: price });
+    const convertingWeightToPack = isPackageWeightUnit(row.unit) && row.quantity > 0;
+    const inferredPackageSize =
+      convertingWeightToPack && row.packageSize == null ? row.quantity : row.packageSize;
+    const { entry, book: next } = upsertPriceBookFromItem(
+      book,
+      { ...row, packageSize: inferredPackageSize },
+      { source: 'store', priceCop: price },
+    );
+    const linkedPackSize = entry?.packageSize ?? inferredPackageSize;
+    const nextPackPatch =
+      convertingWeightToPack && entry?.id && linkedPackSize
+        ? {
+            unit: 'paq' as const,
+            quantity: Math.max(1, Math.ceil(row.quantity / linkedPackSize)),
+            packageSize: linkedPackSize,
+          }
+        : { packageSize: inferredPackageSize };
     if (
       await change(
         row,
         {
           priceBookId: entry?.id ?? row.priceBookId,
+          ...nextPackPatch,
           confirmedPriceCop: price,
           estimatedPriceCop: price,
           priceSource: 'store',
@@ -82,9 +135,13 @@ export function ShoppingList({
   }
 
   let index = 0;
+  let renderedRowCount = 0;
   function renderRow(x: ShoppingItem) {
     const fresh = !previous.current.has(x.id);
     const delay = fresh ? Math.min(index++, 12) * 0.025 : 0;
+    const isFirstPending = !x.inCart && renderedRowCount === 0;
+    if (!x.inCart) renderedRowCount += 1;
+    const visuallyChecked = x.inCart || settlingIds.includes(x.id);
     return (
       <ShoppingRow
         key={x.id}
@@ -94,17 +151,12 @@ export function ShoppingList({
         store={store}
         fresh={fresh}
         delay={delay}
+        showSwipeHint={isFirstPending}
+        visuallyChecked={visuallyChecked}
         selecting={selecting}
         selected={selectedIds.includes(x.id)}
         priceOpen={priceId === x.id}
-        onToggleMark={() => {
-          if (selecting) {
-            toggleSelect(x.id);
-            return;
-          }
-          if (!x.inCart) expand(true);
-          void change(x, { inCart: !x.inCart });
-        }}
+        onToggleMark={() => toggleMarkWithBreath(x)}
         onEdit={() => edit(x)}
         onDelete={() => onDeleteItem(x)}
         onTogglePrice={() => focus(priceId === x.id ? '' : x.id)}
@@ -180,6 +232,7 @@ export function ShoppingList({
     }
 
     if (ungrouped.length) {
+      const hasRenderedRecipeGroups = out.length > 0;
       if (groupedByAisle) {
         out.push(
           ...aisles.options.flatMap((a) => {
@@ -195,6 +248,13 @@ export function ShoppingList({
           }),
         );
       } else {
+        if (hasRenderedRecipeGroups) {
+          out.push(
+            <motion.h3 layout="position" key="aisle-other-loose" className="aisle">
+              Lista general
+            </motion.h3>,
+          );
+        }
         out.push(...ungrouped.map(renderRow));
       }
     }
@@ -272,8 +332,19 @@ export function ShoppingList({
           {store ? (
             createPortal(
               <div className="market checkout-fixed">
+                <div className="checkout-progress-track" aria-hidden="true">
+                  <motion.div
+                    className="checkout-progress-fill"
+                    animate={{ scaleX: items.length ? cart.length / items.length : 0 }}
+                    transition={{ type: 'spring', stiffness: 320, damping: 32 }}
+                  />
+                </div>
                 <Button variant="primary" onClick={() => open('Finalizar compra')}>
-                  Finalizar compra <span>{cart.some(x => x.confirmedPriceCop == null && x.estimatedPriceCop == null) && 'Subtotal '}{money(s.inCartTotalCop)}</span>
+                  <span>{pending.length === 0 ? 'Todo en el carrito — Finalizar' : 'Finalizar compra'}</span>
+                  <span>
+                    {cart.some((x) => x.confirmedPriceCop == null && x.estimatedPriceCop == null) && 'Subtotal '}
+                    {money(s.inCartTotalCop)}
+                  </span>
                 </Button>
               </div>,
               document.body,

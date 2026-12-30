@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
-import { Pencil, X } from 'lucide-react';
+import { Pencil } from 'lucide-react';
 import {
   buildQuickSession,
   getLastExerciseMark,
@@ -11,8 +11,8 @@ import {
   type QuickSessionPatternId,
   type WorkoutSession,
 } from '@laifos/core';
-import { Button, IconButton, Input } from '../../components/ui/Controls';
-import { MotionSheet } from '../../components/ui/MotionSheet';
+import { Button, Input } from '../../components/ui/Controls';
+import { Sheet } from '../../components/ui/Sheet';
 import { SPRING_TACTILE } from '../../lib/motion';
 import { triggerHaptic } from '../../lib/sound-haptics';
 import { matchesExercise, normalizeExerciseText } from './discoveryCatalog';
@@ -150,12 +150,51 @@ export function QuickSessionSheet({
   };
 
   return (
-    <MotionSheet open label="Sesión libre" size="md" flexLayout onClose={onClose}>
-      <div className="training-scope shrink-0 px-4 pt-3 pb-3 sm:px-6 sm:pt-5" data-sheet-grip>
-        <div className="mb-2.5 flex justify-center sm:hidden">
-          <span className="h-1 w-10 rounded-full bg-[var(--line)]" aria-hidden="true" />
+    <Sheet open label="Sesión libre" onClose={onClose}
+      footer={(
+        <div className="training-scope space-y-2.5">
+          <div
+            data-no-swipe="true"
+            className="flex items-center gap-1.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+            role="group"
+            aria-label="Sensación después"
+          >
+            {FEEL_CHIPS.map((chip) => {
+              const active = bodyFeelAfter === chip.id;
+              return (
+                <button
+                  key={chip.id}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => {
+                    triggerHaptic('selection');
+                    setBodyFeelAfter((prev) => (prev === chip.id ? undefined : chip.id));
+                  }}
+                  className={`tr-press !min-h-8 !min-w-0 shrink-0 cursor-pointer whitespace-nowrap rounded-full px-3 text-xs font-medium transition-colors ${
+                    active
+                      ? 'bg-[var(--ink)] text-[var(--bg-canvas)]'
+                      : 'bg-[var(--bg-inset)] text-[var(--ink-soft)] hover:text-[var(--ink)]'
+                  }`}
+                >
+                  {chip.label}
+                </button>
+              );
+            })}
+          </div>
+          <Button
+            type="button"
+            variant="primary"
+            disabled={items.length === 0}
+            onClick={handleSave}
+            className="min-h-12 w-full rounded-full text-sm font-medium disabled:opacity-45"
+          >
+            Guardar sesión
+          </Button>
         </div>
-        <header className="flex items-center justify-between gap-2">
+      )}
+    >
+      <div className="training-scope space-y-3">
+        <div className="flex items-center justify-between gap-2">
           <div className="flex min-w-0 flex-1 items-center gap-1.5">
             <Input
               type="text"
@@ -203,20 +242,8 @@ export function QuickSessionSheet({
                 );
               })}
             </div>
-            <IconButton
-              type="button"
-              variant="close"
-              aria-label="Cerrar"
-              onClick={onClose}
-              className="!min-h-9 !min-w-9"
-            >
-              <X size={16} />
-            </IconButton>
           </div>
-        </header>
-      </div>
-
-      <div className="training-scope min-h-0 min-w-0 flex-1 space-y-3 overflow-y-auto overflow-x-clip overscroll-contain px-4 pb-4 sm:px-6">
+        </div>
         <QuickSessionPicker
           query={query}
           suggestions={suggestions}
@@ -252,46 +279,6 @@ export function QuickSessionSheet({
           </p>
         )}
       </div>
-
-      <footer className="training-scope shrink-0 space-y-2.5 border-t border-[var(--line)] bg-[var(--bg-elevated)] px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] sm:px-6 sm:pb-4">
-        <div
-          data-no-swipe="true"
-          className="flex items-center gap-1.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-          role="group"
-          aria-label="Sensación después"
-        >
-          {FEEL_CHIPS.map((chip) => {
-            const active = bodyFeelAfter === chip.id;
-            return (
-              <button
-                key={chip.id}
-                type="button"
-                aria-pressed={active}
-                onClick={() => {
-                  triggerHaptic('selection');
-                  setBodyFeelAfter((prev) => (prev === chip.id ? undefined : chip.id));
-                }}
-                className={`tr-press !min-h-8 !min-w-0 shrink-0 cursor-pointer whitespace-nowrap rounded-full px-3 text-xs font-medium transition-colors ${
-                  active
-                    ? 'bg-[var(--ink)] text-[var(--bg-canvas)]'
-                    : 'bg-[var(--bg-inset)] text-[var(--ink-soft)] hover:text-[var(--ink)]'
-                }`}
-              >
-                {chip.label}
-              </button>
-            );
-          })}
-        </div>
-        <Button
-          type="button"
-          variant="primary"
-          disabled={items.length === 0}
-          onClick={handleSave}
-          className="min-h-12 w-full rounded-full text-sm font-medium disabled:opacity-45"
-        >
-          Guardar sesión
-        </Button>
-      </footer>
-    </MotionSheet>
+    </Sheet>
   );
 }

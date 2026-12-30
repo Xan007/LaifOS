@@ -109,3 +109,19 @@
 @media (prefers-reduced-motion: reduce) {
   .market :is(button, summary, input, textarea) { transition: none; }
 }
+
+
+/* Keep both shopping views and store mode on one row on compact phones. */
+@media (max-width: 639px) {
+  .market.market-page .compras-tabs-bar { gap: 4px; margin-bottom: 12px; }
+  .market.market-page .compras-tabs-bar .modes button { min-height: 40px; padding-inline: 10px; }
+  .market.market-page .access-mobile .access { gap: 2px; }
+  .market.market-page .access-mobile .access button { min-width: 44px; min-height: 44px; }
+  .market.market-page .market-top { gap: 7px; margin-bottom: 12px; }
+
+}
+@media (max-width: 345px) {
+  .market.market-page .list-group-toggle small { display: none; }
+  .market.market-page .access-mobile .store-mode svg { display: none; }
+  .market.market-page .compras-tabs-bar .modes button { padding-inline: 7px; }
+}

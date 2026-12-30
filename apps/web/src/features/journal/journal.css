@@ -1,13 +1,16 @@
-.journal,
-[data-journal-dialog] {
+.journal {
   overflow-wrap: anywhere;
 }
-[data-journal-dialog],
-[data-journal-dialog] * {
-  scrollbar-width: none;
+.calm-row-hover {
+  transition: background-color 160ms cubic-bezier(0.23, 1, 0.32, 1), transform 160ms cubic-bezier(0.23, 1, 0.32, 1);
 }
-[data-journal-dialog] {
-  overscroll-behavior: contain;
+.calm-row-hover:active {
+  transform: scale(0.99);
+}
+@media (hover: hover) and (pointer: fine) {
+  .calm-row-hover:hover {
+    background-color: color-mix(in oklch, var(--bg-inset) 62%, transparent);
+  }
 }
 body:has(.journal):has([aria-modal='true']) {
   overflow: hidden;
@@ -50,14 +53,13 @@ body:has(.journal):has([aria-modal='true']) {
 .journal .tiptap img.ProseMirror-selectednode {
   outline: 2px solid var(--accent);
 }
-:is(.journal, [data-journal-dialog], .journal-bubble) :is(input, textarea):focus-visible {
+:is(.journal, .journal-bubble) :is(input, textarea):focus-visible {
   outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
   border-radius: 0.5rem;
 }
 @media (max-width: 639px) {
-  .journal aside button,
-  [data-journal-dialog] button {
+  .journal aside button {
     min-height: 44px;
   }
   .journal aside button[aria-label^='Vista'] {
@@ -71,8 +73,7 @@ body:has(.journal):has([aria-modal='true']) {
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .journal *,
-  [data-journal-dialog] * {
+  .journal * {
     transition-duration: 0s;
   }
 }

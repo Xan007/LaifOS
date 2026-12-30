@@ -11,6 +11,7 @@ function sampleWeek(...marks: (Mark | null)[]): Habit['log'] {
 export const INITIAL_HABITS: Habit[] = [
   {
     id: 'h1',
+    species: 'oak',
     label: 'Tomar agua',
     kind: 'positive',
     rhythm: 'weekly',
@@ -32,7 +33,7 @@ export const INITIAL_HABITS: Habit[] = [
     ],
   },
   {
-    id: 'h2', fullLeafHue: 235, minimalLeafHue: 190,
+    id: 'h2', species: 'cherry', fullLeafHue: 355, minimalLeafHue: 45,
     label: 'Salir un rato a la luz',
     kind: 'positive',
     rhythm: 'weekly',
@@ -43,7 +44,7 @@ export const INITIAL_HABITS: Habit[] = [
     log: sampleWeek('pos', null, 'pos', null, null, null, null),
   },
   {
-    id: 'h3', fullLeafHue: 40, minimalLeafHue: 85,
+    id: 'h3', species: 'willow', fullLeafHue: 40, minimalLeafHue: 85,
     label: 'Comer bien / Chatarra',
     kind: 'dual',
     positiveLabel: 'Comida casera',
@@ -56,6 +57,7 @@ export const INITIAL_HABITS: Habit[] = [
   },
   {
     id: 'h4',
+    species: 'poplar',
     label: 'Scroll sin rumbo',
     kind: 'negative',
     rhythm: 'free',

@@ -1,0 +1,90 @@
+.arrival-stage {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 100svh;
+  width: min(100%, 760px);
+  margin-inline: auto;
+  padding-block: max(8px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-bottom));
+  color: var(--ink);
+}
+.arrival-topbar {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+}
+.arrival-brand { font-weight: 650; letter-spacing: -.03em; }
+.arrival-stage button {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  cursor: pointer;
+  border-radius: 16px;
+  transition: background-color .16s, color .16s, border-color .16s;
+}
+.arrival-stage button:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.arrival-link { justify-self: start; font-size: 14px; font-weight: 550; padding-inline: 8px; }
+.arrival-topbar .arrival-link:last-child { justify-self: end; }
+.arrival-center {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: min(100%, 400px);
+  margin-inline: auto;
+  padding-block: 12px clamp(16px, 6svh, 70px);
+  text-align: center;
+}
+.arrival-host-wrap { position: relative; display: grid; justify-items: center; }
+.arrival-host-canvas {
+  width: clamp(72px, 15svh, 124px);
+  height: clamp(64px, 14svh, 112px);
+  object-fit: contain;
+}
+.arrival-host-name { font-size: 13px; overflow-wrap: anywhere; color: var(--ink-soft); }
+.arrival-caption { margin-top: 10px; color: var(--accent); font-weight: 600; font-size: 15px; overflow-wrap: anywhere; }
+.arrival-headline {
+  margin: 6px 0 clamp(14px, 3.6svh, 32px);
+  font: 500 clamp(29px, 7.6vw, 40px)/1.1 Newsreader, serif;
+  letter-spacing: -.035em;
+  text-wrap: balance;
+  outline: none;
+}
+.arrival-options { width: 100%; display: grid; gap: 8px; }
+.arrival-stage .arrival-door {
+  border: 1px solid var(--line);
+  gap: 14px;
+  min-height: clamp(50px, 7.6svh, 62px);
+  padding: 10px 16px;
+  font-size: 16px;
+  font-weight: 550;
+  text-align: left;
+}
+.arrival-door > span:first-of-type { flex: 1; overflow-wrap: anywhere; }
+.arrival-door svg:first-child { color: var(--accent); }
+.arrival-door small { display: block; font-weight: 400; color: var(--ink-soft); }
+.arrival-center > button { margin-top: clamp(12px, 2.6svh, 24px); }
+.arrival-stage button:disabled { background: var(--bg-inset); color: var(--ink-soft); cursor: default; }
+.arrival-ai { width: 100%; margin-top: 12px; font-size: 14px; }
+.arrival-ai summary { cursor: pointer; padding: 10px; color: var(--ink-soft); }
+.arrival-ai summary:hover { color: var(--ink); }
+.arrival-ai-body { display: grid; gap: 10px; margin-top: 4px; text-align: left; }
+.arrival-ai-preview { border-top: 1px solid var(--line); padding-top: 10px; font-size: 13px; }
+.arrival-ai .arrival-ai-send {
+  width: 100%;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-weight: 550;
+  padding-inline: 16px;
+}
+.arrival-ai .arrival-ai-send:disabled { background: var(--bg-inset); color: var(--ink-soft); }
+@media (hover: hover) and (pointer: fine) {
+  .arrival-door:hover, .arrival-link:hover { background: var(--bg-inset); }
+}
+@media (max-width: 360px) {
+  .arrival-stage .arrival-link { padding-inline: 2px; gap: 4px; }
+  .arrival-stage .arrival-door { font-size: 15px; padding-inline: 12px; gap: 9px; }
+}

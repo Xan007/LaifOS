@@ -9,7 +9,7 @@ function focusFirst(root: HTMLElement) {
 }
 
 const selectors =
-  'button:not(:disabled),a[href],input:not(:disabled),textarea:not(:disabled),select:not(:disabled),[tabindex="0"]';
+  'button:not(:disabled),a[href],summary,input:not(:disabled),textarea:not(:disabled),select:not(:disabled),[tabindex="0"]';
 function controls(root: HTMLElement) {
   return Array.from(root.querySelectorAll<HTMLElement>(selectors)).filter(
     (el) => el.tabIndex >= 0 && el.getClientRects().length,
@@ -28,7 +28,7 @@ export function trapTab(root: HTMLElement, e: Pick<KeyboardEvent, 'key' | 'shift
 export function FocusScope({ children, onClose }: { children: ReactNode; onClose: () => void }) {
   const ref = useRef<HTMLDivElement>(null);
   const close = useRef(onClose);
-  const [previous] = useState(() => document.activeElement);
+  const [previous] = useState(() => (typeof document !== 'undefined' ? document.activeElement : null));
   const present = useIsPresent();
   useLayoutEffect(() => {
     close.current = onClose;
@@ -53,6 +53,7 @@ export function FocusScope({ children, onClose }: { children: ReactNode; onClose
       if (!active() || !(event.target instanceof Node) || root.contains(event.target)) return;
       if (
         event.target instanceof Element &&
+        !scopes.some((scope) => scope.contains(event.target as Node)) &&
         event.target.closest('[role="listbox"], [role="menu"], [role="dialog"], dialog[open], [data-floating-portal]')
       ) {
         return;

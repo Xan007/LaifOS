@@ -19,7 +19,7 @@ export function BodyMapToolbar({
   compact: boolean;
 }) {
   return (
-    <div className="flex flex-wrap items-center justify-between gap-2 md:justify-center">
+    <div className="flex min-h-9 flex-wrap items-center justify-between gap-2 md:justify-center">
       {canToggleMode && (
         <div
           role="group"

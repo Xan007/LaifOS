@@ -1,4 +1,4 @@
-import { motion } from 'motion/react';
+import { motion, useReducedMotion } from 'motion/react';
 import { SPRING_TACTILE } from '../../lib/motion';
 import { triggerHaptic } from '../../lib/sound-haptics';
 
@@ -22,11 +22,24 @@ export function SegmentedSubTabs<T extends string>({
   ariaLabel: string;
   disabled?: boolean;
 }) {
+  const reduced = useReducedMotion();
   return (
     <div
       role="tablist"
       aria-label={ariaLabel}
-      className="relative flex min-w-0 flex-1 items-center rounded-2xl border border-[var(--line)]/70 bg-[var(--bg-elevated)] p-1"
+      className="relative flex min-w-0 flex-1 items-center gap-0.5 rounded-2xl bg-[var(--bg-elevated)] p-1"
+      onKeyDown={event => {
+        if (disabled || !['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
+        const tabs = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]'));
+        const current = tabs.indexOf(event.target as HTMLButtonElement);
+        if (current < 0) return;
+        event.preventDefault();
+        const step = event.key === 'ArrowRight' ? 1 : -1;
+        const next = event.key === 'Home' ? 0 : event.key === 'End' ? tabs.length - 1
+          : (current + step + tabs.length) % tabs.length;
+        tabs[next]?.focus({ preventScroll: true });
+        tabs[next]?.click();
+      }}
     >
       {items.map((item) => {
         const isCurrent = active === item.id;
@@ -37,21 +50,21 @@ export function SegmentedSubTabs<T extends string>({
             role="tab"
             disabled={disabled}
             aria-selected={isCurrent}
-            aria-pressed={isCurrent}
+            tabIndex={isCurrent ? 0 : -1}
             onClick={() => {
               if (!isCurrent) triggerHaptic('selection');
               onChange(item.id);
             }}
-            className={`relative z-10 flex !min-h-12 !min-w-0 flex-1 cursor-pointer items-center justify-center rounded-xl px-1.5 text-sm font-medium transition-colors disabled:opacity-45 ${
-              isCurrent ? 'text-[var(--ink)]' : 'text-[var(--ink-soft)]'
+            className={`relative z-10 flex !min-h-11 md:!min-h-9 !min-w-0 flex-1 cursor-pointer items-center justify-center rounded-xl px-1.5 text-sm font-medium transition-colors disabled:opacity-45 ${
+              isCurrent ? 'text-[var(--ink)]' : 'text-[var(--ink-soft)] hover:text-[var(--ink)]'
             }`}
           >
             {isCurrent && (
               <motion.span
-                layoutId={layoutId}
-                transition={SPRING_TACTILE}
+                layoutId={reduced ? undefined : layoutId}
+                transition={reduced ? { duration: 0 } : SPRING_TACTILE}
                 aria-hidden="true"
-                className="pointer-events-none absolute inset-0 -z-10 rounded-xl bg-[var(--bg-canvas)] shadow-[0_1px_2px_oklch(0_0_0/0.09)] dark:bg-[var(--bg-inset)]"
+                className="pointer-events-none absolute inset-0 -z-10 rounded-xl bg-[var(--bg-canvas)] dark:bg-[var(--bg-inset)]"
               />
             )}
             <span className="truncate">{item.label}</span>

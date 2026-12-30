@@ -1,10 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { displayLine, type EntityProfile, type PetWorld, type RuntimeEngine } from '@laifos/entities';
-import { Modal } from '../../components/ui/Modal';
+import { Sheet } from '../../components/ui/Sheet';
 import { Button } from '../../components/ui/Controls';
 import { useVaultAi, formatAiError } from '../vault/useVaultAi';
 import { useVault } from '../vault/VaultContext';
-import { X } from 'lucide-react';
 import { commands, parseCommand, suggestions } from './talk';
 type Props = {
   profile: EntityProfile;
@@ -131,14 +130,8 @@ export function PetTalk({ profile, engine, world, remote, close, saveLines }: Pr
   const canLearn =
     phrase.length > 0 && phrase.length <= 120 && lines.length < 12 && !lines.includes(phrase) && !local;
   return (
-    <Modal open onClose={close} label={'Hablar con ' + profile.name} compact>
+    <Sheet heading={profile.name} open onClose={close} label={'Hablar con ' + profile.name}>
       <div className="pet-talk">
-        <div className="flex items-center justify-between">
-          <strong>{profile.name}</strong>
-          <Button variant="close" aria-label="Cerrar" onClick={close}>
-            <X size={18} />
-          </Button>
-        </div>
         {review ? (
           <>
             <p>Esto se enviará a los modelos configurados en Ajustes, incluidos los de respaldo.</p>
@@ -266,6 +259,6 @@ export function PetTalk({ profile, engine, world, remote, close, saveLines }: Pr
         )}
         {error && <p role="alert">{error}</p>}
       </div>
-    </Modal>
+    </Sheet>
   );
 }

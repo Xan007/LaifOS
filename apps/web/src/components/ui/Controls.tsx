@@ -20,9 +20,11 @@ const variants = {
   close:
     'flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full text-[var(--ink-soft)] transition-colors hover:bg-[var(--bg-inset)] hover:text-[var(--ink)]',
   quiet:
-    'cursor-pointer rounded-full px-4 py-2 text-xs font-medium text-[var(--ink-soft)] transition-colors hover:bg-[var(--bg-inset)] hover:text-[var(--ink)]',
+    'cursor-pointer rounded-full px-3.5 py-2 text-[.8125rem] font-medium text-[var(--ink-soft)] transition-colors hover:bg-[var(--bg-inset)] hover:text-[var(--ink)]',
   primary:
-    'cursor-pointer rounded-full bg-[var(--accent)] px-4 py-2 text-xs font-medium text-[var(--accent-ink)] transition-opacity hover:opacity-90',
+    'cursor-pointer rounded-full bg-[var(--accent)] px-4 py-2 text-[.8125rem] font-semibold text-[var(--accent-ink)] transition-opacity hover:opacity-90',
+  danger:
+    'cursor-pointer rounded-full bg-[var(--danger-soft)] px-4 py-2 text-[.8125rem] font-semibold text-[var(--danger)] transition-opacity hover:opacity-90',
   stepper: 'grid size-11 place-items-center rounded-full bg-[var(--bg-inset)]',
   choice:
     'min-h-11 flex-1 rounded-xl text-xs font-medium text-[var(--ink-soft)] hover:bg-[var(--bg-inset)] aria-pressed:bg-[var(--bg-inset)] aria-pressed:text-[var(--accent)]',
@@ -49,6 +51,7 @@ export function Button({
   return (
     <motion.button
       data-motion-control=""
+      data-variant={variant}
       whileHover={props.disabled || !finePointer || !resolvedHover ? undefined : reduced ? { opacity: 0.9 } : resolvedHover}
       whileTap={props.disabled ? undefined : reduced ? { opacity: 0.76 } : resolvedTap}
       transition={reduced ? timing.quick : springs.snappy}

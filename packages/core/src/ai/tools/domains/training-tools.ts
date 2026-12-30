@@ -2,6 +2,7 @@ import { z } from 'zod';
 import {
   calisthenicsExerciseSchema,
   exerciseModeSchema,
+  exerciseMotionSpecSchema,
   movementPatternSchema,
   muscleGroupSchema,
   trainingEquipmentSchema,
@@ -11,6 +12,7 @@ import {
   workoutTemplateExerciseSchema,
   workoutTemplateSchema,
 } from '../../../schemas/index.ts';
+import { resolveExerciseMotionStatus } from '../../../training/index.ts';
 import { empty, id, now, store, text, tool } from '../base.ts';
 
 const exercisesStore = store('training_exercise', calisthenicsExerciseSchema);
@@ -75,6 +77,7 @@ export const trainingTools = [
         primaryMuscles: e.primaryMuscles,
         cue: e.cue,
         notes: e.notes,
+        ...resolveExerciseMotionStatus(e),
       }));
     },
   ),
@@ -137,11 +140,13 @@ export const trainingTools = [
       secondaryMuscles: z.array(muscleGroupSchema).max(8).optional(),
       cue: z.string().trim().max(220).optional(),
       notes: z.string().trim().max(4000).optional(),
+      motionSpec: exerciseMotionSpecSchema.optional(),
     }),
     async (input, c) => {
       const stamp = now();
+      const createdId = crypto.randomUUID();
       const item = calisthenicsExerciseSchema.parse({
-        id: crypto.randomUUID(),
+        id: createdId,
         name: input.name,
         pattern: input.pattern ?? 'other',
         mode: input.mode ?? 'reps',
@@ -150,6 +155,7 @@ export const trainingTools = [
         secondaryMuscles: input.secondaryMuscles ?? [],
         ...(input.cue ? { cue: input.cue } : {}),
         ...(input.notes ? { notes: input.notes } : {}),
+        ...(input.motionSpec ? { motionSpec: { ...input.motionSpec, id: input.motionSpec.id ?? createdId } } : {}),
         mediaLinks: [],
         createdAt: stamp,
         updatedAt: stamp,
@@ -172,12 +178,19 @@ export const trainingTools = [
       secondaryMuscles: z.array(muscleGroupSchema).max(8).optional(),
       cue: z.string().trim().max(220).optional(),
       notes: z.string().trim().max(4000).optional(),
+      motionSpec: exerciseMotionSpecSchema.nullable().optional(),
     }),
-    async ({ id: exerciseId, ...patch }, c) => {
+    async ({ id: exerciseId, motionSpec, ...patch }, c) => {
       const prev = await exercisesStore.get(c, exerciseId);
       const next = calisthenicsExerciseSchema.parse({
         ...prev,
         ...patch,
+        motionSpec:
+          motionSpec === null
+            ? undefined
+            : motionSpec !== undefined
+              ? { ...motionSpec, id: motionSpec.id ?? prev.id }
+              : prev.motionSpec,
         updatedAt: now(),
       });
       return exercisesStore.save(c, next, prev);

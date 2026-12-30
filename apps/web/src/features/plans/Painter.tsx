@@ -107,38 +107,41 @@ export function Painter({
           )}
         </>
       )}
-      <SegmentedControl aria-label="Grosor del pincel" className="pl-switch">
-        {[6, 22, 50].map((n, i) => (
-          <Chip
-            key={n}
-            aria-pressed={width === n && (reveal || !erase)}
-            onClick={() => {
-              setWidth(n);
-              setErase(false);
-            }}
-          >
-            {['Fino', 'Medio', 'Grueso'][i]}
-          </Chip>
-        ))}
-        {!reveal && (
-          <>
-            <IconButton aria-label="Goma" aria-pressed={erase} onClick={() => setErase(!erase)}>
-              <Eraser size={16} />
-            </IconButton>
-            <Button
+      <details className="pl-brush-settings">
+        <summary>Grosor y herramientas</summary>
+        <SegmentedControl aria-label="Grosor del pincel" className="pl-switch">
+          {[6, 22, 50].map((n, i) => (
+            <Chip
+              key={n}
+              aria-pressed={width === n && (reveal || !erase)}
               onClick={() => {
-                if (tone === undefined) {
-                  setColor('oklch(.62 .16 180)');
-                  setErase(false);
-                }
-                setTone(tone === undefined ? 180 : undefined);
+                setWidth(n);
+                setErase(false);
               }}
             >
-              Tono
-            </Button>
-          </>
-        )}
-      </SegmentedControl>
+              {['Fino', 'Medio', 'Grueso'][i]}
+            </Chip>
+          ))}
+          {!reveal && (
+            <>
+              <IconButton aria-label="Goma" aria-pressed={erase} onClick={() => setErase(!erase)}>
+                <Eraser size={16} />
+              </IconButton>
+              <Button
+                onClick={() => {
+                  if (tone === undefined) {
+                    setColor('oklch(.62 .16 180)');
+                    setErase(false);
+                  }
+                  setTone(tone === undefined ? 180 : undefined);
+                }}
+              >
+                Tono
+              </Button>
+            </>
+          )}
+        </SegmentedControl>
+      </details>
       <div className="flex justify-between gap-2">
         <Button
           disabled={!undo.length}
@@ -163,10 +166,11 @@ export function Painter({
         >
           Limpiar
         </Button>
-        <Button className="pl-primary" disabled={!ready || (!marked && !step.art)} onClick={finish}>
+        <Button className="pl-primary" disabled={!ready || !marked} onClick={finish}>
           Listo
         </Button>
       </div>
+      {step.art && <Button className="w-full" onClick={() => save(undefined)}>Quitar relleno</Button>}
       {!reveal && marked && (
         <Button
           onClick={() => {
@@ -174,7 +178,7 @@ export function Painter({
             savedStamp(true);
           }}
         >
-          {saved ? 'Trazo guardado' : 'Guardar como mi trazo por defecto'}
+          {saved ? 'Trazo guardado' : 'Usar este trazo siempre'}
         </Button>
       )}
       {search && (

@@ -3,27 +3,26 @@ import { Button } from '../../components/ui/Controls';
 import { SegmentedSubTabs } from '../../components/ui/SegmentedSubTabs';
 import { useWorkspaceShell } from '../../components/layout/WorkspaceHeaderContext';
 
-const HABITS_TABS = [
-  { id: 'trees', label: 'Árboles' },
-  { id: 'training', label: 'Entreno' },
-] as const;
+export type HabitTab = 'garden' | 'tree' | 'training';
 
-export function HabitsSubTabs({
-  active,
-  onChange,
-}: {
-  active: 'trees' | 'training';
-  onChange: (next: 'trees' | 'training') => void;
+export function habitTabs(hasTree: boolean, training: boolean) {
+  const tabs: { id: HabitTab; label: string }[] = [
+    { id: 'garden', label: hasTree ? 'Jardín' : 'Árboles' },
+  ];
+  if (hasTree) tabs.push({ id: 'tree', label: 'Árbol' });
+  if (training) tabs.push({ id: 'training', label: 'Entreno' });
+  return tabs;
+}
+
+export function HabitsSubTabs({ items, active, onChange }: {
+  items: ReturnType<typeof habitTabs>;
+  active: HabitTab;
+  onChange: (next: HabitTab) => void;
 }) {
   return (
-    <header className="mb-4 flex items-center md:hidden">
-      <SegmentedSubTabs
-        items={HABITS_TABS}
-        active={active}
-        onChange={onChange}
-        layoutId="habits-subtab-pill"
-        ariaLabel="Sección de Hábitos"
-      />
+    <header className="mb-3 flex items-center md:hidden" data-no-swipe="true">
+      <SegmentedSubTabs items={items} active={active} onChange={onChange}
+        layoutId="habits-subtab-pill" ariaLabel="Sección de Hábitos" />
     </header>
   );
 }

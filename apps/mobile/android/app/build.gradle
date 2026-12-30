@@ -8,6 +8,13 @@ android {
         jvmTarget = '21'
     }
     buildFeatures { buildConfig true }
+    // Only public, bundled cues are available outside the vault.
+    def promptFile = rootProject.file('../../../packages/core/src/morning/prompts.json')
+    def weeks = new groovy.json.JsonSlurper().parse(promptFile, 'UTF-8')
+    def cues = weeks.collectMany { week -> week.collect { pair -> pair[0] } }
+    defaultConfig {
+        buildConfigField 'String[]', 'MORNING_CUES', 'new String[]{' + cues.collect { groovy.json.JsonOutput.toJson(it) }.join(',') + '}'
+    }
     def originFile = rootProject.file('.release-origin')
     def origin = originFile.exists() ? originFile.text.trim() : ''
     // Only the directly distributed APK uses the external installer.
@@ -23,8 +30,8 @@ android {
         applicationId "app.laifos.vault"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 12
-        versionName "0.1.11"
+        versionCode 13
+        versionName "0.1.12"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.

@@ -126,6 +126,7 @@ export function SidebarRow({
         }
         onPointerEnter?.(event);
       }}
+      onPointerLeave={() => { if (isHovered) setHoveredId(null); }}
       onPointerMove={(event) => {
         if (hoverLayoutId && event.pointerType === 'mouse' && hoveredId !== rowId) {
           setHoveredId(rowId);
@@ -137,7 +138,7 @@ export function SidebarRow({
         {isHovered && !active && hoverLayoutId && (
           <motion.span
             key="sidebar-hover-pill"
-            layoutId={hoverLayoutId}
+            layoutId={reduced ? undefined : hoverLayoutId}
             aria-hidden="true"
             data-sidebar-pill="hover"
             data-layout-id={hoverLayoutId}
@@ -152,7 +153,7 @@ export function SidebarRow({
 
       {active && (
         <motion.span
-          layoutId={activeLayoutId}
+          layoutId={reduced ? undefined : activeLayoutId}
           aria-hidden="true"
           data-sidebar-pill="active"
           data-layout-id={activeLayoutId}
@@ -174,7 +175,7 @@ export function SidebarRow({
             initial={false}
             animate={active && !reduced ? { y: ICON_NUDGE_Y } : { y: 0 }}
             transition={ICON_NUDGE_TRANSITION}
-            className="inline-flex shrink-0 items-center justify-center"
+            className="sidebar-row-icon inline-flex shrink-0 items-center justify-center"
           >
             {icon}
           </motion.span>

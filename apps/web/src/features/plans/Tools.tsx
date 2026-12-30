@@ -28,11 +28,13 @@ export function Mark({
   large,
   stepId,
   previewInk,
+  children,
 }: {
   art?: Art;
   large?: boolean;
   stepId?: string;
   previewInk?: string;
+  children?: React.ReactNode;
 }) {
   const reduce = useReducedMotion();
   return (
@@ -43,6 +45,7 @@ export function Mark({
       className="pl-box"
     >
       {!art && previewInk && <InkHint ink={previewInk} />}
+      {children}
       <AnimatePresence initial={false}>
         {art && (
           <motion.span
@@ -84,7 +87,6 @@ export function Picker({ choose, close }: { choose: (url: string) => void; close
     <MediaPickerModal
       open
       mode="inline-gif"
-      portalTarget={document.querySelector<HTMLDialogElement>('dialog.pl-sheet[open]')}
       onSelect={({ url }) => choose(url)}
       onClose={close}
     />

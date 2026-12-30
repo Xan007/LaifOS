@@ -4,6 +4,7 @@ import type { ViewId } from '../../shell/navigation';
 import type { EncryptedRepo } from '@laifos/core';
 const names = {
   today: 'hoy',
+  university: 'hoy',
   journal: 'diario',
   plans: 'planes',
   habits: 'habitos',
@@ -16,14 +17,15 @@ export function useEntityEvents(
   simple: boolean,
   saveState: string,
   repo: EncryptedRepo | null,
+  quietEntry = false,
 ) {
   const greeted = useRef(false);
   useEffect(() => {
     if (mounted && !greeted.current) {
       greeted.current = true;
-      emit('app:unlocked');
+      if (!quietEntry) emit('app:unlocked');
     }
-  }, [mounted]);
+  }, [mounted, quietEntry]);
   useEffect(() => {
     emit('app:view_changed', names[view]);
   }, [view, mounted]);

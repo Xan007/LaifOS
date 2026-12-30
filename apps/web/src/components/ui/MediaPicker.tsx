@@ -1,10 +1,10 @@
 import { springs } from '../../lib/motion';
 import { useLocalMedia } from './hooks/useLocalMedia';
-import { SearchInput, IconButton, Button } from './Controls';
-import { Modal } from './Modal';
+import { SearchInput, Button } from './Controls';
+import { Sheet } from './Sheet';
 import { useEffect, useMemo, useState } from 'react';
 import { motion } from 'motion/react';
-import { Search, X } from 'lucide-react';
+import { Search } from 'lucide-react';
 import type { KlipyCategory } from '../../lib/mediaApi';
 import type { MediaPickerModalProps, MediaPickerMode, MediaPickerTab } from './MediaPickerModal';
 import { useMediaSearch } from './hooks/useMediaSearch';
@@ -72,16 +72,7 @@ export default function MediaPicker({
   if (typeof document === 'undefined') return null;
 
   return (
-    <Modal open={open} onClose={onClose} size="lg" portalTarget={portalTarget} label={MODE_TITLES[mode]}>
-      <div data-sheet-grip className="mx-auto mb-3 h-1 w-10 rounded-full bg-[var(--line)] sm:hidden" />
-
-      <div data-sheet-grip className="mb-4 flex items-center justify-between gap-3">
-        <h2 className="text-base font-semibold tracking-[-0.015em] text-[var(--ink)]">{MODE_TITLES[mode]}</h2>
-        <IconButton type="button" onClick={onClose} aria-label="Cerrar selector" variant="close">
-          <X className="h-4 w-4" />
-        </IconButton>
-      </div>
-
+    <Sheet closeLabel="Cerrar selector" open={open} onClose={onClose} size="lg" portalTarget={portalTarget} label={MODE_TITLES[mode]}>
       {/* Tabs */}
       <div
         role="tablist"
@@ -271,6 +262,6 @@ export default function MediaPicker({
           )}
         </div>
       )}
-    </Modal>
+    </Sheet>
   );
 }

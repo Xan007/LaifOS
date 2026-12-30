@@ -8,7 +8,7 @@ import {
   type EmotionCheckIn, type EmotionField, type EmotionSuggestions,
 } from '@laifos/core';
 import { Button, IconButton } from '../../../components/ui/Controls';
-import { Modal } from '../../../components/ui/Modal';
+import { Sheet } from '../../../components/ui/Sheet';
 import { timing } from '../../../lib/motion';
 import { useJournalAnalysis } from '../hooks/useJournalAnalysis';
 import type { EntryCanvasProps, JournalEntry } from '../types';
@@ -99,16 +99,30 @@ export function EmotionDetails({
     checks={history.flatMap(e=>e.id===entry.id ? [] : e.emotionCheckIns ?? [])}
     situations={[draft.triggerNote, ...tags('triggerTags'), context.body.slice(0,400)].filter((s):s is string=>!!s)}/>;
   const reviewing = review && result === null;
+  const footer = reviewing ? (
+    <div className="app-sheet-actions">
+      {loading ? (
+        <>
+          <span role="status" className="app-sheet-actions-start text-sm text-[var(--ink-soft)]">Buscando pistas…</span>
+          <Button variant="quiet" onClick={stop}>Detener</Button>
+        </>
+      ) : (
+        <>
+          <Button variant="quiet" className="app-sheet-actions-start" onClick={() => { setReview(false); setError(null); }}>Volver</Button>
+          <Button variant="primary" onClick={analyze}>{assistant?.demo ? 'Probar' : 'Enviar y completar'}</Button>
+        </>
+      )}
+    </div>
+  ) : (
+    <div className="app-sheet-actions">
+      <Button variant="quiet" className="app-sheet-actions-start" onClick={onRemove}>Quitar emoción</Button>
+      <Button variant="primary" onClick={finish}>{pending.length ? 'Guardar en el Mapa' : 'Listo'}</Button>
+    </div>
+  );
   return (
-    <Modal open onClose={dismiss} label={'Detalles de ' + label} size="md">
+    <Sheet heading={label} closeLabel="Cerrar sin guardar" open onClose={dismiss} label={'Detalles de ' + label} size="md" footer={footer}>
       <div className="space-y-3">
-        <div data-sheet-grip className="flex items-center gap-3">
-          <EmotionVisual emotion={label} size={68} />
-          <h3 className="min-w-0 flex-1 text-lg font-semibold tracking-[-0.02em] text-[var(--ink)] [overflow-wrap:anywhere]">
-            {label}
-          </h3>
-          <IconButton variant="close" aria-label="Cerrar sin guardar" onClick={dismiss}><X className="size-4" /></IconButton>
-        </div>
+        <EmotionVisual emotion={label} size={68} />
         {!reviewing && !unsure && <div className="flex flex-wrap items-center gap-x-4"><GuideLinks open={setGuide}/></div>}
         {reviewing ? (
           <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={timing.quick}
@@ -124,15 +138,6 @@ export function EmotionDetails({
             </Button>
             {preview && <pre className="max-h-[30svh] overflow-y-auto whitespace-pre-wrap font-sans text-xs leading-relaxed text-[var(--ink-soft)] [overflow-wrap:anywhere]">{context.preview}</pre>}
             {error && <p role="alert" className="text-xs text-[var(--ink-soft)]">{error}</p>}
-            <div className="flex items-center justify-between">
-              {loading ? <>
-                <span role="status" className="text-sm text-[var(--ink-soft)]">Buscando pistas…</span>
-                <Button variant="quiet" onClick={stop}>Detener</Button>
-              </> : <>
-                <Button variant="quiet" onClick={() => { setReview(false); setError(null); }}>Volver</Button>
-                <Button variant="primary" onClick={analyze}>{assistant?.demo ? 'Probar' : 'Enviar y completar'}</Button>
-              </>}
-            </div>
           </motion.div>
         ) : (
           <>
@@ -205,13 +210,9 @@ export function EmotionDetails({
                 </div>
               </>
             )}
-            <div className="flex items-center justify-between gap-2">
-              <Button variant="quiet" onClick={onRemove}>Quitar emoción</Button>
-              <Button variant="primary" onClick={finish}>{pending.length ? 'Guardar en el Mapa' : 'Listo'}</Button>
-            </div>
           </>
         )}
       </div>
-    </Modal>
+    </Sheet>
   );
 }

@@ -1,8 +1,12 @@
 import {
   activeId,
   aisles,
+  computeShoppingSummary,
   getEffectivePrice,
+  inferShoppingAisle,
+  isPackageWeightUnit,
   priceBookSchema,
+  same,
   shoppingListSchema,
   stores,
   units,
@@ -59,52 +63,69 @@ const shoppingMutateArgs = z.object({
 export const SHOPPING_LIST_TOOLS: readonly McpToolDef[] = [
   {
     name: "laifos_shopping_get",
-    description: "Obtiene tu lista de compras activa (ítems, estado en carrito, presupuesto y totales).",
+    title: "Leer lista de compras",
+    description:
+      "Lee la lista activa de compras con presupuesto, ítems en carrito y totales. Úsalo antes de editar; para modificar usa laifos_shopping_mutate.",
     action: "read",
     entityType: "shopping_list",
     inputSchema: { type: "object", properties: {} },
     execute: async (repo) => {
       const lists = await repo.list("shopping_list", shoppingListSchema);
       const list = lists[0]?.data ?? null;
-      if (!list) return { list: null, pendingCount: 0, inCartCount: 0 };
+      if (!list) {
+        return {
+          list: null,
+          pendingCount: 0,
+          inCartCount: 0,
+          summary: computeShoppingSummary([]),
+        };
+      }
       return {
         list,
         pendingCount: list.items.filter((i) => !i.inCart).length,
         inCartCount: list.items.filter((i) => i.inCart).length,
+        summary: computeShoppingSummary(list.items, list.budgetCop),
       };
     },
   },
   {
     name: "laifos_shopping_mutate",
+    title: "Editar lista de compras",
     description:
-      "Actualiza tu lista de compras en un solo paso atómico: añadir ítems (con precio web/tienda, PLU, listPriceCop, packageSize, groupName y auto-caché en PriceBook), confirmar precios reales en tienda, marcar en carrito, eliminar ítems, limpiar carrito o cambiar presupuesto.",
+      "Edita la lista activa en un paso atómico: añadir sin duplicar, confirmar precios en tienda, marcar carrito, quitar o cambiar presupuesto. Para recetas usa laifos_shopping_groups.",
     action: "write",
     entityType: "shopping_list",
     inputSchema: {
       type: "object",
       properties: {
-        budgetCop: { type: "number" },
+        budgetCop: { type: "integer", description: "Presupuesto total entero en COP (ej. 85000)." },
         addItems: {
           type: "array",
+          description: "Ítems a agregar o sumar sin duplicar.",
           items: {
             type: "object",
             required: ["name"],
             properties: {
-              name: { type: "string" },
-              quantity: { type: "number" },
+              name: { type: "string", description: "Nombre corto del producto." },
+              quantity: { type: "number", description: "Cantidad numérica (por defecto 1)." },
               unit: { type: "string", enum: ["und", "g", "kg", "ml", "l", "paq"] },
               aisle: {
                 type: "string",
                 enum: ["proteinas", "frutas_verduras", "despensa", "lacteos", "bebidas", "aseo", "panaderia", "otros"],
               },
               store: { type: "string", enum: ["exito", "ara", "d1", "fruver", "otro"] },
-              estimatedPriceCop: { type: "number" },
-              listPriceCop: { type: "number" },
+              estimatedPriceCop: {
+                type: "integer",
+                description: "Precio entero en COP por paquete/bolsa o unidad (nunca por gramo).",
+              },
+              listPriceCop: { type: "integer", description: "Precio regular sin descuento en COP." },
               priceSource: { type: "string", enum: ["web", "store"] },
               plu: { type: "string" },
               ean: { type: "string" },
               brand: { type: "string" },
-              packageSize: { type: "number" },
+              packageSize: { type: "number", description: "Tamaño del empaque en g o ml (ej. 500)." },
+              imageUrl: { type: "string" },
+              imageThumbUrl: { type: "string" },
               groupId: { type: "string" },
               groupName: { type: "string" },
               note: { type: "string" },
@@ -114,18 +135,19 @@ export const SHOPPING_LIST_TOOLS: readonly McpToolDef[] = [
         },
         confirmPrices: {
           type: "array",
+          description: "Precios reales confirmados en tienda (actualiza lista y caché).",
           items: {
             type: "object",
             required: ["itemId", "confirmedPriceCop"],
             properties: {
               itemId: { type: "string" },
-              confirmedPriceCop: { type: "number" },
+              confirmedPriceCop: { type: "integer", description: "Precio real pagado por paquete/unidad en COP." },
             },
           },
         },
         toggleInCartIds: { type: "array", items: { type: "string" } },
         removeItemIds: { type: "array", items: { type: "string" } },
-        clearCart: { type: "boolean" },
+        clearCart: { type: "boolean", description: "Si es true, retira todos los ítems marcados en carrito." },
       },
     },
     execute: async (repo, rawArgs) => {
@@ -152,10 +174,26 @@ export const SHOPPING_LIST_TOOLS: readonly McpToolDef[] = [
         items = items.map((i) => {
           const confirmed = confirmMap.get(i.id);
           if (confirmed === undefined) return i;
-          const res = upsertPriceBookFromItem(book, i, { source: "store", priceCop: confirmed, date: now });
+          const convertingWeight = isPackageWeightUnit(i.unit) && i.quantity > 0;
+          const inferredPackSize = convertingWeight && i.packageSize == null ? i.quantity : i.packageSize;
+          const res = upsertPriceBookFromItem(
+            book,
+            { ...i, packageSize: inferredPackSize },
+            { source: "store", priceCop: confirmed, date: now },
+          );
           book = res.book;
+          const linkedPackSize = res.entry?.packageSize ?? inferredPackSize;
+          const packPatch =
+            convertingWeight && res.entry?.id && linkedPackSize
+              ? {
+                  unit: "paq" as const,
+                  quantity: Math.max(1, Math.ceil(i.quantity / linkedPackSize)),
+                  packageSize: linkedPackSize,
+                }
+              : { packageSize: inferredPackSize };
           return {
             ...i,
+            ...packPatch,
             priceBookId: res.entry?.id ?? i.priceBookId,
             confirmedPriceCop: confirmed,
             estimatedPriceCop: confirmed,
@@ -167,7 +205,9 @@ export const SHOPPING_LIST_TOOLS: readonly McpToolDef[] = [
         items = items.filter((i) => !i.inCart);
       }
       if (args.addItems?.length) {
-        for (const item of args.addItems) {
+        for (const rawItem of args.addItems) {
+          const resolvedAisle = rawItem.aisle === "otros" ? inferShoppingAisle(rawItem.name) : rawItem.aisle;
+          const item = { ...rawItem, aisle: resolvedAisle };
           const explicitSource = item.priceSource ?? (item.estimatedPriceCop !== undefined ? "web" : undefined);
           const upserted = upsertPriceBookFromItem(book, item, {
             source: explicitSource,
@@ -185,12 +225,12 @@ export const SHOPPING_LIST_TOOLS: readonly McpToolDef[] = [
                 ? (item.priceSource ?? "web")
                 : "none";
 
-          items.push({
+          const candidate: ShoppingItem = {
             id: crypto.randomUUID(),
             name: item.name,
             quantity: item.quantity,
             unit: item.unit,
-            aisle: item.aisle,
+            aisle: entry?.aisle && entry.aisle !== "otros" ? entry.aisle : item.aisle,
             store: item.store,
             ...(entry ? { priceBookId: entry.id } : {}),
             ...(priceCop !== undefined ? { estimatedPriceCop: priceCop } : {}),
@@ -200,13 +240,40 @@ export const SHOPPING_LIST_TOOLS: readonly McpToolDef[] = [
             ...(item.ean ? { ean: item.ean } : {}),
             ...(item.brand ? { brand: item.brand } : {}),
             ...(item.packageSize !== undefined ? { packageSize: item.packageSize } : {}),
+            ...(item.imageUrl ? { imageUrl: item.imageUrl } : {}),
+            ...(item.imageThumbUrl ? { imageThumbUrl: item.imageThumbUrl } : {}),
             ...(item.groupId ? { groupId: item.groupId, sourceGroupId: item.groupId } : {}),
             ...(item.groupName ? { groupName: item.groupName, recipeTag: item.groupName } : {}),
             ...(item.note ? { note: item.note } : {}),
             ...(item.lowSodiumSwap ? { lowSodiumSwap: item.lowSodiumSwap } : {}),
             priceSource,
             inCart: false,
-          });
+          };
+
+          const existingIdx = items.findIndex((curr) => same(curr, candidate));
+          if (existingIdx >= 0) {
+            const prev = items[existingIdx]!;
+            items[existingIdx] = {
+              ...prev,
+              quantity: Number((prev.quantity + candidate.quantity).toFixed(3)),
+              inCart: false,
+              priceBookId: candidate.priceBookId ?? prev.priceBookId,
+              estimatedPriceCop: prev.confirmedPriceCop ?? candidate.estimatedPriceCop ?? prev.estimatedPriceCop,
+              confirmedPriceCop: prev.confirmedPriceCop ?? candidate.confirmedPriceCop,
+              priceSource: prev.confirmedPriceCop != null ? "store" : candidate.priceSource !== "none" ? candidate.priceSource : prev.priceSource,
+              listPriceCop: candidate.listPriceCop ?? prev.listPriceCop,
+              imageUrl: candidate.imageUrl ?? prev.imageUrl,
+              imageThumbUrl: candidate.imageThumbUrl ?? prev.imageThumbUrl,
+              groupId: prev.groupId ?? candidate.groupId,
+              groupName: prev.groupName ?? candidate.groupName,
+              sourceGroupId: prev.sourceGroupId ?? candidate.sourceGroupId,
+              recipeTag: prev.recipeTag ?? candidate.recipeTag,
+              lowSodiumSwap: candidate.lowSodiumSwap ?? prev.lowSodiumSwap,
+              note: candidate.note ?? prev.note,
+            };
+          } else {
+            items.push(candidate);
+          }
         }
       }
 
@@ -226,6 +293,7 @@ export const SHOPPING_LIST_TOOLS: readonly McpToolDef[] = [
         totalItems: items.length,
         pendingCount: items.filter((i) => !i.inCart).length,
         priceBookUpdated: cachedCount,
+        summary: computeShoppingSummary(items, nextList.budgetCop),
         items,
       };
     },

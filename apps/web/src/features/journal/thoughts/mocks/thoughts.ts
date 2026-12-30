@@ -96,6 +96,24 @@ export const DEMO_THOUGHTS: Thought[] = [
     updatedAt: '2026-12-12T15:00:00.000Z',
     deletedAt: null,
   },
+  {
+    id: 'demo-tho-5',
+    title: 'Recordar por qué puse ese límite',
+    readWhen: 'Cuando dudo si exageré o quiero ceder por culpa',
+    anchorQuote: 'El alivio corto de ceder siempre me sale más caro después.',
+    body:
+      'Escribo esto para no suavizar con el tiempo lo que pasó. Me costó decir que no, pero cuando no pongo el límite termino desgastándome por semanas.\n\nLo dejo a mano mientras lo termino de soltar. Cuando ya no me mueva el piso, lo borro y sigo adelante.',
+    topics: ['límites', 'claridad'],
+    rereadMode: 'untilReady',
+    linkedEmotions: ['Culpa', 'Inseguridad'],
+    linkedTriggers: ['ceder por culpa', 'poner límites'],
+    tinyStep: 'Releer esto antes de responder ningún mensaje desde la culpa.',
+    pinned: false,
+    helpfulCount: 1,
+    createdAt: '2026-12-19T20:00:00.000Z',
+    updatedAt: '2026-12-20T09:15:00.000Z',
+    deletedAt: null,
+  },
 ];
 
 export const SEED_PROMPTS = [
@@ -113,16 +131,17 @@ export function useDemoThoughts() {
       draft: Partial<
         Pick<
           Thought,
-          'title' | 'body' | 'topics' | 'readWhen' | 'linkedEmotions' | 'linkedTriggers' | 'tinyStep' | 'anchorQuote' | 'pinned'
+          'id' | 'title' | 'body' | 'topics' | 'readWhen' | 'linkedEmotions' | 'linkedTriggers' | 'tinyStep' | 'anchorQuote' | 'pinned' | 'rereadMode'
         >
       >,
     ) => {
       const now = new Date().toISOString();
       const created: Thought = {
-        id: `demo-tho-${Date.now()}`,
+        id: draft.id ?? `demo-tho-${Date.now()}`,
         title: draft.title ?? '',
         body: draft.body ?? '',
         topics: draft.topics ?? [],
+        rereadMode: draft.rereadMode,
         pinned: draft.pinned ?? false,
         readWhen: draft.readWhen,
         linkedEmotions: draft.linkedEmotions,

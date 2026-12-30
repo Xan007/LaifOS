@@ -10,7 +10,7 @@ export async function demoAnalysis(request: AiChatRequest): Promise<AiChatRespon
   const example = /cansad[oa]|dormí mal|agotad[oa]/i.exec(body) ?? /en paz|tranquil[oa]/i.exec(body);
   const suggestThought = body.includes('De mí para mí');
   const rescueThought = Boolean(request.systemPrompt?.includes('thoughtId'));
-  const firstCandidateId = /"thoughtId"\s*:\s*"([^"]+)"/.exec(body)?.[1];
+  const firstCandidateId = /\[id:\s*([^\]]+)\]/.exec(body)?.[1]?.trim() ?? /"thoughtId"\s*:\s*"([^"]+)"/.exec(body)?.[1];
   const period = request.systemPrompt?.includes('recurringPatterns');
   const output = period ? demoPeriod(JSON.parse(body).entries) : request.systemPrompt?.includes('dos herramientas distintas') ? {tools:[0,1],situation:0,history:0} : rescueThought ? {
     recommendations: firstCandidateId ? [{
@@ -20,8 +20,10 @@ export async function demoAnalysis(request: AiChatRequest): Promise<AiChatRespon
   } : suggestThought ? {
     readWhen: 'Cuando necesito recordar que puedo ir más despacio',
     linkedEmotions: ['Agobio', 'Cansancio'],
-    linkedTriggers: ['baja energía'],
+    linkedTriggers: ['baja energía', 'ritmo acelerado'],
+    topics: ['ritmo', 'autoexigencia'],
     tinyStep: 'Toma un respiro y elige una sola cosa pequeña para hoy.',
+    recommendedMode: 'context',
   } : batch ? {
     emotions: example ? [{ label: /en paz|tranquil/i.test(example[0]) ? 'Calma' : 'Cansancio', quote: example[0], triggerTags: { label: "Dormí mal", quote: "Dormí mal" }, action: "me quedé en casa" }] : [],
   } : details ? {

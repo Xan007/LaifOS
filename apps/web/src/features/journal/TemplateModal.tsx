@@ -1,7 +1,7 @@
 import { IconButton, Input, Button } from '../../components/ui/Controls';
-import { Modal } from '../../components/ui/Modal';
-import { type FormEvent, useEffect, useState } from 'react';
-import { Plus, Trash2, X } from 'lucide-react';
+import { Sheet } from '../../components/ui/Sheet';
+import { type FormEvent, useEffect, useId, useState } from 'react';
+import { Plus, Trash2 } from 'lucide-react';
 import type { JournalTemplate } from './journal';
 
 interface TemplateModalProps {
@@ -11,6 +11,7 @@ interface TemplateModalProps {
 }
 
 export function TemplateModal({ open, onSave, onClose }: TemplateModalProps) {
+  const formId = useId();
   const [name, setName] = useState('');
   const [questions, setQuestions] = useState<string[]>(['¿Qué pasó?', '¿Qué necesito ahora?']);
 
@@ -54,17 +55,24 @@ export function TemplateModal({ open, onSave, onClose }: TemplateModalProps) {
   const canSave = name.trim().length > 0 && questions.some((q) => q.trim().length > 0);
 
   return (
-    <Modal open={open} onClose={onClose} label="Nueva plantilla de diario">
-      <form onSubmit={handleSubmit}>
-        <div data-sheet-grip className="mx-auto mb-3 h-1 w-10 rounded-full bg-[var(--line)] sm:hidden" />
-
-        <div data-sheet-grip className="mb-4 flex items-center justify-between gap-3">
-          <h2 className="text-base font-semibold tracking-[-0.015em] text-[var(--ink)]">Nueva plantilla</h2>
-          <IconButton type="button" onClick={onClose} aria-label="Cerrar" variant="close">
-            <X className="h-4 w-4" />
-          </IconButton>
+    <Sheet heading="Nueva plantilla" open={open} onClose={onClose} label="Nueva plantilla de diario"
+      footer={(
+        <div className="app-sheet-actions">
+          <Button type="button" onClick={onClose} variant="quiet">
+            Cancelar
+          </Button>
+          <Button
+            type="submit" form={formId}
+            disabled={!canSave}
+            variant="primary"
+            className="disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            Guardar plantilla
+          </Button>
         </div>
-
+      )}
+    >
+      <form id={formId} onSubmit={handleSubmit}>
         <div className="space-y-4">
           <label className="block space-y-1.5">
             <span className="text-xs text-[var(--ink-soft)]">Nombre</span>
@@ -116,22 +124,8 @@ export function TemplateModal({ open, onSave, onClose }: TemplateModalProps) {
               ))}
             </div>
           </div>
-
-          <div className="flex items-center justify-end gap-2 border-t border-[var(--line)] pt-3">
-            <Button type="button" onClick={onClose} variant="quiet">
-              Cancelar
-            </Button>
-            <Button
-              type="submit"
-              disabled={!canSave}
-              variant="primary"
-              className="disabled:cursor-not-allowed disabled:opacity-40"
-            >
-              Guardar plantilla
-            </Button>
-          </div>
         </div>
       </form>
-    </Modal>
+    </Sheet>
   );
 }

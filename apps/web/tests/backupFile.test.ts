@@ -1,6 +1,6 @@
 import 'fake-indexeddb/auto';
 import { expect, it, vi } from 'vitest';
-import { exportVaultBackup, importVaultBackup, IndexedDbVaultAdapter, VaultManager, thoughtSchema } from '@laifos/core';
+import { albumSceneSchema, exportVaultBackup, importVaultBackup, IndexedDbVaultAdapter, VaultManager, thoughtSchema } from '@laifos/core';
 import { downloadBackup } from '../src/features/vault/downloadBackup';
 import { formatVaultError } from '../src/features/vault/vaultErrors';
 
@@ -21,6 +21,9 @@ it('downloads a restorable encrypted file and explains rejected imports', async 
     const record = thoughtSchema.parse({id:'one',title:'Escrito',body:'Texto',createdAt:now,updatedAt:now,
       postscripts:[{id:'post',text:'Posdata',createdAt:now}]});
     await manager.getRepo().put('thought',thoughtSchema,record);
+    const scene = albumSceneSchema.parse({id:'album-scene',background:'rain',updatedAt:now,
+      stickers:[{id:'plant',src:'/stickers/potted-plant.jpg',x:25,y:60,width:25,angle:15,link:'plans'}]});
+    await manager.getRepo().put('album_scene',albumSceneSchema,scene);
     downloadBackup(await exportVaultBackup(manager.getBackupContext()));
     expect(link.download).toMatch(/\.laifos$/);
     expect(link.click).toHaveBeenCalledOnce();
@@ -38,6 +41,7 @@ it('downloads a restorable encrypted file and explains rejected imports', async 
     }
     await importVaultBackup(target,key,bytes,options);
     await restored.unlockVault(key);
+    expect(await restored.getRepo().get('album_scene',albumSceneSchema,'album-scene')).toEqual(scene);
     expect(await restored.getRepo().list('thought',thoughtSchema)).toEqual([record]);
   } finally {
     later.mock.calls[0]?.[0]();

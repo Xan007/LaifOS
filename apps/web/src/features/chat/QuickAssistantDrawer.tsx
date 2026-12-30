@@ -1,3 +1,5 @@
+import { useBodyScrollLock } from '../../components/ui/hooks/useBodyScrollLock';
+import { ModalLayerBoundary } from '../../components/ui/Modal';
 import { createPortal } from 'react-dom';
 import { useEffect, type ComponentProps } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
@@ -20,14 +22,13 @@ export function QuickAssistantDrawer({open, setOpen, expanded, expand, ...props}
   const wide = desktop && expanded;
   const viewport = useViewportState();
   const close = () => { setOpen(false); expand(false); };
+  useBodyScrollLock(open && (!desktop || expanded));
   useBackHandler(open, close, 'quick-assistant');
   useEffect(() => {
     if (!open) return;
     const full = !desktop || expanded;
     const root = document.getElementById('root');
-    const previous = document.body.style.overflow;
     if (full) {
-      document.body.style.overflow = 'hidden';
       if (root) root.inert = true;
     }
     const key = (e: KeyboardEvent) => {
@@ -39,7 +40,6 @@ export function QuickAssistantDrawer({open, setOpen, expanded, expand, ...props}
     return () => {
       document.removeEventListener('keydown', key);
       if (full) {
-        document.body.style.overflow = previous;
         if (root) root.inert = false;
       }
     };
@@ -49,16 +49,18 @@ export function QuickAssistantDrawer({open, setOpen, expanded, expand, ...props}
       animate={{x:0,y:0}} exit={desktop ? {x:'100%'} : {y:'100%'}} transition={springs.sheet}
       style={!desktop && viewport.height ? {height:viewport.height, top:viewport.offsetTop} : undefined}
       className={'quick-panel fixed top-0 right-0 z-[120] flex h-dvh w-full overflow-hidden border-l border-[var(--line)] bg-[var(--bg-canvas)] px-4 pb-[max(12px,env(safe-area-inset-bottom))] pt-[env(safe-area-inset-top)] text-[var(--ink)] ' + (wide ? 'md:px-6' : 'md:w-[400px]')}>
-      <LoadSurface kind="chat" loading={props.chat.loading} failed={props.chat.loadFailed}>
-        <VaultChatView {...props} compact={!wide} wide={wide}
-          onOpenJournalEntry={id => {close(); props.onOpenJournalEntry(id);}}
-          onOpenSettings={() => {close(); props.onOpenSettings();}}
-          headerActions={<>
-            {desktop && <IconButton aria-label={wide ? 'Acoplar' : 'Expandir'} title={wide ? 'Acoplar' : 'Expandir'}
-              onClick={() => expand(!expanded)}>{wide ? <Minimize2/> : <Maximize2/>}</IconButton>}
-            <IconButton aria-label="Cerrar asistente" onClick={close}><X/></IconButton>
-          </>}/>
-      </LoadSurface>
+      <ModalLayerBoundary zIndex={120}>
+        <LoadSurface kind="chat" loading={props.chat.loading} failed={props.chat.loadFailed}>
+          <VaultChatView {...props} compact={!wide} wide={wide}
+            onOpenJournalEntry={id => {close(); props.onOpenJournalEntry(id);}}
+            onOpenSettings={() => {close(); props.onOpenSettings();}}
+            headerActions={<>
+              {desktop && <IconButton aria-label={wide ? 'Acoplar' : 'Expandir'} title={wide ? 'Acoplar' : 'Expandir'}
+                onClick={() => expand(!expanded)}>{wide ? <Minimize2/> : <Maximize2/>}</IconButton>}
+              <IconButton variant="close" aria-label="Cerrar asistente" onClick={close}><X size={18} aria-hidden/></IconButton>
+            </>}/>
+        </LoadSurface>
+      </ModalLayerBoundary>
     </motion.aside>}
   </AnimatePresence>,document.body);
 }

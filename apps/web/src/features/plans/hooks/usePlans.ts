@@ -18,16 +18,34 @@ export function usePlans(list: Plan[], save: (p: Plan) => void | Promise<boolean
   const [painting, paint] = useState<Step>();
   const [confirm, ask] = useState(false);
   const [focus, zoom] = useState<string>();
-  const plan = list.find((p) => p.id === active) ?? list[0] ?? empty;
+  const [pending, setPending] = useState<Record<string, Plan>>({});
+  const stored = list.find((p) => p.id === active) ?? list[0] ?? empty;
+  const plan = pending[stored.id] ?? stored;
  const {route,current}=useContext(AgentRoute)
 useEffect(()=>{show(route.view==='pendientes');if(route.planId)select(route.planId);zoom(route.stepId)},[route])
  useEffect(()=>{current.planId=plan.id;current.stepId=focus;return ()=>{delete current.planId;delete current.stepId}},[current,plan.id,focus])
   const steps = all(plan);
   const next = steps.find((t) => !t.art);
   const focused = steps.find((t) => t.id === focus);
+  const [revision, setRevision] = useState(0);
   function update(p: Plan) {
+    if (p.keepsake?.finished && (!all(p).length || all(p).some(step=>!step.art))) {
+      p = {...p, keepsake:{...p.keepsake, finished:undefined, pinned:false}};
+    }
+    setRevision(value => value + 1);
     const saved = save(p);
     select(p.id);
+    // Keep rapid strokes and consecutive lines in sync while the vault serializes writes.
+    if (saved) {
+      setPending(current => ({ ...current, [p.id]: p }));
+      const settle = () => setPending(current => {
+        if (current[p.id] !== p) return current;
+        const next = { ...current };
+        delete next[p.id];
+        return next;
+      });
+      void saved.then(settle, settle);
+    }
     return saved;
   }
   const reduced = useReducedMotion();
@@ -113,6 +131,7 @@ useEffect(()=>{show(route.view==='pendientes');if(route.planId)select(route.plan
     next,
     focused,
     update,
+    revision,
     fill,
     settings,
     style,

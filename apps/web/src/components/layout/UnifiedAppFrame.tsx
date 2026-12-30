@@ -24,6 +24,8 @@ function WorkspaceLeftPanelSlot() {
 
 export function UnifiedAppFrame({
   sidebar, docked,
+  minimalChrome = false,
+  autoCollapseSidebar = false,
   mobileHeader,
   notices,
   outside,
@@ -31,6 +33,8 @@ export function UnifiedAppFrame({
 }: {
   sidebar: AppSidebarData;
   docked?: boolean;
+  minimalChrome?: boolean;
+  autoCollapseSidebar?: boolean;
   mobileHeader?: ReactNode;
   notices?: ReactNode;
   outside?: ReactNode;
@@ -39,19 +43,26 @@ export function UnifiedAppFrame({
   const isDesktop = useIsDesktop();
   const immersive = useIsImmersive();
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
-  const state = useAppSidebarState({ isDesktop, immersive });
+  const hideChrome = immersive || minimalChrome;
+  const state = useAppSidebarState({ isDesktop, immersive: hideChrome });
+  const { setTempAutoCollapsed } = state;
 
   useEffect(() => {
-    if (isDesktop || immersive) setMobileDrawerOpen(false);
-  }, [immersive, isDesktop]);
+    if (isDesktop || hideChrome) setMobileDrawerOpen(false);
+  }, [hideChrome, isDesktop]);
 
-  const collapsed = state.effectiveCollapsed || !!docked;
+  useEffect(() => {
+    setTempAutoCollapsed(autoCollapseSidebar);
+    return () => setTempAutoCollapsed(false);
+  }, [autoCollapseSidebar, setTempAutoCollapsed]);
+
+  const collapsed = state.effectiveCollapsed || !!docked || hideChrome;
   const shellValue = useCreateWorkspaceShellValue({
     isDesktop,
     assistantDocked: docked,
     collapsed: state.collapsed,
     effectiveCollapsed: collapsed,
-    immersive,
+    immersive: hideChrome,
     toggleCollapsed: state.toggleCollapsed,
     setTempAutoCollapsed: state.setTempAutoCollapsed,
   });
@@ -62,10 +73,10 @@ export function UnifiedAppFrame({
         <PremiumAtmosphere paused={immersive} />
 
         <div className={'relative z-10 flex min-h-svh w-full' + (docked ? ' md:pr-[400px]' : '')}>
-          <AppSidebar
+          {!minimalChrome && <AppSidebar
             data={sidebar}
             collapsed={collapsed}
-            immersive={immersive}
+            immersive={hideChrome}
             sectionsOpen={state.sectionsOpen}
             onToggleSection={state.toggleSection}
             expanded={state.expanded}
@@ -77,26 +88,33 @@ export function UnifiedAppFrame({
             onPeekEnter={state.onPeekEnter}
             onPeekLeave={state.onPeekLeave}
             closePeek={state.closePeek}
-          />
+          />}
 
           <div className="app-frame flex min-h-svh min-w-0 flex-1 flex-col">
             {/* Mobile clean 48px header (< 768px only) */}
-            {mobileHeader ? (
-              <div className="px-4 sm:px-6 md:hidden">{mobileHeader}</div>
-            ) : (
-              <MobileWorkspaceHeader
-                data={sidebar}
-                immersive={immersive}
-                onOpenDrawer={() => setMobileDrawerOpen(true)}
-              />
-            )}
+            {!hideChrome &&
+              (mobileHeader ? (
+                <div className="px-4 sm:px-6 md:hidden">{mobileHeader}</div>
+              ) : (
+                <MobileWorkspaceHeader
+                  data={sidebar}
+                  immersive={hideChrome}
+                  onOpenDrawer={() => setMobileDrawerOpen(true)}
+                />
+              ))}
 
             {/* Single unified desktop top bar (>= 768px only, fixed 52px) */}
-            <WorkspaceTopHeader />
+            {!minimalChrome && <WorkspaceTopHeader />}
 
             <div className="flex min-h-0 flex-1">
-              <WorkspaceLeftPanelSlot />
-              <div className="mx-auto flex min-w-0 w-full max-w-5xl flex-1 flex-col px-4 pb-[calc(5.5rem+env(safe-area-inset-bottom,0px))] sm:px-6 md:px-8 md:pb-12">
+              {!minimalChrome && <WorkspaceLeftPanelSlot />}
+              <div
+                className={
+                  minimalChrome
+                    ? 'mx-auto flex min-w-0 w-full max-w-5xl flex-1 flex-col px-4 sm:px-6 md:px-8'
+                    : 'mx-auto flex min-w-0 w-full max-w-5xl flex-1 flex-col px-4 pb-[calc(5.5rem+env(safe-area-inset-bottom,0px))] sm:px-6 md:px-8 md:pb-12'
+                }
+              >
                 {notices}
                 {children}
               </div>

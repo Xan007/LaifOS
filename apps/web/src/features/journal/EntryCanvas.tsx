@@ -1,5 +1,6 @@
-import { useMemo } from 'react';
-import { matchWritingsForMoment } from '@laifos/core';
+import { useArrivalFocus } from '../today/arrival/ArrivalFocus';
+import { useEffect, useMemo } from 'react';
+import { matchWritingsForMoment, stripHtmlForMatching } from '@laifos/core';
 import { timing } from '../../lib/motion';
 import type { EntryCanvasProps } from './types';
 import { Button, IconButton, Chip } from '../../components/ui/Controls';
@@ -22,7 +23,16 @@ import { useEntryCanvas } from './hooks/useEntryCanvas';
 import { EntryDialogs } from './EntryDialogs';
 
 export function EntryCanvas(props: EntryCanvasProps) {
+  const focused = useArrivalFocus();
   const state = useEntryCanvas(props);
+  useEffect(() => {
+    const editor = state.editor;
+    if (!focused || !editor) return;
+    const frame = requestAnimationFrame(() => {
+      if (!editor.isDestroyed) editor.commands.focus('end');
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [focused, state.editor]);
   const {
     editor,
     slashMenu,
@@ -50,9 +60,33 @@ export function EntryCanvas(props: EntryCanvasProps) {
     showNotice,
   } = state;
   const matchingThought = useMemo(() => {
-    if (!props.thoughts?.length || selectedEmotionLabels.length === 0) return null;
-    return matchWritingsForMoment({ emotions: selectedEmotionLabels, limit: 1 }, props.thoughts)[0]?.thought ?? null;
-  }, [props.thoughts, selectedEmotionLabels]);
+    if (!props.thoughts?.length) return null;
+    const triggers = [
+      ...(selectedEntry.concepts ?? []),
+      ...(selectedEntry.emotionCheckIns ?? []).flatMap((item) => item.triggerTags ?? []),
+    ];
+    const bodyExcerpt = stripHtmlForMatching(selectedEntry.contentHtml ?? '').slice(0, 320);
+    const queryText = [selectedEntry.title?.trim(), bodyExcerpt].filter(Boolean).join(' ').trim();
+    if (selectedEmotionLabels.length === 0 && triggers.length === 0 && !queryText) return null;
+    return (
+      matchWritingsForMoment(
+        {
+          emotions: selectedEmotionLabels,
+          triggers,
+          queryText: queryText || undefined,
+          limit: 1,
+        },
+        props.thoughts,
+      )[0]?.thought ?? null
+    );
+  }, [
+    props.thoughts,
+    selectedEmotionLabels,
+    selectedEntry.concepts,
+    selectedEntry.emotionCheckIns,
+    selectedEntry.title,
+    selectedEntry.contentHtml,
+  ]);
   const moreItems = (
     <MoreMenuItems
       forReread={selectedEntry.forReread}
@@ -86,6 +120,7 @@ export function EntryCanvas(props: EntryCanvasProps) {
   );
   return (
     <article className="mx-auto w-full max-w-2xl pb-12">
+      {!focused && <>
       <EntryHeader
         selectedEntry={selectedEntry}
         updateEntry={updateEntry}
@@ -201,6 +236,7 @@ export function EntryCanvas(props: EntryCanvasProps) {
         {editor && <JournalToolbar editor={editor} showFormat={showFormat} setMediaModal={setMediaModal} />}
       </div>
 
+      </>}
       <div className="grid grid-cols-1">
         {/* Tiptap clean writing surface directly on canvas */}
         <div className="col-start-1 row-start-1 min-w-0 text-base leading-[1.7] text-[var(--ink)]">
@@ -209,7 +245,7 @@ export function EntryCanvas(props: EntryCanvasProps) {
 
         {/* 1-click question templates (only when body is empty) */}
         <AnimatePresence initial={false}>
-          {isBodyEmpty && (
+          {!focused && isBodyEmpty && (
             <motion.div
               initial={{ opacity: 0, y: -4 }}
               animate={{ opacity: 1, y: 0 }}
@@ -239,11 +275,11 @@ export function EntryCanvas(props: EntryCanvasProps) {
           )}
         </AnimatePresence>
       </div>
-      <AiOpinionBlock
+      {!focused && <AiOpinionBlock
         selectedEntry={selectedEntry}
         handleContinueInChat={handleContinueInChat}
         onRemove={() => updateEntry(selectedEntry.id, { aiReflection: undefined, aiOpinion: undefined })}
-      />
+      />}
       <SlashMenu {...slashMenu} />
       <EntryDialogs state={state} />
     </article>

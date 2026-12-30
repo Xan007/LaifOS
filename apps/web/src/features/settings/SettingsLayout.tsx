@@ -12,7 +12,7 @@ const sections = [
   ['appearance', 'Apariencia', Palette],
   ['entities', 'Entidades', Shapes],
   ['shopping', 'Compras', ShoppingBasket],
-  ['voice', 'Voz de entreno', AudioLines],
+  ['voice', 'Voz', AudioLines],
   ['integrations', 'Integraciones', Plug],
   ['widgets', 'Widgets', LayoutGrid],
   ['reminders', 'Notificaciones', Bell],
@@ -41,6 +41,7 @@ export function SettingsLayout({
   const items = sections.filter(
     ([key]) =>
       !lab ||
+      key === 'base' ||
       key === 'widgets' ||
       key === 'reminders' ||
       key === 'appearance' ||

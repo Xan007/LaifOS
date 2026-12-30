@@ -3,7 +3,7 @@ import {
   DropboxFolderAdapter,
   GoogleDriveFolderAdapter,
   needsCloudFolderCompaction,
-  SyncEngine,
+  SyncEngine, SyncClient, sessionFetch,
   type CompactCloudFolderResult,
   type FolderCredentials,
   type FolderKind,
@@ -113,6 +113,26 @@ export class SyncOrchestrator {
       }
     }
     return pulled > 0;
+  }
+
+  async checkRemoteSyncStatus() {
+    if (this.running || !this.manager.isUnlocked()) return false;
+    const folder = await this.storage.folder.load();
+    if (folder) {
+      const known = new Set(folder.processedFileIds);
+      // Probes never rotate credentials or write folder state alongside a sync.
+      if (!folder.credentials || folder.credentials.expiresAt <= Date.now()) return false;
+      const remote = adapter({ provider: folder.provider, credentials: folder.credentials }, this.manager.signal);
+      return (await remote.listFiles()).some(file =>
+        /^(devices|snapshots)\/.+\.enc$/.test(file.path) && !known.has(file.id));
+    }
+    const state = await this.storage.getSyncState();
+    if (!state) return false;
+    const client = new SyncClient({
+      serverUrl: state.serverUrl, fetchFn: sessionFetch(this.manager, this.storage),
+    });
+    const page = await client.pull(state.sessionToken, state.lastServerSeq, 1);
+    return page.nextSeq > state.lastServerSeq;
   }
 
   async countRemoteFiles(): Promise<RemoteFolderStats | null> {

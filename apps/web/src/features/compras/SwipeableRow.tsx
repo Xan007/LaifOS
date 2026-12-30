@@ -1,8 +1,9 @@
-import { useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { animate, motion, useMotionValue, useReducedMotion, useTransform, type PanInfo } from 'motion/react';
 import { Check, RotateCcw, Trash2 } from 'lucide-react';
 import { playCheckSoft, triggerHaptic } from '../../lib/sound-haptics';
 
+const SWIPE_HINT_KEY = 'laifos:compras-swipe-hint-v1';
 const REVEAL_OFFSET = -86;
 const FULL_DELETE_OFFSET = -150;
 const CHECK_OFFSET = 70;
@@ -13,6 +14,7 @@ export function SwipeableRow({
   disabled = false,
   checked,
   itemName,
+  showHint = false,
   onToggleCheck,
   onDelete,
   children,
@@ -20,6 +22,7 @@ export function SwipeableRow({
   disabled?: boolean;
   checked: boolean;
   itemName: string;
+  showHint?: boolean;
   onToggleCheck: () => void;
   onDelete: () => void;
   children: ReactNode;
@@ -28,6 +31,23 @@ export function SwipeableRow({
   const x = useMotionValue(0);
   const [revealed, setRevealed] = useState(false);
   const suppressClickRef = useRef(false);
+
+  // Subtle one-time physical peek on touch devices so swipe is discovered without reading text
+  useEffect(() => {
+    if (!showHint || disabled || reduced || typeof window === 'undefined') return;
+    const isCoarse = window.matchMedia?.('(pointer: coarse)').matches;
+    if (!isCoarse) return;
+    try {
+      if (localStorage.getItem(SWIPE_HINT_KEY)) return;
+      localStorage.setItem(SWIPE_HINT_KEY, '1');
+    } catch {
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      void animate(x, [0, 26, 0], { duration: 0.72, ease: [0.22, 1, 0.36, 1] });
+    }, 650);
+    return () => window.clearTimeout(timer);
+  }, [showHint, disabled, reduced, x]);
 
   const leftOpacity = useTransform(x, [0, 20, CHECK_OFFSET], [0, 0.4, 1]);
   const rightOpacity = useTransform(x, [REVEAL_OFFSET, -18, 0], [1, 0.4, 0]);

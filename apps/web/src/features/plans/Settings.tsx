@@ -1,14 +1,12 @@
 import { ScaleSlider } from '../../components/ui/ScaleSlider';
-import { SchedulePicker } from '../schedule/SchedulePicker';
 import { shortDate } from '../schedule/calendar';
-import { planTiming } from './planDates';
 import { SegmentedControl, Input, Chip, IconButton, Button } from '../../components/ui/Controls';
 import { BottomSheet } from '../../components/ui/BottomSheet';
 import { paper } from './paper';
 import { Check, Palette } from 'lucide-react';
-import { useState, useEffect, useRef } from 'react';
+import { useState } from 'react';
 import { Colors, Mark, Picker, Tone } from './Tools';
-import { step, type Plan } from './model';
+import { type Plan } from './model';
 
 const papers = [
   { name: 'Seguir el tema', hue: null },
@@ -21,13 +19,15 @@ const papers = [
 ];
 
 export function Settings({
-  creating,
+  large,
+  resize,
   remove,
   initial,
   save,
   close,
 }: {
-  creating?: boolean;
+  large: boolean;
+  resize: (large: boolean) => void;
   remove?: () => void;
   initial: Plan;
   save: (p: Plan) => void;
@@ -35,28 +35,39 @@ export function Settings({
 }) {
   const [plan, set] = useState(initial);
   const [deleting, confirm] = useState(false);
-  const [text, type] = useState('');
-  const title = useRef<HTMLInputElement>(null);
-  useEffect(() => {
-    if (!creating) return;
-    const frame = requestAnimationFrame(() => title.current?.focus());
-    return () => cancelAnimationFrame(frame);
-  }, [creating]);
-  const first = plan.stages[0];
-  const steps = first?.steps.filter((t) => t.label.trim()) ?? [];
-  function withDraft() {
-    return [{ ...first, title: 'Pasos', steps: text.trim() ? [...steps, step(text.trim())] : steps }];
-  }
+  const [big, setBig] = useState(large);
   const paperName = papers.find(({ hue }) => hue === (plan.followTheme ? null : plan.hue))?.name;
   const [search, open] = useState(false);
   function change(p: Partial<Plan>) {
     set({ ...plan, ...p });
   }
   return (
-    <BottomSheet title={creating ? 'Nuevo plan' : 'Ajustes del post-it'} close={close}>
+    <BottomSheet
+      title="Papel y tinta"
+      close={close}
+      footer={(
+        <div className="app-sheet-actions">
+          {remove && (
+            <Button
+              variant={deleting ? 'danger' : 'quiet'}
+              className="app-sheet-actions-start"
+              onClick={() => (deleting ? remove() : confirm(true))}
+            >
+              {deleting ? 'Confirmar eliminación' : 'Eliminar plan'}
+            </Button>
+          )}
+          <Button
+            variant="primary"
+            disabled={!plan.title.trim()}
+            onClick={() => { resize(big); save({ ...plan, title: plan.title.trim() }); }}
+          >
+            Guardar
+          </Button>
+        </div>
+      )}
+    >
       <div className="pl-editor">
         <Input
-          ref={title}
           maxLength={280}
           className="pl-paper"
           style={paper(plan)}
@@ -65,8 +76,6 @@ export function Settings({
           value={plan.title}
           onChange={(e) => change({ title: e.target.value })}
         />
-        <SchedulePicker value={planTiming(plan)} history={plan.completions}
-          change={timing => change({ timing, daily: false })} />
         {!!plan.completions?.length && (
           <details className="py-1 text-xs text-[var(--ink-soft)]">
             <summary className="cursor-pointer">Vueltas completadas ({plan.completions.length})</summary>
@@ -119,75 +128,33 @@ export function Settings({
             {plan.tint}%
           </label>
         </details>
-        {creating ? (
-          <div>
-            {steps.map((t) => (
-              <div key={t.id} className="flex items-center justify-between">
-                {t.label}
-                <IconButton
-                  aria-label={'Quitar ' + t.label}
-                  onClick={() => change({ stages: [{ ...first, steps: steps.filter((a) => a !== t) }] })}
-                >
-                  ×
-                </IconButton>
-              </div>
-            ))}
-            <Input
-              placeholder="Añadir paso (opcional)…"
-              maxLength={240}
-              value={text}
-              onChange={(e) => type(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key !== 'Enter' || e.nativeEvent.isComposing) return;
-                e.preventDefault();
-                change({ stages: withDraft() });
-                type('');
-              }}
-            />
-          </div>
-        ) : (
-          <>
-            <p>Al tocar un cuadrito</p>
-            <SegmentedControl aria-label="Al tocar un cuadrito" className="pl-switch">
-              <Chip aria-pressed={!!plan.paintFirst} onClick={() => change({ paintFirst: true })}>
-                Abrir lienzo
-              </Chip>
-              <Chip aria-pressed={!plan.paintFirst} onClick={() => change({ paintFirst: false })}>
-                Rellenar rápido
-              </Chip>
-            </SegmentedControl>
-            <SegmentedControl aria-label="Relleno predeterminado" className="pl-switch">
-              <Chip aria-pressed={!plan.favorite} onClick={() => change({ favorite: undefined })}>
-                {plan.stamp && <Mark art={{ drawing: plan.stamp }} />}Trazo
-              </Chip>
-              <Chip aria-pressed={!!plan.favorite} onClick={() => open(true)}>
-                {plan.favorite && <Mark art={{ gif: plan.favorite }} />}GIF por defecto
-              </Chip>
-            </SegmentedControl>
-            {!plan.favorite &&
-              (plan.stamp ? (
-                <Button onClick={() => change({ stamp: undefined })}>Volver al trazo original</Button>
-              ) : (
-                <Colors value={plan.ink} choose={(ink) => change({ ink })} />
-              ))}
-          </>
-        )}
-        <div className="flex items-center justify-between">
-          {remove && (
-            <Button onClick={() => (deleting ? remove() : confirm(true))}>
-              {deleting ? 'Confirmar eliminación' : 'Eliminar plan'}
-            </Button>
-          )}
-          <Button
-            className="pl-primary ml-auto"
-            disabled={!plan.title.trim()}
-            onClick={() =>
-              save({ ...plan, stages: creating ? withDraft() : plan.stages, title: plan.title.trim() })
-            }
-          >
-            {creating ? 'Crear plan' : 'Guardar'}
-          </Button>
-        </div>
+        <SegmentedControl aria-label="Tamaño de los cuadros" className="pl-switch">
+          <Chip aria-pressed={!big} onClick={() => setBig(false)}>Normal</Chip>
+          <Chip aria-pressed={big} onClick={() => setBig(true)}>Cuadros grandes</Chip>
+        </SegmentedControl>
+        <p>Al tocar un cuadrito</p>
+        <SegmentedControl aria-label="Al tocar un cuadrito" className="pl-switch">
+          <Chip aria-pressed={!!plan.paintFirst} onClick={() => change({ paintFirst: true })}>
+            Abrir lienzo
+          </Chip>
+          <Chip aria-pressed={!plan.paintFirst} onClick={() => change({ paintFirst: false })}>
+            Rellenar rápido
+          </Chip>
+        </SegmentedControl>
+        <SegmentedControl aria-label="Relleno predeterminado" className="pl-switch">
+          <Chip aria-pressed={!plan.favorite} onClick={() => change({ favorite: undefined })}>
+            {plan.stamp && <Mark art={{ drawing: plan.stamp }} />}Trazo
+          </Chip>
+          <Chip aria-pressed={!!plan.favorite} onClick={() => open(true)}>
+            {plan.favorite && <Mark art={{ gif: plan.favorite }} />}GIF por defecto
+          </Chip>
+        </SegmentedControl>
+        {!plan.favorite &&
+          (plan.stamp ? (
+            <Button onClick={() => change({ stamp: undefined })}>Volver al trazo original</Button>
+          ) : (
+            <Colors value={plan.ink} choose={(ink) => change({ ink })} />
+          ))}
       </div>
       {search && <Picker choose={(favorite) => change({ favorite })} close={() => open(false)} />}
     </BottomSheet>

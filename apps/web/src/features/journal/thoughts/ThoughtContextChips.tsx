@@ -1,157 +1,123 @@
-import { AnimatePresence, motion } from 'motion/react';
-import { Plus } from 'lucide-react';
-import { Input } from '../../../components/ui/Controls';
-import { timing } from '../../../lib/motion';
-import { ThoughtAiSuggestPanel } from './ThoughtAiSuggestPanel';
-import type { ThoughtRunChat, ThoughtSuggestionResult } from './thoughtAi';
+import { useState } from 'react';
+import { ChevronRight, X } from 'lucide-react';
+import type { ThoughtRereadMode } from '@laifos/core';
+import { Button, Input } from '../../../components/ui/Controls';
+
+const MODE_OPTIONS: ReadonlyArray<{
+  value: ThoughtRereadMode;
+  label: string;
+  hint: string;
+}> = [
+  {
+    value: 'context',
+    label: 'Según el momento',
+    hint: 'Sugerir si coincide el tema o la emoción.',
+  },
+  {
+    value: 'untilReady',
+    label: 'A mano',
+    hint: 'Dejar arriba hasta que decida borrarlo.',
+  },
+  {
+    value: 'manual',
+    label: 'Sin sugerencias',
+    hint: 'Abrirlo solo desde la lista.',
+  },
+];
 
 export function ThoughtContextChips({
-  title,
-  body,
+  rereadMode,
+  onChangeRereadMode,
   readWhen,
   setReadWhen,
-  readWhenOpen,
-  setReadWhenOpen,
   tinyStep,
   setTinyStep,
-  tinyStepOpen,
-  setTinyStepOpen,
   linkedEmotions,
   onOpenEmotions,
-  aiOpen,
-  setAiOpen,
-  availableEmotions,
-  runChat,
-  hasConfiguredModel,
-  demo,
-  onOpenSettings,
+  linkedTriggers,
+  topics,
+  onAddTrigger,
+  onRemoveTrigger,
+  onRemoveTopic,
   onUpdateDraft,
-  onApplySuggestion,
 }: {
-  title: string;
-  body: string;
+  rereadMode: ThoughtRereadMode;
+  onChangeRereadMode: (next: ThoughtRereadMode) => void;
   readWhen: string;
   setReadWhen: (v: string) => void;
-  readWhenOpen: boolean;
-  setReadWhenOpen: (updater: (prev: boolean) => boolean) => void;
   tinyStep: string;
   setTinyStep: (v: string) => void;
-  tinyStepOpen: boolean;
-  setTinyStepOpen: (updater: (prev: boolean) => boolean) => void;
   linkedEmotions: string[];
   onOpenEmotions: () => void;
-  aiOpen: boolean;
-  setAiOpen: (next: boolean | ((prev: boolean) => boolean)) => void;
-  availableEmotions: string[];
-  runChat?: ThoughtRunChat;
-  hasConfiguredModel: boolean;
-  demo: boolean;
-  onOpenSettings?: () => void;
+  linkedTriggers: string[];
+  topics: string[];
+  onAddTrigger: (value: string) => void;
+  onRemoveTrigger: (value: string) => void;
+  onRemoveTopic: (value: string) => void;
   onUpdateDraft: (patch: { readWhen?: string; tinyStep?: string }) => void;
-  onApplySuggestion: (suggestion: ThoughtSuggestionResult) => void;
 }) {
+  const [tagDraft, setTagDraft] = useState('');
+  const mode = MODE_OPTIONS.find(option => option.value === rereadMode);
+  const field = 'w-full border-b border-[var(--line)] bg-transparent py-2 text-sm text-[var(--ink)]';
   return (
-    <section className="mt-4 border-t border-[var(--line)] pt-3">
-      <div className="flex flex-wrap items-center gap-2">
-        <button
-          type="button"
-          onClick={() => setReadWhenOpen((prev) => !prev)}
-          className="inline-flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full bg-[var(--bg-elevated)] px-3 py-1.5 text-xs text-[var(--ink-soft)] transition-colors hover:bg-[var(--bg-inset)] hover:text-[var(--ink)]"
-        >
-          {!readWhen && <Plus className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />}
-          <span className="max-w-[200px] truncate">{readWhen || 'Para cuando...'}</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={onOpenEmotions}
-          className="inline-flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full bg-[var(--bg-elevated)] px-3 py-1.5 text-xs text-[var(--ink-soft)] transition-colors hover:bg-[var(--bg-inset)] hover:text-[var(--ink)]"
-        >
-          {linkedEmotions.length === 0 && <Plus className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />}
-          <span>{linkedEmotions.length > 0 ? linkedEmotions.slice(0, 3).join(', ') : 'Emociones'}</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setTinyStepOpen((prev) => !prev)}
-          className="inline-flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full bg-[var(--bg-elevated)] px-3 py-1.5 text-xs text-[var(--ink-soft)] transition-colors hover:bg-[var(--bg-inset)] hover:text-[var(--ink)]"
-        >
-          {!tinyStep && <Plus className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />}
-          <span className="max-w-[200px] truncate">{tinyStep || 'Paso pequeño'}</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setAiOpen((prev) => !prev)}
-          className="inline-flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-medium text-[var(--accent)] transition-colors hover:bg-[var(--bg-elevated)]"
-        >
-          <span>Categorizar con IA</span>
-        </button>
+    <details className="group/context border-t border-[var(--line)] text-sm text-[var(--ink-soft)]">
+      <summary className="flex min-h-12 cursor-pointer list-none items-center gap-2">
+        <ChevronRight size={15} className="group-open/context:rotate-90" aria-hidden />
+        <span>Relectura</span>
+        <span className="ml-auto text-xs">{mode?.label}</span>
+      </summary>
+      <div className="space-y-5 pb-5">
+        <fieldset className="space-y-2">
+          <legend className="sr-only">Modo de relectura</legend>
+          {MODE_OPTIONS.map(option => (
+            <label key={option.value} className="flex min-h-10 cursor-pointer items-start gap-3">
+              <input type="radio" name="rereadMode" className="mt-1 accent-[var(--accent)]"
+                checked={rereadMode === option.value} onChange={() => onChangeRereadMode(option.value)} />
+              <span>
+                <span className="text-[var(--ink)]">{option.label}</span>
+                <span className="block text-xs leading-relaxed">{option.hint}</span>
+              </span>
+            </label>
+          ))}
+        </fieldset>
+        <label className="block">Para cuándo
+          <Input className={field} aria-label="Para cuándo" maxLength={240} value={readWhen}
+            placeholder="Cuando dude de una decisión"
+            onChange={event => { setReadWhen(event.target.value); onUpdateDraft({ readWhen: event.target.value }); }} />
+        </label>
+        <Button onClick={onOpenEmotions} className="min-h-10 cursor-pointer text-left text-[var(--accent)]">
+          {linkedEmotions.length ? `Editar emociones — ${linkedEmotions.join(', ')}` : 'Elegir emociones'}
+        </Button>
+        <div>
+          <p>Situaciones y temas</p>
+          {[...linkedTriggers, ...topics].map((value, index) => {
+            const trigger = index < linkedTriggers.length;
+            return (
+              <Button key={index} aria-label={`Quitar ${trigger ? 'situación' : 'tema'} ${value}`}
+                onClick={() => (trigger ? onRemoveTrigger : onRemoveTopic)(value)}
+                className="flex min-h-10 w-full cursor-pointer items-center justify-between gap-2 border-b border-[var(--line)] text-left">
+                <span className="break-words">{value}</span><X size={14} aria-hidden />
+              </Button>
+            );
+          })}
+          <form className="flex items-center gap-3" onSubmit={event => {
+            event.preventDefault();
+            if (!tagDraft.trim()) return;
+            onAddTrigger(tagDraft.trim());
+            setTagDraft('');
+          }}>
+            <Input className={field} maxLength={140} value={tagDraft} aria-label="Nueva situación"
+              placeholder="Una discusión en casa" onChange={event => setTagDraft(event.target.value)} />
+            <Button type="submit" disabled={!tagDraft.trim() || linkedTriggers.length >= 24}
+              className="min-h-10 cursor-pointer text-[var(--accent)] disabled:opacity-50">Añadir</Button>
+          </form>
+        </div>
+        <label className="block">Paso pequeño
+          <Input className={field} aria-label="Paso pequeño" maxLength={280} value={tinyStep}
+            placeholder="Algo que quiera hacer después de leer"
+            onChange={event => { setTinyStep(event.target.value); onUpdateDraft({ tinyStep: event.target.value }); }} />
+        </label>
       </div>
-
-      <AnimatePresence initial={false}>
-        {readWhenOpen && (
-          <motion.div
-            initial={{ opacity: 0, y: -5 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -5 }}
-            transition={timing.quick}
-            className="overflow-hidden"
-          >
-            <Input
-              value={readWhen}
-              onChange={(event) => {
-                const next = event.target.value;
-                setReadWhen(next);
-                onUpdateDraft({ readWhen: next });
-              }}
-              placeholder="Ej. Cuando siento que no avanzo"
-              autoFocus
-              className="mt-3 w-full rounded-xl border border-[var(--line)] bg-[var(--bg-elevated)] px-3.5 py-2.5 text-base text-[var(--ink)] placeholder:text-[var(--ink-faint)] sm:py-2 sm:text-sm"
-            />
-          </motion.div>
-        )}
-      </AnimatePresence>
-
-      <AnimatePresence initial={false}>
-        {tinyStepOpen && (
-          <motion.div
-            initial={{ opacity: 0, y: -5 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -5 }}
-            transition={timing.quick}
-            className="overflow-hidden"
-          >
-            <Input
-              value={tinyStep}
-              onChange={(event) => {
-                const next = event.target.value;
-                setTinyStep(next);
-                onUpdateDraft({ tinyStep: next });
-              }}
-              placeholder="Ej. Toma un vaso de agua y escribe 1 línea"
-              autoFocus
-              className="mt-3 w-full rounded-xl border border-[var(--line)] bg-[var(--bg-elevated)] px-3.5 py-2.5 text-base text-[var(--ink)] placeholder:text-[var(--ink-faint)] sm:py-2 sm:text-sm"
-            />
-          </motion.div>
-        )}
-      </AnimatePresence>
-
-      <AnimatePresence initial={false}>
-        {aiOpen && (
-          <ThoughtAiSuggestPanel
-            title={title}
-            body={body}
-            availableEmotions={availableEmotions}
-            runChat={runChat}
-            hasConfiguredModel={hasConfiguredModel}
-            demo={demo}
-            onOpenSettings={onOpenSettings}
-            onApply={onApplySuggestion}
-            onClose={() => setAiOpen(false)}
-          />
-        )}
-      </AnimatePresence>
-    </section>
+    </details>
   );
 }

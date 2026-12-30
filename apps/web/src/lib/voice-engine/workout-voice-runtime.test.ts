@@ -76,7 +76,7 @@ describe('createWorkoutVoiceRuntime', () => {
     runtime.dispose();
   });
 
-  it('combines overlapping prefetch requests and cancels remaining work on dispose', async () => {
+  it.each(['stop', 'dispose'] as const)('aborts active and queued prefetch on %s', async action => {
     const fetchMock = vi.fn().mockImplementation((_url: string, init: RequestInit) => new Promise((_resolve, reject) => {
       init.signal?.addEventListener('abort', () => reject(new Error('aborted')));
     }));
@@ -85,7 +85,7 @@ describe('createWorkoutVoiceRuntime', () => {
     runtime.prefetch(['Tres', 'Dos']);
     runtime.prefetch(['Dos', 'Uno']);
     await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
-    runtime.dispose();
+    runtime[action]();
     expect(fetchMock.mock.calls[0]?.[1].signal.aborted).toBe(true);
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });

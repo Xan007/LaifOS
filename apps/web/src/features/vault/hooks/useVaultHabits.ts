@@ -1,7 +1,7 @@
 import { civil, local } from '../../schedule/calendar';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  dailyLeaf, type EncryptedRepo,
+  dailyLeaf, updateHabitLeaf, deleteHabitLeaf, validLeafDate, type EncryptedRepo,
   habitLogSchema,
   habitSchema,
   type Habit as CoreHabit,
@@ -17,6 +17,7 @@ function buildLogId(habitId: string, date: string): string {
 
 function toUiHabit(core: CoreHabit, logs: readonly CoreHabitLog[]): Habit {
   const logMap: Record<string, Mark[]> = {};
+  const leafNotes: Record<string, string> = {};
   const leafSlots: Record<string, string> = {};
   for (const entry of logs) {
     if (entry.habitId !== core.id) continue;
@@ -25,6 +26,7 @@ function toUiHabit(core: CoreHabit, logs: readonly CoreHabitLog[]): Habit {
     for (let i = 0; i < entry.negativeCount; i += 1) marks.push('neg');
     const key = local(entry.date).toDateString();
     if (marks.length) logMap[key] = [...(logMap[key] ?? []), ...marks];
+    if (entry.note && dailyLeaf(entry)) leafNotes[key] = entry.note;
     if (entry.slotId && entry.positiveCount > 0) leafSlots[key] = entry.slotId;
   }
   return {
@@ -34,8 +36,10 @@ function toUiHabit(core: CoreHabit, logs: readonly CoreHabitLog[]): Habit {
     contextNote: core.contextNote,
     whyWant: core.whyWant,
     whyAvoid: core.whyAvoid,
+    species: core.species,
     fullLeafHue: core.fullLeafHue,
     minimalLeafHue: core.minimalLeafHue,
+    generations: core.generations,
     roots: core.roots,
     label: core.name,
     kind: core.type,
@@ -47,7 +51,7 @@ function toUiHabit(core: CoreHabit, logs: readonly CoreHabitLog[]): Habit {
     reminder: core.reminderTime ?? undefined,
     pinnedInHoy: core.pinnedToToday,
     paused: core.paused,
-    log: logMap,
+    log: logMap, leafNotes,
     leafSlots: Object.keys(leafSlots).length ? leafSlots : undefined,
   };
 }
@@ -115,6 +119,25 @@ export function useHabitStore(getRepo?: () => EncryptedRepo, revision: Record<st
       const localDate = civil(new Date(date));
       if (!repo) return;
       const entries = coreLogs.filter(l => l.habitId === id && l.date === localDate);
+      if (typeof action === 'object' && 'editLeaf' in action) {
+        const source = entries.find(l => dailyLeaf(l) === 'full') ?? entries.find(dailyLeaf);
+        if (!source) return;
+        const patch = action.editLeaf;
+        if (patch && (!validLeafDate(patch.date, civil()) || (patch.date !== localDate &&
+          coreLogs.some(l => l.habitId === id && l.date === patch.date && dailyLeaf(l))))) return;
+        const history = { id, logs: coreLogs };
+        const result = patch ? updateHabitLeaf(history, source.id, patch) : deleteHabitLeaf(history, source.id);
+        const before = new Set(coreLogs);
+        const changed = result.filter(l => !before.has(l)).map(l => ({ ...l, updatedAt: now }));
+        const ids = new Set(changed.map(l => l.id));
+        setCoreLogs(prev => [...prev.filter(l => !ids.has(l.id)), ...changed]);
+        enqueue(async () => {
+          for (const log of changed.sort((a,b) => b.positiveCount - a.positiveCount)) {
+            await repo.put('habit_log', habitLogSchema, log, { updatedAt: now });
+          }
+        });
+        return;
+      }
       const isLeafObject = typeof action === 'object' && 'leaf' in action;
       const positive = action === 'pos' || action === 'minimal' || isLeafObject;
       const targetLeaf = isLeafObject ? action.leaf : action === 'minimal' ? 'minimal' : 'full';
@@ -131,13 +154,16 @@ export function useHabitStore(getRepo?: () => EncryptedRepo, revision: Record<st
       const existing = (positive ? existingLeaf : undefined)
         ?? entries.find(l => action === 'undoNegative' ? l.negativeCount : l.positiveCount)
         ?? entries[0];
+      const candidate = buildLogId(id, localDate);
+      const newId = candidate.length > 128 || coreLogs.some(l => l.id === candidate) ? crypto.randomUUID() : candidate;
       const nextLog: CoreHabitLog = {
-        ...(existing ?? { positiveCount: 0, negativeCount: 0, id: buildLogId(id, localDate) }),
+        ...(existing ?? { positiveCount: 0, negativeCount: 0, id: newId }),
         habitId: id, date: localDate, updatedAt: now,
       };
       if (positive) {
         nextLog.positiveCount = Math.max(1, nextLog.positiveCount);
         nextLog.leafType = targetLeaf;
+        if (isLeafObject && action.note !== undefined) nextLog.note = action.note;
         if (targetSlotId) nextLog.slotId = targetSlotId;
       } else if (action === 'neg') nextLog.negativeCount++;
       else if (action === 'undoNegative') nextLog.negativeCount = Math.max(0, nextLog.negativeCount - 1);
@@ -146,6 +172,7 @@ export function useHabitStore(getRepo?: () => EncryptedRepo, revision: Record<st
         if (!nextLog.positiveCount) {
           delete nextLog.leafType;
           delete nextLog.slotId;
+          delete nextLog.note;
         }
       } else if (typeof action === 'object' && 'friction' in action) {
         nextLog.frictionNote = action.friction;
@@ -175,6 +202,7 @@ export function useHabitStore(getRepo?: () => EncryptedRepo, revision: Record<st
         contextNote: data.contextNote,
         whyWant: data.whyWant,
         whyAvoid: data.whyAvoid,
+        species: data.species,
         fullLeafHue: data.fullLeafHue,
         minimalLeafHue: data.minimalLeafHue,
         id: crypto.randomUUID(),
@@ -211,8 +239,10 @@ export function useHabitStore(getRepo?: () => EncryptedRepo, revision: Record<st
         contextNote: 'contextNote' in patch ? patch.contextNote : item.contextNote,
         whyWant: 'whyWant' in patch ? patch.whyWant : item.whyWant,
         whyAvoid: 'whyAvoid' in patch ? patch.whyAvoid : item.whyAvoid,
+        species: patch.species ?? item.species,
         fullLeafHue: patch.fullLeafHue ?? item.fullLeafHue,
         minimalLeafHue: patch.minimalLeafHue ?? item.minimalLeafHue,
+        generations: 'generations' in patch ? patch.generations : item.generations,
         roots: patch.roots ?? item.roots,
         name: patch.label !== undefined ? patch.label : item.name,
         type: patch.kind ?? item.type,

@@ -1,3 +1,4 @@
+import { groupRoutines, routineFamily } from '@laifos/core';
 import { useId } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
 import type { SchedulingMode, WorkoutTemplate } from '@laifos/core';
@@ -18,6 +19,7 @@ export function TrainingRoutineStrip({
   onSelect: (id: string) => void;
   onHover?: (id: string | null) => void;
 }) {
+  const selection = templates.find(t => t.id === selectedId);
   const reduced = useReducedMotion();
   const id = useId();
   if (templates.length === 0) return null;
@@ -37,8 +39,8 @@ export function TrainingRoutineStrip({
       }}
       aria-label="Rutinas"
     >
-      {templates.map((tpl) => {
-        const active = tpl.id === selectedId;
+      {groupRoutines(templates).map((tpl) => {
+        const active = !!selection && routineFamily(tpl) === routineFamily(selection);
         const isMobility = tpl.kind === 'mobility';
         const isNext =
           !isMobility && schedulingMode === 'rotation' && nextTemplateId === tpl.id;
@@ -58,7 +60,7 @@ export function TrainingRoutineStrip({
             onClick={(event) => {
               event.currentTarget.scrollIntoView({ inline: 'nearest', block: 'nearest', behavior: reduced ? 'instant' : 'smooth' });
               onHover?.(null);
-              onSelect(tpl.id);
+              if (!active) onSelect(tpl.id);
             }}
             className={`relative inline-flex min-h-12 shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 text-sm font-medium transition-colors ${
               active

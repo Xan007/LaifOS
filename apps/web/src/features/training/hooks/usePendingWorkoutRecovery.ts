@@ -1,5 +1,8 @@
+import { useOptionalVault } from '../../vault/vaultAccess';
+import { closeLiveWorkout } from './useWorkoutLive';
 import { useEffect, useRef, useState } from 'react';
 import {
+  LIVE_EDITS_ID, LIVE_WORKOUT_ID, liveWorkoutSchema, pendingLiveEdit, mergeLiveFrame,
   trainingSettingsSchema,
   workoutSessionSchema,
   type WorkoutSession,
@@ -37,6 +40,7 @@ export function usePendingWorkoutRecovery({
   refreshData: (type: string) => Promise<void>;
   onOpenTraining: () => void;
 }) {
+  const vault = useOptionalVault();
   const [savedNotice, setSavedNotice] = useState<string | null>(null);
   const handledRef = useRef(false);
 
@@ -56,10 +60,32 @@ export function usePendingWorkoutRecovery({
       return;
     }
 
-    const session = scratchpadToWorkoutSession(draft);
+
     const repo = getRepo();
     void (async () => {
       try {
+        if (vault && vault.sync.provider !== 'local') {
+          const { sync } = vault;
+          if (navigator.onLine && await sync.checkRemoteSyncStatus().catch(() => false)) {
+            await (sync.syncQuiet ?? sync.syncNow)().catch(() => undefined);
+          }
+          const state = await repo.get('training_live', liveWorkoutSchema, LIVE_WORKOUT_ID).catch(() => null);
+          const edit = await repo.get('training_live', liveWorkoutSchema, LIVE_EDITS_ID).catch(() => null);
+          const pending = state?.startedAt === draft.startedAt && state.frame && pendingLiveEdit(state, edit);
+          if (pending && edit && draft.finishedAt && edit.updatedAt <= draft.finishedAt) {
+            const merged = mergeLiveFrame(
+              { focus: draft.focusIdx, executionStyle: draft.executionStyle, items: draft.items },
+              pending.base,
+              pending.frame,
+            );
+            if (merged.executionStyle) draft.executionStyle = merged.executionStyle;
+            draft.items = draft.items.map((item, i) => {
+              const next = merged.items[i];
+              return next ? { ...item, ...(next.effort ? { effort: next.effort } : {}), sets: next.sets } : item;
+            });
+          }
+        }
+        const session = scratchpadToWorkoutSession(draft);
         await repo.put('training_session', workoutSessionSchema, session, {
           updatedAt: session.updatedAt,
         });
@@ -73,6 +99,9 @@ export function usePendingWorkoutRecovery({
           );
           await refreshData('training_settings');
         }
+        if (vault && vault.sync.provider !== 'local') {
+          void closeLiveWorkout(vault, draft.startedAt).catch(() => undefined);
+        }
         clearActiveWorkoutScratchpad();
         pendingSummarySession = session;
         await refreshData('training_session');
@@ -83,7 +112,7 @@ export function usePendingWorkoutRecovery({
         handledRef.current = false;
       }
     })();
-  }, [unlocked, getRepo, refreshData, onOpenTraining]);
+  }, [unlocked, getRepo, refreshData, onOpenTraining, vault]);
 
   useEffect(() => {
     if (!savedNotice) return;

@@ -1,3 +1,6 @@
+import { Album } from '../album/Album';
+import { INITIAL_ENTRIES } from '../journal/journal';
+import { ArrivalFocus, ExitArrivalFocus, useFocusedAction } from '../today/arrival/ArrivalFocus';
 import { useLabEntities } from '../entities/LabEntities';
 import { NavigationHistoryProvider } from '../../lib/navigation-history';
 import { timing } from '../../lib/motion';
@@ -13,16 +16,31 @@ import { AnimatePresence, motion, useIsPresent, useReducedMotion } from 'motion/
 import { Skeleton } from '../../components/ui/Skeleton';
 import { DevSkeletonShowcase } from './DevSkeletonShowcase';
 import { HabitsView } from '../habits/HabitsView';
-import { color } from '../habits/leaves';
+import { color, leaves } from '../habits/leaves';
 import { DEMO_HABIT_ROOT_AI } from './devDemoAi';
 import { TodayView } from '../today/TodayView';
+import { ArrivalThreshold } from '../today/arrival/ArrivalThreshold';
+import { useArrivalController } from '../today/arrival/useArrivalController';
+import type { ArrivalDoor, ArrivalSignals, TodayFocusMode } from '../today/arrival/types';
+import { getTodayPlans } from '../plans/planDates';
+import { getThoughtHeadline } from '../journal/thoughts/thoughtContent';
+import { showToday } from '../habits/habitDates';
+import { local } from '../schedule/calendar';
 import { ChatView } from '../chat/ChatView';
 import { useChat } from '../chat/hooks/useChat';
 import type { JournalSession } from '../journal/types';
 import { JournalEditor } from '../journal/JournalEditor';
 import { useDemoThoughts } from '../journal/thoughts/mocks/thoughts';
 import { pickTodaySuggestedThought } from '../journal/thoughts/thoughtContent';
+import type { AcademicTerm, Campus, Stage } from '@laifos/core';
 import { LabPlansView, useLabPlans } from '../plans/LabPlansView';
+import { uniqueCourses } from '../plans/taskDates';
+import { UniversityView } from '../university/UniversityView';
+import { exampleClasses } from '../university/mocks/schedule';
+import type { useDayTools } from '../today/useDayTools';
+import { reset as resetLabPlan } from '../plans/model';
+import { getPlanAttention } from '../plans/planDates';
+import { useToday } from '../schedule/useToday';
 import type { PlansTabId } from '../plans/PlansHeader';
 import type { JournalChatContext } from '../journal/journal';
 import { useHabits } from './hooks/useHabits';
@@ -60,6 +78,7 @@ export function DevUI() {
   const { isDark: dark } = useAppearance();
   const { view, setView, selectTab } = useSections();
   const [simpleView, setSimpleView] = useState(false);
+  const [todayFocusMode, setTodayFocusMode] = useState<TodayFocusMode>(null);
   const [simulateLoading, setSimulateLoading] = useState(false);
   const [themeOpen, setThemeOpen] = useState(false);
   const [selectedHabitId, setSelectedHabitId] = useState<string | undefined>(undefined);
@@ -76,6 +95,43 @@ export function DevUI() {
   const [incomingShare, setIncomingShare] = useState<SharedTrainingLink | null>(null);
   const labTraining = useLabTraining();
   const labPlans = useLabPlans();
+  const [labCampus, setLabCampus] = useState<Campus>(() => ({
+    id: 'campus-private',
+    classes: exampleClasses,
+    links: [
+      { id: 'lab-link-1', title: 'Campus virtual', url: 'https://campus.ejemplo.edu' },
+      { id: 'lab-link-2', title: 'Biblioteca', url: 'https://biblioteca.ejemplo.edu' },
+    ],
+    updatedAt: new Date().toISOString(),
+  }));
+  const [labTerm, setLabTerm] = useState<AcademicTerm | undefined>(() => ({
+    id: 'academic-term',
+    start: '2026-10-12',
+    end: '2027-02-26',
+    periods: [
+      { start: '2026-10-12', end: '2026-11-22' },
+      { start: '2026-11-23', end: '2027-01-17' },
+      { start: '2027-01-18', end: '2027-02-26' },
+    ],
+    updatedAt: new Date().toISOString(),
+  }));
+  const labDayTools: ReturnType<typeof useDayTools> = useMemo(
+    () => ({
+      data: { stages: [], campus: labCampus, term: labTerm },
+      busy: false,
+      error: '',
+      retry: () => undefined,
+      saveStage: async (_stage: Stage) => true,
+      removeStage: async () => true,
+      write: async (key, value) => {
+        if (key === 'campus' && value) setLabCampus(value as Campus);
+        if (key === 'term') setLabTerm(value as AcademicTerm | undefined);
+        return true;
+      },
+    }),
+    [labCampus, labTerm],
+  );
+  const labCourses = useMemo(() => uniqueCourses(labCampus.classes, labPlans.items), [labCampus.classes, labPlans.items]);
   const demoThoughts = useDemoThoughts();
   const suggestedThought = useMemo(
     () => pickTodaySuggestedThought(demoThoughts.thoughts, []),
@@ -120,13 +176,105 @@ export function DevUI() {
     chat.start(ctx); setSimpleView(false); setView('chat');
   };
 
+  const today = useToday();
   const activeIsToday = simpleView || view === 'today';
+  const labSignals = useMemo<ArrivalSignals>(() => {
+    const now = new Date();
+    const dateStr = local(today).toDateString();
+    const duePlan = getTodayPlans(labPlans.list, today)[0];
+    const pendingHabit = habits.find(
+      (h) => showToday(h, today) && h.kind !== 'negative' && !h.log[dateStr]?.some((m) => m !== 'neg'),
+    );
+    return {
+      now,
+      entities: lab.profiles,
+      hasJournalToday: false,
+      pendingCount: 0,
+      canRaffle: false,
+      duePlan: duePlan ? { id: duePlan.id, title: duePlan.title, nextStep: duePlan.nextStep } : undefined,
+      pendingHabit: pendingHabit
+        ? { id: pendingHabit.id, label: pendingHabit.label, minimalDefinition: pendingHabit.minimalDefinition }
+        : undefined,
+      hasHabits: habits.length > 0,
+      hasPlans: labPlans.list.length > 0,
+      hasTrainingRoutines: labTraining.templates.length > 0,
+      suggestedThought: suggestedThought
+        ? { id: suggestedThought.id, headline: getThoughtHeadline(suggestedThought, 48) }
+        : undefined,
+    };
+  }, [today, lab.profiles, labPlans.list, habits, labTraining.templates.length, suggestedThought]);
+
+  const executeLabDoor = useCallback(
+    (door: ArrivalDoor) => {
+      if (door.id === 'write-today' || door.id === 'write-free') {
+        setNewJournalKey(n => n + 1);
+        setTodayFocusMode(null); setSimpleView(false); setJournalSubView('entries'); setView('journal');
+      } else if (door.id === 'gentle-step') {
+        setTodayFocusMode(null); setSimpleView(true); setView('today');
+      } else if (door.id === 'talk-brief') {
+        setTodayFocusMode(null); setSimpleView(false); setView('chat');
+      } else if (door.id === 'forge-thought') {
+        setTodayFocusMode(null); setSimpleView(false); setJournalSubView('thoughts'); setView('journal');
+      } else if (door.id === 'open-thought' && door.targetId) {
+        setTodayFocusMode(null); openThoughtInShell(door.targetId);
+      } else if (door.id === 'new-plan') {
+        setTodayFocusMode(null); setSimpleView(false); setPlansSubView('plans'); setView('plans'); setNewPlanKey((n) => n + 1);
+      } else if (door.id === 'open-plan' && door.targetId) {
+        setTodayFocusMode(null); setSelectedPlanId(door.targetId); setSimpleView(false); setPlansSubView('plans'); setView('plans');
+      } else if (door.id === 'draw-entity') {
+        setTodayFocusMode(null); setSimpleView(false); setSettingsTab('entities'); setView('settings');
+      } else if (door.id === 'create-habit') {
+        setTodayFocusMode(null); setSimpleView(false); setHabitsSubView('trees'); setView('habits'); setNewTreeKey((n) => n + 1);
+      } else if (door.id === 'open-training') {
+        setTodayFocusMode(null); setSimpleView(false); setHabitsSubView('training'); setView('habits');
+      } else if (door.id === 'focus-habits') {
+        setSimpleView(false); setTodayFocusMode('habits'); setView('today');
+      } else if (door.id === 'focus-plans') {
+        setSimpleView(false); setTodayFocusMode('plans'); setView('today');
+      } else if (door.id === 'focus-tasks') {
+        setSimpleView(false); setTodayFocusMode('tasks'); setView('today');
+      } else {
+        setTodayFocusMode(null); setSimpleView(false); setView('today');
+      }
+    },
+    [openThoughtInShell, setView],
+  );
+
+  const labArrival = useArrivalController({
+    signals: labSignals,
+    ready: true,
+    frequency: 'manual',
+    aiEnrich: false,
+    onExecuteDoor: executeLabDoor,
+  });
+
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get('arrival') === '1') {
+      labArrival.openArrival();
+    }
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const activeTrees = useMemo(() => habits.filter((h) => !h.paused).map((h) => ({ id: h.id, label: h.label, dotColor: color(h, 'full') })), [habits]);
-  const planItems = useMemo(() => labPlans.list.map((p) => ({ id: p.id, label: p.title, dotColor: p.followTheme ? 'var(--accent)' : `oklch(0.68 0.14 ${p.hue})` })), [labPlans.list]);
+  const planItems = useMemo(() => labPlans.list.map((p) => ({
+    id: p.id,
+    label: p.title,
+    dotColor: p.followTheme ? 'var(--accent)' : `oklch(0.68 0.14 ${p.hue})`,
+    dueToday: Boolean(getPlanAttention(p, today)?.isDueToday),
+  })), [labPlans.list, today]);
 
   const devControls = (
     <>
       <a className="text-[11px] text-[var(--ink-faint)] hover:text-[var(--ink)]" href="/dev/ui?access=1">Acceso</a>
+      <button
+        type="button"
+        aria-label="Abrir El Umbral"
+        aria-pressed={labArrival.open}
+        onClick={() => (labArrival.open ? labArrival.closeArrival() : labArrival.openArrival())}
+        className={`!min-h-7 !min-w-0 cursor-pointer rounded-full px-2.5 text-[11px] font-medium ${
+          labArrival.open ? 'bg-[var(--accent)] text-[var(--accent-ink)]' : 'bg-[var(--bg-inset)] text-[var(--ink-soft)]'
+        }`}
+      >
+        Umbral
+      </button>
       <button
         type="button"
         aria-label="Simular carga (Skeletons)"
@@ -143,10 +291,11 @@ export function DevUI() {
 
   const sidebar: AppSidebarData = {
     view, simpleView, journalSubView, habitsSubView, trainingSection, plansSubView,
-    trees: activeTrees, selectedTreeId: selectedHabitId ?? activeTrees[0]?.id,
+    trees: activeTrees, selectedTreeId: selectedHabitId ?? (activeTrees.length === 1 ? activeTrees[0]?.id : undefined),
     plans: planItems, selectedPlanId: selectedPlanId ?? planItems[0]?.id,
     themeOpen,
     onSelectToday: () => { setSimpleView(false); setView('today'); },
+    onSelectUniversity: () => { setSimpleView(false); setView('university'); },
     onOpenSearch: () => { setSimpleView(false); navigate('chat'); },
     onSelectJournal: (sub) => {
       setSimpleView(false);
@@ -158,7 +307,7 @@ export function DevUI() {
       setView('journal');
     },
     onNewJournalEntry: () => { setSimpleView(false); setJournalSubView('entries'); setView('journal'); setNewJournalKey((n) => n + 1); },
-    onSelectTrees: (id) => { if (id) setSelectedHabitId(id); setSimpleView(false); setHabitsSubView('trees'); setView('habits'); },
+    onSelectTrees: (id) => { setSelectedHabitId(id); setSimpleView(false); setHabitsSubView('trees'); setView('habits'); },
     onNewTree: () => { setSimpleView(false); setHabitsSubView('trees'); setView('habits'); setNewTreeKey((n) => n + 1); },
     onSelectTraining: (sec) => { setSimpleView(false); setHabitsSubView('training'); setTrainingSection(sec); setView('habits'); },
     onSelectPlans: (sub, id) => { if (id) setSelectedPlanId(id); setSimpleView(false); setPlansSubView(sub); setView('plans'); },
@@ -169,20 +318,56 @@ export function DevUI() {
     devFooter: devControls,
   };
 
+  const focused = useFocusedAction(labArrival.action, activeIsToday, !simpleView && view === 'journal' && journalSubView === 'entries', labArrival.finish);
+  const minimal = labArrival.open || Boolean(focused);
+  function finishFocus() {
+    labArrival.finish();
+    setSimpleView(false);
+    setTodayFocusMode(null);
+  }
   return (
     <NavigationHistoryProvider>
       <VoiceNavigation.Provider value={() => { setSimpleView(false); setSettingsTab('voice'); setView('settings'); }}>
+      <Album initial={new URLSearchParams(location.search).has('album') ? 'room' : undefined} data={()=>({
+        plans:labPlans.list, tasks:{list:labPlans.items,write:labPlans.writeTodo},
+        leaves:habits.reduce((sum,h)=>sum+leaves(h).length,0),
+        entries:(journal.current?.entries ?? INITIAL_ENTRIES).map(e=>({id:e.id,title:e.title,day:e.date})),
+        visit:(where,id)=>{
+          setSimpleView(false);
+          if(where==='moves'){setHabitsSubView('training');setView('habits')}
+        if(where==='trees'){setHabitsSubView('trees');setView('habits')}
+          if(where==='plans'){setSelectedPlanId(id);setPlansSubView('plans');setView('plans')}
+          if(where==='journal'){
+            if(id)journal.current={entries:journal.current?.entries??INITIAL_ENTRIES,selectedId:id,mobileScreen:'editor'};
+            setJournalSubView('entries');setView('journal');
+          }
+        }
+      })}>
       <UnifiedAppFrame
         sidebar={sidebar}
+        minimalChrome={minimal}
         outside={
           <>
-            {!simpleView && <MobileNav view={view} setView={selectTab} />}
-            {!simpleView && lab.stage}
+            {!simpleView && !minimal && <MobileNav view={view} setView={selectTab} />}
+            {!simpleView && !minimal && lab.stage}
             <AppearanceStudio open={themeOpen} onClose={() => setThemeOpen(false)} />
           </>
         }
       >
-        <main className="relative flex flex-1 flex-col pt-5 md:pt-7">
+        <ArrivalFocus.Provider value={focused}>
+          <main className={labArrival.open ? 'relative flex flex-1 flex-col' : 'relative flex flex-1 flex-col pt-5 md:pt-7'}>
+          {focused && <ExitArrivalFocus finish={finishFocus} />}
+          {labArrival.open ? (
+            <ArrivalThreshold
+              scene={labArrival.scene}
+              sceneKey={labArrival.sceneKey}
+              repo={lab.repo}
+              onSelectDoor={labArrival.selectDoor}
+              ai={labArrival.ai}
+              onSkip={() => { setTodayFocusMode(null); setSimpleView(false); labArrival.closeArrival(); }}
+            />
+          ) : (
+          <>
           {(activeIsToday || view === 'habits') && state.writeFailed && <p role="alert">No se pudo guardar el cambio de hábitos. Vuelve a intentarlo.</p>}
           <AnimatePresence initial={false}>
             {simulateLoading ? (
@@ -193,9 +378,20 @@ export function DevUI() {
               <ViewTransition key="today-view" className="flex flex-1 flex-col">
                 <TodayView
                   habits={habits} simpleView={simpleView} onExitSimpleView={() => setSimpleView(false)}
+                  focusMode={todayFocusMode}
+                  writeTodo={focused ? async item => { labPlans.writeTodo(item); return true; } : undefined}
+                  onClearFocusMode={() => setTodayFocusMode(null)}
+                  onOpenArrival={labArrival.openArrival}
                   onLogPositive={handleLogPositive} onLogNegative={handleLogNegative}
                   onOpenJournal={() => { setSimpleView(false); setJournalSubView('entries'); setView('journal'); }}
                   onOpenHabits={(habitId) => { if (habitId) setSelectedHabitId(habitId); setSimpleView(false); setHabitsSubView('trees'); setView('habits'); }}
+                  plans={labPlans.list}
+                  onOpenPlans={() => { setSimpleView(false); setPlansSubView('plans'); setView('plans'); }}
+                  onOpenPlan={(id) => { setSelectedPlanId(id); setSimpleView(false); setPlansSubView('plans'); setView('plans'); }}
+                  onRestartPlan={(id) => {
+                    const target = labPlans.list.find((plan) => plan.id === id);
+                    if (target) labPlans.save(resetLabPlan(target));
+                  }}
                   suggestedThought={suggestedThought}
                   onOpenThought={(thought) => openThoughtInShell(thought.id)}
                 />
@@ -232,7 +428,21 @@ export function DevUI() {
               </ViewTransition>
             ) : view === 'plans' ? (
               <ViewTransition key="plans-view" className="flex w-full flex-1 flex-col">
-                <LabPlansView state={labPlans} subView={plansSubView} onSubViewChange={setPlansSubView} selectedPlanId={selectedPlanId} onSelectPlan={setSelectedPlanId} createRequestKey={newPlanKey} />
+                <LabPlansView state={labPlans} courses={labCourses} subView={plansSubView} onSubViewChange={setPlansSubView} selectedPlanId={selectedPlanId} onSelectPlan={setSelectedPlanId} createRequestKey={newPlanKey} />
+              </ViewTransition>
+            ) : view === 'university' ? (
+              <ViewTransition key="university-view" className="flex flex-1 flex-col">
+                <UniversityView
+                  dayTools={labDayTools}
+                  tasks={{
+                    list: labPlans.items,
+                    write: async (item) => {
+                      labPlans.writeTodo(item);
+                      return true;
+                    },
+                  }}
+                  onAsk={() => { setSimpleView(false); setView('chat'); }}
+                />
               </ViewTransition>
             ) : view === 'chat' ? (
               <ViewTransition key="chat-view" className="mx-auto w-full max-w-2xl">
@@ -244,8 +454,12 @@ export function DevUI() {
               </ViewTransition>
             )}
           </AnimatePresence>
+          </>
+          )}
         </main>
+          </ArrivalFocus.Provider>
       </UnifiedAppFrame>
+      </Album>
       </VoiceNavigation.Provider>
     </NavigationHistoryProvider>
   );

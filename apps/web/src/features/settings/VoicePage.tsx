@@ -1,30 +1,32 @@
 import { useEffect, useMemo, useState } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
-import { Check } from 'lucide-react';
 import {
   DEFAULT_VOICE_SETTINGS,
-  WORKOUT_VOICE_PROFILES,
-  applyWorkoutVoiceProfile,
   packProviderApiKeys,
   resolveAiProviders,
   resolveFishApiKeys,
   resolveProviderApiKeys,
   resolveVoiceProviderOrder,
-  resolveWorkoutVoiceProfile,
+  type TtsProvider,
   type UserSettings,
   type VoiceSettings,
 } from '@laifos/core';
 import { confirmAction } from '../../components/ui/ConfirmAction';
 import { Button } from '../../components/ui/Controls';
 import { TrainingDisclosure } from '../../components/ui/TrainingDisclosure';
-import { VoiceSelector } from '../../components/ui/VoiceSelector';
 import { SPRING_TACTILE } from '../../lib/motion';
+import {
+  loadCookVoicePrefs,
+  saveCookVoicePrefs,
+  type CookVoicePrefs,
+} from '../../lib/voice-engine/cook-voice-prefs';
 import { resolveVoiceWorkerBase, validWorkerBase } from '../../lib/voice-engine/providers';
 import { loadWorkoutVoicePrefs, saveWorkoutVoicePrefs } from '../../lib/workout-audio';
-import { PrepareVoice } from './PrepareVoice';
+import { CookVoiceSettingsSection } from './CookVoiceSettingsSection';
 import { useVoicePreview } from './useVoicePreview';
 import { VoiceSettingsSection } from './VoiceSettingsSection';
 import { WorkerCheck } from './WorkerCheck';
+import { WorkoutVoiceSettingsSection } from './WorkoutVoiceSettingsSection';
 
 interface Props {
   settings: UserSettings;
@@ -32,6 +34,19 @@ interface Props {
   onDirtyChange: (dirty: boolean) => void;
   onIntegrations: () => void;
 }
+
+const VOICE_MODULES = [
+  { id: 'training', label: 'Entreno' },
+  { id: 'cook', label: 'Cocina' },
+] as const;
+
+type VoiceModuleId = (typeof VOICE_MODULES)[number]['id'];
+
+const PROVIDER_LABELS: Record<TtsProvider, string> = {
+  fish: 'Fish Audio',
+  gemini: 'Gemini',
+  device: 'Voz del sistema',
+};
 
 export function VoicePage({ settings, onSave, onDirtyChange, onIntegrations }: Props) {
   const reduced = useReducedMotion();
@@ -45,8 +60,11 @@ export function VoicePage({ settings, onSave, onDirtyChange, onIntegrations }: P
   const [geminiDraft, setGeminiDraft] = useState<string[]>();
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState('');
+  const [activeModule, setActiveModule] = useState<VoiceModuleId>('training');
+
   const voice = draft ?? saved;
-  const selectedProvider = resolveVoiceProviderOrder(voice)[0] ?? 'device';
+  const order = resolveVoiceProviderOrder(voice);
+  const selectedProvider = order[0] ?? 'device';
   const workerBase = resolveVoiceWorkerBase({ voiceWorkerUrl: voice.workerUrl });
   const geminiKeys = geminiDraft ?? savedGeminiKeys;
   const normalizedGeminiDraft = useMemo(() => resolveProviderApiKeys(undefined, geminiKeys), [geminiKeys]);
@@ -54,8 +72,9 @@ export function VoicePage({ settings, onSave, onDirtyChange, onIntegrations }: P
     JSON.stringify(voice) !== JSON.stringify(saved) ||
     JSON.stringify(normalizedGeminiDraft) !== JSON.stringify(savedGeminiKeys);
 
-  const [prefs, setPrefs] = useState(loadWorkoutVoicePrefs);
-  const activeProfile = resolveWorkoutVoiceProfile(prefs);
+  const [workoutPrefs, setWorkoutPrefs] = useState(loadWorkoutVoicePrefs);
+  const [cookPrefs, setCookPrefs] = useState(loadCookVoicePrefs);
+
   const hasSelectedProviderKey =
     selectedProvider === 'device' ||
     (selectedProvider === 'fish'
@@ -65,11 +84,18 @@ export function VoicePage({ settings, onSave, onDirtyChange, onIntegrations }: P
   const preview = useVoicePreview(voice, normalizedGeminiDraft);
   const { renderTestBtn, statusMsg, stopTest } = preview;
 
-  function change(patch: Partial<typeof prefs>) {
+  function changeWorkoutPrefs(patch: Partial<typeof workoutPrefs>) {
     if (patch.mode || patch.volume === 0) stopTest();
-    const next = { ...prefs, ...patch };
+    const next = { ...workoutPrefs, ...patch };
     saveWorkoutVoicePrefs(next);
-    setPrefs(next);
+    setWorkoutPrefs(next);
+  }
+
+  function changeCookPrefs(patch: Partial<CookVoicePrefs>) {
+    if (patch.enabled === false || patch.volume === 0) stopTest();
+    const next = { ...cookPrefs, ...patch };
+    saveCookVoicePrefs(next);
+    setCookPrefs(next);
   }
 
   useEffect(() => {
@@ -116,7 +142,19 @@ export function VoicePage({ settings, onSave, onDirtyChange, onIntegrations }: P
           fishApiKey: fishClean[0],
           fishApiKeys: fishClean.length > 1 ? fishClean : undefined,
         },
-        ...(geminiChanged ? { aiProviders: { ...providers, gemini: { ...providers.gemini, enabled: providers.gemini?.enabled ?? normalizedGeminiDraft.length > 0, apiKey: packedGemini.apiKey, apiKeys: packedGemini.apiKeys } } } : {}),
+        ...(geminiChanged
+          ? {
+              aiProviders: {
+                ...providers,
+                gemini: {
+                  ...providers.gemini,
+                  enabled: providers.gemini?.enabled ?? normalizedGeminiDraft.length > 0,
+                  apiKey: packedGemini.apiKey,
+                  apiKeys: packedGemini.apiKeys,
+                },
+              },
+            }
+          : {}),
       });
       setDraft(undefined);
       setGeminiDraft(undefined);
@@ -130,155 +168,126 @@ export function VoicePage({ settings, onSave, onDirtyChange, onIntegrations }: P
     }
   }
 
+  const orderSummary =
+    previewTarget === 'device'
+      ? 'Voz del sistema'
+      : order.map((p) => PROVIDER_LABELS[p]).join(' → ');
+
   return (
-    <div className="mx-auto w-full max-w-2xl space-y-5 text-sm">
-      <section aria-label="Perfil de voz" className="space-y-2">
-        <div role="radiogroup" aria-label="Cómo te acompaña la voz" className="divide-y divide-[var(--line)] border-y border-[var(--line)]">
-          {WORKOUT_VOICE_PROFILES.map((profile) => {
-            const active = activeProfile === profile.id;
-            return (
-              <button
-                key={profile.id}
-                type="button"
-                role="radio"
-                aria-checked={active}
-                onClick={() => change(applyWorkoutVoiceProfile(profile.id))}
-                className={`relative flex w-full cursor-pointer items-center justify-between gap-4 px-3 py-3.5 text-left transition-colors ${
-                  active ? 'text-[var(--ink)]' : 'text-[var(--ink-soft)] hover:text-[var(--ink)]'
-                }`}
-              >
-                {active && (
-                  <motion.span
-                    layoutId="voice-profile-active"
-                    aria-hidden="true"
-                    transition={reduced ? { duration: 0 } : SPRING_TACTILE}
-                    className="pointer-events-none absolute inset-y-1 inset-x-0 -z-10 rounded-2xl bg-[var(--bg-inset)]"
-                  />
-                )}
-                <div className="min-w-0 space-y-0.5">
-                  <span className="block text-sm font-semibold text-[var(--ink)]">
-                    {profile.label}
-                  </span>
-                  <span className="block text-xs leading-relaxed text-[var(--ink-soft)]">
-                    {profile.description}
-                  </span>
-                </div>
-                <span
-                  aria-hidden="true"
-                  className={`grid size-6 shrink-0 place-items-center rounded-full border transition-colors ${
-                    active
-                      ? 'border-[var(--accent)] bg-[var(--accent)] text-[var(--accent-ink)]'
-                      : 'border-[var(--line)] bg-transparent text-transparent'
-                  }`}
-                >
-                  <Check size={13} strokeWidth={2.75} />
-                </span>
-              </button>
-            );
-          })}
-        </div>
-
-        <div className="space-y-1 pt-1">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <p className="text-xs leading-relaxed text-[var(--ink-soft)]">
-              {previewTarget === 'device' ? 'Ya funciona sin configurar nada con la voz de tu teléfono o PC.'
-                : `Probar voz enviará «Diez segundos. Tres, dos, uno.» a ${previewTarget === 'fish' ? 'Fish Audio' : 'Gemini'}.`}
-            </p>
-            {renderTestBtn(previewTarget, 'Probar voz', false)}
+    <div className="mx-auto w-full max-w-2xl space-y-6 text-sm">
+      <section aria-label="Motor de voz" className="space-y-2">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="min-w-0 space-y-0.5">
+            <h2 className="text-base font-semibold tracking-tight text-[var(--ink)]">Motor de voz</h2>
+            <p className="text-xs leading-relaxed text-[var(--ink-soft)]">{orderSummary}</p>
           </div>
-          {statusMsg && (
-            <p role="status" className="text-xs text-[var(--ink-soft)]">
-              {statusMsg.text}
-            </p>
-          )}
+          {renderTestBtn(previewTarget, 'Probar voz', false)}
         </div>
-      </section>
+        {statusMsg && (
+          <p role="status" className="text-xs text-[var(--ink-soft)]">
+            {statusMsg.text}
+          </p>
+        )}
 
-      <div className="border-t border-[var(--line)] pt-2">
-        <TrainingDisclosure label="Personalizar voz (avanzado)">
-          <div className="space-y-5 pt-2">
-            <div className="space-y-3">
-              <label className="flex min-h-11 items-center gap-3 px-1 text-[13px] text-[var(--ink)]">
-                Volumen
-                <input
-                  type="range"
-                  min={0}
-                  max={100}
-                  value={Math.round(prefs.volume * 100)}
-                  onChange={(event) => change({ volume: Number(event.target.value) / 100 })}
-                  className="min-w-0 flex-1 cursor-pointer accent-[var(--accent)]"
-                />
-                <span className="w-10 text-right tabular-nums text-[var(--ink-soft)]">
-                  {Math.round(prefs.volume * 100)}%
-                </span>
-              </label>
-
-              <div className="flex flex-wrap items-center justify-between gap-2 px-1">
-                <span className="text-[13px] text-[var(--ink)]">Preparación</span>
-                <div className="w-full sm:w-72">
-                  <VoiceSelector<string>
-                    label="Preparación"
-                    value={String(prefs.prepSeconds)}
-                    change={(val) => change({ prepSeconds: Number(val) as 0 | 5 | 10 | 15 })}
-                    items={[{ id: '0', label: '0 s' }, { id: '5', label: '5 s' }, { id: '10', label: '10 s' }, { id: '15', label: '15 s' }]}
-                  />
-                </div>
-              </div>
-            </div>
-
-            <div className="border-t border-[var(--line)] pt-4">
-              <VoiceSettingsSection preview={preview}
+        <TrainingDisclosure label="Proveedores y voz">
+            <div className="space-y-5 pt-2">
+              <VoiceSettingsSection
+                preview={preview}
                 voice={voice}
                 geminiApiKeys={geminiKeys}
                 savedGeminiCount={savedGeminiKeys.length}
                 selectedProvider={selectedProvider}
                 onChange={setDraft}
-                onChangeGeminiApiKeys={keys => { stopTest(); setGeminiDraft(keys); }}
+                onChangeGeminiApiKeys={(keys) => {
+                  stopTest();
+                  setGeminiDraft(keys);
+                }}
                 onIntegrations={onIntegrations}
               />
-            </div>
 
-            {selectedProvider === 'fish' && (
-              <div className="space-y-2 border-t border-[var(--line)] pt-4">
-                <p className="text-xs text-[var(--ink-soft)]">
-                  El servidor recibe tu clave y las frases.
-                </p>
-                <label className="block text-xs text-[var(--ink)]">
-                  Worker personalizado
-                  <input
-                    type="url"
-                    autoComplete="off"
-                    spellCheck={false}
-                    maxLength={512}
-                    className="mt-1 min-h-11 w-full rounded-xl border border-[var(--line)] bg-[var(--bg-inset)] px-3 text-sm"
-                    placeholder="Predeterminado de LaifOS"
-                    value={voice.workerUrl ?? ''}
-                    onChange={(e) => void changeWorker(e.target.value)}
-                  />
-                </label>
-                {validWorkerBase(workerBase) ? (
-                  <WorkerCheck base={workerBase} />
-                ) : (
-                  <p role="status" className="py-1 text-xs text-[var(--ink-soft)]">
-                    Usa una dirección HTTPS sin rutas ni parámetros.
+              {selectedProvider === 'fish' && (
+                <div className="space-y-2 border-t border-[var(--line)] pt-4">
+                  <p className="text-xs text-[var(--ink-soft)]">
+                    El servidor recibe tu clave y las frases.
                   </p>
-                )}
-              </div>
-            )}
-
-            <div className="border-t border-[var(--line)] pt-4">
-              <PrepareVoice
-                voice={voice}
-                geminiApiKeys={normalizedGeminiDraft}
-                prefs={prefs}
-                selectedProvider={selectedProvider}
-                workerBase={workerBase}
-                onBeforePrepare={dirty ? save : undefined}
-              />
+                  <label className="block text-xs text-[var(--ink)]">
+                    Worker personalizado
+                    <input
+                      type="url"
+                      autoComplete="off"
+                      spellCheck={false}
+                      maxLength={512}
+                      className="mt-1 min-h-11 w-full rounded-xl border border-[var(--line)] bg-[var(--bg-inset)] px-3 text-sm"
+                      placeholder="Predeterminado de LaifOS"
+                      value={voice.workerUrl ?? ''}
+                      onChange={(e) => void changeWorker(e.target.value)}
+                    />
+                  </label>
+                  {validWorkerBase(workerBase) ? (
+                    <WorkerCheck base={workerBase} />
+                  ) : (
+                    <p role="status" className="py-1 text-xs text-[var(--ink-soft)]">
+                      Usa una dirección HTTPS sin rutas ni parámetros.
+                    </p>
+                  )}
+                </div>
+              )}
             </div>
-          </div>
-        </TrainingDisclosure>
-      </div>
+          </TrainingDisclosure>
+      </section>
+
+      <section aria-label="Por módulo" className="space-y-3 pt-2">
+        <div
+          role="tablist"
+          aria-label="Módulos con voz"
+          className="flex items-center gap-5 border-b border-[var(--line)]"
+        >
+          {VOICE_MODULES.map((mod) => {
+            const active = activeModule === mod.id;
+            return (
+              <button
+                key={mod.id}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => setActiveModule(mod.id)}
+                className={`relative cursor-pointer pb-2.5 text-sm font-medium transition-colors ${
+                  active ? 'text-[var(--ink)]' : 'text-[var(--ink-soft)] hover:text-[var(--ink)]'
+                }`}
+              >
+                {mod.label}
+                {active && (
+                  <motion.span
+                    layoutId="voice-module-underline"
+                    aria-hidden="true"
+                    transition={reduced ? { duration: 0 } : SPRING_TACTILE}
+                    className="absolute inset-x-0 -bottom-px h-[2px] rounded-full bg-[var(--accent)]"
+                  />
+                )}
+              </button>
+            );
+          })}
+        </div>
+
+        <div role="tabpanel">
+          {activeModule === 'training' ? (
+            <WorkoutVoiceSettingsSection
+              voice={voice}
+              geminiApiKeys={normalizedGeminiDraft}
+              selectedProvider={selectedProvider}
+              workerBase={workerBase}
+              prefs={workoutPrefs}
+              onChangePrefs={changeWorkoutPrefs}
+              onBeforePrepare={dirty ? save : undefined}
+            />
+          ) : (
+            <CookVoiceSettingsSection
+              prefs={cookPrefs}
+              onChangePrefs={changeCookPrefs}
+            />
+          )}
+        </div>
+      </section>
 
       {(dirty || message) && (
         <div className="sticky bottom-0 flex items-center justify-between gap-3 bg-[var(--bg-canvas)] py-3">

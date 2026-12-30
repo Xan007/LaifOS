@@ -273,7 +273,7 @@ export function StartBridgeUnblock({ habit, ai, onStartStep, onSaveAsRoot, onBac
         </div>
       )}
 
-      {loading && <Skeleton kind="ai-thinking" immediate label="Buscando un arranque pequeño…" />}
+      {loading && <Skeleton kind="ai-thinking" label="Buscando un arranque pequeño…" />}
       {error && <p className="text-xs text-[var(--danger)]">{error}</p>}
       <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
         <button

@@ -1,0 +1,358 @@
+.pile-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 13px;
+  color: var(--ink-soft);
+  margin: -8px 0 12px;
+}
+.pile-top button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 42px;
+  padding: 0 12px;
+  color: var(--ink);
+  background: var(--bg-inset);
+}
+.album-grid {
+  position: relative;
+  isolation: isolate;
+  margin-bottom: 12px;
+  align-items: stretch;
+}
+.sheet-slot {
+  min-width: 0;
+  display: flex;
+}
+.memory .sheet-slot .scrap,
+.memory .scrap.ghost {
+  width: 100%;
+  padding: 0;
+  min-width: 0;
+}
+.memory .read-paper {
+  padding: 22px 12px 11px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  text-align: left;
+  width: 100%;
+  height: 100%;
+  overflow-wrap: anywhere;
+  user-select: none;
+}
+.read-paper > img {
+  width: 100%;
+  aspect-ratio: 1.45;
+  object-fit: cover;
+  border: 4px solid #fff;
+}
+.memory .scrap-tape {
+  display: grid;
+  place-items: center;
+  color: #786848;
+  position: absolute;
+  top: -21px;
+  left: 21%;
+  width: 58%;
+  height: 44px;
+  touch-action: none;
+  cursor: grab;
+  user-select: none;
+}
+.scrap-tape:before {
+  width: 83%;
+  left: 9%;
+  height: 21px;
+  top: 11px;
+  background: oklch(86% 0.052 90 / 0.95);
+}
+.scrap-tape svg {
+  z-index: 1;
+  rotate: -5deg;
+}
+.memory .scrap.ghost {
+  position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+  z-index: 45;
+  box-shadow: 0 10px 20px #2e1b1726;
+}
+.scrap[data-chosen='true'] {
+  outline: 3px solid var(--accent);
+  outline-offset: 3px;
+}
+.album-grid.piled {
+  display: grid;
+  grid-template-columns: 100%;
+  padding: 35px 15%;
+  margin: 8px auto 22px;
+  max-width: 400px;
+}
+.piled .sheet-slot {
+  grid-area: 1/1;
+  min-height: 205px;
+}
+.piled .scrap {
+  border: 1px solid #5430121c;
+  max-height: 310px;
+  overflow: hidden;
+}
+.piled .scrap strong {
+  font-size: 26px;
+}
+.piled .scrap-step {
+  font-size: 14px;
+}
+.piled .read-paper {
+  padding: 20px;
+  gap: 12px;
+}
+.piled .read-paper > img {
+  max-height: 88px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .piled .sheet-slot:first-child .scrap {
+    animation: leaf-through 0.34s ease-out;
+  }
+  @keyframes leaf-through {
+    from {
+      transform: translateX(25px) rotate(8deg);
+      opacity: 0.4;
+    }
+  }
+}
+
+.jar-stage {
+  display: grid;
+  grid-template-columns: 42px 1fr 42px;
+  align-items: center;
+  text-align: center;
+  min-height: 226px;
+}
+.jar-stage > button {
+  display: grid;
+  place-items: center;
+  height: 44px;
+}
+.jar-stage .paper-jar,
+.folded .origami {
+  width: 154px;
+  margin: 0 auto 5px;
+}
+.jar-stage strong {
+  font:
+    400 23px/1.1 'Patrick Hand',
+    cursive;
+}
+.folded {
+  position: relative;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  padding-bottom: 5px;
+}
+.folded i {
+  width: 10px;
+  height: 7px;
+  position: absolute;
+  top: 36%;
+  border-radius: 2px;
+}
+.origami {
+  display: block;
+  width: 40px;
+  filter: drop-shadow(0 3px 2px #46230118);
+}
+.fold-shelf {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  max-width: 100%;
+  padding: 3px 0;
+}
+.fold-shelf button {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+}
+.fold-shelf button[aria-pressed='true'] {
+  background: var(--bg-inset);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.fold-shelf .paper-jar {
+  width: 33px;
+  margin: 0;
+}
+.paper-catch .origami {
+  width: 44px;
+}
+.keepsakes {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  container-type: inline-size;
+}
+.keepsakes button {
+  pointer-events: auto;
+  position: absolute;
+}
+.mini-stack {
+  left: 9%;
+  top: 16%;
+  width: 32%;
+  aspect-ratio: 1.06;
+}
+.mini-stack > span {
+  position: absolute;
+  inset: 0;
+  text-align: left;
+  padding: 16% 10%;
+  font:
+    400 5.1cqw/1.1 'Patrick Hand',
+    cursive;
+  color: oklch(32% 0.04 56);
+  border-radius: 2px 2px 7px 2px;
+  box-shadow: 0 2px 4px #3c2b2026;
+  overflow: hidden;
+}
+.mini-stack > span:last-child:before {
+  content: '';
+  display: block;
+  background: #fff7dca6;
+  width: 50%;
+  height: 13%;
+  margin: -14% auto 8%;
+  rotate: 5deg;
+}
+.mini-figures {
+  display: flex;
+  right: 7%;
+  bottom: 8%;
+  max-width: 54%;
+  justify-content: end;
+  align-items: end;
+}
+.mini-figures .origami {
+  width: 26cqw;
+  min-width: 0;
+  rotate: 9deg;
+}
+.mini-figures .origami:first-child {
+  rotate: -12deg;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .mini-figures:hover .origami {
+    transform: translateY(-6px);
+  }
+  .mini-stack:hover > span:last-child {
+    transform: translateY(-5px) rotate(5deg);
+  }
+  .mini-stack > span,
+  .mini-figures .origami {
+    transition: transform 0.23s ease-out;
+  }
+}
+
+.jar-finish {
+  position: relative;
+}
+.jar-last {
+  display: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .jar-last {
+    display: block;
+    pointer-events: none;
+    position: absolute;
+    inset: 0;
+    animation: paper-release 0.79s both;
+  }
+  .jar-finish .folded strong,
+  .jar-finish .folded small {
+    animation: paper-caption 0.25s 0.72s both;
+  }
+  @keyframes paper-release {
+    0%,
+    46% {
+      transform: translateY(0) scale(1);
+    }
+    57% {
+      transform: translateY(5px) scale(1.07, 0.94) rotate(-5deg);
+    }
+    71% {
+      transform: translateY(-5px) rotate(5deg);
+    }
+    85% {
+      opacity: 1;
+      transform: scale(0.78) rotate(-4deg);
+    }
+    100% {
+      opacity: 0;
+      transform: scale(0.12);
+    }
+  }
+  @keyframes paper-caption {
+    from {
+      opacity: 0;
+      transform: translateY(6px);
+    }
+  }
+  .memory .read-paper:active {
+    scale: 0.98;
+  }
+  .album-grid:not(.piled) .sheet-slot .scrap {
+    transition: rotate 0.2s ease-out;
+  }
+}
+
+.piled .sheet-slot:first-child .read-paper { cursor: grab; }
+.piled .sheet-slot:first-child .read-paper:active { cursor: grabbing; }
+.memory .scrap.ghost { transition:none; }
+
+.collection-view > header {
+  position: sticky;
+  top: -16px;
+  background:var(--bg-elevated);
+  z-index:50;
+  padding-block:6px;
+  margin-top:-6px;
+}
+@media(min-width:640px){.collection-view > header {top:-24px}}
+.memory .read-paper strong,.mini-title {
+  display:-webkit-box;
+  -webkit-box-orient:vertical;
+  -webkit-line-clamp:2;
+  line-clamp:2;
+  overflow:hidden;
+  overflow-wrap:anywhere;
+  max-width:100%;
+}
+.mini-title{-webkit-line-clamp:3;line-clamp:3}
+.read-paper .scrap-step {max-width:100%;width:100%}
+.read-paper .scrap-step > span:last-child {overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.read-paper small {display:flex;width:100%;justify-content:space-between;gap:4px;align-items:center}
+.read-paper small span {font-weight:600}
+.memory .mini-figures .origami {flex-shrink:1;min-width:0;height:auto}
+.fold-shelf {position:relative}
+.piled .read-paper {gap:9px;padding:16px}
+.piled .scrap strong {font-size:23px}
+.piled .read-paper>img {max-height:80px}
+.memory .read-paper>*{flex-shrink:0}
+.memory-row > small {flex:none}
+@media(max-width:380px){
+ .album-grid:not(.piled){gap:25px 12px;padding-inline:3px}
+ .memory .read-paper{padding-inline:10px}
+ .read-paper strong{font-size:19px}
+ .read-paper small{font-size:10px}
+ .piled .scrap strong{font-size:22px}
+ .memory .piled .read-paper{padding-inline:14px}
+ .memory .scrap-step{font-size:12px}
+}

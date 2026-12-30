@@ -1,11 +1,12 @@
+import '@fontsource/newsreader/latin-500.css';
 import { useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
-import { ArrowLeft, Heart, Plus } from 'lucide-react';
-import type { Thought } from '@laifos/core';
+import { ArrowLeft, Check, Heart, Plus } from 'lucide-react';
+import type { Thought, ThoughtRereadMode } from '@laifos/core';
 import { Button, Input } from '../../../components/ui/Controls';
 import { EASE_EDITORIAL, SPRING_GENTLE, SPRING_TACTILE, timing } from '../../../lib/motion';
 import { formatThoughtDate, getThoughtHeadline, isThoughtBodyEmpty } from './thoughtContent';
-import { ThoughtActionsMenu } from './ThoughtActionsMenu';
+import { DeleteWritingSheet, ThoughtActionsMenu } from './ThoughtActionsMenu';
 import { ThoughtBodyReader } from './ThoughtBodyReader';
 import { ThoughtStepCheck } from './ThoughtStepCheck';
 
@@ -14,6 +15,7 @@ export function ThoughtReadView({
   onBack,
   onEdit,
   onTogglePin,
+  onChangeMode,
   onDuplicate,
   onDelete,
   onMarkHelpful,
@@ -25,6 +27,7 @@ export function ThoughtReadView({
   onBack?: () => void;
   onEdit?: () => void;
   onTogglePin?: (thought: Thought) => void | Promise<void>;
+  onChangeMode?: (thought: Thought, mode: ThoughtRereadMode) => void | Promise<void>;
   onDuplicate?: (thought: Thought) => void | Promise<void>;
   onDelete?: (id: string) => void | Promise<void>;
   onMarkHelpful: (id: string) => void | Promise<void>;
@@ -36,26 +39,46 @@ export function ThoughtReadView({
   const [helpfulDone, setHelpfulDone] = useState(false);
   const [psOpen, setPsOpen] = useState(false);
   const [psDraft, setPsDraft] = useState('');
+  const [releaseOpen, setReleaseOpen] = useState(false);
 
-  const handleHelpful = () => {
-    void onMarkHelpful(thought.id);
-    setHelpfulDone(true);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+  const handleHelpful = async () => {
+    setSaving(true);
+    setError('');
+    try {
+      await onMarkHelpful(thought.id);
+      setHelpfulDone(true);
+    } catch {
+      setError('No se guardó la relectura. Inténtalo otra vez.');
+    } finally {
+      setSaving(false);
+    }
   };
 
-  const handleSavePostscript = (event: React.FormEvent) => {
+  const handleSavePostscript = async (event: React.FormEvent) => {
     event.preventDefault();
     const clean = psDraft.trim();
-    if (!clean) return;
-    void onAppendPostscript(thought.id, clean);
-    setPsDraft('');
-    setPsOpen(false);
+    if (!clean || saving) return;
+    setSaving(true);
+    setError('');
+    try {
+      await onAppendPostscript(thought.id, clean);
+      setPsDraft('');
+      setPsOpen(false);
+    } catch {
+      setError('No se guardó la posdata. El texto sigue aquí.');
+    } finally {
+      setSaving(false);
+    }
   };
 
   const headline = getThoughtHeadline(thought);
   const readWhenText = thought.readWhen?.trim();
   const dateLabel = formatThoughtDate(thought.createdAt);
   const emptyBody = isThoughtBodyEmpty(thought.body);
-
+  const isUntilReady = thought.rereadMode === 'untilReady';
+  const isManual = thought.rereadMode === 'manual';
   return (
     <motion.article
       initial={reduced ? { opacity: 0 } : { opacity: 0, y: 8 }}
@@ -98,6 +121,7 @@ export function ThoughtReadView({
             <ThoughtActionsMenu
               thought={thought}
               onTogglePin={onTogglePin}
+              onChangeMode={onChangeMode}
               onDuplicate={onDuplicate}
               onDelete={onDelete}
             />
@@ -105,21 +129,27 @@ export function ThoughtReadView({
         </header>
       )}
 
-      <div className="space-y-2 pb-6">
-        <p className="text-xs text-[var(--ink-faint)]">
-          De mí para mí{dateLabel ? ` — ${dateLabel}` : ''}
-        </p>
-        <h1 className="text-2xl font-semibold leading-tight tracking-[-0.025em] text-[var(--ink)] sm:text-[26px]">
-          {headline}
-        </h1>
+      <div className="space-y-3 border-b border-[var(--line)] pb-6">
+        {thought.title.trim() && (
+          <h1 className="break-words font-serif text-2xl font-medium leading-tight tracking-[-0.02em] sm:text-[30px]">
+            {headline}
+          </h1>
+        )}
+        <div className="flex items-center gap-3 text-xs text-[var(--ink-soft)]">
+          <span className="sr-only">De mí para mí</span>
+          <span>{dateLabel}</span>
+          {isUntilReady && <span title="A mano hasta superarlo">A mano</span>}
+          {isManual && <span>Solo manual</span>}
+        </div>
         {readWhenText && readWhenText !== headline && (
-          <p className="text-sm text-[var(--accent)]">
-            Para leer {readWhenText.charAt(0).toLowerCase() + readWhenText.slice(1)}
-          </p>
+          <details className="text-sm text-[var(--ink-soft)]">
+            <summary className="cursor-pointer">Cuándo releer</summary>
+            <p className="pt-2 leading-relaxed">{readWhenText}</p>
+          </details>
         )}
       </div>
 
-      <div className="pb-7">
+      <div className="py-7">
         {emptyBody ? (
           <p className="text-[15px] text-[var(--ink-faint)]">Sin texto todavía.</p>
         ) : (
@@ -142,15 +172,15 @@ export function ThoughtReadView({
 
       <footer className="space-y-3 border-t border-[var(--line)] pt-5">
         <div className="flex flex-wrap items-center justify-between gap-2.5">
-          <div className="flex flex-wrap items-center gap-2.5">
+          <div className="flex flex-wrap items-center gap-2">
             <Button
               type="button"
-              onClick={handleHelpful}
+              disabled={saving || helpfulDone} onClick={handleHelpful}
               whileTap={reduced ? undefined : { scale: 0.97 }}
-              className={`inline-flex min-h-11 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full px-4 py-2 text-xs font-medium transition-colors sm:min-h-9 ${
+              className={`inline-flex min-h-11 cursor-pointer items-center gap-1.5 whitespace-nowrap py-2 text-xs font-medium transition-colors sm:min-h-9 ${
                 helpfulDone
-                  ? 'bg-[var(--bg-inset)] text-[var(--accent)]'
-                  : 'bg-[var(--bg-elevated)] text-[var(--ink)] hover:bg-[var(--bg-inset)]'
+                  ? 'text-[var(--accent)]'
+                  : 'text-[var(--ink)] hover:text-[var(--accent)]'
               }`}
             >
               <motion.span
@@ -177,6 +207,18 @@ export function ThoughtReadView({
               <Plus className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               <span>Añadir posdata</span>
             </Button>
+
+            {isUntilReady && onDelete && (
+              <Button
+                type="button"
+                variant="quiet"
+                onClick={() => setReleaseOpen(true)}
+                className="inline-flex min-h-11 items-center gap-1.5 whitespace-nowrap px-3.5 py-2 text-xs font-medium text-[var(--accent)] sm:min-h-9"
+              >
+                <Check className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <span>Ya lo superé</span>
+              </Button>
+            )}
           </div>
 
           <AnimatePresence>
@@ -205,7 +247,7 @@ export function ThoughtReadView({
             >
               <div className="flex items-center gap-2 pt-2">
                 <Input
-                  value={psDraft}
+                  value={psDraft} maxLength={2000} disabled={saving}
                   onChange={(event) => setPsDraft(event.target.value)}
                   placeholder="¿Qué te dirías hoy al releer esto?"
                   autoFocus
@@ -214,7 +256,7 @@ export function ThoughtReadView({
                 <Button
                   type="submit"
                   variant="primary"
-                  disabled={!psDraft.trim()}
+                  disabled={saving || !psDraft.trim()}
                   className="inline-flex shrink-0 items-center whitespace-nowrap disabled:opacity-45"
                 >
                   Guardar
@@ -223,7 +265,12 @@ export function ThoughtReadView({
             </motion.form>
           )}
         </AnimatePresence>
+        {error && <p role="alert" className="text-sm text-[var(--danger)]">{error}</p>}
       </footer>
+
+      {releaseOpen && isUntilReady && onDelete && (
+        <DeleteWritingSheet thought={thought} onDelete={onDelete} onClose={() => setReleaseOpen(false)} />
+      )}
     </motion.article>
   );
 }

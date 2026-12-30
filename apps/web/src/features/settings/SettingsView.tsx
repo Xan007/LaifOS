@@ -1,3 +1,4 @@
+import { AlbumLink } from '../album/Album';
 import { useEffect, useState, type ReactNode } from 'react';
 import { DEFAULT_USER_SETTINGS, type UserSettings } from '@laifos/core';
 import { DevicePanel } from './DevicePanel';
@@ -23,7 +24,7 @@ export function SettingsView({
 
   return (
     <SettingsLayout lab tab={tab} select={select}>
-      {tab === 'widgets' || tab === 'reminders' ? (
+      {tab === 'base' ? <AlbumLink page="room"/> : tab === 'widgets' || tab === 'reminders' ? (
         <DevicePanel tab={tab} />
       ) : tab === 'voice' ? (
         <VoicePage

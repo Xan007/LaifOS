@@ -35,6 +35,7 @@ export function RoutineBuilderSheet({
   onOpenAiRotation?: () => void;
   onClose: () => void;
 }) {
+  const isVariantDraft = !!template?.familyId && !template.createdAt;
   const [name, setName] = useState(template?.name ?? initialTitle);
   const [kind, setKind] = useState<WorkoutKind>(template?.kind ?? 'strength');
   const [executionStyle, setExecutionStyle] = useState<'sets' | 'circuit'>(template?.executionStyle ?? 'sets');
@@ -100,11 +101,12 @@ export function RoutineBuilderSheet({
     if (pendingExercises.length > 0 && onEnsureExercises) onEnsureExercises(pendingExercises.filter((ex) => items.some((item) => item.exerciseId === ex.id)));
     const now = new Date().toISOString();
     onSave({
+      familyId: template?.familyId,
       id: template?.id ?? crypto.randomUUID(), name: cleanName, kind, orderIndex: template?.orderIndex ?? nextOrderIndex,
       exercises: isMobility ? items.map((it) => ({ ...it, targetSets: 1, restSeconds: Math.min(30, it.restSeconds || 5) })) : items,
       notes: notes.trim() || undefined, mediaLinks, executionStyle: isMobility ? 'circuit' : executionStyle,
       customWarmup: template?.customWarmup, warmupMode: template?.warmupMode, archived: false,
-      createdAt: template?.createdAt ?? now, updatedAt: now, deletedAt: null,
+      createdAt: template?.createdAt || now, updatedAt: now, deletedAt: null,
     });
     onClose();
   };
@@ -112,12 +114,12 @@ export function RoutineBuilderSheet({
   return (
     <>
       <TrainingSheet
-        title={template ? 'Editar rutina' : 'Nueva rutina'}
+        title={isVariantDraft ? 'Nueva variante' : template ? 'Editar rutina' : 'Nueva rutina'}
         close={onClose}
         size="lg"
         footer={
           <div className="flex flex-wrap items-center justify-between gap-3">
-            {template && onDelete ? (
+            {template && !isVariantDraft && onDelete ? (
               <button
                 type="button"
                 onClick={() => setConfirmDeleteOpen(true)}
@@ -161,7 +163,7 @@ export function RoutineBuilderSheet({
               ))}
             </div>
 
-            {template && !isMobility && onOpenWarmup && (
+            {template && !isVariantDraft && !isMobility && onOpenWarmup && (
               <button
                 type="button"
                 onClick={() => onOpenWarmup(template)}

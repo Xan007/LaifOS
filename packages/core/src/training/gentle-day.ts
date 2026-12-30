@@ -46,10 +46,11 @@ export function buildShortSessionTemplate(
   const exById = new Map(exercises.map((e) => [e.id, e]));
   return {
     ...template,
-    name: `${template.name} (suave)`,
+    name: `${template.name.slice(0, 112)} (suave)`,
     exercises: template.exercises.map((item) => {
       const ex = exById.get(item.exerciseId);
-      const easier = ex?.easierId && exById.has(ex.easierId) ? ex.easierId : item.exerciseId;
+      const candidate = ex?.easierId ? exById.get(ex.easierId) : undefined;
+      const easier = candidate && !candidate.deletedAt && candidate.mode === ex?.mode ? candidate.id : item.exerciseId;
       return {
         ...item,
         exerciseId: easier,

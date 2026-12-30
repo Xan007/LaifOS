@@ -1,7 +1,8 @@
+import { useId } from 'react';
 import { CheckToggle } from '../../components/ui/CheckToggle';
 import { SearchInput, Input, Button, Chip } from '../../components/ui/Controls';
-import { PanelModal, ModalClose, ModalTitle } from '../../components/ui/Modal';
-import { Check, Pencil, Search, Trash2, X } from 'lucide-react';
+import { Sheet } from '../../components/ui/Sheet';
+import { Check, Pencil, Search, Trash2 } from 'lucide-react';
 import { stripHtml, formatEntryDateShort, type JournalEntry } from '../journal/journal';
 import { type ChatSession } from './hooks/useChat';
 import { styles } from './types';
@@ -35,20 +36,47 @@ export function ChatPanel({
     t,
     patch,
   } = state;
-  return (
-    <PanelModal
-      open={panel !== null}
-      onClose={close}
-      backdrop="fixed inset-0 z-[130] bg-black/45"
-      className="chat-panel"
-    >
-      <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-[var(--line)] sm:hidden" />
-      <div className="flex items-center justify-between mb-3">
-        <ModalTitle className="text-lg font-semibold">{panel && titles[panel]}</ModalTitle>
-        <ModalClose aria-label="Cerrar" className="grid size-9 shrink-0 cursor-pointer place-items-center rounded-full text-[var(--ink-soft)] hover:bg-[var(--bg-inset)] hover:text-[var(--ink)]">
-          <X />
-        </ModalClose>
+  const renameFormId = useId();
+  const footer =
+    panel === 'rename' ? (
+      <div className="app-sheet-actions">
+        <Button type="button" variant="quiet" onClick={close}>Cancelar</Button>
+        <Button type="submit" form={renameFormId} variant="primary" disabled={!name.trim()}>
+          Guardar
+        </Button>
       </div>
+    ) : panel === 'delete' ? (
+      <div className="app-sheet-actions">
+        <Button type="button" variant="quiet" onClick={close}>Cancelar</Button>
+        <Button
+          type="button"
+          variant="danger"
+          onClick={() => {
+            chat.remove(t.id);
+            close();
+          }}
+        >
+          Eliminar
+        </Button>
+      </div>
+    ) : panel === 'review' ? (
+      <div className="app-sheet-actions">
+        <Button type="button" variant="quiet" onClick={close}>Cancelar</Button>
+        <Button
+          type="button"
+          variant="primary"
+          onClick={() => {
+            pinned.current = true;
+            chat.respond(retry && last ? last.prompt : t.draft, include ? reviewRefs : [], retry);
+            close();
+          }}
+        >
+          Enviar
+        </Button>
+      </div>
+    ) : undefined;
+  return (
+    <Sheet elevated open={panel !== null} label={panel ? titles[panel] : 'Chat'} onClose={close} bodyClassName="chat-panel" footer={footer}>
       {panel === 'attach' && (
         <>
           <p className="text-sm text-[var(--ink-soft)] mb-3">
@@ -165,6 +193,7 @@ export function ChatPanel({
       )}
       {panel === 'rename' && (
         <form
+          id={renameFormId}
           className="space-y-4"
           onSubmit={(e) => {
             e.preventDefault();
@@ -181,32 +210,12 @@ export function ChatPanel({
             maxLength={80}
             onChange={(e) => setName(e.target.value)}
           />
-          <div className="flex items-center justify-end gap-2 border-t border-[var(--line)] pt-3">
-            <ModalClose>Cancelar</ModalClose>
-            <Button type="submit" className="primary" disabled={!name.trim()}>
-              Guardar
-            </Button>
-          </div>
         </form>
       )}
       {panel === 'delete' && (
-        <>
-          <p className="mb-4 text-sm text-[var(--ink-soft)]">
-            Se perderán los mensajes y el borrador de este chat.
-          </p>
-          <div className="mt-5 flex items-center justify-end gap-2 border-t border-[var(--line)] pt-3">
-            <ModalClose>Cancelar</ModalClose>
-            <Button
-              className="primary"
-              onClick={() => {
-                chat.remove(t.id);
-                close();
-              }}
-            >
-              Eliminar
-            </Button>
-          </div>
-        </>
+        <p className="text-sm text-[var(--ink-soft)]">
+          Se perderán los mensajes y el borrador de este chat.
+        </p>
       )}
       {panel === 'review' && (
         <>
@@ -223,22 +232,9 @@ export function ChatPanel({
               ))}
             </div>
           )}
-          <div className="mt-5 flex items-center justify-end gap-2">
-            <ModalClose>Cancelar</ModalClose>
-            <Button
-              className="primary"
-              onClick={() => {
-                pinned.current = true;
-                chat.respond(retry && last ? last.prompt : t.draft, include ? reviewRefs : [], retry);
-                close();
-              }}
-            >
-              Enviar
-            </Button>
-          </div>
         </>
       )}
       {panel === 'studio' && <Studio />}
-    </PanelModal>
+    </Sheet>
   );
 }

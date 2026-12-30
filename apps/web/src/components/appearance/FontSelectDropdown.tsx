@@ -145,6 +145,7 @@ export function FontSelectDropdown({
                 animate={{ opacity: 1, scale: 1 }}
                 exit={reduced ? { opacity: 0 } : { opacity: 0, scale: 0.96 }}
                 transition={transition}
+                data-floating-portal=""
                 style={{
                   position: 'fixed',
                   top: pos.top,
@@ -153,7 +154,7 @@ export function FontSelectDropdown({
                   width: pos.width,
                   transformOrigin: pos.openUpward ? 'bottom right' : 'top right',
                 }}
-                className="z-[95] rounded-xl border border-[var(--line)] bg-[var(--bg-elevated)] shadow-[0_12px_32px_oklch(0_0_0/0.26)]"
+                className="z-[250] rounded-xl border border-[var(--line)] bg-[var(--bg-elevated)]"
               >
                 {optionList}
               </motion.div>

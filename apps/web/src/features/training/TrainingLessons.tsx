@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
-import { BookOpen } from 'lucide-react';
+import { BookOpen, ExternalLink } from 'lucide-react';
 import { createOptionalStarterLibrary } from '@laifos/core';
 import { Button } from '../../components/ui/Controls';
 import { TrainingDisclosure } from '../../components/ui/TrainingDisclosure';
@@ -10,28 +10,28 @@ import type { TrainingAiContext } from './types';
 
 const lessons = [
   {
-    title: 'Armar una rutina',
-    fact: 'Trabajar los grandes grupos musculares con regularidad es un buen punto de partida. Para adultos sanos, la guía del ACSM propone al menos dos días por semana.',
-    example: 'Una sesión de ejemplo combina un empuje, un tirón, piernas y abdomen. Elige una variante que puedas controlar. En Nueva rutina puedes buscar cada movimiento por nombre.',
-    source: 'ACSM, Resistance Training Prescription, 2026. Currier et al., 2023. PMID 37414459.',
+    title: 'Tu primera sesión',
+    fact: 'Calienta 3 o 4 minutos moviendo articulaciones. Empieza con 2 o 3 ejercicios básicos y 1 a 2 series cómodas, terminando con margen para 2 o 3 repeticiones más.',
+    example: 'No hace falta agotarte para que cuente. La técnica tranquila vale más que el volumen.',
+    source: 'OMS (Guías de actividad física 2020). NHS, Strength exercises.',
   },
   {
-    title: 'Progresar en flexiones',
-    fact: 'Un estudio pequeño con 18 hombres jóvenes observó mejoras similares con flexiones y press de banca a carga baja comparable. El resultado depende de la variante y del esfuerzo.',
-    example: 'Prueba pared, apoyo elevado firme y suelo, en ese orden. Cuando controles la variante actual, prueba una más difícil manteniendo las demás variables.',
-    source: 'Kikuchi y Nakazato, 2017. PMID 29541130. NHS, Strength exercises.',
+    title: 'Progresar sin lesionarte',
+    fact: 'Cambia una sola cosa cada vez: primero técnica limpia, luego repeticiones y por último una variante más exigente. Dejar 1 o 2 repeticiones en reserva construye fuerza con menos desgaste.',
+    example: 'Si pierdes control o postura, vuelve un paso atrás en la progresión sin problema.',
+    source: 'ACSM Resistance Training Guidelines. Mayo Clinic, Weight training.',
   },
   {
-    title: 'Comer para entrenar',
-    fact: 'Una alimentación variada puede incluir legumbres, cereales integrales, frutas y verduras. Una revisión en adultos sanos halló un beneficio adicional modesto de la proteína suplementaria junto al entrenamiento de fuerza.',
-    example: 'Una idea de comida con proteína, carbohidratos y fibra es arroz con lentejas, tomate y aguacate. Adáptala a tus gustos y necesidades.',
-    source: 'OMS, Alimentación saludable. Morton et al., 2018. PMID 28698222.',
+    title: 'Fatiga normal y dolor',
+    fact: 'El cansancio muscular o las agujetas suaves al día siguiente son normales. El dolor punzante, agudo o en una articulación es señal clara para parar o bajar la exigencia.',
+    example: 'Si una molestia persiste varios días, consulta a un profesional de salud.',
+    source: 'Mayo Clinic, Weight training. NHS, Strength exercises.',
   },
   {
-    title: 'Descanso y hábitos',
-    fact: 'Mantener horarios parecidos para acostarse y levantarse puede ayudar a dormir mejor.',
-    example: 'Elige una sola señal para cerrar el día, como dejar preparada la ropa al terminar de cenar. Si un día cambia el plan, retoma cuando puedas.',
-    source: 'CDC, About Sleep, 2024.',
+    title: 'Comer, dormir y descansar',
+    fact: 'Tu cuerpo se adapta cuando descansas, no mientras entrenas. Dormir bien, hidratarte y comer comida real con proteína y energía suficiente cubre lo esencial.',
+    example: 'Deja descansar los músculos trabajados. Si hoy no entrenas, no tienes que compensar mañana.',
+    source: 'OMS, Alimentación saludable. ACSM.',
   },
 ] as const;
 
@@ -87,7 +87,7 @@ function ExplainLesson({ ai, text }: { ai: TrainingAiContext; text: string }) {
   return (
     <div className="border-t border-[var(--line)] pt-2">
       <Button type="button" variant="quiet" className="h-auto min-h-11 max-w-full whitespace-normal py-2" disabled={loading} onClick={() => void explain()}>
-        {loading ? 'Preparando…' : 'Enviar el primer párrafo a la IA para simplificarlo'}
+        {loading ? 'Preparando…' : 'Explicar el primer párrafo con IA'}
       </Button>
       <p className="text-xs text-[var(--ink-soft)]">{ai.modelSummary}</p>
       {answer && <p role="status" className="mt-2 text-sm"><strong>IA</strong> / {answer}</p>}
@@ -106,18 +106,31 @@ export function TrainingLessons({
 }) {
   return (
     <section aria-label="Aprender calistenia" className="pb-2">
-      <h3 className="mb-2 flex items-center gap-2 text-sm font-semibold"><BookOpen size={16} />Guía de calistenia</h3>
+      {defaultOpenFirst && <h3 className="mb-2 flex items-center gap-2 text-sm font-semibold"><BookOpen size={16} />¿Por dónde empiezo?</h3>}
       {lessons.map((lesson, i) => (
         <TrainingDisclosure key={lesson.title} label={lesson.title} defaultOpen={defaultOpenFirst && i === 0}>
           <div className="space-y-3 px-1 pb-2 text-sm leading-relaxed">
             <p>{lesson.fact}</p>
-            {i === 0 && <PatternDemo bodyModel={bodyModel} />}
             <p>{lesson.example}</p>
+            {i === 0 && <details>
+              <summary className="min-h-10 cursor-pointer text-[var(--accent)]">Ver movimientos</summary>
+              <PatternDemo bodyModel={bodyModel} />
+            </details>}
             <p className="text-xs text-[var(--ink-soft)]">{lesson.source}</p>
             {ai?.hasConfiguredModel && <ExplainLesson ai={ai} text={lesson.fact} />}
           </div>
         </TrainingDisclosure>
       ))}
+      <p className="pt-2 text-xs text-[var(--ink-soft)]">
+        <a
+          href="https://leverage.fit/es/"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex items-center gap-1 underline decoration-[var(--line)] underline-offset-4 hover:text-[var(--ink)]"
+        >
+          Ver progresiones visuales en Leverage <ExternalLink size={11} aria-hidden="true" />
+        </a>
+      </p>
     </section>
   );
 }

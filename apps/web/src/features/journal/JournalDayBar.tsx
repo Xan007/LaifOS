@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import { ArrowLeft, ChevronDown, ChevronLeft, ChevronRight, X } from 'lucide-react';
+import { ArrowLeft, ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react';
 import { Button, Chip, IconButton } from '../../components/ui/Controls';
-import { Modal } from '../../components/ui/Modal';
+import { Sheet } from '../../components/ui/Sheet';
 import type { JournalEntry } from './types';
 import { EntryDateEditor } from './EntryDateModal';
 import { formatEntryDateLong, formatEntryDateShort } from './format';
@@ -88,11 +88,7 @@ export function JournalDateNavigator({ entries, current, select, onSaveDate, com
         </IconButton>
       </nav>
 
-      <Modal label={mode === 'edit' ? 'Cambiar fecha de la entrada' : 'Elegir fecha o entrada'} open={open} onClose={() => setOpen(false)} size="sm">
-        <div data-sheet-grip className="workspace-header">
-          <h2 className="workspace-title">{mode === 'edit' ? 'Cambiar fecha' : 'Fecha y entradas'}</h2>
-          <IconButton aria-label="Cerrar" variant="close" onClick={() => setOpen(false)}><X size={16} /></IconButton>
-        </div>
+      <Sheet heading={mode === 'edit' ? 'Cambiar fecha' : 'Fecha y entradas'} label={mode === 'edit' ? 'Cambiar fecha de la entrada' : 'Elegir fecha o entrada'} open={open} onClose={() => setOpen(false)} size="sm">
         <div className="mb-4 flex gap-1.5" role="tablist" aria-label="Modo de fecha">
           <Chip
             type="button" role="tab" aria-selected={mode === 'jump'} aria-pressed={mode === 'jump'}
@@ -141,7 +137,7 @@ export function JournalDateNavigator({ entries, current, select, onSaveDate, com
             ))}
           </div>
         )}
-      </Modal>
+      </Sheet>
     </>
   );
 }

@@ -1,18 +1,40 @@
-/* 2.5D Living Tree compositor-only animations (transform & opacity only). */
+/* Living Tree vitality OKLCH tokens & compositor-only animations (transform & opacity only). */
 
-@keyframes tree-halo-breathe {
-  0%, 100% { transform: scale(1); opacity: var(--halo-op, 0.2); }
-  50% { transform: scale(1.06); opacity: calc(var(--halo-op, 0.2) + 0.06); }
+:root {
+  --tree-leaf-full-l: 0.54;
+  --tree-leaf-full-c: 0.105;
+  --tree-leaf-min-l: 0.68;
+  --tree-leaf-min-c: 0.11;
+  --tree-bark-l: 0.42;
+  --tree-bark-c: 0.052;
+  --tree-bark-dormant-l: 0.50;
+  --tree-bark-dormant-c: 0.014;
+  --tree-blossom-l: 0.90;
+  --tree-blossom-c: 0.075;
+  --tree-fruit-l: 0.62;
+  --tree-fruit-c: 0.12;
+  --tree-aura-op: 0.09;
+}
+
+:root.dark {
+  --tree-leaf-full-l: 0.72;
+  --tree-leaf-full-c: 0.112;
+  --tree-leaf-min-l: 0.80;
+  --tree-leaf-min-c: 0.096;
+  --tree-bark-l: 0.52;
+  --tree-bark-c: 0.043;
+  --tree-bark-dormant-l: 0.44;
+  --tree-bark-dormant-c: 0.014;
+  --tree-blossom-l: 0.86;
+  --tree-blossom-c: 0.075;
+  --tree-fruit-l: 0.72;
+  --tree-fruit-c: 0.096;
+  --tree-aura-op: 0.15;
 }
 
 @keyframes tree-branch-sway {
   0%, 100% { transform: rotate(calc(var(--sway-deg, 1.1deg) * -1)); }
   50% { transform: rotate(var(--sway-deg, 1.1deg)); }
-}
-
-@keyframes tree-mote-float {
-  0%, 100% { transform: translate3d(0, 0, 0) scale(0.9); opacity: 0.18; }
-  50% { transform: translate3d(var(--mx, 6px), var(--my, -10px), 0) scale(1.15); opacity: 0.52; }
 }
 
 @keyframes tree-bud-pulse {
@@ -26,17 +48,8 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .tree-halo {
-    transform-origin: 180px 128px;
-    animation: tree-halo-breathe 7.5s ease-in-out infinite;
-  }
-
   .tree-sway {
     animation: tree-branch-sway var(--sway-dur, 6s) ease-in-out var(--sway-delay, 0s) infinite;
-  }
-
-  .tree-mote {
-    animation: tree-mote-float var(--mote-dur, 7s) ease-in-out var(--mote-delay, 0s) infinite;
   }
 
   .tree-bud-halo {
@@ -47,22 +60,50 @@
     animation: tree-leaf-float 2.8s ease-in-out infinite;
   }
 
-  .tree-root[data-paused="true"] .tree-halo,
+  .tree-root[data-vitality="autumn"] .tree-sway {
+    animation-duration: calc(var(--sway-dur, 6s) * 1.6);
+  }
+
+  .tree-root[data-vitality="dormant"] .tree-sway,
   .tree-root[data-paused="true"] .tree-sway,
-  .tree-root[data-paused="true"] .tree-mote,
   .tree-root[data-paused="true"] .tree-bud-halo,
   .tree-root[data-paused="true"] .tree-dock-leaf {
     animation-play-state: paused;
   }
 }
 
+.tree-bark {
+  transition: fill 420ms cubic-bezier(0.22, 1, 0.36, 1), opacity 360ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.tree-leaf-shape {
+  transition:
+    fill 380ms cubic-bezier(0.22, 1, 0.36, 1),
+    stroke 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 320ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.tree-aura {
+  transition: opacity 480ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .garden-tree-trigger {
+    transition: transform 220ms cubic-bezier(0.23, 1, 0.32, 1);
+  }
+  .garden-tree-trigger:hover {
+    transform: translateY(-2px);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .tree-halo,
   .tree-sway,
-  .tree-mote,
   .tree-bud-halo,
   .tree-dock-leaf {
     animation: none !important;
+  }
+  .garden-tree-trigger:hover {
+    transform: none;
   }
 }
 
@@ -74,4 +115,72 @@
   touch-action: none;
   user-select: none;
   -webkit-user-select: none;
+}
+
+@media (hover: hover) and (min-width: 48rem) {
+  .group:not(:hover):not(:focus-within) > .garden-add {
+    opacity: 0;
+  }
+}
+
+.garden-tree {
+  width: 100%;
+}
+
+@container (min-width: 46rem) {
+  .garden-tree:not(:only-child) {
+    width: calc(50% - 8px);
+  }
+}
+
+.garden-hills::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  mask-image: linear-gradient(to right, transparent, black 18%, black 82%, transparent);
+  background:
+    radial-gradient(ellipse 75% 14% at 30% 72%, color-mix(in oklch,var(--accent) 7%, transparent),transparent),
+    radial-gradient(ellipse 65% 12% at 80% 69%, color-mix(in oklch,var(--ink-soft) 7%, transparent),transparent);
+}
+.tree-drift, .tree-down { opacity: 0; }
+@media (hover:hover) {
+  g[role=button]:hover > .tree-radicle { fill: oklch(72% .12 65); }
+}
+@media (prefers-reduced-motion:no-preference) {
+  .tree-fan { animation: tree-branch-sway 4.7s ease-in-out infinite; }
+  .tree-drift { animation: tree-fall 8s infinite; }
+  .tree-down { animation: sap-down .68s ease-out; }
+  [data-paused=true] :is(.tree-drift,.tree-fan),
+  [data-vitality=dormant] :is(.tree-fan,.tree-sway) { animation-play-state: paused; }
+  .tree-leaf-shape { transition-duration: .9s; }
+  .dark .garden-hills::after {
+    content: ''; position:absolute; inset:20% 8% 40%; pointer-events:none;
+    background: radial-gradient(circle at 8% 55%,oklch(89% .12 94), transparent 2px),
+      radial-gradient(circle at 68% 22%,oklch(89% .12 94), transparent 2px),
+      radial-gradient(circle at 91% 73%,oklch(89% .12 94), transparent 2px);
+    animation: fireflies 6s ease-in-out infinite alternate;
+  }
+  [data-paused=true] .garden-hills::after { animation-play-state: paused; }
+}
+@keyframes fireflies {
+  from { opacity: .05; transform: translateY(6px); }
+  to { opacity: .58; transform: translateY(-8px); }
+}
+@keyframes tree-fall {
+  0%,80%,100% { opacity:0; transform:scale(.45); }
+  18% { opacity:.7; transform:translate(18px,24px) rotate(95deg) scale(.44); }
+  48% { opacity:.55; transform:translate(-14px,60px) rotate(190deg) scale(.42); }
+  79% { opacity:0; transform:translate(18px,96px) rotate(320deg) scale(.35); }
+}
+
+@keyframes sap-down {
+  38% { opacity:.78; }
+  to { transform: translateY(56px); opacity:0; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .leaf-cloud { transition: opacity .9s ease; }
+  .willow-veil { animation: tree-branch-sway 7.8s ease-in-out infinite; --sway-deg: 2.3deg; }
+  [data-paused=true] .willow-veil { animation-play-state: paused; }
 }

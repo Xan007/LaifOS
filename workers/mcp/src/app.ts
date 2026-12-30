@@ -39,7 +39,7 @@ export function createMcpApp() {
     "*",
     cors({
       origin: (origin, c) => (isAllowedOrigin(origin, c.env.ALLOWED_ORIGINS) ? origin : ""),
-      allowMethods: ["GET", "POST", "OPTIONS"],
+      allowMethods: ["GET", "POST", "DELETE", "OPTIONS"],
       allowHeaders: [
         "Content-Type",
         "Authorization",
@@ -48,6 +48,7 @@ export function createMcpApp() {
         "X-LaifOS-Vault-Id",
         "X-LaifOS-Owner-Proof",
       ],
+      exposeHeaders: ["MCP-Protocol-Version", "X-MCP-Schema-Hash", "WWW-Authenticate"],
       maxAge: 86400,
     }),
   );

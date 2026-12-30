@@ -208,4 +208,177 @@ describe("MCP training tools", () => {
     expect(snapshot.muscleReadiness.quadriceps.state).not.toBe("fresh");
   });
 
+  it("exposes builtInMotionCatalog and motionStatus, and supports creating/updating/clearing custom motionSpec", async () => {
+    const repo = createFakeRepo();
+    const getTool = CORE_MCP_TOOLS.find((t) => t.name === "laifos_training_get")!;
+    const mutTool = CORE_MCP_TOOLS.find((t) => t.name === "laifos_training_mutate")!;
+
+    await mutTool.execute(repo, {
+      action: "create_exercise",
+      name: "Flexiones normales",
+      pattern: "push_h",
+      primaryMuscles: ["chest"],
+    });
+    await mutTool.execute(repo, {
+      action: "create_exercise",
+      name: "Remo con maleta",
+      pattern: "pull_h",
+      primaryMuscles: ["upper-back"],
+    });
+    const customRes = (await mutTool.execute(repo, {
+      action: "create_exercise",
+      name: "Curl con palo y maleta",
+      pattern: "pull_h",
+      primaryMuscles: ["biceps"],
+      motionSpec: {
+        view: "side",
+        tempo: "rep",
+        cycleMs: 2400,
+        phaseLabel: "Sube controlado",
+        facing: -1,
+        footMode: "floor",
+        props: [
+          { kind: "floor", y: 136 },
+          { kind: "tether", from: "handN", to: "handF", tone: "inkSoft", layer: "front" },
+          {
+            kind: "custom",
+            layer: "front",
+            attachTo: "handN",
+            shapes: [{ type: "rect", x: -6, y: 2, w: 12, h: 10, fill: "surface", stroke: "accent" }],
+          },
+        ],
+        start: { hip: [130, 92], shoulder: [130, 62], handN: [128, 94], footN: [130, 134] },
+        peak: { hip: [130, 92], shoulder: [130, 62], handN: [112, 74], footN: [130, 134] },
+      },
+    })) as { created: { id: string; motionSpec?: { id?: string; phaseLabel: string } } };
+
+    expect(customRes.created.motionSpec?.id).toBe(customRes.created.id);
+    expect(customRes.created.motionSpec?.phaseLabel).toBe("Sube controlado");
+
+    const snap1 = (await getTool.execute(repo, {})) as {
+      builtInMotionCatalog: Array<{ id: string }>;
+      exercises: Array<{ name: string; motionStatus: string; builtInMotionId?: string }>;
+    };
+    expect(snap1.builtInMotionCatalog).toHaveLength(44);
+    expect(snap1.exercises.find((e) => e.name === "Flexiones normales")).toMatchObject({
+      motionStatus: "builtin",
+      builtInMotionId: "ex-pushup",
+    });
+    expect(snap1.exercises.find((e) => e.name === "Remo con maleta")).toMatchObject({
+      motionStatus: "none",
+    });
+    expect(snap1.exercises.find((e) => e.name === "Curl con palo y maleta")).toMatchObject({
+      motionStatus: "custom",
+    });
+
+    // Clear custom motionSpec using null
+    await mutTool.execute(repo, {
+      action: "update_exercise",
+      exerciseId: customRes.created.id,
+      motionSpec: null,
+    });
+    const snap2 = (await getTool.execute(repo, {})) as {
+      exercises: Array<{ id: string; motionStatus: string; motionSpec?: unknown }>;
+    };
+    const cleared = snap2.exercises.find((e) => e.id === customRes.created.id);
+    expect(cleared?.motionStatus).toBe("none");
+    expect(cleared?.motionSpec).toBeUndefined();
+
+    // Invalid motionSpec fails Zod validation cleanly
+    await expect(
+      mutTool.execute(repo, {
+        action: "create_exercise",
+        name: "Inválido",
+        motionSpec: {
+          view: "side",
+          tempo: "rep",
+          phaseLabel: "Bad",
+          props: [{ kind: "custom", shapes: [{ type: "path", d: "M 0 0 <script>" }] }],
+          start: { hip: [130, 92], shoulder: [130, 62], handN: [128, 94], footN: [130, 134] },
+          peak: { hip: [130, 92], shoulder: [130, 62], handN: [112, 74], footN: [130, 134] },
+        },
+      }),
+    ).rejects.toThrow();
+  });
+
+  it("normalizes fromPoint/toPoint, hip/shoulder anchor aliases, and clearMotionSpec=true", async () => {
+    const repo = createFakeRepo();
+    const getTool = CORE_MCP_TOOLS.find((t) => t.name === "laifos_training_get")!;
+    const mutTool = CORE_MCP_TOOLS.find((t) => t.name === "laifos_training_mutate")!;
+
+    const res = (await mutTool.execute(repo, {
+      action: "create_exercise",
+      name: "Jalón con banda",
+      pattern: "pull_v",
+      motionSpec: {
+        view: "side",
+        tempo: "rep",
+        phaseLabel: "Tira abajo",
+        props: [
+          { kind: "floor", y: 136 },
+          { kind: "tether", fromPoint: [130, 20], to: "shoulder", tone: "accent" },
+          {
+            kind: "custom",
+            attachTo: "hip",
+            shapes: [{ type: "circle", cx: 0, cy: 0, r: 2, fill: "accent" }],
+          },
+        ],
+        start: { hip: [130, 92], shoulder: [130, 62], handN: [130, 38], footN: [130, 134] },
+        peak: { hip: [130, 92], shoulder: [130, 62], handN: [130, 74], footN: [130, 134] },
+      },
+    })) as { created: { id: string; motionSpec: { props: Array<{ kind: string; from?: unknown; to?: string; attachTo?: string }> } } };
+
+    expect(res.created.motionSpec.props[1]).toMatchObject({
+      kind: "tether",
+      from: [130, 20],
+      to: "shoulderCenter",
+    });
+    expect(res.created.motionSpec.props[2]).toMatchObject({
+      kind: "custom",
+      attachTo: "hipCenter",
+    });
+
+    await mutTool.execute(repo, {
+      action: "update_exercise",
+      exerciseId: res.created.id,
+      clearMotionSpec: true,
+    });
+    const snap = (await getTool.execute(repo, {})) as {
+      exercises: Array<{ id: string; motionStatus: string; motionSpec?: unknown }>;
+    };
+    expect(snap.exercises.find((e) => e.id === res.created.id)).toMatchObject({
+      motionStatus: "none",
+    });
+  });
+
+  it("keeps laifos_training_mutate JSON Schema strictly Gemini/OpenAPI compatible", () => {
+    const mutTool = CORE_MCP_TOOLS.find((t) => t.name === "laifos_training_mutate")!;
+    const check = (node: unknown, path: string, isRoot = false) => {
+      if (!node || typeof node !== "object" || Array.isArray(node)) {
+        throw new Error(`Invalid schema node at ${path}`);
+      }
+      const obj = node as Record<string, unknown>;
+      expect(typeof obj.type, `Missing type at ${path}`).toBe("string");
+      expect(obj.oneOf, `Unexpected oneOf at ${path}`).toBeUndefined();
+      expect(obj.anyOf, `Unexpected anyOf at ${path}`).toBeUndefined();
+      if (obj.enum !== undefined) {
+        expect(obj.type, `enum on non-string type at ${path}`).toBe("string");
+      }
+      if (obj.type === "object") {
+        const props = obj.properties as Record<string, unknown> | undefined;
+        if (!isRoot) {
+          expect(props && Object.keys(props).length > 0, `Empty object properties at ${path}`).toBe(true);
+        }
+        for (const [k, v] of Object.entries(props ?? {})) {
+          check(v, `${path}.${k}`);
+        }
+      }
+      if (obj.type === "array") {
+        expect(obj.items, `Missing array items at ${path}`).toBeDefined();
+        check(obj.items, `${path}[]`);
+      }
+    };
+    check(mutTool.inputSchema, "laifos_training_mutate", true);
+  });
+
 });

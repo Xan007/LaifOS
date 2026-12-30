@@ -1,3 +1,4 @@
+import { useWorkoutLive } from './hooks/useWorkoutLive';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight, Check, Plus } from 'lucide-react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
@@ -62,7 +63,8 @@ export function ActiveWorkoutView({
     clearHold: () => restApiRef.current.clearHold(),
     onJumpExercise: coach.announceExerciseChange,
     onWorkoutFinish: () => coach.announceSessionDone(),
-    onComplete, onFinishWhileLocked, onCancel,
+    onComplete: session => { live.finish(); onComplete(session); }, onFinishWhileLocked,
+    onCancel: () => { live.finish(); onCancel(); },
   });
 
   const currentItem = workout.items[workout.focusIdx];
@@ -95,9 +97,34 @@ export function ActiveWorkoutView({
     setDurationSec,
     restSeconds: currentItem?.restSeconds ?? 60,
     initialRest: initialScratchpad
-      ? { restEndAtMs: initialScratchpad.restEndAtMs, restTotalSec: initialScratchpad.restTotalSec, restHint: initialScratchpad.restHint }
+      ? initialScratchpad
       : undefined,
     onHoldComplete: () => holdCallbackRef.current(),
+  });
+  const live = useWorkoutLive({
+    enabled: !vaultLocked && persistScratchpad,
+    startedAt: workout.startedAt,
+    templateName: template.name,
+    executionStyle: workout.executionStyle,
+    items: workout.items,
+    focus: workout.focusIdx,
+    rest: timers.restLeftSec !== null
+      ? { remainingSeconds: timers.restLeftSec, totalSeconds: timers.restTotalSec, paused: timers.restPaused }
+      : null,
+    apply: frame => {
+      if (frame.focus !== workout.focusIdx && timers.restActive) timers.skipRest();
+      workout.applyLiveFrame(frame);
+    },
+    onRestCommand: cmd => {
+      if (cmd.action === 'skip') { timers.skipRest(); return; }
+      if (cmd.action === 'pause') { if (timers.restActive && !timers.restPaused) timers.toggleRestPause(); return; }
+      if (cmd.action === 'resume') { if (timers.restPaused) timers.toggleRestPause(); return; }
+      if (cmd.action === 'adjust' && cmd.seconds) { if (timers.restActive) timers.adjustRest(cmd.seconds); return; }
+      if (cmd.action === 'start') {
+        const secs = cmd.seconds ?? currentItem?.restSeconds ?? 60;
+        if (secs > 0) timers.startRest(secs, currentExName);
+      }
+    },
   });
   const markSet = (index: number) => {
     if (timers.holdInfo) timers.toggleHold();
@@ -113,10 +140,11 @@ export function ActiveWorkoutView({
       workout.buildScratchpad('active', {
         restEndAtMs: timers.restEndAtMs,
         restTotalSec: timers.restTotalSec,
-        restHint: timers.restHint,
+        restPausedLeftMs: timers.restPausedLeftMs,
+        restHint: timers.restActive ? currentExName : null,
       }),
     );
-  }, [persistScratchpad, workout.buildScratchpad, timers.restEndAtMs, timers.restTotalSec, timers.restHint]);
+  }, [persistScratchpad, workout.buildScratchpad, timers.restEndAtMs, timers.restTotalSec, timers.restPausedLeftMs, timers.restActive, currentExName]);
 
   useSmartWakeLock({
     autoWake: Boolean(timers.holdInfo),
@@ -160,7 +188,8 @@ export function ActiveWorkoutView({
 
   return (
     <div className="training-scope workout-session mx-auto flex min-h-[calc(100svh-5rem)] w-full max-w-xl flex-col justify-between gap-4 py-2 pb-[max(1rem,env(safe-area-inset-bottom))]">
-      <ActiveWorkoutHeader
+      {live.notice && <p role="status" className="text-center text-xs text-[var(--ink-soft)]">{live.notice}</p>}
+        <ActiveWorkoutHeader
         progress={progress}
         voiceControl={<WorkoutVoicePopover showAutoFlow prefs={coach.prefs} engineLabel={coach.engineLabel} vaultLocked={vaultLocked} onPreview={coach.preview} previewing={coach.previewing} previewProvider={coach.previewProvider} onUpdate={coach.updatePrefs} />}
         manualWake={manualWake}

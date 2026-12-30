@@ -9,8 +9,8 @@ import {
   type EmotionGuideEntry,
   type Thought,
 } from '@laifos/core';
-import { Button, IconButton, Input } from '../../../components/ui/Controls';
-import { Modal } from '../../../components/ui/Modal';
+import { Button, Input } from '../../../components/ui/Controls';
+import { Sheet } from '../../../components/ui/Sheet';
 import { timing } from '../../../lib/motion';
 import { EmotionFieldExplorer } from '../emotions/EmotionFieldExplorer';
 import { MomentLiveMatchCard } from './MomentLiveMatchCard';
@@ -23,17 +23,6 @@ import {
 import { MomentAiPanel } from './MomentAiPanel';
 
 const MAX_SELECTED = 5;
-
-function averageCoords(guides: readonly EmotionGuideEntry[]) {
-  if (guides.length === 0) return undefined;
-  let vx = 0;
-  let vy = 0;
-  for (const g of guides) {
-    vx += g.coords.x;
-    vy += g.coords.y;
-  }
-  return { valence: vx / guides.length, energy: vy / guides.length };
-}
 
 export function CurrentMomentPicker({
   open,
@@ -70,9 +59,10 @@ export function CurrentMomentPicker({
   );
   const [quickText, setQuickText] = useState(initialQuery);
   const [detectHint, setDetectHint] = useState('');
-  const [previewOpen, setPreviewOpen] = useState(false);
+  const [previewOpen, setPreviewOpen] = useState(true);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [aiSearched, setAiSearched] = useState(false);
   const [aiResults, setAiResults] = useState<ThoughtRescueRecommendation[]>([]);
 
   useEffect(() => {
@@ -83,13 +73,16 @@ export function CurrentMomentPicker({
     setQuickText(initialQuery);
     setDetectHint('');
     setAiResults([]);
+    setAiSearched(false);
     setError(null);
-    setPreviewOpen(false);
+    setPreviewOpen(true);
   }, [open, initialEmotions, initialQuery, initialAiOpen]);
 
   const toggleGuide = (label: string) => {
     const entry = findEmotionGuide(label);
     if (!entry) return;
+    setAiResults([]);
+    setAiSearched(false);
     setSelectedGuides((prev) => {
       const exists = prev.some((item) => item.id === entry.id);
       if (exists) return prev.filter((item) => item.id !== entry.id);
@@ -104,7 +97,7 @@ export function CurrentMomentPicker({
     if (!clean) return;
     const detected = inferEmotionsFromText(clean, 3);
     if (detected.length === 0) {
-      setDetectHint('No detecté una emoción clara; puedes elegir en la cuadrícula.');
+      setDetectHint('Busqué por tema y situación. También puedes sumar una emoción abajo.');
       return;
     }
     setSelectedGuides((prev) => {
@@ -119,38 +112,46 @@ export function CurrentMomentPicker({
     setDetectHint(`Añadidas: ${detected.map((item) => item.label).join(', ')}`);
   };
 
-  const effectiveGuides = selectedGuides.length > 0 ? selectedGuides : [activeGuide];
+  const emotionLabels = useMemo(() => selectedGuides.map((g) => g.label), [selectedGuides]);
+
   const liveMatch = useMemo(() => {
-    if (thoughts.length === 0) return null;
+    if (!open || view !== 'grid' || thoughts.length === 0) return null;
     return (
       matchWritingsForMoment(
         {
-          emotions: effectiveGuides.map((g) => g.label),
-          coords: averageCoords(effectiveGuides),
+          emotions: emotionLabels,
           queryText: quickText.trim() || undefined,
           limit: 1,
         },
         thoughts,
       )[0] ?? null
     );
-  }, [effectiveGuides, quickText, thoughts]);
+  }, [open, view, emotionLabels, quickText, thoughts]);
 
-  const rescueQuery = quickText.trim() || effectiveGuides.map((g) => g.label).join(', ');
-  const { preview } = useMemo(() => buildThoughtRescuePreview(thoughts, rescueQuery), [thoughts, rescueQuery]);
+  const hasMomentInput = Boolean(quickText.trim() || emotionLabels.length > 0);
+  const { preview, candidateIds } = useMemo(
+    () =>
+      open && view === 'ai' && hasMomentInput
+        ? buildThoughtRescuePreview(thoughts, quickText, emotionLabels)
+        : { preview: 'Describe qué pasa o elige una emoción para ver exactamente qué se enviará.', candidateIds: [] },
+    [open, view, thoughts, quickText, emotionLabels, hasMomentInput],
+  );
 
   const handleAskAi = async (event?: React.FormEvent) => {
     event?.preventDefault();
-    if (!runChat) return;
+    if (!runChat || !previewOpen || !candidateIds.length || loading) return;
     setLoading(true);
     setError(null);
+    setAiSearched(false);
     try {
       const recommendations = await requestThoughtRescue({
         thoughts,
-        queryText: rescueQuery,
+        queryText: quickText,
+        emotions: emotionLabels,
         runChat,
       });
       setAiResults(recommendations);
-      if (recommendations.length === 0) setError('No encontré una recomendación clara esta vez.');
+      setAiSearched(true);
     } catch {
       setError('No se pudo conectar con la IA ahora mismo.');
     } finally {
@@ -159,19 +160,8 @@ export function CurrentMomentPicker({
   };
 
   return (
-    <Modal open={open} onClose={onClose} label={view === 'ai' ? 'Pedirle a la IA' : '¿Cómo estás ahora?'} size="lg">
+    <Sheet open={open} onClose={onClose} label={view === 'ai' ? 'Buscar con IA' : '¿Cómo estás ahora?'} size="lg">
       <div className="space-y-4">
-        <div data-sheet-grip className="mx-auto -mt-1 mb-1 h-1 w-10 rounded-full bg-[var(--line)] sm:hidden" />
-
-        <div data-sheet-grip className="flex items-center justify-between gap-3">
-          <h2 className="text-[17px] font-semibold tracking-[-0.02em] text-[var(--ink)]">
-            {view === 'ai' ? 'Pedirle a la IA' : '¿Cómo estás ahora?'}
-          </h2>
-          <IconButton type="button" variant="close" onClick={onClose} aria-label="Cerrar">
-            <X className="h-4 w-4" aria-hidden="true" />
-          </IconButton>
-        </div>
-
         <AnimatePresence mode="wait" initial={false}>
           {view === 'ai' ? (
             <MomentAiPanel
@@ -179,16 +169,23 @@ export function CurrentMomentPicker({
               hasConfiguredModel={hasConfiguredModel}
               runChat={runChat}
               quickText={quickText}
-              setQuickText={setQuickText}
+              setQuickText={(value) => {
+                setQuickText(value);
+                setAiResults([]);
+                setAiSearched(false);
+                setError(null);
+              }}
               previewOpen={previewOpen}
               setPreviewOpen={setPreviewOpen}
               preview={preview}
               demo={demo}
               loading={loading}
               error={error}
-              thoughtsCount={thoughts.length}
+              aiSearched={aiSearched}
+              thoughtsCount={candidateIds.length}
               aiResults={aiResults}
               selectedGuides={selectedGuides}
+              onRemoveGuide={toggleGuide}
               onAskAi={(e) => void handleAskAi(e)}
               onReadThought={onReadThought}
               onOpenSettings={onOpenSettings}
@@ -212,14 +209,14 @@ export function CurrentMomentPicker({
                       setQuickText(event.target.value);
                       if (detectHint) setDetectHint('');
                     }}
-                    placeholder="Escribe rápido cómo te sientes..."
+                    placeholder="¿Qué pasó?"
                     className="min-w-0 flex-1 rounded-xl border border-[var(--line)] bg-[var(--bg-elevated)] px-3.5 py-2 text-sm text-[var(--ink)] placeholder:text-[var(--ink-faint)]"
                   />
                   <Button
                     type="submit"
                     variant="quiet"
                     disabled={!quickText.trim()}
-                    className="inline-flex shrink-0 items-center whitespace-nowrap rounded-full bg-[var(--bg-inset)] px-3.5 py-2 text-xs font-medium text-[var(--ink)] disabled:opacity-45"
+                    className="inline-flex shrink-0 items-center whitespace-nowrap px-2 py-2 text-xs font-medium text-[var(--ink)] disabled:opacity-45"
                   >
                     Detectar
                   </Button>
@@ -243,7 +240,7 @@ export function CurrentMomentPicker({
                       key={guide.id}
                       type="button"
                       onClick={() => toggleGuide(guide.label)}
-                      className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-[var(--bg-inset)] px-3 py-1 text-xs font-medium text-[var(--ink)] transition-opacity hover:opacity-85"
+                      className="inline-flex cursor-pointer items-center gap-1.5 min-h-10 text-xs font-medium text-[var(--ink)] transition-opacity hover:opacity-85"
                     >
                       <span>{guide.label}</span>
                       <X className="h-3 w-3 shrink-0 text-[var(--ink-soft)]" aria-hidden="true" />
@@ -261,10 +258,15 @@ export function CurrentMomentPicker({
                 </div>
               )}
 
+              {!liveMatch && hasMomentInput && (
+                <p role="status" className="text-sm text-[var(--ink-soft)]">Sin coincidencias.</p>
+              )}
+
               {liveMatch && (
                 <MomentLiveMatchCard
                   thought={liveMatch.thought}
-                  effectiveGuides={effectiveGuides}
+                  reason={liveMatch.reason}
+                  effectiveGuides={selectedGuides}
                   quickText={quickText}
                   onReadThought={onReadThought}
                   onApplyMoment={onApplyMoment}
@@ -276,15 +278,15 @@ export function CurrentMomentPicker({
                 <button
                   type="button"
                   onClick={() => setView('ai')}
-                  className="cursor-pointer text-xs text-[var(--ink-faint)] transition-colors hover:text-[var(--ink-soft)]"
+                  className="cursor-pointer text-xs font-medium text-[var(--accent)] transition-opacity hover:opacity-85"
                 >
-                  O buscar con IA
+                  Buscar con IA
                 </button>
               </div>
             </motion.div>
           )}
         </AnimatePresence>
       </div>
-    </Modal>
+    </Sheet>
   );
 }

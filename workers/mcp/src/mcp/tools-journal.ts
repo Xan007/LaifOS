@@ -70,7 +70,7 @@ export const JOURNAL_TOOLS: readonly McpToolDef[] = [
       properties: {
         query: { type: "string" },
         emotion: { type: "string" },
-        limit: { type: "number" },
+        limit: { type: "integer", minimum: 1, maximum: 30, description: "Máximo de entradas (1-30, defecto 10)." },
       },
     },
     execute: async (repo, rawArgs) => {
@@ -130,6 +130,8 @@ export const JOURNAL_TOOLS: readonly McpToolDef[] = [
     name: "laifos_journal_create",
     description: "Crea una nueva entrada de diario en LaifOS.",
     action: "write",
+    destructive: false,
+    idempotent: false,
     entityType: "journal_entry",
     inputSchema: {
       type: "object",
@@ -164,6 +166,8 @@ export const JOURNAL_TOOLS: readonly McpToolDef[] = [
     name: "laifos_journal_append",
     description: "Añade texto adicional y/o emociones a una entrada de diario existente.",
     action: "write",
+    destructive: false,
+    idempotent: false,
     entityType: "journal_entry",
     inputSchema: {
       type: "object",

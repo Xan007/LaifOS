@@ -1,7 +1,7 @@
 import type { CubicBezier, Vec2 } from './treeMath';
 
 export type BranchLayer = 'back' | 'front';
-export type TreeStageId = 'sprout' | 'young' | 'lush' | 'mature';
+export type TreeStageId = 'sprout' | 'sapling' | 'young' | 'lush' | 'mature';
 
 export interface TreeBranchNode {
   id: string;
@@ -53,6 +53,7 @@ export interface TreeBlossom {
 }
 
 export interface TreeSkeleton {
+  hitsCrown: (x: number, y: number) => boolean;
   seed: string;
   trunk: TreeBranchNode;
   branches: readonly TreeBranchNode[];
@@ -71,6 +72,11 @@ export interface TreeStageInfo {
 }
 
 export interface PlacedLeaf {
+  ordinal?: number;
+  latest?: boolean;
+  matured?: boolean;
+  fruit?: boolean;
+  fruitIndex?: number;
   date: string;
   type: 'full' | 'minimal';
   slot: TreeSlot;
@@ -182,7 +188,7 @@ export const LIMB_SPECS: readonly LimbSpec[] = [
     swayDuration: 5.9,
     swayDelay: 0,
     twigs: [
-      { attachT: 0.4, angleOffset: 0.54, len: 42, curveBend: 11 },
+      { attachT: 0.51, angleOffset: 0.54, len: 42, curveBend: 11 },
       { attachT: 0.62, angleOffset: -0.54, len: 36, curveBend: -10 },
       { attachT: 0.82, angleOffset: 0.36, len: 26, curveBend: 7 },
     ],
@@ -191,9 +197,9 @@ export const LIMB_SPECS: readonly LimbSpec[] = [
     id: 'b-front-right',
     prefix: 'fr',
     layer: 'front',
-    attachT: 0.4,
+    attachT: 0.51,
     dx: 110,
-    dy: -58,
+    dy: -66,
     ctrl1: { x: 32, y: -26 },
     ctrl2: { x: 80, y: -20 },
     rFactor: 0.68,

@@ -116,16 +116,38 @@ details.tr-disclosure > summary::-webkit-details-marker {
 }
 
 body .training-scope button:not(.pet):not(.dock-item):not(.chat-send) {
-  min-height: 48px;
-  min-width: 48px;
+  min-height: 44px;
+  min-width: 44px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  body .training-scope button:not(.pet):not(.dock-item):not(.chat-send) {
+    min-height: 36px;
+    min-width: 0;
+  }
 }
 
 body .training-scope button.training-start:not(.pet):not(.dock-item):not(.chat-send) {
-  min-height: 56px;
+  min-height: 52px;
 }
 
-@media (min-width: 640px) {
-  body .training-scope .voice-controls button:not(.pet):not(.dock-item):not(.chat-send) {
-    min-height: 36px;
-  }
+.tr-motion-seek {
+  appearance: none;
+  background: linear-gradient(var(--line), var(--line)) center / 100% 3px no-repeat;
+}
+
+.tr-motion-seek::-webkit-slider-thumb {
+  appearance: none;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+.tr-motion-seek::-moz-range-thumb {
+  width: 12px;
+  height: 12px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--accent);
 }

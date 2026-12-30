@@ -5,7 +5,7 @@ import { Ellipsis, RefreshCw } from 'lucide-react';
 import { periodSummary, type EmotionRange } from '@laifos/core';
 import { SPRING_TACTILE } from '../../../lib/motion';
 import { periodEntries, type PeriodChat } from '../../../lib/ai/period';
-import { Modal } from '../../../components/ui/Modal';
+import { Sheet } from '../../../components/ui/Sheet';
 import { Button } from '../../../components/ui/Controls';
 import { useOnlineStatus } from '../../vault/useOnlineStatus';
 import { EmotionGuideSheet } from '../emotions/EmotionGuideSheet';
@@ -87,8 +87,14 @@ export function EmotionMapView({entries,emotions,onOpenEntry:open,onOpenSettings
     <EmotionMoments key={'list'+range} {...{rows,open,learn}}/>
     {emotion && <EmotionGuideSheet mode="learn" emotion={emotion} checks={[]} situations={[]} close={()=>learn('')}/>}
     {summaryOpen && <SessionSummaryModal open text={summary} onClose={()=>showSummary(false)}/>}
-    {plan && <Modal open label="Revisar antes de enviar" onClose={cancel} size="md">
-      <h3 className="text-lg font-semibold">Revisar antes de enviar</h3>
+    {plan && <Sheet open label="Revisar antes de enviar" onClose={cancel} size="md"
+      footer={(
+        <div className="app-sheet-actions">
+          <Button variant="quiet" onClick={cancel}>Cancelar</Button>
+          <Button variant="primary" onClick={generate} disabled={loading}>{loading?'Leyendo…':error?'Reintentar':plan.split?'Elegir fragmentos':'Enviar y analizar'}</Button>
+        </div>
+      )}
+    >
       {!demo && <RecipientNotice />}
       <p className="my-3 text-sm">{demo?'Simulación local. No se envía nada.':'Si aceptas, tu IA y las de respaldo podrán leer lo siguiente.'}
         {plan.split?' Primero se elegirán fragmentos por grupos. Podrás revisarlos antes del análisis final.':''}</p>
@@ -96,10 +102,6 @@ export function EmotionMapView({entries,emotions,onOpenEntry:open,onOpenSettings
         {plan.messages.map((payload,i)=><pre key={i} className="whitespace-pre-wrap text-xs [overflow-wrap:anywhere]">{payload}</pre>)}
       </div>
       {error && <p role="alert" className="mt-3 text-sm">{error}</p>}
-      <div className="mt-4 flex flex-wrap justify-end gap-2">
-        <Button variant="quiet" onClick={cancel}>Cancelar</Button>
-        <Button variant="primary" onClick={generate} disabled={loading}>{loading?'Leyendo…':error?'Reintentar':plan.split?'Elegir fragmentos':'Enviar y analizar'}</Button>
-      </div>
-    </Modal>}
+    </Sheet>}
   </div>;
 }

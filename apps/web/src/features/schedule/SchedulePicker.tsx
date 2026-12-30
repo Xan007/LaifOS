@@ -102,12 +102,12 @@ export function SchedulePicker({ value, change, expanded, history }: Props) {
           <p className="border-t border-[var(--line)] pt-3 font-medium">Repetir</p>
           <div className="when-options">
             <Chip aria-pressed={!repeat} onClick={() => rule()}>Sin repetir</Chip>
-            <Chip aria-pressed={repeat?.kind === 'quota'} onClick={() => rule({ kind: 'quota', times: 1, period: 'month' })}>
-              Veces por periodo
-            </Chip>
             <Chip aria-pressed={repeat?.kind === 'interval'} onClick={() => rule(daily())}>Cada cierto tiempo</Chip>
             <Chip aria-pressed={repeat?.kind === 'weekdays'} onClick={() => rule({ kind: 'weekdays', days: [weekday(today)] })}>
               Días de la semana
+            </Chip>
+            <Chip aria-pressed={repeat?.kind === 'quota'} onClick={() => rule({ kind: 'quota', times: 1, period: 'week' })}>
+              Veces por periodo
             </Chip>
           </div>
           {repeat?.kind === 'quota' && (
@@ -126,6 +126,22 @@ export function SchedulePicker({ value, change, expanded, history }: Props) {
           )}
           {repeat?.kind === 'interval' && (
             <>
+              <div className="when-options">
+                {([
+                  ['Diario', 1, 'day'],
+                  ['Semanal', 1, 'week'],
+                  ['Quincenal', 2, 'week'],
+                  ['Mensual', 1, 'month'],
+                ] as const).map(([label, every, unit]) => (
+                  <Chip
+                    key={label}
+                    aria-pressed={repeat.every === every && repeat.unit === unit}
+                    onClick={() => rule({ ...repeat, every, unit })}
+                  >
+                    {label}
+                  </Chip>
+                ))}
+              </div>
               <div className="when-options">
                 Cada <Amount value={repeat.every} max={999} change={every => rule({ ...repeat, every })} />
                 {(['day', 'week', 'month'] as const).map((unit, i) => (

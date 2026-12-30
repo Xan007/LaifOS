@@ -4,6 +4,9 @@ import type { Argon2idParams } from "@laifos/crypto";
 import { EntityProfile } from "@laifos/entities";
 import {
   DEFAULT_USER_SETTINGS,
+  campusSchema,
+  stageSchema,
+  academicTermSchema,
   exportReadableVault,
   exportVaultBackup,
   habitSchema,
@@ -64,6 +67,13 @@ describe("vault backup (.laifos)", () => {
       updatedAt: NOW,
     });
 
+    const stage = stageSchema.parse({ id: "current-stage", title: "Etapa", start: "2027-01-01", end: "2027-02-01", updatedAt: NOW });
+    const campus = campusSchema.parse({ id: "campus-private", classes: [], links: [], updatedAt: NOW });
+    const term = academicTermSchema.parse({ id: "academic-term", start: stage.start, end: stage.end,
+      periods: [{ start: stage.start, end: stage.end }], updatedAt: NOW });
+    await repo.put("stage", academicTermSchema, term);
+    await repo.put("stage", stageSchema, stage);
+    await repo.put("campus", campusSchema, campus);
     const backupBytes = await exportVaultBackup(manager.getBackupContext());
     manager.lockVault();
     await storage.clearAll();
@@ -82,6 +92,9 @@ describe("vault backup (.laifos)", () => {
     const restoredEntry = await manager.getRepo().get("journal_entry", journalEntrySchema, "j-backup");
     const restoredPhrase = await manager.getRepo().get("phrase", phraseSchema, "ph-backup");
 
+    expect(await manager.getRepo().get("stage", academicTermSchema, term.id)).toEqual(term);
+    expect(await manager.getRepo().get("stage", stageSchema, stage.id)).toEqual(stage);
+    expect(await manager.getRepo().get("campus", campusSchema, campus.id)).toEqual(campus);
     expect(restoredEntry?.title).toBe("Entrada respaldada");
     expect(restoredPhrase?.text).toBe("Despacio también se llega");
   });

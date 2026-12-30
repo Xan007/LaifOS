@@ -1,3 +1,4 @@
+import { routeNames } from '../../chat/chatConsent';
 import { useAgentTurn } from '../../chat/useAgentTurn';
 import type { LaifosAgentContext } from '@laifos/core';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -276,7 +277,7 @@ export function useVaultChat(ui: LaifosAgentContext['ui']) {
     threads, messages,
     activeThreadId, setActiveThreadId,
     generating, activeAttempt, reasoning, error,
-    lastModelInfo, hasConfiguredModel, createThread,
+    destinations: routeNames(settings), lastModelInfo, hasConfiguredModel, createThread,
     startFromMap: (context: Parameters<typeof mapThread>[0]) => {
       const map = mapThread(context);
       const key = JSON.stringify(map.mapContext);

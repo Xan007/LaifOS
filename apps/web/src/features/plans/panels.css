@@ -1,23 +1,3 @@
-.pl-sheet {
-  margin: auto;
-  width: min(92vw, 430px);
-  max-height: none;
-  max-width: none;
-  background: transparent;
-  overflow: visible;
-}
-.pl-sheet::backdrop {
-  background: oklch(0.1 0.012 var(--hue-a) / 0.57);
-}
-.pl-panel {
-  border-radius: 24px;
-  background: var(--bg-elevated);
-  padding: 20px 24px 24px;
-  max-height: 90dvh;
-  overflow-y: auto;
-  scrollbar-width: none;
-  overscroll-behavior: contain;
-}
 .pl-editor {
   display: grid;
   gap: 6px;
@@ -103,32 +83,6 @@
   }
   .pl-note footer button {
     padding-inline: 10px;
-  }
-}
-@media (max-width: 639px) {
-  .pl-sheet {
-    width: 100%;
-    margin: auto 0 0;
-  }
-  .pl-panel {
-    border-radius: 24px 24px 0 0;
-    padding: 0 20px max(20px, env(safe-area-inset-bottom));
-    max-height: 94dvh;
-  }
-  .pl-handle {
-    padding: 12px;
-    touch-action: none;
-  }
-  .pl-handle span {
-    display: block;
-    width: 40px;
-    height: 4px;
-    border-radius: 8px;
-    background: var(--ink-faint);
-    margin: auto;
-  }
-  .pl-panel input {
-    font-size: 16px;
   }
 }
 

@@ -1,9 +1,11 @@
-import { SegmentedControl, Chip, IconButton, Button } from '../../components/ui/Controls';
+import { Button } from '../../components/ui/Controls';
 import { useEffect, useState } from 'react';
-import { motion } from 'motion/react';
+import { motion, useReducedMotion } from 'motion/react';
 import { Timer, Pause, Square, Play } from 'lucide-react';
 
 export function Clock() {
+  const reduced = useReducedMotion();
+  const [choosing, setChoosing] = useState(false);
   const [minutes, choose] = useState(0);
   const [remaining, setRemaining] = useState<number | null>(null);
   const [deadline, setDeadline] = useState<number>();
@@ -38,19 +40,23 @@ export function Clock() {
   if (remaining === null)
     return (
       <div className="pl-clock">
-        <SegmentedControl aria-label="Duración" className="pl-switch">
-          <Timer size={16} />
-          {[0, 5, 10, 15].map((n) => (
-            <Chip key={n} aria-pressed={minutes === n} onClick={() => choose(n)}>
-              {n ? n + ' min' : 'Sin tiempo'}
-            </Chip>
-          ))}
-          {minutes > 0 && (
-            <IconButton className="pl-start" onClick={toggle} aria-label="Iniciar">
-              <Play size={17} />
-            </IconButton>
-          )}
-        </SegmentedControl>
+        <Button aria-expanded={choosing} onClick={() => setChoosing(!choosing)}>
+          <Timer size={16} /> Temporizador
+        </Button>
+        {choosing && (
+          <div role="group" aria-label="Iniciar temporizador" className="flex justify-center gap-2">
+            {[5, 10, 15].map(n => (
+              <Button key={n} onClick={() => {
+                choose(n);
+                setChoosing(false);
+                setRemaining(n * 60_000);
+                setDeadline(Date.now() + n * 60_000);
+              }}>
+                <Play size={13} /> {n} min
+              </Button>
+            ))}
+          </div>
+        )}
       </div>
     );
 
@@ -60,7 +66,7 @@ export function Clock() {
   return (
     <motion.div
       className="pl-countdown"
-      initial={{ opacity: 0, scale: 0.97 }}
+      initial={reduced ? false : { opacity: 0, scale: 0.97 }}
       animate={{ opacity: 1, scale: 1 }}
     >
       <div className="pl-dial">

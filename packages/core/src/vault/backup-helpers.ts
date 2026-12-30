@@ -8,6 +8,8 @@ import {
   wipeBytes,
 } from "@laifos/crypto";
 import {
+  campusSchema,
+  stageRecordSchema,
   boundarySchema,
   chatMessageSchema,
   chatThreadSchema,
@@ -21,6 +23,7 @@ import {
   priceBookSchema,
   shoppingGroupSchema,
   shoppingListSchema,
+  cookSessionSchema,
   thoughtSchema,
   todoItemSchema,
   calisthenicsExerciseSchema,
@@ -31,6 +34,8 @@ import {
   workoutSessionSchema,
   workoutTemplateSchema,
   userSettingsSchema,
+  albumSceneSchema,
+  morningStartDaySchema,
   vaultSecretsSchema,
   type VaultBackupPayload,
 } from "../schemas/index.ts";
@@ -106,9 +111,12 @@ export async function stageBackupCollections(
   for (const item of collections.shopping_list ?? []) await repo.put("shopping_list", shoppingListSchema, item, shopOpt(item));
   for (const item of collections.shopping_group ?? []) await repo.put("shopping_group", shoppingGroupSchema, item, shopOpt(item));
   for (const item of collections.price_book ?? []) await repo.put("price_book", priceBookSchema, item, shopOpt(item));
+  for (const item of collections.cook_session ?? []) await repo.put("cook_session", cookSessionSchema, item, shopOpt(item));
   for (const item of collections.plans) await repo.put("plan", planSchema, item, opt(item));
   for (const item of collections.todos) await repo.put("todo_item", todoItemSchema, item, opt(item));
   for (const item of collections.phrases) await repo.put("phrase", phraseSchema, item, opt(item));
+  for (const item of collections.campus ?? []) await repo.put("campus", campusSchema, item, opt(item));
+  for (const item of collections.stages ?? []) await repo.put("stage", stageRecordSchema, item, opt(item));
   for (const item of collections.boundaries) await repo.put("boundary", boundarySchema, item, opt(item));
   if (collections.settings) {
     await repo.put("user_settings", userSettingsSchema, collections.settings, { updatedAt: collections.settings.updatedAt });
@@ -139,5 +147,11 @@ export async function stageBackupCollections(
   }
   for (const item of collections.trainingTimers ?? []) {
     await repo.put("training_timer", savedWorkoutTimerSchema, item, opt(item));
+  }
+  for (const item of collections.albumScenes ?? []) {
+    await repo.put("album_scene", albumSceneSchema, item, opt(item));
+  }
+  for (const item of collections.morningStarts ?? []) {
+    await repo.put("morning_start", morningStartDaySchema, item, opt(item));
   }
 }

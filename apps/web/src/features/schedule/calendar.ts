@@ -63,7 +63,10 @@ export function occurrence(timing: Timing = {}, log: string[] = [], today = civi
     skipTo = nextWeekday(shift(next, 1), repeat.days);
   }
   const ended = !!repeat && !!until && !!next && next > until;
-  const waiting = !!paused || ended || (!!next && next > today);
+  const startsLater = (!!start && start > today) || (!!resumeOn && resumeOn > today);
+  const waiting = repeat
+    ? !!paused || ended || (!!next && next > today)
+    : !!paused || startsLater;
   const available = !waiting && (!repeat || !met);
   return { next, count, met, ended, available, skipTo };
 }
@@ -87,7 +90,9 @@ export function rhythm(rule: RepeatRule) {
 export function describe(timing?: Timing, log?: string[], today = civil()): string {
   if (!timing) return '';
   const { start, until, repeat, paused } = timing;
+  const tomorrow = shift(today, 1);
   const date = (day: string) => shortDate(day, today);
+  const relative = (day: string) => day === today ? 'hoy' : day === tomorrow ? 'mañana' : date(day);
   if (repeat) {
     const status = occurrence(timing, log, today);
     const label = repeat.kind === 'quota' && log
@@ -96,15 +101,16 @@ export function describe(timing?: Timing, log?: string[], today = civil()): stri
     if (paused) return label + ' / En pausa';
     if (status.ended) return label + ' / Fin de la serie';
     if (status.next && status.next > today) {
-      return label + (start && start === status.next ? ' / Desde el ' : ' / Próxima ') + date(status.next);
+      return label + (start && start === status.next ? ' / Desde el ' + date(status.next) : ' / Próxima ' + relative(status.next));
     }
     if (until) return label + ' / Hasta el ' + date(until);
     return label;
   }
+  const suffix = paused ? ' / En pausa' : '';
   if (start && until && start !== until) {
-    return until < today ? 'Hasta el ' + date(until) : 'Del ' + date(start) + ' al ' + date(until);
+    return (until < today ? 'Venció el ' + date(until) : 'Del ' + date(start) + ' al ' + date(until)) + suffix;
   }
-  if (start) return start === today ? 'Hoy' : start === shift(today, 1) ? 'Mañana' : date(start);
-  if (until) return (until < today ? 'Venció el ' : 'Hasta el ') + date(until);
-  return '';
+  if (start) return (start === today ? 'Hoy' : start === tomorrow ? 'Mañana' : date(start)) + suffix;
+  if (until) return (until < today ? 'Venció el ' : 'Hasta el ') + date(until) + suffix;
+  return paused ? 'En pausa' : '';
 }

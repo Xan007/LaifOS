@@ -9,7 +9,11 @@ import {
 } from '@laifos/core';
 import { AnatomicalBodyMap } from '../src/features/training/AnatomicalBodyMap';
 import { ExerciseCatalogList } from '../src/features/training/ExerciseCatalogList';
+import { ExerciseDetailView } from '../src/features/training/ExerciseDetailView';
+import { fullKnowledgeCatalog } from '../src/features/training/discoveryCatalog';
+import { ProgressionPathsView } from '../src/features/training/ProgressionPathsView';
 import { RestTimerPill } from '../src/features/training/RestTimerPill';
+import { TrainingSectionNav } from '../src/features/training/TrainingSectionNav';
 import { TimerSetupSheet } from '../src/features/training/TimerSetupSheet';
 import { TrainingRoutineHeader } from '../src/features/training/TrainingRoutineHeader';
 import { VideoReferenceCard } from '../src/features/training/VideoReferenceCard';
@@ -105,12 +109,12 @@ describe('Live QA fixes across Entreno', () => {
     const normalHtml = renderToStaticMarkup(
       <RestTimerPill remaining={60} total={90} hint="Sigue: Dominadas" onAdjust={() => {}} onSkip={() => {}} />,
     );
-    expect(normalHtml).toContain('Descansa. Te avisamos al llegar a 00:00 — sigue Dominadas.');
+    expect(normalHtml).toContain('Descansa. Te avisamos al llegar a 00:00. Sigue Dominadas.');
 
     const autoHtml = renderToStaticMarkup(
       <RestTimerPill remaining={60} total={90} hint="Sigue: Dominadas" autoFlow onAdjust={() => {}} onSkip={() => {}} />,
     );
-    expect(autoHtml).toContain('Descansa. Al llegar a 00:00 arranca solo — sigue Dominadas.');
+    expect(autoHtml).toContain('Descansa. Al llegar a 00:00 arranca solo. Sigue Dominadas.');
   });
 
   it('renders WorkoutExitSheet copy with progress counts and safe choices', () => {
@@ -169,6 +173,107 @@ describe('Live QA fixes across Entreno', () => {
     );
     expect(html).toContain('md:flex-wrap');
     expect(html).toContain('data-no-swipe="true"');
+  });
+
+  it('does not suggest restarting a progression after saving its last exercise', () => {
+    const catalog = fullKnowledgeCatalog(NOW);
+    const last = catalog.find((ex) => ex.id === 'ex-pseudo-planche-pushup')!;
+    const html = renderToStaticMarkup(
+      <ProgressionPathsView
+        catalog={catalog}
+        savedExercises={[last]}
+        query=""
+        onQueryChange={() => {}}
+        onOpenDetail={() => {}}
+        onOpenSaved={() => {}}
+      />,
+    );
+    expect(html).toContain('En mis ejercicios');
+    expect(html).not.toContain('>Siguiente<');
+  });
+
+  it('keeps routine heading visible alongside compact variant pills and shows progression ladder in ExerciseDetailView', () => {
+    const baseTpl = templates[0]!;
+    const variantTpl: WorkoutTemplate = {
+      ...baseTpl,
+      id: 'tpl-variant-casa',
+      familyId: baseTpl.id,
+      name: `${baseTpl.name} (Casa)`,
+    };
+    const store = makeStore(baseTpl, exercises);
+    store.templates = [baseTpl, variantTpl];
+
+    const headerHtml = renderToStaticMarkup(
+      <TrainingRoutineHeader
+        store={store}
+        template={variantTpl}
+        isDesktop
+        todayWellbeing="normal"
+        todayEquipment={null}
+        todayOverrides={{}}
+        warmupChecked={false}
+        onToggleWarmup={() => {}}
+        onOpenWarmup={() => {}}
+        onClearTodayEquipment={() => {}}
+        onOpenEquipment={() => {}}
+        onOpenSwap={() => {}}
+        onSelectVariant={() => {}}
+        onStartWorkout={() => {}}
+        onOpenGentleDay={() => {}}
+        onStartMobilityQuick={() => {}}
+        onClearRestDay={() => {}}
+        onEditTemplate={() => {}}
+        onRequestDeleteTemplate={() => {}}
+      />,
+    );
+    expect(headerHtml).toContain('<h2');
+    expect(headerHtml).toContain('Original');
+    expect(headerHtml).toContain('Casa');
+
+    const pushup = exercises.find((e) => e.id === 'ex-pushup')!;
+    const detailHtml = renderToStaticMarkup(
+      <ExerciseDetailView
+        exercise={pushup}
+        allExercises={exercises}
+        onEdit={() => {}}
+        onSelectExercise={() => {}}
+      />,
+    );
+    expect(detailHtml).toContain('Progresión');
+    expect(detailHtml).toContain('Flexiones en pared');
+    expect(detailHtml).toContain('Flexiones inclinadas');
+    expect(detailHtml).toContain('Flexiones diamante');
+
+    const pathsHtml = renderToStaticMarkup(
+      <ProgressionPathsView
+        catalog={fullKnowledgeCatalog(NOW)}
+        savedExercises={[pushup]}
+        query=""
+        onQueryChange={() => {}}
+        onOpenDetail={() => {}}
+        onOpenSaved={() => {}}
+      />,
+    );
+    expect(pathsHtml).toContain('Flexiones');
+    expect(pathsHtml).toContain('Dominadas');
+    expect(pathsHtml).toContain('>Core<');
+    expect(pathsHtml).toContain('Flexiones diamante');
+    expect(pathsHtml).toContain('Siguiente');
+    expect(pathsHtml).toContain('leverage.fit/es');
+
+    const navHtml = renderToStaticMarkup(
+      <TrainingSectionNav
+        section="routines"
+        onSelect={() => {}}
+        onOpenTimerSetup={() => {}}
+        onNewTemplate={() => {}}
+        onNewExercise={() => {}}
+        onNewNote={() => {}}
+      />,
+    );
+    expect(navHtml).toContain('Rutinas');
+    expect(navHtml).toContain('Ejercicios');
+    expect(navHtml).toContain('Apuntes');
   });
 
   it('renders mode explanation helper in TimerSetupSheet', () => {

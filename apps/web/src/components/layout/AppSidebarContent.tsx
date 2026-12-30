@@ -1,5 +1,7 @@
+import { QuickSyncButton } from '../../features/sync/QuickSyncButton';
 import { MessageCircle } from 'lucide-react';
-import { Home, Loader2, PanelLeftClose, Search, X } from 'lucide-react';
+import { GraduationCap, Home, PanelLeftClose, Search, X } from 'lucide-react';
+import { prepareView } from '../../features/shell/viewModules';
 import { IconButton } from '../ui/Controls';
 import { AppSidebarFooter } from './AppSidebarFooter';
 import { AppSidebarSections } from './AppSidebarSections';
@@ -31,8 +33,6 @@ export function AppSidebarContent({
   mode?: 'desktop' | 'peek' | 'mobile';
 }) {
   const todayActive = data.simpleView || data.view === 'today';
-  const showHeaderSync =
-    data.syncIndicator?.state === 'syncing' || data.syncIndicator?.state === 'error';
   const isMobile = mode === 'mobile';
 
   return (
@@ -48,22 +48,9 @@ export function AppSidebarContent({
           className="inline-flex min-w-0 cursor-pointer items-center gap-2 rounded-md px-1 text-[15px] font-semibold tracking-[-0.02em] text-[var(--ink)] outline-none focus-visible:underline focus-visible:underline-offset-4 active:scale-[0.985]"
         >
           <span className="whitespace-nowrap">LaifOS</span>
-          {showHeaderSync &&
-            (data.syncIndicator?.state === 'syncing' ? (
-              <Loader2
-                size={12}
-                aria-label={data.syncIndicator.label}
-                className="animate-spin text-[var(--accent)]"
-              />
-            ) : (
-              <span
-                aria-label={data.syncIndicator?.label}
-                title={data.syncIndicator?.label}
-                className="size-1.5 rounded-full bg-[var(--danger)]"
-              />
-            ))}
         </button>
 
+        {!isMobile && <div className="mr-auto"><QuickSyncButton desktop/></div>}
         {mode === 'desktop' && (
           <IconButton
             type="button"
@@ -129,6 +116,22 @@ export function AppSidebarContent({
         >
           <span className="truncate">Hoy</span>
         </SidebarRow>
+        {data.onSelectUniversity && (
+          <SidebarRow
+            rowId="university"
+            active={!data.simpleView && data.view === 'university'}
+            onPointerEnter={() => prepareView('university')}
+            onFocus={() => prepareView('university')}
+            onClick={() => {
+              onNavigate();
+              data.onSelectUniversity?.();
+            }}
+            icon={<GraduationCap size={16} className="shrink-0" />}
+            className="sidebar-row--primary"
+          >
+            <span className="truncate">Universidad</span>
+          </SidebarRow>
+        )}
       </div>
 
       {/* Zone 3: Collapsible sections (independent scroll) */}

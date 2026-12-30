@@ -1,9 +1,10 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { ChevronDown, Flame, Inbox, X } from 'lucide-react';
 import { Skeleton } from '../../components/ui/Skeleton';
 import { useDelayedLoading } from '../../components/ui/hooks/useDelayedLoading';
 import { AnimatePresence, motion } from 'motion/react';
 import {
-  createGroupFromItems, findPrice, priceBookSchema,
+  applyCookCompletion, createGroupFromItems, findPrice, priceBookSchema,
   type ShoppingItem, type ShoppingGroup, type PriceBookEntry,
 } from '@laifos/core';
 import { useBackHandler } from '../../lib/navigation-history';
@@ -14,12 +15,15 @@ import { CurrencyContext } from './currency';
 import { type Vault } from './types';
 import { Budget, ShoppingHeaderActions } from './Budget';
 import { useWorkspaceHeader } from '../../components/layout/WorkspaceHeaderContext';
+import { useSmartWakeLock } from '../training/hooks/useSmartWakeLock';
 import { Switcher } from './Controls';
 import { Groups } from './Groups';
 import { ShoppingList } from './ShoppingList';
+import { ShoppingAiNudge } from './ShoppingAiNudge';
 import { ShoppingSheets } from './ShoppingSheets';
 import { Universal } from './Universal';
 import { displayDay, groupPromos } from './presentation';
+import { clearActiveShoppingScratchpad, writeStoreScratchpad } from './shoppingScratchpad';
 import { today } from './market';
 import './shopping.css';
 
@@ -31,6 +35,7 @@ export function Shopping({ vault }: { vault?: Vault }) {
   const {
     data, save, prefs, changeCurrency, error, parcels,
     offers, offersLoading, offline, offersReason, retryOffers, process,
+    liveUpdateNotice, clearLiveUpdateNotice, activeCookSession, clearActiveCookSession,
   } = useShopping(vault);
   const [store, toggle] = useState(false);
   const [viewTab, setViewTab] = useState<'list' | 'groups'>('list');
@@ -41,8 +46,17 @@ export function Shopping({ vault }: { vault?: Vault }) {
   const [group, choose] = useState<ShoppingGroup>();
   const [pendingDeleteGroup, setPendingDeleteGroup] = useState<ShoppingGroup>();
   const [viewingGroup, setViewingGroup] = useState<{ group: ShoppingGroup; tab: 'ingredients' | 'steps' }>();
-  const [cooking, setCooking] = useState<{ group: ShoppingGroup; scale?: number }>();
-  const cookingGroup = cooking?.group;
+  const [cooking, setCooking] = useState<{
+    group: ShoppingGroup;
+    scale?: number;
+    initialStage?: 'mise' | 'done' | number;
+    initialTimers?: typeof activeCookSession extends infer S ? (S extends { timers: infer T } ? T : never) : never;
+    initialCompletedStepIds?: string[];
+    initialMessages?: typeof activeCookSession extends infer S ? (S extends { coachMessages: infer M } ? M : never) : never;
+  }>();
+  const cookingGroup = cooking
+    ? (data?.groups.find((g) => g.id === cooking.group.id) ?? cooking.group)
+    : undefined;
   const [product, inspect] = useState<PriceBookEntry>();
   const [compareInitial, setCompareInitial] = useState<PriceBookEntry>();
   const [notice, notify] = useState('');
@@ -58,8 +72,21 @@ export function Shopping({ vault }: { vault?: Vault }) {
   useBackHandler(store, () => toggle(false));
   useBackHandler(selecting, () => { setSelecting(false); setSelectedIds([]); });
 
+  // Keep screen awake & E2EE Split-Lock scratchpad synced while actively shopping in Store Mode
+  useSmartWakeLock({ autoWake: store && !cookingGroup, manualLock: false, backgroundAlertAtMs: null });
+  useEffect(() => {
+    if (!store || cookingGroup || !data) return;
+    writeStoreScratchpad(data.list, data.book);
+  }, [store, cookingGroup, data]);
+
+  useEffect(() => {
+    if (!liveUpdateNotice) return;
+    notify(liveUpdateNotice);
+    clearLiveUpdateNotice();
+  }, [liveUpdateNotice, clearLiveUpdateNotice]);
+
   const fx = useExchange(prefs.currency, panel === 'Moneda');
-  const showInitialSkeleton = useDelayedLoading(!data && !error, { showDelayMs: 150, minDisplayMs: 180 });
+  const showInitialSkeleton = useDelayedLoading(!data && !error, { showDelayMs: 120, minDisplayMs: 180 });
   const pendingCount = parcels.reduce((n, p) => n + p.payload.items.length, 0);
   const activeOffers = groupPromos(offers, today()).filter((p) => p.active).length;
   const cartCount = data ? data.list.items.filter((x) => x.inCart).length : 0;
@@ -67,7 +94,14 @@ export function Shopping({ vault }: { vault?: Vault }) {
 
   const handleToggleStore = (v: boolean) => {
     toggle(v);
-    if (v) { setViewTab('list'); setSelecting(false); setSelectedIds([]); }
+    if (v) {
+      setViewTab('list');
+      setSelecting(false);
+      setSelectedIds([]);
+      if (data) writeStoreScratchpad(data.list, data.book);
+    } else {
+      clearActiveShoppingScratchpad();
+    }
   };
 
   async function handleClearChecked() {
@@ -186,7 +220,7 @@ export function Shopping({ vault }: { vault?: Vault }) {
               options={['list', 'groups'] as const}
               current={viewTab}
               select={setViewTab}
-              format={(x) => (x === 'list' ? 'Lista' : 'Recetas y grupos')}
+              format={(x) => (x === 'list' ? 'Lista' : <><span>Recetas</span><span className="hidden sm:inline"> y grupos</span></>)}
             />
           )}
           <div className="access-mobile md:!hidden">
@@ -214,6 +248,60 @@ export function Shopping({ vault }: { vault?: Vault }) {
             </motion.div>
           )}
         </AnimatePresence>
+
+        {!store && activeCookSession && !cookingGroup && (
+          <motion.div
+            className="cook-live-banner-row"
+            initial={{ opacity: 0, y: -4 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={timing.quick}
+          >
+            <button
+              type="button"
+              className="inbox-pill-banner"
+              onClick={() => {
+                const linked = activeCookSession.groupId
+                  ? groups.find((g) => g.id === activeCookSession.groupId)
+                  : undefined;
+                const targetGroup: ShoppingGroup = linked ?? {
+                  id: activeCookSession.groupId ?? activeCookSession.id,
+                  name: activeCookSession.recipeName,
+                  kind: 'recipe',
+                  tracks: activeCookSession.tracks,
+                  items: activeCookSession.adHocItems ?? [],
+                  steps: activeCookSession.adHocSteps ?? [],
+                };
+                const stepIdx = activeCookSession.activeStepId
+                  ? (targetGroup.steps ?? []).findIndex((s) => s.id === activeCookSession.activeStepId)
+                  : -1;
+                setCooking({
+                  group: targetGroup,
+                  scale: activeCookSession.scale,
+                  initialStage: stepIdx >= 0 ? stepIdx : 0,
+                  initialTimers: activeCookSession.timers,
+                  initialCompletedStepIds: activeCookSession.completedStepIds,
+                  initialMessages: activeCookSession.coachMessages,
+                });
+              }}
+            >
+              <Flame size={15} />
+              <span>
+                Cocina en vivo: {activeCookSession.recipeName}
+                {activeCookSession.timers.length > 0 ? ` (${activeCookSession.timers.length} en marcha)` : ''}
+              </span>
+              <span className="inbox-pill-cta">Abrir</span>
+            </button>
+            <button
+              type="button"
+              className="cook-live-banner-close"
+              aria-label="Cerrar sesión de cocina en vivo"
+              title="Terminar sesión"
+              onClick={() => void clearActiveCookSession()}
+            >
+              <X size={15} />
+            </button>
+          </motion.div>
+        )}
 
         {prefs.currency && prefs.currency !== fx.code ? (
           <small>{fx.status} Mostrando COP.</small>
@@ -255,9 +343,35 @@ export function Shopping({ vault }: { vault?: Vault }) {
           />
         )}
 
+        {!store && viewTab === 'list' && pendingCount > 0 && (
+          <motion.button
+            type="button"
+            className="inbox-pill-banner"
+            initial={{ opacity: 0, y: -4 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={timing.quick}
+            onClick={() => openPanel('Buzón de Gemini')}
+          >
+            <Inbox size={15} />
+            <span>
+              {pendingCount === 1
+                ? 'Llegó 1 sugerencia al buzón'
+                : `Llegaron ${pendingCount} sugerencias al buzón`}
+            </span>
+            <span className="inbox-pill-cta">Revisar</span>
+          </motion.button>
+        )}
+
+        {!selecting && (store || viewTab === 'list') && (
+          <ShoppingAiNudge {...controls} store={store} notify={notify} />
+        )}
+
         {!store && viewTab === 'list' && !!list.history?.length && (
           <details>
-            <summary>Compras anteriores</summary>
+            <summary>
+              Compras anteriores
+              <ChevronDown size={15} aria-hidden />
+            </summary>
             {list.history.map((t) => (
               <p key={t.date}>
                 <time>{displayDay(new Date(t.date).toLocaleDateString('sv-SE', { timeZone: 'America/Bogota' }), today())}</time>{' '}
@@ -277,19 +391,33 @@ export function Shopping({ vault }: { vault?: Vault }) {
           compareProduct={compareProduct} compareInitial={compareInitial}
           editGroup={editGroup} requestDeleteGroup={requestDeleteGroup} inspectGroup={inspectGroup}
           startCook={(group, scale) => { close(); setCooking({ group, scale }); }}
-          open={openPanel} notify={notify} exitStore={() => toggle(false)}
+          open={openPanel} notify={notify} exitStore={() => { clearActiveShoppingScratchpad(); toggle(false); }}
         />
 
         {cookingGroup && (
-          <Suspense fallback={<Skeleton kind="shopping" immediate />}>
+          <Suspense fallback={<Skeleton kind="shopping" />}>
             <CookModeView
-              group={cookingGroup} scale={cooking?.scale} vault={vault}
+              group={cookingGroup}
+              book={book}
+              scale={cooking?.scale}
+              initialStage={cooking?.initialStage}
+              initialTimers={cooking?.initialTimers}
+              initialCompletedStepIds={cooking?.initialCompletedStepIds}
+              initialMessages={cooking?.initialMessages}
+              vault={vault}
+              onFinishCook={async (payload) => {
+                const { updatedGroup } = applyCookCompletion(cookingGroup, payload);
+                await save({ groups: groups.map((g) => (g.id === updatedGroup.id ? updatedGroup : g)) });
+                if (payload.acceptStepIds.length) notify('Tiempos actualizados en la receta');
+                else if (payload.note) notify('Nota guardada en la receta');
+              }}
               onSaveNote={async (note) => {
                 const prev = cookingGroup.notes ? `${cookingGroup.notes}\n` : '';
                 const updated: ShoppingGroup = { ...cookingGroup, notes: `${prev}${note}`.trim() };
                 await save({ groups: groups.map((g) => (g.id === updated.id ? updated : g)) });
                 notify('Nota guardada en la receta');
               }}
+              onSessionEnded={() => { void clearActiveCookSession(); }}
               onExit={() => setCooking(undefined)}
             />
           </Suspense>

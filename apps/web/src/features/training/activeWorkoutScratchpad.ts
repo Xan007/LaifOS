@@ -40,6 +40,7 @@ export interface ActiveWorkoutScratchpad {
   finishedAt?: string;
   focusIdx: number;
   restEndAtMs: number | null;
+  restPausedLeftMs?: number;
   restTotalSec: number;
   restHint: string | null;
   items: ScratchpadExerciseSnapshot[];
@@ -111,6 +112,8 @@ export function writeActiveWorkoutScratchpad(draft: ActiveWorkoutScratchpad): vo
     focusIdx: Math.max(0, Math.floor(draft.focusIdx)),
     restEndAtMs: typeof draft.restEndAtMs === 'number' ? draft.restEndAtMs : null,
     restTotalSec: Math.max(0, Math.floor(draft.restTotalSec || 0)),
+    restPausedLeftMs: !draft.restEndAtMs && draft.restPausedLeftMs && draft.restPausedLeftMs > 0
+      ? draft.restPausedLeftMs : undefined,
     restHint: draft.restHint ?? null,
     items: draft.items.map((it) => ({
       exerciseId: it.exerciseId,

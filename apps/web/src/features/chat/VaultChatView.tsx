@@ -62,7 +62,7 @@ export function VaultChatView({
     role:'assistant', id:'reading', threadId:activeThread.id, content:activeThread.reading, createdAt:activeThread.createdAt,
   });
   const { logs, prompt, notice } = chat.agent;
-  const statusText = feedback || notice || '';
+  const statusText = feedback || notice || (draft.trim() && chat.destinations ? 'Enviar a ' + chat.destinations : '');
   const viewport = useViewportState();
 
   useWorkspaceHeader(!compact && !wide ? { breadcrumbs: [{ id: 'chat', label: activeThread?.title || 'Chat' }] } : null);

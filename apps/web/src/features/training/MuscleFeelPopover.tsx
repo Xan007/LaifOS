@@ -11,6 +11,7 @@ import {
   type MuscleReadinessState,
 } from '@laifos/core';
 import { Button, Input } from '../../components/ui/Controls';
+import { useBackHandler } from '../../lib/navigation-history';
 import { EASE_EDITORIAL } from '../../lib/motion';
 import { playWorkoutSound } from '../../lib/workout-audio';
 import { triggerHaptic } from '../../lib/sound-haptics';
@@ -102,6 +103,8 @@ export function MuscleFeelPopover({
   const [painOpen, setPainOpen] = useState(false);
   const [note, setNote] = useState('');
   const [measuredHeight, setMeasuredHeight] = useState(212);
+
+  useBackHandler(Boolean(selection), onClose, 'muscle-feel-popover');
 
   useEffect(() => {
     setPainOpen(false);
@@ -195,7 +198,7 @@ export function MuscleFeelPopover({
             width: POPOVER_WIDTH,
             transformOrigin: placement.transformOrigin,
           }}
-          className="training-scope z-50 rounded-2xl border border-[var(--line)] bg-[var(--bg-elevated)] p-2 text-[var(--ink)] shadow-[0_14px_36px_oklch(0_0_0/0.26)]"
+          className="training-scope z-50 rounded-2xl border border-[var(--line)] bg-[var(--bg-elevated)] p-2 text-[var(--ink)]"
         >
           <div className="mb-1 flex items-start justify-between gap-2 px-2 pt-1 pb-1.5">
             <div className="min-w-0">

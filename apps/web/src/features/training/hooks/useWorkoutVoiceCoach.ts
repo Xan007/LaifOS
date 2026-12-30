@@ -1,3 +1,4 @@
+import { cancelVoicePrep } from '../../../lib/voice-engine/voice-prep-manager';
 import { useLayoutEffect, useEffect, useRef, useState } from 'react';
 import {
   COUNTDOWN,
@@ -71,6 +72,7 @@ export function useWorkoutVoiceCoach(locked = false) {
   function stop() {
     previewId.current++;
     setPreviewing(false);
+    cancelVoicePrep();
     stopWorkoutSounds();
     runtime.current?.stop();
   }

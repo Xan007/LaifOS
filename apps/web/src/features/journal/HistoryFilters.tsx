@@ -1,6 +1,6 @@
-import { IconButton, Chip, Button } from '../../components/ui/Controls';
-import { Modal } from '../../components/ui/Modal';
-import { Bookmark, Check, X } from 'lucide-react';
+import { Chip, Button } from '../../components/ui/Controls';
+import { Sheet } from '../../components/ui/Sheet';
+import { Bookmark, Check } from 'lucide-react';
 import { type JournalEmotion } from './journal';
 import { type useHistoryFilters } from './hooks/useHistoryFilters';
 
@@ -26,27 +26,32 @@ export function HistoryFilters({
     clearFilters,
   } = state;
   return (
-    <Modal
+    <Sheet heading="Filtros" closeLabel="Cerrar filtros"
       open={filtersOpen}
       onClose={() => setFiltersOpen(false)}
-      compact
       size="sm"
       label="Filtros del diario"
+      footer={(
+        <div className="app-sheet-actions">
+          <Button
+            type="button"
+            variant="quiet"
+            onClick={clearFilters}
+            disabled={activeFilterCount === 0}
+            className="app-sheet-actions-start disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            Limpiar
+          </Button>
+          <Button
+            type="button"
+            variant="primary"
+            onClick={() => setFiltersOpen(false)}
+          >
+            Ver ({filteredResults.length})
+          </Button>
+        </div>
+      )}
     >
-      <div data-sheet-grip className="mx-auto mb-3 h-1 w-10 rounded-full bg-[var(--line)] sm:hidden" />
-
-      <div data-sheet-grip className="mb-4 flex items-center justify-between gap-2">
-        <h2 className="text-base font-semibold tracking-[-0.015em] text-[var(--ink)]">Filtros</h2>
-        <IconButton
-          type="button"
-          onClick={() => setFiltersOpen(false)}
-          aria-label="Cerrar filtros"
-          className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full text-[var(--ink-soft)] hover:bg-[var(--bg-inset)] hover:text-[var(--ink)]"
-        >
-          <X className="h-4 w-4" />
-        </IconButton>
-      </div>
-
       <div className="space-y-5">
         {/* Emotion filter (monochrome neutral style) */}
         <div className="space-y-2">
@@ -151,25 +156,6 @@ export function HistoryFilters({
           </Button>
         </div>
       </div>
-
-      {/* Footer */}
-      <div className="mt-5 flex items-center justify-between gap-2 border-t border-[var(--line)] pt-3">
-        <Button
-          type="button"
-          onClick={clearFilters}
-          disabled={activeFilterCount === 0}
-          className="cursor-pointer rounded-full px-3 py-1.5 text-xs text-[var(--ink-soft)] hover:bg-[var(--bg-inset)] hover:text-[var(--ink)] disabled:cursor-not-allowed disabled:opacity-40"
-        >
-          Limpiar
-        </Button>
-        <Button
-          type="button"
-          onClick={() => setFiltersOpen(false)}
-          className="cursor-pointer rounded-full bg-[var(--accent)] px-4 py-1.5 text-xs font-medium text-[var(--accent-ink)] hover:opacity-90"
-        >
-          Ver ({filteredResults.length})
-        </Button>
-      </div>
-    </Modal>
+    </Sheet>
   );
 }

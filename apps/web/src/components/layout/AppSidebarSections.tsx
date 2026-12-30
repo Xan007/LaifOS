@@ -59,7 +59,7 @@ export function AppSidebarSections({
   const actionTransition = reduced ? { duration: 0.01 } : { duration: 0.13, ease: EASE_EDITORIAL };
 
   return (
-    <nav aria-label="Espacios" className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-2.5 py-2">
+    <nav aria-label="Espacios" className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain px-2.5 py-2">
       <SidebarSectionGroup title="Diario" open={sectionsOpen.journal} onToggle={() => onToggleSection('journal')}>
         <SidebarStaggerItem index={0}>
           <div className="sidebar-row-group relative flex items-center">
@@ -150,7 +150,7 @@ export function AppSidebarSections({
             rowId="habits:trees"
             label="Árboles"
             icon={<Leaf size={15} className="shrink-0" />}
-            active={inHabits && habitsSubView === 'trees' && (data.trees.length === 0 || !expanded.trees)}
+            active={inHabits && habitsSubView === 'trees' && (!expanded.trees || !data.trees.some(tree => tree.id === data.selectedTreeId))}
             expanded={expanded.trees}
             hasChildren={data.trees.length > 0}
             expandLabel="Mostrar árboles"
@@ -214,9 +214,10 @@ export function AppSidebarSections({
             rowId="plans:plans"
             label="Mis planes"
             icon={<StickyNote size={15} className="shrink-0" />}
-            active={inPlans && plansSubView === 'plans' && (data.plans.length === 0 || !expanded.plans)}
+            active={inPlans && plansSubView === 'plans' && (!expanded.plans || !data.plans.some(plan => plan.id === data.selectedPlanId))}
             expanded={expanded.plans}
             hasChildren={data.plans.length > 0}
+            hasAttention={data.plans.some((p) => p.dueToday)}
             expandLabel="Mostrar planes"
             collapseLabel="Ocultar planes"
             addLabel="Nuevo plan"

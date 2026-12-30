@@ -37,8 +37,15 @@ export function Recipe({
       limit(result.budgetCop);
       skip([]);
       say('');
-    } catch {
-      say('No se obtuvo una propuesta. Revisa Gemini en Integraciones o escribe un producto por línea.');
+    } catch (err) {
+      const msg = err instanceof Error && err.message ? err.message : '';
+      say(
+        msg && msg !== 'Consulta cancelada.'
+          ? msg
+          : msg === 'Consulta cancelada.'
+            ? ''
+            : 'No se obtuvo una propuesta. Revisa tus proveedores de IA en Ajustes o escribe un producto por línea.',
+      );
     }
   }
   return (

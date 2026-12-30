@@ -44,6 +44,15 @@ export const planSchema = z.object({
   id: idSchema,
   title: z.string().min(1).max(280),
   cadence: planCadenceSchema,
+  keepsake: z.object({
+    note: z.string().max(480).optional(),
+    idea: z.string().max(280).optional(),
+    before: z.string().max(400000).regex(/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/).optional(),
+    after: z.string().max(400000).regex(/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/).optional(),
+    finished: z.string().date().optional(),
+    pinned: z.boolean().optional(),
+    lastRound: z.array(planStageSchema).optional(),
+  }).optional(),
   counted: z.boolean().optional(),
   colorHue: z.number().min(0).max(360),
   colorTint: z.number().min(0).max(100).optional(),
@@ -57,6 +66,8 @@ export const planSchema = z.object({
 });
 
 export const todoItemSchema = z.object({
+  blockMinutes: z.number().int().min(1).max(60).optional(),
+  course: z.string().trim().min(1).max(100).optional(),
   ...progressFields,
   id: idSchema,
   text: z.string().min(1).max(280),
@@ -65,6 +76,7 @@ export const todoItemSchema = z.object({
   bucket: todoBucketSchema,
   createdAt: isoTimestampSchema,
   completedAt: isoTimestampSchema.nullable().optional(),
+  completionTimes: z.array(isoTimestampSchema.nullable()).optional(),
   updatedAt: isoTimestampSchema,
   deletedAt: isoTimestampSchema.nullable().optional(),
 });

@@ -87,7 +87,7 @@ export function CompareSheet({
   async function analyzePhoto() {
     if (!photoPreview) return;
     setBusy(true);
-    setStatus('Leyendo etiquetas con Gemini…');
+    setStatus('Leyendo etiquetas con IA…');
     try {
       const extracted = await extractCompareFromPhoto(vault, photoPreview);
       if (!extracted.length) {
@@ -245,7 +245,7 @@ export function CompareSheet({
           <div className="bar">
             <Button onClick={() => setPhotoPreview('')}>Cancelar</Button>
             <Button variant="primary" disabled={busy} onClick={() => void analyzePhoto()}>
-              Extraer datos con Gemini
+              Extraer datos con IA
             </Button>
           </div>
         </div>

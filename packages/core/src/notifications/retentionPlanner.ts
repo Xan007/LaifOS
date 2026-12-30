@@ -1,3 +1,5 @@
+import { morningPrompt } from '../morning/morningLine.ts';
+
 export const defaultRhythm = {
   enabled: false, morning: false, closing: true, returns: false, workout: false, deadlines: false,
   discrete: true, start: '08:30', end: '20:00', quietStart: '22:30', quietEnd: '07:30',
@@ -8,6 +10,8 @@ export interface Reminder { at: Date; kind: ReminderKind; body: string }
 export interface Activity {
   rest: boolean; completed: boolean; pending: boolean; workout: boolean; journal: boolean;
   deadlines: string[];
+  morningDone?: boolean;
+  morningSince?: string;
 }
 
 export function silent(time: string, p: Rhythm) {
@@ -16,7 +20,6 @@ export function silent(time: string, p: Rhythm) {
 }
 
 const lines = {
-  morning: ['¿Por dónde empezamos hoy?', '¿Miramos lo de hoy?', 'Tu día, en un vistazo.'],
   closing: ['¿Dos minutos para cerrar el día?', '¿Queda algo de dos minutos?', '¿Una última hoja en dos minutos?'],
   return: ['Tu árbol sigue aquí, sin prisa. ¿Dos minutos?', '¿Volvemos con una hoja pequeña?'],
   deadline: ['Hay un pendiente con fecha para hoy.'],
@@ -38,6 +41,14 @@ export function planRetention(now: Date, p: Rhythm, state: Activity, sent: numbe
       if (!day && kind !== 'deadline' && sent.filter(slot=>slot!==2).length >= 2) return;
       if (day === 0 && sent.includes(kind === 'morning' ? 0 : kind === 'closing' ? 1 : 2)) return;
       if (result.some(item => +item.at === +at)) return;
+      if (kind === 'morning') {
+        // Fade support by calendar days, even when the app stays closed.
+        const age = Math.floor((Date.parse(key) - Date.parse(state.morningSince ?? key)) / 86400000);
+        if (age >= 21 || (age >= 14 ? age !== 14 && age !== 18 : age >= 7 && age % 2 !== 0)) return;
+        const prompt = morningPrompt(key);
+        result.push({ at, kind, body: p.discrete ? prompt.short : prompt.text });
+        return;
+      }
       const pool = p.discrete ? lines.quiet : lines[kind];
       const n = Math.floor(Date.parse(key)/86400000) + (kind === 'return' && p.discrete && (day === 6 || day === 20) ? 1 : 0);
       result.push({at, kind, body:pool[(n + (kind==='closing'?1:0))%pool.length]});
@@ -49,7 +60,7 @@ export function planRetention(now: Date, p: Rhythm, state: Activity, sent: numbe
       if (p.returns && (day === 3 || day === 6 || day === 17 || day === 20)) add('return',p.end);
       continue;
     }
-    if (p.morning) add('morning',p.start);
+    if (p.morning && !(day === 0 && state.morningDone)) add('morning',p.start);
     if (!day && p.closing && state.pending) add('closing',p.end);
   }
   return result.sort((a,b)=>+a.at-+b.at);

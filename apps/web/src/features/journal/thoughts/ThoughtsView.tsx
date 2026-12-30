@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
-import type { RecentEntryLike, Thought } from '@laifos/core';
+import type { RecentEntryLike, Thought, ThoughtRereadMode } from '@laifos/core';
 import { useWorkspaceShell } from '../../../components/layout/WorkspaceHeaderContext';
+import { Button } from '../../../components/ui/Controls';
 import { useBackHandler } from '../../../lib/navigation-history';
 import { useImmersiveMode } from '../../../lib/immersive-mode';
 import { timing } from '../../../lib/motion';
@@ -62,7 +63,7 @@ export function ThoughtsView({
   const [writeTitle, setWriteTitle] = useState('');
   const [writeSaveState, setWriteSaveState] = useState<'idle' | 'saving' | 'saved'>('idle');
   const finishWriteRef = useRef<((target?: 'read' | 'list') => Promise<void>) | null>(null);
-  const list = useThoughtsListState({ thoughts, recentEntries, demo });
+  const list = useThoughtsListState({ thoughts, recentEntries, catalog: emotions, demo });
 
   const goList = useCallback(() => {
     setMode({ kind: 'list' });
@@ -123,7 +124,6 @@ export function ThoughtsView({
   }, [createRequestKey, openWrite]);
 
   const isDetailOpen = mode.kind !== 'list';
-  // Keep AppSidebar + WorkspaceTopHeader visible on desktop; only use immersive mode on mobile detail
   useImmersiveMode(!isDesktop && isDetailOpen, 'thoughts-detail');
   useEffect(() => {
     setTempAutoCollapsed(isDesktop && isDetailOpen && focusMode);
@@ -155,11 +155,19 @@ export function ThoughtsView({
     [onUpdate],
   );
 
+  const handleChangeMode = useCallback(
+    async (thought: Thought, nextMode: ThoughtRereadMode) => {
+      await onUpdate(thought.id, { rereadMode: nextMode });
+    },
+    [onUpdate],
+  );
+
   const handleDuplicate = useCallback(
     async (thought: Thought) => {
       const baseTitle = thought.title.trim() || getThoughtHeadline(thought);
       const copy = await onCreate({
-        title: `${baseTitle} (copia)`,
+        title: `${baseTitle.slice(0, 232)} (copia)`,
+        rereadMode: thought.rereadMode,
         body: thought.body,
         readWhen: thought.readWhen ?? '',
         linkedEmotions: thought.linkedEmotions ?? [],
@@ -185,9 +193,7 @@ export function ThoughtsView({
     activeThought,
     writeTitle,
     writeSaveState,
-    showFormat,
     focusMode,
-    onToggleFormat: () => setShowFormat((v) => !v),
     onToggleFocus: () => setFocusMode((v) => !v),
     onNavigateToEntries,
     onGoList: () => {
@@ -200,9 +206,13 @@ export function ThoughtsView({
       else goList();
     },
     onTogglePin: handleTogglePin,
+    onChangeMode: handleChangeMode,
     onDuplicate: handleDuplicate,
     onDelete: handleDeleteThought,
   });
+
+  const showPicker = (ai: boolean) => { list.setPickerAiOpen(ai); list.setPickerOpen(true); };
+  const resetManual = () => list.applyMoment([]);
 
   return (
     <AnimatePresence mode="wait" initial={false}>
@@ -211,7 +221,8 @@ export function ThoughtsView({
           <ThoughtReadView
             thought={activeThought} hideDesktopHeader onBack={goList}
             onEdit={() => openWrite({ id: activeThought.id })}
-            onTogglePin={handleTogglePin} onDuplicate={handleDuplicate} onDelete={handleDeleteThought}
+            onTogglePin={handleTogglePin} onChangeMode={handleChangeMode}
+            onDuplicate={handleDuplicate} onDelete={handleDeleteThought}
             onMarkHelpful={onMarkHelpful} onAppendPostscript={onAppendPostscript}
           />
         </motion.div>
@@ -233,37 +244,57 @@ export function ThoughtsView({
           animate={{ opacity: 1, y: 0 }}
           exit={reduced ? { opacity: 0 } : { opacity: 0, y: -4 }}
           transition={timing.quick}
-          className="mx-auto w-full max-w-[720px] space-y-8 pb-12"
+          className="mx-auto w-full max-w-2xl space-y-4 pb-12"
         >
+          {thoughts.length > 0 && !list.recommended && (
+            <div className="flex items-center gap-5 text-sm text-[var(--ink-soft)]">
+              <Button className="min-h-11 cursor-pointer" onClick={() => showPicker(false)}>Mi momento</Button>
+              <Button className="min-h-11 cursor-pointer text-[var(--accent)]" onClick={() => showPicker(true)}>Buscar con IA</Button>
+              {list.manual && <Button onClick={resetManual}>Volver a hoy</Button>}
+            </div>
+          )}
+
           <ThoughtsMomentHero
-            thoughtsCount={thoughts.length} recommended={list.recommended} contextLabel={list.contextLabel}
-            manualMoments={list.manualMoments} recentSource={list.recentContext.source} reduced={reduced}
-            onStartPreset={(presetReadWhen) => openWrite({ draft: { readWhen: presetReadWhen } })}
-            onResetManual={() => { list.setManualMoments([]); list.setManualQuery(''); list.setExcludedIds([]); }}
+            manual={list.manual}
+            hasNext={list.hasNext}
+            thoughtsCount={thoughts.length}
+            recommended={list.recommended}
+            contextLabel={list.contextLabel}
+            manualMoments={list.manualMoments}
+            recentSource={list.recentContext.source}
+            reduced={reduced}
+            onStartPreset={(presetReadWhen, presetMode) =>
+              openWrite({ draft: { readWhen: presetReadWhen, rereadMode: presetMode } })
+            }
+            onResetManual={resetManual}
             onRead={openRead}
-            onOpenPicker={() => { list.setPickerAiOpen(false); list.setPickerOpen(true); }}
+            onOpenPicker={() => showPicker(false)}
             onNextOption={() => {
               if (!list.recommended) return;
               const recId = list.recommended.thought.id;
-              list.setExcludedIds((prev) => (prev.length + 1 >= thoughts.length ? [] : [...prev, recId]));
+              list.setExcludedIds((prev) => [...prev, recId]);
             }}
-            onOpenAiPicker={() => { list.setPickerAiOpen(true); list.setPickerOpen(true); }}
+            onOpenAiPicker={() => showPicker(true)}
           />
+
           {thoughts.length > 0 && (
             <ThoughtsListSection
-              filtered={list.filtered} hasHelpful={list.hasHelpful}
+              filtered={list.filtered} hasHelpful={list.hasHelpful} hasUntilReady={list.hasUntilReady}
               listSort={list.listSort} setListSort={list.setListSort}
               searchOpen={list.searchOpen} setSearchOpen={list.setSearchOpen}
-              query={list.query} setQuery={list.setQuery} reduced={reduced} onSelectThought={openRead}
+              query={list.query} setQuery={list.setQuery}
+              reduced={reduced}
+              onSelectThought={openRead}
             />
           )}
+
           <CurrentMomentPicker
             open={list.pickerOpen} initialEmotions={list.manualMoments} initialQuery={list.manualQuery}
             initialAiOpen={list.pickerAiOpen} thoughts={thoughts} runChat={runChat}
             hasConfiguredModel={hasConfiguredModel} demo={demo} onOpenSettings={onOpenSettings}
-            onApplyMoment={(guides, queryText) => { list.setManualMoments(guides); list.setManualQuery(queryText ?? ''); list.setExcludedIds([]); }}
+            onApplyMoment={list.applyMoment}
             onReadThought={(thought, guides, queryText) => {
-              if (guides.length > 0) { list.setManualMoments(guides); list.setManualQuery(queryText ?? ''); list.setExcludedIds([]); }
+              if (guides.length || queryText) list.applyMoment(guides, queryText);
               openRead(thought.id);
             }}
             onClose={() => list.setPickerOpen(false)}

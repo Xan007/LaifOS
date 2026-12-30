@@ -4,6 +4,7 @@ import { civilDateSchema, idSchema, isoTimestampSchema, timeHmSchema } from "./c
 
 export const habitTypeSchema = z.enum(["positive", "negative", "dual"]);
 export const habitScheduleSchema = z.enum(["free", "weekly"]);
+export const habitSpeciesSchema = z.enum(["oak", "willow", "cherry", "olive", "cypress", "poplar"]);
 
 export const habitRootSchema = z.object({
   id: idSchema,
@@ -17,6 +18,21 @@ export const habitRootSchema = z.object({
 export type HabitRoot = z.infer<typeof habitRootSchema>;
 export const habitAnchorSchema = z.string().trim().min(1).max(160);
 const hue = z.number().min(0).max(360);
+
+export const habitGenerationSchema = z.object({
+  id: idSchema,
+  species: habitSpeciesSchema,
+  fullLeafHue: hue,
+  minimalLeafHue: hue,
+  /** Inclusive civil date (YYYY-MM-DD) of the last leaf belonging to this generation. */
+  completedDate: civilDateSchema,
+  completedAt: isoTimestampSchema,
+  leafCount: z.number().int().min(1),
+  fullCount: z.number().int().min(0),
+  minimalCount: z.number().int().min(0),
+  note: z.string().trim().max(240).optional(),
+});
+export type HabitGeneration = z.infer<typeof habitGenerationSchema>;
 
 export function normalizeHabitAnchors(
   input?: string | readonly string[],
@@ -46,8 +62,10 @@ export const habitSchema = z.object({
   contextNote: z.string().max(400).optional(),
   whyWant: z.array(habitAnchorSchema).max(3).optional(),
   whyAvoid: z.array(habitAnchorSchema).max(3).optional(),
+  species: habitSpeciesSchema.optional(),
   fullLeafHue: hue.optional(),
   minimalLeafHue: hue.optional(),
+  generations: z.array(habitGenerationSchema).max(60).optional(),
   roots: z.array(habitRootSchema).optional(),
   positiveLabel: z.string().max(100).optional(),
   negativeLabel: z.string().max(100).optional(),
@@ -69,6 +87,7 @@ export const habitLogSchema = z.object({
   id: idSchema,
   habitId: idSchema,
   leafType: z.enum(["full", "minimal"]).optional(),
+  note: z.string().trim().max(240).regex(/^[^\r\n]*$/).optional(),
   slotId: z.string().min(1).max(64).optional(),
   frictionNote: z.string().max(1000).optional(),
   date: civilDateSchema,

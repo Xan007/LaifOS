@@ -1,3 +1,4 @@
+import { resolveScopes } from "./scopes.ts";
 import { bytesEqual, fromBase64Url, sha256, wipeBytes } from "@laifos/crypto";
 import type { Hono } from "hono";
 import { z } from "zod";
@@ -67,6 +68,8 @@ export function registerOAuthApprovalRoutes(
     }
 
     const data = parsed.data;
+    const grantedScope = resolveScopes(pending.scope, data.scope);
+    if (!grantedScope) return c.json({ error: "invalid_scope" }, 400);
     let ownerVaultId: string;
     let wrappedJson: string;
     const grantId = crypto.randomUUID();
@@ -196,7 +199,7 @@ export function registerOAuthApprovalRoutes(
 
     const code = await issueSplitToken("code", grantSecret);
     const codeExpiresAt = new Date(now.getTime() + CODE_TTL_MS).toISOString();
-    const grantedScope = data.scope?.trim() || pending.scope;
+
 
     await c.env.DB.batch([
       c.env.DB.prepare(

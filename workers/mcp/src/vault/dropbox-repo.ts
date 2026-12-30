@@ -271,6 +271,10 @@ export class DropboxVaultMcpRepo implements McpVaultRepo {
     const { meta, merged } = await this.ensureLoaded();
     const validated = schema.parse(value);
     const existing = merged.get(validated.id);
+    if (existing && existing.record.entityType !== entityType) throw new Error("RECORD_CONFLICT");
+    if (options.baseVersion !== undefined && options.baseVersion !== (existing?.record.version ?? 0)) {
+      throw new Error("RECORD_CONFLICT");
+    }
     const nowIso = options.updatedAt ?? new Date().toISOString();
     const deletedAt = options.deletedAt ?? null;
     const nextVersion = (existing?.record.version ?? options.baseVersion ?? 0) + 1;

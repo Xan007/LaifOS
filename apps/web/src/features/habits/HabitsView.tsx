@@ -7,10 +7,12 @@ import { SwipeableSubTabs } from '../../components/ui/SwipeableSubTabs';
 import { useWorkspaceShell } from '../../components/layout/WorkspaceHeaderContext';
 import { dayKey } from './dates';
 import { MAX_PINNED_IN_HOY, type Habit, type HabitDraft, type RecordAction } from './habits';
+import { GardenView } from './GardenView';
+import { SegmentedSubTabs } from '../../components/ui/SegmentedSubTabs';
 import { HabitEditor } from './HabitEditor';
 import { HabitRow } from './HabitRow';
 import { HabitsMobileSheet, useHabitsTreeHeader } from './HabitsMobileSheet';
-import { HabitsEmptyState, HabitsSubTabs } from './HabitsSubTabs';
+import { HabitsEmptyState, HabitsSubTabs, habitTabs, type HabitTab } from './HabitsSubTabs';
 import type { HabitRootAiContext } from './rootIdeas';
 import type { TrainingSidebarSection } from '../training/TrainingSidebar';
 import type { SharedTrainingLink, TrainingAiContext, TrainingStore } from '../training/types';
@@ -81,7 +83,7 @@ export function HabitsView(p: HabitsViewProps) {
     else setLocalSubView(next);
   };
   useEffect(() => {
-    if (initialHabitId) selectRaw(initialHabitId);
+    selectRaw(initialHabitId);
   }, [initialHabitId]);
 
   const [editor, setEditor] = useState<Habit | 'new' | null>(null);
@@ -97,6 +99,7 @@ export function HabitsView(p: HabitsViewProps) {
   const { route, current } = useContext(AgentRoute);
   const active = habits.filter((h) => !h.paused);
   const tree = active.find((h) => h.id === selected) ?? active[0];
+  const garden = !tree || selected === 'garden' || (!selected && active.length >= 2);
   const linkedHabit = useMemo(() => {
     const preferredId = trainingStore?.settings.linkedHabitId;
     const match =
@@ -107,9 +110,9 @@ export function HabitsView(p: HabitsViewProps) {
 
   useEffect(() => { if (route.habitId) select(route.habitId); }, [route]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
-    current.habitId = tree?.id;
+    current.habitId = garden ? undefined : tree?.id;
     return () => { delete current.habitId; };
-  }, [current, tree?.id]);
+  }, [current, tree?.id, garden]);
 
   const paused = habits.filter((h) => h.paused);
   const full = active.filter((h) => h.pinnedInHoy).length >= MAX_PINNED_IN_HOY;
@@ -141,11 +144,19 @@ export function HabitsView(p: HabitsViewProps) {
     setEditor(null);
   }
 
+  const tabs = habitTabs(Boolean(tree), Boolean(trainingStore));
+  const tab = trainingStore && activeSubView === 'training' ? 'training' : garden ? 'garden' : 'tree';
+  const changeTab = (next: HabitTab) => {
+    if (next === 'training') return setSubView('training');
+    if (activeSubView !== 'trees') setSubView('trees');
+    select(next === 'tree' ? tree?.id : active.length > 1 ? undefined : 'garden');
+  };
+
   useHabitsTreeHeader({
     enabled: activeSubView === 'trees',
     active,
     paused,
-    tree,
+    tree: garden ? undefined : tree,
     onSelect: select,
     onEdit: setEditor,
     onTogglePin: togglePin,
@@ -155,12 +166,12 @@ export function HabitsView(p: HabitsViewProps) {
   return (
     <MotionConfig reducedMotion="user" transition={defaults}>
       <div className="workspace-page overflow-x-clip [&_button]:cursor-pointer">
-        {trainingStore && !focusWorkout && <HabitsSubTabs active={activeSubView} onChange={setSubView} />}
+        {tabs.length > 1 && !focusWorkout && <HabitsSubTabs items={tabs} active={tab} onChange={changeTab} />}
         <SwipeableSubTabs
-          tabs={trainingStore ? (['trees', 'training'] as const) : (['trees'] as const)}
-          active={trainingStore ? activeSubView : 'trees'}
-          onChange={setSubView}
-          disabled={Boolean(!trainingStore || focusWorkout || editor)}
+          tabs={tabs.map(item => item.id)}
+          active={tab}
+          onChange={changeTab}
+          disabled={Boolean(tabs.length < 2 || focusWorkout || editor)}
         >
           {trainingStore && activeSubView === 'training' ? (
             <LoadSurface key="habits-training" kind="training">
@@ -177,8 +188,22 @@ export function HabitsView(p: HabitsViewProps) {
               />
             </LoadSurface>
           ) : (
-            <div className="mx-auto w-full max-w-2xl">
-              {tree ? (
+            <div className={garden ? 'mx-auto w-full max-w-5xl' : 'mx-auto w-full max-w-2xl'}>
+              {tree && <div className="mx-auto mb-4 hidden max-w-64 md:flex" data-no-swipe="true">
+                <SegmentedSubTabs items={[{ id: 'garden', label: 'Jardín' }, { id: 'tree', label: 'Árbol' }] as const}
+                  layoutId="garden-mode" ariaLabel="Vista de árboles" active={garden ? 'garden' : 'tree'}
+                  onChange={changeTab}/>
+              </div>}
+              {garden && (
+                <GardenView
+                  habits={active}
+                  select={select}
+                  record={onRecord}
+                  plant={() => setEditor('new')}
+                  edit={setEditor}
+                />
+              )}
+              {tree && !garden ? (
                 <HabitRow
                   key={tree.id}
                   habit={tree}
@@ -190,7 +215,7 @@ export function HabitsView(p: HabitsViewProps) {
                   update={(patch) => onUpdateHabit(tree.id, patch)}
                 />
               ) : (
-                <HabitsEmptyState
+                !tree && paused.length > 0 && <HabitsEmptyState
                   pausedCount={paused.length}
                   onPlantNew={() => setEditor('new')}
                   onOpenMobileList={() => setMobileSheetOpen(true)}
@@ -233,6 +258,7 @@ export function HabitsView(p: HabitsViewProps) {
         <AnimatePresence>
           {editor && (
             <HabitEditor
+              index={habits.length}
               habit={editing}
               initialKind="positive"
               full={full && (!editing?.pinnedInHoy || editing.paused)}

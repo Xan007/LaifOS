@@ -1,3 +1,4 @@
+import { liveWorkoutSchema } from "../schemas/training-live.ts";
 import { EntityProfile } from "@laifos/entities";
 import { decryptPayload, encryptPayload, utf8Decode, wipeBytes } from "@laifos/crypto";
 import type { ZodType, ZodTypeDef } from "zod";
@@ -14,9 +15,14 @@ import {
   shoppingListSchema,
   shoppingGroupSchema,
   priceBookSchema,
+  cookSessionSchema,
   planSchema,
   todoItemSchema,
   phraseSchema,
+  campusSchema,
+  stageRecordSchema,
+  albumSceneSchema,
+  morningStartDaySchema,
   boundarySchema,
   userSettingsSchema,
   chatThreadSchema,
@@ -43,9 +49,15 @@ const schemas = {
   shopping_list: shoppingListSchema,
   shopping_group: shoppingGroupSchema,
   price_book: priceBookSchema,
+  cook_session: cookSessionSchema,
+  training_live: liveWorkoutSchema,
   plan: planSchema,
   todo_item: todoItemSchema,
   phrase: phraseSchema,
+  campus: campusSchema,
+  stage: stageRecordSchema,
+  album_scene: albumSceneSchema,
+  morning_start: morningStartDaySchema,
   boundary: boundarySchema,
   user_settings: userSettingsSchema,
   chat_thread: chatThreadSchema,

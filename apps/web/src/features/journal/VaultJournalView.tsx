@@ -1,3 +1,4 @@
+import { useArrivalFocus } from '../today/arrival/ArrivalFocus';
 import { HiddenTags } from './hooks/useContextTags';
 import { JournalRecipients, routeNames } from './JournalRecipients';
 import { ReadingRepo } from './map/PeriodReading';
@@ -39,6 +40,7 @@ export function VaultJournalView({
   onContinueInChat: (entry: JournalEntry, initialDraft?: string) => void;
   onOpenSettings: () => void;
 }) {
+  const focused = useArrivalFocus();
   const { settings, saveSettings, getRepo } = useVault();
   const { hasConfiguredModel, runChat } = useVaultAi();
   const state = useVaultJournalWorkspace(journal, selectedEntryId, onSelectEntryId);
@@ -64,7 +66,7 @@ export function VaultJournalView({
 
   return (
     <>
-      {duplicateGroups.length > 0 && (
+      {!focused && duplicateGroups.length > 0 && (
         <div className="mb-2 flex items-center justify-end">
           <Button
             type="button"

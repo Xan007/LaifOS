@@ -134,7 +134,25 @@ export function TrainingAiSheet({
         : 'Aprender y guardar en Wiki';
 
   return (
-    <TrainingSheet title={title} close={onClose}>
+    <TrainingSheet
+      title={title}
+      close={onClose}
+      footer={!adapted && !rotProposal && !wikiDraft && ai.hasConfiguredModel ? (
+        <div className="app-sheet-actions">
+          <Button type="button" variant="quiet" onClick={onClose}>
+            Cerrar
+          </Button>
+          <Button
+            type="button"
+            variant="primary"
+            disabled={busy || (mode === 'wiki' && !input.trim()) || (mode === 'rotation' && Boolean(rotQuestion) && !input.trim())}
+            onClick={handleAction}
+          >
+            {busy ? 'Pensando...' : mode === 'rotation' && !rotQuestion ? 'Hacer pregunta' : 'Proponer'}
+          </Button>
+        </div>
+      ) : undefined}
+    >
       <div className="space-y-4">
         {!ai.hasConfiguredModel && (
           <p className="text-sm text-[var(--ink-soft)]">
@@ -214,7 +232,7 @@ export function TrainingAiSheet({
           </pre>
         </details>
 
-        {busy && <Skeleton kind="ai-thinking" immediate label="Preparando propuesta…" />}
+        {busy && <Skeleton kind="ai-thinking" label="Preparando propuesta…" />}
         {error && <p className="text-xs text-[var(--tr-muscle-pain)]">{error}</p>}
 
         {adapted && template && (
@@ -225,23 +243,6 @@ export function TrainingAiSheet({
         )}
         {wikiDraft && (
           <WikiDraftResult draft={wikiDraft} onSave={(note) => { onSaveWikiDraft(note); onClose(); }} />
-        )}
-
-        {!adapted && !rotProposal && !wikiDraft && ai.hasConfiguredModel && (
-          <div className="flex justify-end gap-2 pt-2">
-            <Button type="button" onClick={onClose} className="rounded-xl px-4 py-2 text-sm text-[var(--ink-soft)]">
-              Cerrar
-            </Button>
-            <Button
-              type="button"
-              variant="primary"
-              disabled={busy || (mode === 'wiki' && !input.trim()) || (mode === 'rotation' && Boolean(rotQuestion) && !input.trim())}
-              onClick={handleAction}
-              className="rounded-xl px-4 py-2 text-sm font-medium"
-            >
-              {busy ? 'Pensando...' : mode === 'rotation' && !rotQuestion ? 'Hacer pregunta' : 'Proponer'}
-            </Button>
-          </div>
         )}
       </div>
     </TrainingSheet>

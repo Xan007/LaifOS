@@ -1,6 +1,22 @@
+import { useMemo, useState } from 'react';
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import type { CalisthenicsExercise } from '@laifos/core';
+import { timing } from '../../lib/motion';
 import { triggerHaptic } from '../../lib/sound-haptics';
+import { getExerciseTechnique } from './exerciseTechniqueGuides';
+import { ExerciseMotionDemo, getExerciseMotion } from './motion';
 import { VideoReferenceCard } from './VideoReferenceCard';
+
+const DEMO_PREF_KEY = 'laifos:training:showWorkoutDemo';
+
+function readShowDemoPref(): boolean {
+  if (typeof window === 'undefined') return true;
+  try {
+    return window.localStorage.getItem(DEMO_PREF_KEY) !== '0';
+  } catch {
+    return true;
+  }
+}
 
 export function ActiveExerciseHeading({
   name,
@@ -27,12 +43,54 @@ export function ActiveExerciseHeading({
   onToggleGuide: () => void;
   onSwapExercise: (ex: CalisthenicsExercise) => void;
 }) {
-  const hasExtraGuide = !vaultLocked && Boolean(exercise?.notes || (exercise?.mediaLinks.length ?? 0) > 0);
+  const reduced = useReducedMotion();
+  const [showDemo, setShowDemo] = useState<boolean>(readShowDemoPref);
+
+  const motionSpec = useMemo(
+    () => getExerciseMotion(exercise ?? { id: '', name }),
+    [exercise, name],
+  );
+  const techniqueGuide = useMemo(
+    () => (!vaultLocked ? getExerciseTechnique(exercise ?? { id: '', name }) : undefined),
+    [exercise, name, vaultLocked],
+  );
+
+  const hasExtraGuide =
+    !vaultLocked &&
+    Boolean(exercise?.notes || (exercise?.mediaLinks.length ?? 0) > 0 || techniqueGuide);
   const cueNeedsExpand = cue.length > 62 || hasExtraGuide;
+
+  const toggleDemo = () => {
+    triggerHaptic('selection');
+    setShowDemo((prev) => {
+      const next = !prev;
+      try {
+        window.localStorage.setItem(DEMO_PREF_KEY, next ? '1' : '0');
+      } catch {
+        /* ignore */
+      }
+      return next;
+    });
+  };
 
   return (
     <>
-      <div className="w-full min-w-0 space-y-2 text-center [overflow-wrap:anywhere]">
+      <div className="w-full min-w-0 space-y-1.5 text-center [overflow-wrap:anywhere]">
+        <AnimatePresence initial={false}>
+          {motionSpec && showDemo && (
+            <motion.div
+              key={`demo-${motionSpec.id}`}
+              initial={reduced ? { opacity: 0 } : { opacity: 0, height: 0 }}
+              animate={reduced ? { opacity: 1 } : { opacity: 1, height: 'auto' }}
+              exit={reduced ? { opacity: 0 } : { opacity: 0, height: 0 }}
+              transition={timing.quick}
+              className="mx-auto w-full max-w-[220px] overflow-hidden pb-1"
+            >
+              <ExerciseMotionDemo spec={motionSpec} exerciseName={name} frameless />
+            </motion.div>
+          )}
+        </AnimatePresence>
+
         {groupLabel && (
           <span className="block text-xs font-medium tracking-[0.06em] uppercase text-[var(--accent)]">
             {groupLabel}
@@ -47,11 +105,27 @@ export function ActiveExerciseHeading({
           </p>
         )}
         {tempo && <p className="text-sm tabular-nums text-[var(--ink-faint)]">Tempo {tempo}</p>}
-        {(cueNeedsExpand || easierEx || harderEx) && (
-          <div className="flex flex-wrap items-center justify-center gap-2 pt-0.5">
+
+        {(motionSpec || cueNeedsExpand || easierEx || harderEx) && (
+          <div className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1 pt-0.5 text-xs">
+            {motionSpec && (
+              <button
+                type="button"
+                aria-pressed={showDemo}
+                onClick={toggleDemo}
+                className="!min-h-8 !min-w-0 cursor-pointer rounded-full px-2 text-[var(--ink-faint)] transition-colors hover:text-[var(--ink)]"
+              >
+                {showDemo ? 'Ocultar forma' : 'Ver forma'}
+              </button>
+            )}
             {cueNeedsExpand && (
-              <button type="button" onClick={onToggleGuide} className="cursor-pointer text-sm font-medium text-[var(--accent)] hover:underline">
-                {showGuide ? 'Ocultar indicación' : 'Ver indicación'}
+              <button
+                type="button"
+                aria-expanded={showGuide}
+                onClick={onToggleGuide}
+                className="!min-h-8 !min-w-0 cursor-pointer rounded-full px-2 font-medium text-[var(--ink-soft)] transition-colors hover:text-[var(--ink)]"
+              >
+                {showGuide ? 'Ocultar técnica' : 'Cómo hacerlo'}
               </button>
             )}
             {easierEx && (
@@ -59,7 +133,7 @@ export function ActiveExerciseHeading({
                 type="button"
                 title={`Cambiar a ${easierEx.name}`}
                 onClick={() => { triggerHaptic('selection'); onSwapExercise(easierEx); }}
-                className="tr-press cursor-pointer rounded-full bg-[var(--bg-inset)] px-2.5 py-1 text-sm text-[var(--ink-soft)] hover:text-[var(--ink)]"
+                className="!min-h-8 !min-w-0 cursor-pointer rounded-full px-2 text-[var(--ink-faint)] transition-colors hover:text-[var(--ink)]"
               >
                 Más fácil
               </button>
@@ -69,7 +143,7 @@ export function ActiveExerciseHeading({
                 type="button"
                 title={`Cambiar a ${harderEx.name}`}
                 onClick={() => { triggerHaptic('selection'); onSwapExercise(harderEx); }}
-                className="tr-press cursor-pointer rounded-full bg-[var(--bg-inset)] px-2.5 py-1 text-sm text-[var(--ink-soft)] hover:text-[var(--ink)]"
+                className="!min-h-8 !min-w-0 cursor-pointer rounded-full px-2 text-[var(--ink-faint)] transition-colors hover:text-[var(--ink)]"
               >
                 Más difícil
               </button>
@@ -78,10 +152,31 @@ export function ActiveExerciseHeading({
         )}
       </div>
 
-      {!vaultLocked && showGuide && exercise && hasExtraGuide && (
-        <div className="w-full space-y-3 border-t border-[var(--line)] pt-4 text-left">
-          {exercise.notes && <p className="whitespace-pre-line text-sm leading-relaxed text-[var(--ink-soft)]">{exercise.notes}</p>}
-          {exercise.mediaLinks.map((link) => (
+      {!vaultLocked && showGuide && hasExtraGuide && (
+        <div className="w-full space-y-3 border-t border-[var(--line)] pt-3.5 text-left">
+          {techniqueGuide && (
+            <div className="space-y-2 text-xs leading-relaxed text-[var(--ink-soft)]">
+              <ol className="space-y-1.5">
+                {techniqueGuide.steps.map((step, index) => (
+                  <li key={index} className="flex items-start gap-2">
+                    <span className="mt-0.5 inline-grid size-4 shrink-0 place-items-center rounded-full bg-[var(--bg-inset)] text-[10px] font-medium text-[var(--ink)]">
+                      {index + 1}
+                    </span>
+                    <span>{step}</span>
+                  </li>
+                ))}
+              </ol>
+              <p className="text-[var(--ink-soft)]">
+                <span className="font-medium text-[var(--ink)]">Fíjate en:</span> {techniqueGuide.watchFor}
+              </p>
+            </div>
+          )}
+          {exercise?.notes && (
+            <p className="whitespace-pre-line text-sm leading-relaxed text-[var(--ink-soft)]">
+              {exercise.notes}
+            </p>
+          )}
+          {exercise?.mediaLinks.map((link) => (
             <VideoReferenceCard key={link.id} link={link} defaultExpanded={false} compact />
           ))}
         </div>

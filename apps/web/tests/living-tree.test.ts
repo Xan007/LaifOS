@@ -1,4 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { blade, veinPath, type Species } from '../src/features/habits/species';
+import { MAX_VISIBLE_CANOPY_LEAVES, REBIRTH_LEAF_THRESHOLD } from '@laifos/core';
+import { crownOpacity, crownScale } from '../src/features/habits/treeLeaves';
+import { treeVitality } from '../src/features/habits/leaves';
+import type { Habit } from '../src/features/habits/types';
 import {
   buildTreeSkeleton,
   findNearestBud,
@@ -21,15 +26,15 @@ import {
 } from '../src/lib/sound-haptics';
 
 describe('Organic Living Tree geometry', () => {
-  it('progresses through all 4 growth stages smoothly', () => {
+  it('progresses through all 5 growth stages smoothly', () => {
     expect(getTreeStage(0).id).toBe('sprout');
     expect(getTreeStage(2).id).toBe('sprout');
-    expect(getTreeStage(3).id).toBe('young');
-    expect(getTreeStage(9).id).toBe('young');
-    expect(getTreeStage(10).id).toBe('lush');
-    expect(getTreeStage(24).id).toBe('lush');
-    expect(getTreeStage(25).id).toBe('mature');
-    expect(getTreeStage(30).blossomCount).toBe(7);
+    expect(getTreeStage(5).id).toBe('sapling');
+    expect(getTreeStage(12).id).toBe('young');
+    expect(getTreeStage(30).id).toBe('lush');
+    expect(getTreeStage(59).id).toBe('lush');
+    expect(getTreeStage(60).id).toBe('mature');
+    expect(getTreeStage(30).blossomCount).toBe(4);
   });
 
   it('generates deterministic unique skeletons per habit id with millimeter-exact joint continuity', () => {
@@ -106,7 +111,14 @@ describe('Organic Living Tree geometry', () => {
     const allOccupied = new Set(TREE_SLOTS.map((s) => s.id));
     const buds = getAvailableBuds(allOccupied, 7);
     expect(buds.length).toBeGreaterThanOrEqual(5);
-    for (const bud of buds) expect(allOccupied.has(bud.id)).toBe(false);
+    for (const bud of buds) {
+      expect(allOccupied.has(bud.id)).toBe(false);
+      const date = 'Mon Dec 21 2026';
+      const [placed] = resolveLeafPlacements([{date, type: 'full'}], { [date]: bud.id });
+      expect(placed.slot.x).toBe(bud.x);
+      expect(placed.slot.y).toBe(bud.y);
+      expect(placed.slot.branchId).toBe(bud.branchId);
+    }
   });
 
   it('detects the nearest magnetic bud within threshold and returns null outside', () => {
@@ -116,6 +128,78 @@ describe('Organic Living Tree geometry', () => {
     expect(hit?.bud.id).toBe(target.id);
     expect(findNearestBud({ x: 0, y: 320 }, sample, 42)).toBeNull();
   });
+
+  it('grows limbs and twigs progressively across growth stages', () => {
+    const s0 = buildTreeSkeleton('habit-growth', 0);
+    const s3 = buildTreeSkeleton('habit-growth', 3);
+    const s8 = buildTreeSkeleton('habit-growth', 8);
+    const s12 = buildTreeSkeleton('habit-growth', 12);
+    const s20 = buildTreeSkeleton('habit-growth', 20);
+
+    expect(s0.branches.filter((b) => b.depth === 1)).toHaveLength(2);
+    expect(s0.branches.filter((b) => b.depth === 2)).toHaveLength(0);
+    expect(s3.branches.filter((b) => b.depth === 1)).toHaveLength(3);
+    expect(s3.branches.filter((b) => b.depth === 2)).toHaveLength(0);
+    expect(s8.branches.filter((b) => b.depth === 1)).toHaveLength(4);
+    expect(s8.branches.filter((b) => b.depth === 2)).toHaveLength(4);
+    expect(s12.branches.filter((b) => b.depth === 1)).toHaveLength(6);
+    expect(s12.branches.filter((b) => b.depth === 2)).toHaveLength(12);
+    expect(s20.branches.filter((b) => b.depth === 1)).toHaveLength(6);
+    expect(s20.branches.filter((b) => b.depth === 2)).toHaveLength(18);
+  });
+
+  it('computes vitality states from the most recent full or minimal leaf', () => {
+    const today = new Date(2026, 11, 28);
+    const dayStr = (offsetDays: number) =>
+      new Date(2026, 11, 28 + offsetDays).toDateString();
+    const base: Habit = {
+      id: 'h-vital',
+      label: 'Leer',
+      kind: 'positive',
+      rhythm: 'free',
+      days: [],
+      pinnedInHoy: false,
+      paused: false,
+      log: {},
+    };
+
+    expect(treeVitality(base, today).state).toBe('vibrant');
+    expect(treeVitality({ ...base, log: { [dayStr(0)]: ['pos'] } }, today).state).toBe('vibrant');
+    expect(treeVitality({ ...base, log: { [dayStr(-2)]: ['minimal'] } }, today).state).toBe('vibrant');
+    expect(treeVitality({ ...base, log: { [dayStr(-4)]: ['pos'] } }, today).state).toBe('autumn');
+    expect(treeVitality({ ...base, log: { [dayStr(-8)]: ['pos'] } }, today).state).toBe('dormant');
+    expect(
+      treeVitality({ ...base, log: { [dayStr(-10)]: ['pos'], [dayStr(0)]: ['minimal'] } }, today).state,
+    ).toBe('vibrant');
+    // Only scheduled weekdays count.
+    expect(
+      treeVitality(
+        { ...base, rhythm: 'weekly', days: [0, 2, 4], log: { [dayStr(-3)]: ['pos'] } },
+        today,
+      ).state,
+    ).toBe('vibrant');
+  });
+
+  it.each(['oak', 'willow', 'cherry', 'olive', 'cypress', 'poplar'] as Species[])(
+    'maintains joint continuity, proportional taper, and blade/vein paths for %s',
+    (kind) => {
+      for (const variant of [0, 1, 2]) {
+        expect(blade(kind, variant).length).toBeGreaterThan(10);
+      }
+      expect(veinPath(kind).length).toBeGreaterThan(5);
+
+      for (const count of [0, 3, 8, 20, 40]) {
+        const sk = buildTreeSkeleton(`habit-${kind}`, count, false, kind);
+        for (const branch of sk.branches) {
+          if (!branch.parentId) continue;
+          const parent = sk.branchMap.get(branch.parentId)!;
+          const expectedJoint = evalBezier(parent.curve, branch.attachT);
+          expect(Math.hypot(branch.pivotX - expectedJoint.x, branch.pivotY - expectedJoint.y)).toBeLessThan(0.25);
+          expect(branch.rStart).toBeLessThanOrEqual(parent.rStart);
+        }
+      }
+    },
+  );
 });
 
 describe('Interactive Living Tree physics engine', () => {
@@ -217,4 +301,30 @@ describe('sound-haptics engine', () => {
       vi.unstubAllGlobals();
     }
   });
+});
+
+it('moves the entire canopy on an outer pass and settles after planting', () => {
+  const skeleton = buildTreeSkeleton('canopy', 50);
+  const engine = createTreePhysics(skeleton);
+  expect(engine.applyPointerMove(23, 260, 330, 0)).toBe(false);
+  expect(engine.applyPointerMove(299, 121, 330, 0)).toBe(true);
+  engine.step(1 / 60);
+  expect(engine.getBranchAngle('trunk')).toBeGreaterThan(.2);
+  engine.reset();
+  engine.applyBranchImpulse('b-front-right', -54);
+  engine.step(1 / 60);
+  expect(engine.getBranchAngle('trunk')).toBeLessThan(0);
+  for (let i = 0; i < 240; i++) engine.step(1 / 60);
+  expect(engine.isAwake()).toBe(false);
+});
+
+it('keeps every leaf visible through rebirth and grows the backdrop gradually', () => {
+  expect(MAX_VISIBLE_CANOPY_LEAVES).toBeGreaterThanOrEqual(REBIRTH_LEAF_THRESHOLD);
+  expect(crownOpacity(7)).toBe(0);
+  expect(crownOpacity(30)).toBeLessThan(.3);
+  for (let n = 1; n <= REBIRTH_LEAF_THRESHOLD; n++) {
+    expect(crownScale(n)).toBeGreaterThan(crownScale(n - 1));
+    expect(crownOpacity(n)).toBeGreaterThanOrEqual(crownOpacity(n - 1));
+  }
+  expect(crownOpacity(120)).toBeLessThan(.65);
 });

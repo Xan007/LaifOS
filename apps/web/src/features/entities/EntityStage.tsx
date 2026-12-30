@@ -21,11 +21,13 @@ export function EntityStage({
   resize,
   sleep,
   desktopAction,
+  askGuide,
 }: {
   repo: Pick<DrawingStore, 'getBlob' | 'signal' | 'put'>;
   resize?: (size: EntityProfile['scale']) => void;
   sleep?: (value: boolean) => void;
   desktopAction?: (action: 'talk' | 'quick' | 'open') => void;
+  askGuide?: () => void;
   profile: EntityProfile;
   world: PetWorld;
   saveLines?: (lines: string[]) => Promise<boolean>;
@@ -242,7 +244,7 @@ export function EntityStage({
             transition={SPRING_TACTILE}
           >
             <PetMenu
-              {...{ profile, engine, hide, open, resize, changeMode, sleep }}
+              {...{ profile, engine, hide, open, resize, changeMode, sleep, askGuide }}
               desktop={desktopAction}
               close={() => show(undefined)}
               talk={() => (desktopAction ? desktopAction('talk') : chat(true))}

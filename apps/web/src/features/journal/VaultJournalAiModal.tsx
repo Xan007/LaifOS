@@ -13,9 +13,9 @@ import {
   type Thought,
 } from '@laifos/core';
 import { AnimatePresence, motion } from 'motion/react';
-import { ChevronRight, X } from 'lucide-react';
-import { Button, IconButton } from '../../components/ui/Controls';
-import { Modal } from '../../components/ui/Modal';
+import { ChevronRight } from 'lucide-react';
+import { Button } from '../../components/ui/Controls';
+import { Sheet } from '../../components/ui/Sheet';
 import { Skeleton } from '../../components/ui/Skeleton';
 import { timing } from '../../lib/motion';
 import type { AiChatRequest, AiChatResponse } from '@laifos/core';
@@ -59,7 +59,7 @@ export function VaultJournalAiModal({
 }: VaultJournalAiModalProps) {
   const [mode, setMode] = useState<JournalAiMode>('opinion');
   const [previewOpen, setPreviewOpen] = useState(false);
-  const [includeThoughts, setIncludeThoughts] = useState(true);
+  const [includeThoughts, setIncludeThoughts] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const { loading, error, result, stop, run, setError, setResult } = useJournalAnalysis<JournalAnalysisResult>();
 
@@ -69,8 +69,15 @@ export function VaultJournalAiModal({
   );
   const matchedThoughts = useMemo(() => {
     if (thoughts.length === 0) return [];
+    const triggers = (entry.emotionCheckIns ?? []).flatMap((item) => item.triggerTags ?? []);
+    const queryText = [entryPayload.title, entryPayload.body.slice(0, 320)].filter(Boolean).join(' ').trim();
     return matchWritingsForMoment(
-      { emotions: entryPayload.emotions, queryText: entryPayload.title || undefined, limit: 2 },
+      {
+        emotions: entryPayload.emotions,
+        triggers,
+        queryText: queryText || undefined,
+        limit: 2,
+      },
       thoughts,
     ).map(({ thought }) => ({
       title: thought.title,
@@ -78,7 +85,7 @@ export function VaultJournalAiModal({
       readWhen: thought.readWhen,
       tinyStep: thought.tinyStep,
     }));
-  }, [thoughts, entryPayload.emotions, entryPayload.title]);
+  }, [thoughts, entry.emotionCheckIns, entryPayload.emotions, entryPayload.title, entryPayload.body]);
   const outboundPreview = useMemo(() => {
     const block = includeThoughts ? formatRelevantThoughtsForAi(matchedThoughts) : '';
     return block ? `${entryPayload.formattedText}\n\n${block}` : entryPayload.formattedText;
@@ -99,50 +106,48 @@ export function VaultJournalAiModal({
     }));
   };
 
+  const sheetFooter = !hasConfiguredModel ? (
+    <div className="app-sheet-actions">
+      <Button type="button" variant="quiet" onClick={handleClose}>
+        Cerrar
+      </Button>
+      <Button
+        type="button"
+        variant="primary"
+        onClick={() => {
+          handleClose();
+          onOpenSettings();
+        }}
+      >
+        Ir a Ajustes
+      </Button>
+    </div>
+  ) : !result ? (
+    <div className="app-sheet-actions">
+      {loading ? (
+        <Button type="button" variant="quiet" onClick={handleStop}>
+          Detener
+        </Button>
+      ) : (
+        <>
+          <Button type="button" variant="quiet" onClick={handleClose}>
+            Cancelar
+          </Button>
+          <Button type="button" variant="primary" onClick={() => void handleSend()}>
+            Enviar
+          </Button>
+        </>
+      )}
+    </div>
+  ) : undefined;
+
   return (
-    <Modal open={open} onClose={handleClose} label={heading} size="lg">
+    <Sheet open={open} onClose={handleClose} label={heading} size="lg" footer={sheetFooter}>
       <div className="space-y-5">
-        <div
-          data-sheet-grip
-          className="mx-auto -mt-1 mb-2 h-1 w-10 rounded-full bg-[var(--line)] sm:hidden"
-        />
-
-        <div data-sheet-grip className="flex items-center justify-between gap-3">
-          <h3 className="text-[17px] font-semibold tracking-[-0.02em] text-[var(--ink)]">
-            {heading}
-          </h3>
-          <IconButton
-            type="button"
-            variant="close"
-            onClick={handleClose}
-            aria-label="Cerrar"
-            className="shrink-0"
-          >
-            <X className="h-4 w-4" />
-          </IconButton>
-        </div>
-
         {!hasConfiguredModel ? (
-          <div className="space-y-5 border-t border-[var(--line)] pt-4">
-            <p className="text-sm leading-relaxed text-[var(--ink-soft)]">
-              Todavía no tienes un proveedor de IA configurado. Puedes añadir uno en Ajustes cuando te apetezca.
-            </p>
-            <div className="flex justify-end gap-2">
-              <Button type="button" variant="quiet" onClick={handleClose}>
-                Cerrar
-              </Button>
-              <Button
-                type="button"
-                variant="primary"
-                onClick={() => {
-                  handleClose();
-                  onOpenSettings();
-                }}
-              >
-                Ir a Ajustes
-              </Button>
-            </div>
-          </div>
+          <p className="text-sm leading-relaxed text-[var(--ink-soft)]">
+            Todavía no tienes un proveedor de IA configurado. Puedes añadir uno en Ajustes cuando te apetezca.
+          </p>
         ) : result ? (
           <VaultJournalAiReview
             entryId={entry.id}
@@ -211,7 +216,10 @@ export function VaultJournalAiModal({
                 <input
                   type="checkbox"
                   checked={includeThoughts}
-                  onChange={(e) => setIncludeThoughts(e.target.checked)}
+                  onChange={(e) => {
+                    setIncludeThoughts(e.target.checked);
+                    if (e.target.checked) setPreviewOpen(true);
+                  }}
                   className="size-3.5 accent-[var(--accent)]"
                 />
                 <span>
@@ -258,7 +266,7 @@ export function VaultJournalAiModal({
               </AnimatePresence>
             </div>
 
-            {loading && <Skeleton kind="ai-thinking" immediate label="Leyendo con calma…" />}
+            {loading && <Skeleton kind="ai-thinking" label="Leyendo con calma…" />}
 
             {notice && !loading && (
               <p role="status" className="text-xs text-[var(--ink-soft)]">
@@ -274,26 +282,9 @@ export function VaultJournalAiModal({
                 {error}
               </p>
             )}
-
-            <div className="flex items-center justify-end gap-2 border-t border-[var(--line)] pt-4">
-              {loading ? (
-                <Button type="button" variant="quiet" onClick={handleStop}>
-                  Detener
-                </Button>
-              ) : (
-                <>
-                  <Button type="button" variant="quiet" onClick={handleClose}>
-                    Cancelar
-                  </Button>
-                  <Button type="button" variant="primary" onClick={() => void handleSend()}>
-                    Enviar
-                  </Button>
-                </>
-              )}
-            </div>
           </div>
         )}
       </div>
-    </Modal>
+    </Sheet>
   );
 }

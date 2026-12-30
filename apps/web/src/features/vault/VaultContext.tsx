@@ -2,7 +2,6 @@ import { initialSettings, readVaultBase } from './readVaultBase';
 import { useVaultPreferences } from "./hooks/useVaultPreferences";
 import { usePasskeyUnlock } from "./hooks/usePasskeyUnlock";
 import {
-  createContext,
   useCallback,
   useContext,
   useEffect,
@@ -37,7 +36,7 @@ import { applyThemeToDocument, type VaultContextValue, type VaultStatus } from '
 
 export type { VaultContextValue, VaultStatus } from './vaultContextTypes';
 
-const VaultContext = createContext<VaultContextValue | null>(null);
+import { VaultContext } from './vaultAccess';
 
 export function VaultProvider({ children }: { children: ReactNode }) {
   const storageRef = useRef<IndexedDbVaultAdapter | null>(null);

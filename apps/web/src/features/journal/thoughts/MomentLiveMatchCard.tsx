@@ -1,9 +1,9 @@
 import type { EmotionGuideEntry, Thought } from '@laifos/core';
 import { Button } from '../../../components/ui/Controls';
-import { getThoughtExcerpt, getThoughtHeadline } from './thoughtContent';
+import { getThoughtHeadline } from './thoughtContent';
 
 export function MomentLiveMatchCard({
-  thought,
+  thought, reason,
   effectiveGuides,
   quickText,
   onReadThought,
@@ -11,6 +11,7 @@ export function MomentLiveMatchCard({
   onClose,
 }: {
   thought: Thought;
+  reason: string;
   effectiveGuides: EmotionGuideEntry[];
   quickText: string;
   onReadThought: (thought: Thought, guides: EmotionGuideEntry[], queryText?: string) => void;
@@ -18,40 +19,26 @@ export function MomentLiveMatchCard({
   onClose: () => void;
 }) {
   return (
-    <div className="rounded-2xl bg-[var(--bg-elevated)] p-4">
-      <div className="space-y-3">
-        <div className="space-y-1">
-          <p className="text-xs text-[var(--ink-faint)]">Te puede servir leer</p>
-          <p className="text-[15px] font-medium text-[var(--ink)]">{getThoughtHeadline(thought)}</p>
-          <p className="line-clamp-2 text-xs leading-relaxed text-[var(--ink-soft)]">
-            {getThoughtExcerpt(thought) || thought.readWhen}
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <Button
-            type="button"
-            variant="primary"
-            onClick={() => {
-              onReadThought(thought, effectiveGuides, quickText.trim() || undefined);
-              onClose();
-            }}
-            className="inline-flex items-center whitespace-nowrap"
-          >
-            Leer este escrito
-          </Button>
-          <Button
-            type="button"
-            variant="quiet"
-            onClick={() => {
-              onApplyMoment(effectiveGuides, quickText.trim() || undefined);
-              onClose();
-            }}
-            className="inline-flex items-center whitespace-nowrap"
-          >
-            Usar este momento
-          </Button>
-        </div>
-      </div>
+    <div className="flex items-center justify-between gap-4 border-t border-[var(--line)] py-2">
+      <Button
+        title={reason}
+        className="min-h-11 min-w-0 cursor-pointer text-left text-sm font-medium hover:text-[var(--accent)]"
+        onClick={() => {
+          onReadThought(thought, effectiveGuides, quickText.trim() || undefined);
+          onClose();
+        }}
+      >
+        <span className="line-clamp-2">{getThoughtHeadline(thought)} ↗</span>
+      </Button>
+      <Button
+        className="min-h-11 shrink-0 cursor-pointer text-xs text-[var(--accent)]"
+        onClick={() => {
+          onApplyMoment(effectiveGuides, quickText.trim() || undefined);
+          onClose();
+        }}
+      >
+        Usar momento
+      </Button>
     </div>
   );
 }

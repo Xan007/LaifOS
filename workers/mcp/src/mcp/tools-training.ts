@@ -1,4 +1,6 @@
+import { liveTools } from "./tools-training-live.ts";
 import {
+  BUILT_IN_MOTION_CATALOG,
   calisthenicsExerciseSchema,
   computeExerciseHistory,
   computeMuscleReadiness,
@@ -6,6 +8,7 @@ import {
   computeWeeklyPatternBalance,
   muscleFeelLogSchema,
   pickNextSession,
+  resolveExerciseMotionStatus,
   resolveTodayWellbeing,
   resolveWarmupForRoutine,
   savedWorkoutTimerSchema,
@@ -28,10 +31,11 @@ import {
 export { trainingMutateArgsSchema, type TrainingMutateArgs } from "./tools-training-schema.ts";
 
 export const TRAINING_TOOLS: readonly McpToolDef[] = [
+  ...liveTools,
   {
     name: "laifos_training_get",
     description:
-      "Obtiene el estado completo de Entreno: mapa de fatiga muscular, balance semanal, siguiente rutina, calentamiento global, ejercicios, rutinas con su effectiveWarmup (routine|global|auto, steps, totalSeconds), repRangeMin/Max, tempo, groupId, últimas sesiones (con effort, warmedUp, loadNote, exerciseNote), sugerencias de progresión calibradas, timers, apuntes y ajustes.",
+      "Obtiene el estado completo de Entreno: mapa de fatiga muscular, balance semanal, siguiente rutina, calentamiento global, ejercicios (con motionStatus: builtin|custom|none y builtInMotionId), builtInMotionCatalog (los 44 ejercicios ya animados de fábrica), rutinas con su effectiveWarmup, últimas sesiones, sugerencias de progresión, timers, apuntes y ajustes.",
     action: "read",
     entityType: "training_session",
     inputSchema: {
@@ -41,10 +45,7 @@ export const TRAINING_TOOLS: readonly McpToolDef[] = [
       },
     },
     execute: async (repo, rawArgs) => {
-      const parsedArgs = z
-        .object({ exerciseId: z.string().min(1).max(128).optional() })
-        .safeParse(rawArgs ?? {});
-      const exerciseId = parsedArgs.success ? parsedArgs.data.exerciseId : undefined;
+      const { exerciseId } = z.object({ exerciseId: z.string().min(1).max(128).optional() }).strict().parse(rawArgs ?? {});
       const [exList, tplList, sesList, feelList, wikiList, cfg, timerList] = await Promise.all([
         repo.list("training_exercise", calisthenicsExerciseSchema),
         repo.list("training_template", workoutTemplateSchema),
@@ -54,7 +55,10 @@ export const TRAINING_TOOLS: readonly McpToolDef[] = [
         repo.get("training_settings", trainingSettingsSchema, "training-settings"),
         repo.list("training_timer", savedWorkoutTimerSchema),
       ]);
-      const exercises = exList.map((e) => e.data);
+      const exercises = exList.map((e) => ({
+        ...e.data,
+        ...resolveExerciseMotionStatus(e.data),
+      }));
       const templatesRaw = tplList.map((t) => t.data).sort((a, b) => a.orderIndex - b.orderIndex);
       const sessions = sesList
         .map((s) => s.data)
@@ -109,6 +113,7 @@ export const TRAINING_TOOLS: readonly McpToolDef[] = [
         globalWarmup: settings.globalWarmup ?? [],
         settings,
         exercises,
+        builtInMotionCatalog: BUILT_IN_MOTION_CATALOG,
         templates,
         recentSessions: sessions.slice(0, 5),
         progressionSuggestions,
@@ -123,6 +128,8 @@ export const TRAINING_TOOLS: readonly McpToolDef[] = [
     description:
       "Configura o borra el calentamiento guiado por tiempo (global para todas las rutinas o específico de una rutina). Los pasos solo requieren name y durationSeconds (id se genera solo).",
     action: "write",
+    destructive: true,
+    idempotent: true,
     entityType: "training_settings",
     inputSchema: TRAINING_WARMUP_INPUT_SCHEMA,
     execute: async (repo, rawArgs) => {
@@ -146,7 +153,7 @@ export const TRAINING_TOOLS: readonly McpToolDef[] = [
   {
     name: "laifos_training_mutate",
     description:
-      "CRUD completo en la bóveda cifrada de Entreno con paridad 100% respecto a la UI: calentamientos global y por rutina (set/clear_global_warmup, set/clear_routine_warmup), rutinas (create/update/delete_routine con kind, groupId, repRangeMin/Max, tempo), ejercicios (create/update/delete_exercise limpiando referencias huérfanas), sesiones e historial (log/update/delete_session, clear_training_history con confirm:true), sensaciones musculares, ajustes (todayEquipment, dailyWellbeing, rotationMode), timers y apuntes.",
+      "Gestiona Entreno: calentamientos global y por rutina (set/clear_global_warmup, set/clear_routine_warmup), rutinas (create/update/delete_routine con kind, groupId, repRangeMin/Max, tempo), ejercicios (create/update/delete_exercise con motionSpec opcional para animar cualquier ejercicio no cubierto por builtInMotionCatalog, limpiando referencias huérfanas al borrar), sesiones e historial, sensaciones musculares, ajustes, timers y apuntes. Antes de animar, revisa builtInMotionCatalog; si no existe ahí o motionStatus='none', envía motionSpec (puedes añadir props libres custom y tether anclados a articulaciones).",
     action: "write",
     entityType: "training_exercise",
     inputSchema: TRAINING_MUTATE_INPUT_SCHEMA,

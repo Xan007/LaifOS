@@ -148,6 +148,7 @@ export interface ThoughtsWorkspaceState {
   thoughts: readonly Thought[];
   createThought: (draft: {
     id?: string;
+    rereadMode?: Thought['rereadMode'];
     title: string;
     body: string;
     readWhen: string;

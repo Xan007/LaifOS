@@ -82,7 +82,7 @@ export function ExerciseProgressChart({
           <p>{change === 0 ? 'Igual que el ' + shortDate(previous.date) :
             (change > 0 ? '+' : '') + change + (mode === 'reps' && Math.abs(change) === 1 ? ' rep' : unit) + ' respecto al ' + shortDate(previous.date)}</p>
         )}
-        {selected.loadNote && <p className="break-words">Carga de la mejor serie — {selected.loadNote}</p>}
+        {selected.loadNote && <p className="break-words">Carga de la mejor serie ({selected.loadNote})</p>}
         {previous && previous.loadNote !== selected.loadNote && (
           <p>La carga anotada cambió. Tenlo en cuenta al comparar.</p>
         )}

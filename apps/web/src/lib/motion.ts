@@ -21,7 +21,7 @@ export const springs = {
   gentle: SPRING_GENTLE,
 };
 export const easings = { out: EASE_EDITORIAL };
-export const loadingMotion = { delayMs: 60, sweepMs: 1450, rise: 4, stagger: 0.025 };
+export const loadingMotion = { delayMs: 120, sweepMs: 2350, rise: 4, stagger: 0.025 };
 export const timing = {
   section: { duration: 0.18, ease: easings.out },
   leave: { duration: 0.115, ease: easings.out },

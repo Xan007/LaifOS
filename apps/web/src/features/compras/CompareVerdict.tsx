@@ -170,16 +170,19 @@ export function CompareVerdict({
             className="compare-actions"
             style={{ gridTemplateColumns: `repeat(${result.candidates.length}, minmax(0, 1fr))` }}
           >
-            {result.candidates.map((c, idx) => (
-              <Button
-                key={c.id}
-                variant={c.id === result.recommendedId ? 'primary' : undefined}
-                onClick={() => onPick(c.id)}
-              >
-                <Check size={14} />
-                Llevar {String.fromCharCode(65 + idx)}
-              </Button>
-            ))}
+            {result.candidates.map((c, idx) => {
+              const isWinner = c.id === result.recommendedId;
+              return (
+                <Button
+                  key={c.id}
+                  variant={isWinner ? 'primary' : undefined}
+                  onClick={() => onPick(c.id)}
+                >
+                  {isWinner && <Check size={14} />}
+                  Llevar {String.fromCharCode(65 + idx)}
+                </Button>
+              );
+            })}
           </div>
         </div>
       )}

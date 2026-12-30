@@ -28,6 +28,7 @@ const VIEW_PRESETS: Record<ViewId, readonly Preset[]> = {
   ],
   plans: [
     { kind: 'plans', label: 'Planes' },
+    { kind: 'pending', label: 'Pendientes' },
     { kind: 'shopping', label: 'Compras' },
     { kind: 'off-search', label: 'Búsqueda OFF' },
     { kind: 'offers', label: 'Ofertas' },
@@ -37,6 +38,7 @@ const VIEW_PRESETS: Record<ViewId, readonly Preset[]> = {
     { kind: 'chat', label: 'Chat' },
     { kind: 'ai-thinking', label: 'Pensando IA', aiLabel: 'Preparando respuesta…' },
   ],
+  university: [{ kind: 'university', label: 'Universidad' }],
   settings: [{ kind: 'settings', label: 'Ajustes' }],
 };
 

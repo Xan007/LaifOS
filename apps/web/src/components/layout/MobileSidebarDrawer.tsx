@@ -1,4 +1,5 @@
-import { useEffect } from 'react';
+import { FocusScope } from '../ui/FocusScope';
+import { useBodyScrollLock } from '../ui/hooks/useBodyScrollLock';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { EASE_EDITORIAL, timing } from '../../lib/motion';
@@ -33,22 +34,7 @@ export function MobileSidebarDrawer({
 
   useBackHandler(open, onClose, 'mobile-sidebar-drawer');
 
-  useEffect(() => {
-    if (!open || typeof document === 'undefined') return;
-    const prev = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.preventDefault();
-        onClose();
-      }
-    };
-    window.addEventListener('keydown', onKey);
-    return () => {
-      document.body.style.overflow = prev;
-      window.removeEventListener('keydown', onKey);
-    };
-  }, [onClose, open]);
+  useBodyScrollLock(open);
 
   if (typeof document === 'undefined') return null;
 
@@ -59,7 +45,7 @@ export function MobileSidebarDrawer({
   return createPortal(
     <AnimatePresence>
       {open && (
-        <>
+        <FocusScope key="mobile-drawer-scope" onClose={onClose}>
           <motion.div
             key="mobile-drawer-backdrop"
             aria-hidden="true"
@@ -68,7 +54,7 @@ export function MobileSidebarDrawer({
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={timing.quick}
-            className="fixed inset-0 z-[70] bg-black/42 md:hidden"
+            className="fixed inset-0 z-[70] app-modal-backdrop md:hidden"
           />
           <motion.aside
             key="mobile-drawer-panel"
@@ -105,7 +91,7 @@ export function MobileSidebarDrawer({
               mode="mobile"
             />
           </motion.aside>
-        </>
+        </FocusScope>
       )}
     </AnimatePresence>,
     document.body,

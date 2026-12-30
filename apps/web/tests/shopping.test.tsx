@@ -12,6 +12,12 @@ import { Scanner } from '../src/features/compras/Scanner';
 import { CompareSheet } from '../src/features/compras/CompareSheet';
 import { NutritionScanSheet } from '../src/features/compras/NutritionScanSheet';
 import { Inbox, Offers } from '../src/features/compras/Panels';
+import { ShoppingAiNudge } from '../src/features/compras/ShoppingAiNudge';
+import { matchReceiptItemsToCart } from '../src/features/compras/ReceiptScanBlock';
+import { CookStep } from '../src/features/compras/cook/CookStep';
+import { CookMise } from '../src/features/compras/cook/CookMise';
+import { CookDone } from '../src/features/compras/cook/CookDone';
+import { extractJsonFromAiText, askCookingQuestion } from '../src/features/compras/ask';
 import { allowedUnitsForItem, groupPromos, measure, fromBook } from '../src/features/compras/presentation';
 
 it('collapses consecutive Bogota dates, removes duplicates and starts with today only', () => {
@@ -107,8 +113,8 @@ it('renders recipe steps and styled Camera modal without visible native file chr
     />,
   );
   expect(recipeHtml).toContain('Paso a paso');
-  expect(recipeHtml).toContain('Hierve agua y cocina la pasta al dente.');
-  expect(recipeHtml).toContain('10 min');
+  expect(recipeHtml).toContain('Calienta 2 litros de agua tapada');
+  expect(recipeHtml).toContain('6 min');
 
   const scannerHtml = renderToStaticMarkup(
     <Scanner data={data} prefs={prefs} save={async () => true} show={() => {}} />,
@@ -209,4 +215,241 @@ it('keeps ShoppingRow clean (max 2 lines, no PLU, no repetitive Web tag) and sim
   expect(budgetHtml).toContain('$85.000');
   expect(budgetHtml).toContain('Quedan');
   expect(budgetHtml).toContain('Editar presupuesto');
+});
+
+it('shows package scope in InlinePrice and consistent line totals in ShoppingRow', () => {
+  const { data, prefs } = demo;
+  const lentils = shoppingItemSchema.parse({
+    id: 'lentils-500g',
+    name: 'lentejas',
+    quantity: 500,
+    unit: 'g',
+    aisle: 'despensa',
+    confirmedPriceCop: 3500,
+    estimatedPriceCop: 3500,
+    priceSource: 'store',
+  });
+  const lentilsPopover = renderToStaticMarkup(
+    <InlinePrice
+      name="lentejas"
+      amount={undefined}
+      quantity={500}
+      itemUnit="g"
+      measureLabel="500 g"
+      save={() => {}}
+      close={() => {}}
+    />,
+  );
+  expect(lentilsPopover).toContain('Precio por 500 g');
+
+  const lentilsRow = renderToStaticMarkup(
+    <ShoppingRow
+      x={lentils}
+      book={data.book}
+      prefs={prefs}
+      fresh={false}
+      delay={0}
+      selecting={false}
+      selected={false}
+      priceOpen={false}
+      onToggleMark={() => {}}
+      onEdit={() => {}}
+      onTogglePrice={() => {}}
+      onConfirmPrice={() => {}}
+      onSwap={() => {}}
+      onDelete={() => {}}
+    />,
+  );
+  expect(lentilsRow).toContain('$3.500');
+  expect(lentilsRow).not.toContain('1.750.000');
+
+  const twoMilks = shoppingItemSchema.parse({
+    id: 'milk-2',
+    name: 'leches',
+    quantity: 2,
+    unit: 'und',
+    aisle: 'lacteos',
+    confirmedPriceCop: 4500,
+    estimatedPriceCop: 4500,
+    priceSource: 'store',
+  });
+  const milksRow = renderToStaticMarkup(
+    <ShoppingRow
+      x={twoMilks}
+      book={data.book}
+      prefs={prefs}
+      fresh={false}
+      delay={0}
+      selecting={false}
+      selected={false}
+      priceOpen={false}
+      onToggleMark={() => {}}
+      onEdit={() => {}}
+      onTogglePrice={() => {}}
+      onConfirmPrice={() => {}}
+      onSwap={() => {}}
+      onDelete={() => {}}
+    />,
+  );
+  expect(milksRow).toContain('$9.000');
+  expect(milksRow).toContain('$4.500 c/u');
+});
+
+it('extracts fenced JSON from multi-provider AI text and returns clear error for cooking Q&A without vault', async () => {
+  expect(extractJsonFromAiText('```json\n{"action":"add_items","items":[]}\n```')).toEqual({
+    action: 'add_items',
+    items: [],
+  });
+  await expect(askCookingQuestion(undefined, '¿Cómo sé que ya está listo?')).rejects.toThrow(
+    /Configura una llave de IA/,
+  );
+});
+
+it('does not repeat step text in CookStep, shows real weights in CookMise, and renders one calm ShoppingAiNudge', () => {
+  const { data, prefs } = demo;
+  const recipe = data.groups[0];
+  const stepHtml = renderToStaticMarkup(
+    <CookStep
+      step={recipe.steps![0]}
+      index={0}
+      total={recipe.steps!.length}
+      direction={1}
+      groupItems={recipe.items}
+      track={recipe.tracks![0]}
+      parallelSuggestion={{ step: recipe.steps![1], index: 1 }}
+      onJumpToParallel={() => {}}
+      onToggleDone={() => {}}
+      onPrev={() => {}}
+      onNext={() => {}}
+      onStartTimerSeconds={() => {}}
+      onOpenCustomTimer={() => {}}
+      onAsk={() => {}}
+    />,
+  );
+  // Only the current instruction and primary action should compete for attention.
+  const visibleStep = stepHtml.replace(/<details[^>]*>[\s\S]*?<\/details>/g, '');
+  expect(stepHtml).toContain('<details class="cook-extras">');
+  expect(visibleStep).not.toContain('Mientras:');
+  expect(visibleStep).not.toContain('Aviso:');
+  expect(visibleStep).not.toContain('Duda');
+  expect(visibleStep).toContain('Listo');
+  expect(stepHtml.match(/Calienta 2 litros de agua tapada/g)).toHaveLength(1);
+  expect(stepHtml).not.toContain('Paso 1 de 4');
+  expect(stepHtml).toContain('6 min');
+  expect(stepHtml).toContain('Mientras: Dora la pechuga');
+  expect(stepHtml).toContain('¿Ves burbujas grandes y vapor?');
+  expect(stepHtml).toContain('Aviso:');
+  expect(stepHtml).toContain('Listo');
+  expect(stepHtml).toContain('Siguiente');
+  expect(stepHtml).toContain('Duda');
+
+  const miseHtml = renderToStaticMarkup(
+    <CookMise items={recipe.items} book={data.book} onStart={() => {}} onSkip={() => {}} />,
+  );
+  expect(miseHtml).toContain('500 g Pechuga de pollo');
+  expect(miseHtml).toContain('250 g Queso campesino');
+  expect(miseHtml).not.toContain('1 paq');
+  expect(miseHtml).not.toContain('Saltar este paso');
+  expect(miseHtml).toContain('Empezar');
+
+  // Proactive AI nudge prioritizes budget overrun, otherwise surfaces calm cooking ideas for 3+ pending items
+  const cookNudgeHtml = renderToStaticMarkup(
+    <ShoppingAiNudge data={data} prefs={prefs} save={async () => true} store={false} notify={() => {}} />,
+  );
+  expect(cookNudgeHtml).toContain('Ver 2 ideas');
+
+  const overBudgetData = { ...data, list: { ...data.list, budgetCop: 20000 } };
+  const budgetNudgeHtml = renderToStaticMarkup(
+    <ShoppingAiNudge data={overBudgetData} prefs={prefs} save={async () => true} store={false} notify={() => {}} />,
+  );
+  expect(budgetNudgeHtml).toContain('Ajustar con IA');
+});
+
+it('matches extracted receipt lines to cart items cleanly and keeps Scanner focused on photo first', () => {
+  const { data, prefs } = demo;
+  const cart = data.list.items;
+  const matched = matchReceiptItemsToCart(
+    [
+      { name: 'PECHUGA POLLO 500G', priceCop: 14200 },
+      { name: 'AGUACATE HASS UN', priceCop: 3600 },
+      { name: 'BOLSA PLASTICA', priceCop: 100 },
+    ],
+    cart,
+  );
+  expect(matched[cart[0].id]).toBe(14200);
+  expect(matched[cart[1].id]).toBe(3600);
+  expect(Object.keys(matched)).toHaveLength(2);
+
+  const scannerHtml = renderToStaticMarkup(
+    <Scanner data={data} prefs={prefs} save={async () => true} show={() => {}} />,
+  );
+  expect(scannerHtml).toContain('Tomar foto / Subir etiqueta');
+  expect(scannerHtml).toContain('O buscar por nombre o código EAN');
+});
+
+it('renders equipment in CookMise, troubleshooting & Me falta algo inside CookStep details, calibration in CookDone, and pantry staples in RecipeDetail', () => {
+  const { data, prefs } = demo;
+  const recipe = data.groups[0];
+
+  const miseHtml = renderToStaticMarkup(
+    <CookMise items={recipe.items} equipment={recipe.equipment} book={data.book} onStart={() => {}} />,
+  );
+  expect(miseHtml).toContain('Utensilios');
+  expect(miseHtml).toContain('Olla con tapa');
+  expect(miseHtml).toContain('Colador');
+
+  const lastStepHtml = renderToStaticMarkup(
+    <CookStep
+      step={recipe.steps![3]}
+      index={3}
+      total={4}
+      direction={1}
+      groupItems={recipe.items}
+      onPrev={() => {}}
+      onNext={() => {}}
+      onStartTimerSeconds={() => {}}
+      onOpenSwap={() => {}}
+    />,
+  );
+  expect(lastStepHtml).toContain('Muy espesa');
+  expect(lastStepHtml).toContain('Me falta algo');
+  const visibleLastStep = lastStepHtml.replace(/<details[^>]*>[\s\S]*?<\/details>/g, '');
+  expect(visibleLastStep).not.toContain('Muy espesa');
+  expect(visibleLastStep).not.toContain('Me falta algo');
+
+  const doneHtml = renderToStaticMarkup(
+    <CookDone
+      recipeName={recipe.name}
+      defaultServings={2}
+      proposals={[
+        {
+          stepId: 's2',
+          stepLabel: 'Dora la pechuga',
+          currentSeconds: 240,
+          suggestedSeconds: 360,
+          deltaSeconds: 120,
+          streak: 2,
+          recommended: true,
+        },
+      ]}
+      onFinish={() => {}}
+    />,
+  );
+  expect(doneHtml).toContain('Sueles tardar 6 min (ahora 4 min)');
+  expect(doneHtml).toContain('Nota y porciones');
+
+  const pantryRecipe = {
+    ...recipe,
+    items: [
+      ...recipe.items,
+      { name: 'Sal', quantity: 1, unit: 'und' as const, aisle: 'despensa' as const, pantryStaple: true },
+    ],
+  };
+  const detailHtml = renderToStaticMarkup(
+    <RecipeDetail data={data} prefs={prefs} save={async () => true} group={pantryRecipe} edit={() => {}} loaded={() => {}} />,
+  );
+  expect(detailHtml).toContain('Básicos de despensa');
+  expect(detailHtml).toContain('Utensilios');
+  expect(detailHtml).toContain('Olla con tapa');
+  expect(detailHtml).not.toContain('·');
 });

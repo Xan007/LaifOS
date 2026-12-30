@@ -98,6 +98,7 @@ export function SidebarBranchRow({
   active,
   expanded,
   hasChildren,
+  hasAttention,
   expandLabel,
   collapseLabel,
   addLabel,
@@ -113,6 +114,7 @@ export function SidebarBranchRow({
   active: boolean;
   expanded: boolean;
   hasChildren: boolean;
+  hasAttention?: boolean;
   expandLabel: string;
   collapseLabel: string;
   addLabel?: string;
@@ -122,9 +124,12 @@ export function SidebarBranchRow({
   onPrepare?: () => void;
   children: ReactNode;
 }) {
+  const showWarmCue = Boolean(hasAttention && !active);
   return (
     <>
-      <div className="sidebar-row-group relative flex items-center">
+      <div
+        className="sidebar-row-group relative flex items-center rounded-lg transition-colors"
+      >
         <SidebarRow
           rowId={rowId}
           active={active}
@@ -134,7 +139,8 @@ export function SidebarBranchRow({
           icon={icon}
           className={addLabel ? 'pr-14' : 'pr-8'}
         >
-          <span className="min-w-0 flex-1 truncate">{label}</span>
+          <span className="min-w-0 truncate">{label}</span>
+          {showWarmCue && !expanded && <span className="size-1.5 shrink-0 rounded-full bg-[var(--accent)]" aria-label="Para hoy" />}
         </SidebarRow>
         <div className="absolute right-1 z-20 flex items-center gap-0.5">
           {addLabel && onAdd && (
@@ -184,31 +190,35 @@ export function SidebarInlineItemList({
 }) {
   const [showAll, setShowAll] = useState(false);
   if (items.length === 0) return null;
-  const visible = showAll ? items : items.slice(0, MAX_INLINE_ITEMS);
+  const selected = sectionActive && items.find(item => item.id === activeId);
+  const visible = items.slice(0, showAll ? items.length : MAX_INLINE_ITEMS);
+  if (selected && !visible.includes(selected)) visible[MAX_INLINE_ITEMS - 1] = selected;
   const hiddenCount = items.length - MAX_INLINE_ITEMS;
 
   return (
     <div className="space-y-0.5 pt-0.5">
       {visible.map((item, index) => {
         const active = sectionActive && item.id === activeId;
+        const warmCue = Boolean(item.dueToday && !active);
         return (
           <SidebarStaggerItem key={item.id} index={index}>
-            <SidebarRow
-              rowId={`${prefix}:${item.id}`}
-              title={item.label}
-              active={active}
-              onClick={() => onSelect(item.id)}
-              className="sidebar-row--sub"
-              icon={
-                <span
-                  aria-hidden="true"
-                  className="size-1.5 shrink-0 rounded-full"
-                  style={{ background: item.dotColor ?? 'var(--ink-faint)' }}
-                />
-              }
-            >
-              <span className="min-w-0 flex-1 truncate">{item.label}</span>
-            </SidebarRow>
+              <SidebarRow
+                rowId={`${prefix}:${item.id}`}
+                title={item.label}
+                active={active}
+                onClick={() => onSelect(item.id)}
+                className="sidebar-row--sub"
+                icon={
+                  <span
+                    aria-hidden="true"
+                    className="size-1.5 shrink-0 rounded-full"
+                    style={{ background: item.dotColor ?? 'var(--ink-faint)' }}
+                  />
+                }
+              >
+                <span className="min-w-0 flex-1 truncate">{item.label}</span>
+                {warmCue && <span className="text-[11px] text-[var(--accent)]">Hoy</span>}
+              </SidebarRow>
           </SidebarStaggerItem>
         );
       })}

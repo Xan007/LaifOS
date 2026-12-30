@@ -1,6 +1,7 @@
-import { Check, Leaf, Minus, Plus, Undo2 } from 'lucide-react';
+import { Check, Minus, Plus, Undo2 } from 'lucide-react';
 import { Button } from '../../components/ui/Controls';
-import { Bloom } from '../../components/ui/Completion';
+import { LeafGlyph } from './LeafGlyph';
+import { speciesFor } from './species';
 import { dayKey, type Habit, type RecordAction } from './habits';
 import { color, leafFor } from './leaves';
 
@@ -30,8 +31,7 @@ export function LeafActions({ habit, date = dayKey(), compact, record }: Props) 
             aria-label={`Quitar hoja ${fullActive ? 'completa' : 'mínima'} de ${habit.label}`}
           >
             <span className="relative grid size-5 place-items-center">
-              <Leaf size={18} fill={color(habit, leaf)} color={color(habit, leaf)} />
-              <Bloom color={color(habit, leaf)} />
+              <LeafGlyph kind={speciesFor(habit)} color={color(habit, leaf)} minimal={minimalActive}/>
             </span>
             <Undo2 size={14} />
           </Button>
@@ -51,7 +51,7 @@ export function LeafActions({ habit, date = dayKey(), compact, record }: Props) 
               title={habit.minimalDefinition || 'Hoja mínima'}
               onClick={() => record('minimal')}
             >
-              <Leaf size={16} color={color(habit, 'minimal')} fill={color(habit, 'minimal')} />
+              <LeafGlyph kind={speciesFor(habit)} color={color(habit, 'minimal')} minimal/>
             </Button>
           </>
         )}

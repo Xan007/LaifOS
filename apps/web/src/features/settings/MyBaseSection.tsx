@@ -1,3 +1,4 @@
+import { AlbumLink } from '../album/Album';
 import { useState, type FormEvent } from 'react';
 import { ArrowDown, ArrowUp, Plus, Trash2 } from 'lucide-react';
 import type { Boundary, BoundaryCategory, Phrase } from '@laifos/core';
@@ -134,6 +135,7 @@ export function MyBaseSection({
 
   return (
     <section className="space-y-8">
+      <AlbumLink page="room" />
       <div className="space-y-3">
         <div className="space-y-1">
           <h2 className="text-base font-semibold tracking-[-0.015em] text-[var(--ink)]">

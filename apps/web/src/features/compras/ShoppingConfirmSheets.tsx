@@ -1,11 +1,13 @@
 import {
   computeShoppingSummary,
   finalizeShoppingTrip,
+  isPackageWeightUnit,
   type ShoppingGroup,
 } from '@laifos/core';
 import { useRef, useState } from 'react';
 import { missingLabel } from './pricing';
 import { Button, Input } from './Controls';
+import { ReceiptScanBlock } from './ReceiptScanBlock';
 import { useCurrency } from './currency';
 import type { Controls } from './types';
 
@@ -30,18 +32,25 @@ export function ShoppingConfirmSheets({
 }) {
   const { money, formatDraft, parse, symbol } = useCurrency();
   const [prices, setPrices] = useState<Record<string, string>>({});
+  const [saveGroup, setSaveGroup] = useState(false);
   const fieldsRef = useRef<HTMLDivElement>(null);
-  const { data, save } = controls;
+  const { data, save, prefs, vault } = controls;
   const { list, book, groups } = data;
   const { items } = list;
-  const incomplete = items.filter(x => x.inCart && x.confirmedPriceCop == null && x.estimatedPriceCop == null);
-  const priced = items.map(item => {
+  const cartItems = items.filter((x) => x.inCart);
+  const incomplete = cartItems.filter((x) => x.confirmedPriceCop == null && x.estimatedPriceCop == null);
+  const receiptMatchedIds = Object.keys(prices).filter((id) => !incomplete.some((x) => x.id === id));
+  const editableItems = [
+    ...incomplete,
+    ...cartItems.filter((x) => receiptMatchedIds.includes(x.id)),
+  ];
+  const priced = items.map((item) => {
     const raw = prices[item.id];
-    if (!raw || !incomplete.includes(item)) return item;
-    return { ...item, confirmedPriceCop: parse(raw) };
+    if (!raw || !item.inCart) return item;
+    return { ...item, confirmedPriceCop: parse(raw), priceSource: 'store' as const };
   });
-  const invalid = incomplete.some(x => prices[x.id] && parse(prices[x.id]) == null);
-  const missing = priced.filter(x => x.inCart && x.confirmedPriceCop == null && x.estimatedPriceCop == null).length;
+  const invalid = editableItems.some((x) => prices[x.id] && parse(prices[x.id]) == null);
+  const missing = priced.filter((x) => x.inCart && x.confirmedPriceCop == null && x.estimatedPriceCop == null).length;
   const s = computeShoppingSummary(priced, list.budgetCop);
   const savingGroup = panel === 'Guardar como grupo';
 
@@ -111,9 +120,26 @@ export function ShoppingConfirmSheets({
             <strong>{money(s.inCartTotalCop)}</strong>.
             {!savingGroup && items.length > s.checkedCount && ' Pendientes: ' + (items.length - s.checkedCount) + '.'}
           </p>}
-          {!savingGroup && incomplete.map(item => (
+          {!savingGroup && cartItems.length > 0 && (
+            <ReceiptScanBlock
+              vault={vault}
+              proactiveAi={prefs.proactiveAi}
+              cartItems={cartItems}
+              onApplyPrices={(matched) => {
+                setPrices((prev) => {
+                  const next = { ...prev };
+                  for (const [id, cop] of Object.entries(matched)) {
+                    next[id] = formatDraft(String(cop));
+                  }
+                  return next;
+                });
+              }}
+            />
+          )}
+          {!savingGroup && editableItems.map(item => (
             <label key={item.id}>
-              {item.name} — precio por {item.unit} ({symbol})
+              {item.name} — precio por{' '}
+              {isPackageWeightUnit(item.unit) ? `${item.quantity} ${item.unit}` : item.unit} ({symbol})
               <Input inputMode="decimal" placeholder="Sin precio" value={prices[item.id] ?? ''}
                 onChange={e => {
                   const raw = e.target.value;
@@ -123,15 +149,23 @@ export function ShoppingConfirmSheets({
             </label>
           ))}
           {invalid && <p role="alert">Revisa los precios antes de continuar.</p>}
-          <label>
-            {savingGroup ? 'Productos en carrito' : 'Guardar como grupo reutilizable (opcional)'}
+          {!savingGroup && (
+            <Button aria-pressed={saveGroup} onClick={() => {
+              if (saveGroup) rename('');
+              setSaveGroup(!saveGroup);
+            }}>
+              {saveGroup ? 'No guardar grupo' : 'Guardar como grupo'}
+            </Button>
+          )}
+          {(savingGroup || saveGroup) && <label>
+            Nombre del grupo
             <Input
               placeholder="Nombre del grupo"
               maxLength={160}
               value={name}
               onChange={(e) => rename(e.target.value)}
             />
-          </label>
+          </label>}
           {groups.some((g) => g.name.toLowerCase() === name.trim().toLowerCase()) && (
             <small>Se actualizará el grupo existente.</small>
           )}

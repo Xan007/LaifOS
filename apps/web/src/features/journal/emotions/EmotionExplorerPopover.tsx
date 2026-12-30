@@ -1,8 +1,8 @@
 import { useEmotionExplorer } from '../hooks/useEmotionExplorer';
 import { AnimatePresence, motion } from 'motion/react';
-import { Check, Plus, X } from 'lucide-react';
-import { Button, Chip, IconButton, Input } from '../../../components/ui/Controls';
-import { Modal } from '../../../components/ui/Modal';
+import { Check, Plus } from 'lucide-react';
+import { Button, Chip, Input } from '../../../components/ui/Controls';
+import { Sheet } from '../../../components/ui/Sheet';
 import { timing } from '../../../lib/motion';
 import type { EmotionExplorerProps } from '../types';
 import { EmotionFieldExplorer } from './EmotionFieldExplorer';
@@ -19,19 +19,25 @@ export function EmotionExplorerPopover(props: EmotionExplorerProps) {
     handleUnsureTap, dirty, save, draft, selected, add, lastPick,
   } = state;
   return (
-    <Modal open={open} onClose={onClose} label="Emociones de la entrada" size="lg">
-      <div className="space-y-3">
-        <div data-sheet-grip className="mx-auto -mt-1 mb-1 h-1 w-10 rounded-full bg-[var(--line)] sm:hidden" />
-
-        <div data-sheet-grip className="flex items-center justify-between gap-3">
-          <h2 className="text-[17px] font-semibold tracking-[-0.02em] text-[var(--ink)]">
-            {verifying ? '¿Te suena?' : '¿Cómo te sientes?'}
-          </h2>
-          <IconButton type="button" onClick={onClose} aria-label="Cerrar emociones" variant="close">
-            <X className="h-4 w-4" />
-          </IconButton>
+    <Sheet
+      heading={verifying ? '¿Te suena?' : '¿Cómo te sientes?'}
+      closeLabel="Cerrar emociones"
+      open={open}
+      onClose={onClose}
+      label="Emociones de la entrada"
+      size="lg"
+      footer={!verifying ? (
+        <div className="app-sheet-actions">
+          <Button type="button" variant="quiet" onClick={handleUnsureTap} className="app-sheet-actions-start">
+            Aún no lo sé
+          </Button>
+          <Button type="button" variant="primary" className="disabled:opacity-45" disabled={!dirty} onClick={save}>
+            {draft.length > 1 ? 'Guardar (' + draft.length + ')' : 'Guardar'}
+          </Button>
         </div>
-
+      ) : undefined}
+    >
+      <div className="space-y-3">
         <AnimatePresence mode="wait" initial={false}>
           {verifying ? (
             <motion.div
@@ -176,19 +182,10 @@ export function EmotionExplorerPopover(props: EmotionExplorerProps) {
               {draft.length >= 30 && <p role="status" className="text-xs text-[var(--ink-soft)]">
                 Quita una emoción para añadir otra.
               </p>}
-              <div className="flex items-center justify-between gap-2">
-                <Button type="button" variant="quiet" onClick={handleUnsureTap}
-                  className="min-h-10 px-3 text-xs text-[var(--ink-soft)]">
-                  Aún no lo sé
-                </Button>
-                <Button type="button" variant="primary" className="disabled:opacity-45" disabled={!dirty} onClick={save}>
-                  {draft.length > 1 ? 'Guardar (' + draft.length + ')' : 'Guardar'}
-                </Button>
-              </div>
             </motion.div>
           )}
         </AnimatePresence>
       </div>
-    </Modal>
+    </Sheet>
   );
 }

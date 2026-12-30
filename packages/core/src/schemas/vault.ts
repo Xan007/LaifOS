@@ -1,3 +1,4 @@
+import { albumSceneSchema } from "./album.ts";
 import { EntityProfile } from "@laifos/entities";
 import { z } from "zod";
 import type { AeadEnvelope, Argon2idParams, SealedBoxEnvelope } from "@laifos/crypto";
@@ -10,9 +11,11 @@ import {
 } from "./journal.ts";
 import { thoughtSchema } from "./thoughts.ts";
 import { habitLogSchema, habitSchema } from "./habits.ts";
-import { shoppingListSchema, shoppingGroupSchema, priceBookSchema } from "./shopping.ts";
+import { shoppingListSchema, shoppingGroupSchema, priceBookSchema, cookSessionSchema } from "./shopping.ts";
 import { planSchema, todoBucketSchema, todoItemSchema } from "./plans.ts";
+import { campusSchema, stageRecordSchema } from "./campus.ts";
 import { boundarySchema, phraseSchema, userSettingsSchema } from "./anchor.ts";
+import { morningStartDaySchema } from "./morning-start.ts";
 import { chatMessageSchema, chatThreadSchema } from "./chat.ts";
 import {
   calisthenicsExerciseSchema,
@@ -35,10 +38,14 @@ export const ENTITY_TYPES = [
   "shopping_list",
   "shopping_group",
   "price_book",
+  "cook_session",
+  "training_live",
   "plan",
   "todo_item",
   "phrase",
   "boundary",
+  "campus",
+  "stage",
   "user_settings",
   "chat_thread",
   "chat_message",
@@ -50,6 +57,8 @@ export const ENTITY_TYPES = [
   "training_wiki",
   "training_settings",
   "training_timer",
+  "morning_start",
+  "album_scene",
 ] as const;
 
 export const entityTypeSchema = z.enum(ENTITY_TYPES);
@@ -163,9 +172,12 @@ export const vaultBackupPayloadSchema = z.object({
     shopping_list: z.array(shoppingListSchema).optional(),
     shopping_group: z.array(shoppingGroupSchema).optional(),
     price_book: z.array(priceBookSchema).optional(),
+    cook_session: z.array(cookSessionSchema).optional(),
     plans: z.array(planSchema),
     todos: z.array(todoItemSchema),
     phrases: z.array(phraseSchema),
+    campus: z.array(campusSchema).optional(),
+    stages: z.array(stageRecordSchema).optional(),
     boundaries: z.array(boundarySchema),
     settings: userSettingsSchema.nullable(),
     chatThreads: z.array(chatThreadSchema),
@@ -179,6 +191,8 @@ export const vaultBackupPayloadSchema = z.object({
     trainingWikiNotes: z.array(trainingWikiNoteSchema).optional(),
     trainingSettings: trainingSettingsSchema.nullable().optional(),
     trainingTimers: z.array(savedWorkoutTimerSchema).optional(),
+    albumScenes: z.array(albumSceneSchema).optional(),
+    morningStarts: z.array(morningStartDaySchema).optional(),
   }),
 });
 

@@ -1,0 +1,96 @@
+/* Shared geometry for forms, confirmations and pickers. */
+.app-modal-backdrop {
+  background: oklch(0.1 0.012 var(--hue-a) / 0.52);
+}
+[data-app-modal] {
+  --sheet-gutter: 1rem;
+  --sheet-bottom: calc(1rem + env(safe-area-inset-bottom, 0px));
+  color: var(--ink);
+  font-size: 0.875rem;
+  scrollbar-width: none;
+  overscroll-behavior: contain;
+  border-radius: var(--radius-outer) var(--radius-outer) 0 0;
+  max-height: min(92dvh, calc(100dvh - env(safe-area-inset-top, 0px) - 8px));
+}
+.app-sheet-header {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 0.75rem;
+  position: relative;
+  padding: 1.125rem var(--sheet-gutter) 0.75rem;
+}
+.app-sheet-header::before {
+  content: "";
+  position: absolute;
+  top: 0.625rem;
+  left: 50%;
+  translate: -50%;
+  width: 2.5rem;
+  height: 4px;
+  border-radius: 4px;
+  background: var(--line);
+}
+.app-sheet-header h2,
+[data-app-modal] :where([data-sheet-grip] > h2, h3[data-sheet-grip]) {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  min-width: 0;
+  flex: 1;
+  font-size: 1.125rem;
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+}
+.app-sheet-header > button:last-child {
+  width: 44px;
+  height: 44px;
+  margin-inline-end: -0.625rem;
+}
+.app-sheet-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  min-width: 0;
+  overflow-y: auto;
+  overflow-x: clip;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+  padding: 0.25rem var(--sheet-gutter) var(--sheet-bottom);
+  scroll-padding-block: 0.75rem;
+}
+.app-sheet-body:has(+ .app-sheet-footer) { padding-bottom: 1rem; }
+.app-sheet-footer {
+  flex: none;
+  border-top: 1px solid var(--line);
+  padding: 0.75rem var(--sheet-gutter) var(--sheet-bottom);
+}
+.app-sheet-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.5rem;
+}
+.app-sheet-actions > .app-sheet-actions-start {
+  margin-inline-end: auto;
+}
+[data-app-modal] :where([data-variant="primary"], [data-variant="quiet"], [data-variant="danger"], .pl-primary) {
+  min-height: 44px;
+  font-size: 0.875rem;
+}
+@media (min-width: 640px) {
+  [data-app-modal] {
+    --sheet-gutter: 1.5rem;
+    --sheet-bottom: 1.5rem;
+    max-height: 86dvh;
+    border-radius: var(--radius-outer);
+  }
+  .app-sheet-header { padding-top: 1rem; }
+  .app-sheet-header::before { display: none; }
+}
+@media (max-width: 639px) {
+  [data-app-modal] :is(input:not([type="range"]), textarea) { font-size: 1rem; }
+}

@@ -17,3 +17,6 @@ export * from "./training/index.ts";
 export * from "./sync/index.ts";
 
 export * from "./notifications/retentionPlanner.ts";
+export * from "./habits/treeGrowth.ts";
+export * from "./morning/morningLine.ts";
+export * from "./morning/actions.ts";

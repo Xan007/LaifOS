@@ -7,74 +7,117 @@ import {
   type Thought,
 } from '@laifos/core';
 import { getDemoRecentEntries } from './mocks/thoughts';
-import { searchThoughts } from './thoughtContent';
+import { resolveMoment, searchThoughts } from './thoughtContent';
+
+export type ThoughtsListFilter = 'all' | 'untilReady' | 'helpful';
 
 export function useThoughtsListState({
   thoughts,
   recentEntries,
+  catalog,
   demo,
 }: {
   thoughts: readonly Thought[];
+  catalog: readonly { id: string; label: string }[];
   recentEntries: readonly RecentEntryLike[];
   demo: boolean;
 }) {
   const [query, setQuery] = useState('');
   const [searchOpen, setSearchOpen] = useState(false);
-  const [listSort, setListSort] = useState<'all' | 'helpful'>('all');
+  const [listSort, setListSort] = useState<ThoughtsListFilter>('all');
   const [pickerOpen, setPickerOpen] = useState(false);
   const [pickerAiOpen, setPickerAiOpen] = useState(false);
   const [manualMoments, setManualMoments] = useState<EmotionGuideEntry[]>([]);
   const [manualQuery, setManualQuery] = useState('');
   const [excludedIds, setExcludedIds] = useState<string[]>([]);
 
+  const applyMoment = (guides: EmotionGuideEntry[], queryText = '') => {
+    setManualMoments(guides);
+    setManualQuery(queryText);
+    setExcludedIds([]);
+  };
+
   const recentContext = useMemo(() => {
-    const inferred = inferRecentEmotionalContext(recentEntries);
+    const inferred = resolveMoment(recentEntries, catalog);
     if (inferred.source !== 'none' || !demo) return inferred;
     return inferRecentEmotionalContext(getDemoRecentEntries());
-  }, [recentEntries, demo]);
+  }, [recentEntries, catalog, demo]);
 
-  const recommended = useMemo(() => {
-    if (thoughts.length === 0) return null;
-    const avgCoords = manualMoments.length > 0
+  const untilReadyThoughts = useMemo(
+    () => thoughts.filter((item) => !item.deletedAt && item.rereadMode === 'untilReady'),
+    [thoughts],
+  );
+
+  const manual = Boolean(manualQuery.trim() || manualMoments.length);
+
+  const matches = useMemo(() => {
+    const input = manual
       ? {
-          valence: manualMoments.reduce((acc, g) => acc + g.coords.x, 0) / manualMoments.length,
-          energy: manualMoments.reduce((acc, g) => acc + g.coords.y, 0) / manualMoments.length,
+          emotions: manualMoments.map((item) => item.label),
+          queryText: manualQuery.trim() || undefined,
         }
-      : undefined;
-    const matchInput = manualMoments.length > 0
-      ? { emotions: manualMoments.map((m) => m.label), coords: avgCoords, queryText: manualQuery || undefined, excludeIds: excludedIds, limit: 1 }
-      : { emotions: recentContext.emotions, triggers: recentContext.triggers, excludeIds: excludedIds, limit: 1 };
-    const next = matchWritingsForMoment(matchInput, thoughts)[0];
-    if (next) return next;
-    return matchWritingsForMoment({ ...matchInput, excludeIds: [] }, thoughts)[0] ?? null;
-  }, [thoughts, manualMoments, manualQuery, recentContext, excludedIds]);
+      : {
+          emotions: recentContext.emotions,
+          triggers: recentContext.triggers,
+          queryText: recentContext.queryText || undefined,
+        };
+    return matchWritingsForMoment({ ...input, limit: thoughts.length }, thoughts);
+  }, [manual, manualMoments, manualQuery, recentContext, thoughts]);
+
+  const recommended = matches.find((item) => !excludedIds.includes(item.thought.id)) ?? null;
+  const hasNext = matches.some((item) => item !== recommended && !excludedIds.includes(item.thought.id));
 
   const hasHelpful = useMemo(
     () => thoughts.length > 1 && thoughts.some((item) => (item.helpfulCount ?? 0) > 0),
     [thoughts],
   );
-  const filtered = useMemo(() => {
-    const matched = searchThoughts(thoughts, query).filter(
-      (item) => listSort !== 'helpful' || (item.helpfulCount ?? 0) > 0,
-    );
-    return listSort === 'helpful'
-      ? matched.slice().sort((a, b) => (b.helpfulCount ?? 0) - (a.helpfulCount ?? 0))
-      : matched;
-  }, [thoughts, listSort, query]);
+  const hasUntilReady = untilReadyThoughts.length > 0;
 
-  const contextLabel = manualMoments.length > 0
-    ? `Para cuando sientes ${manualMoments.map((m) => m.label.toLowerCase()).join(', ')}`
-    : recentContext.label || 'Un escrito tuyo para tener a mano';
+  const activeFilter: ThoughtsListFilter =
+    (listSort === 'untilReady' && !hasUntilReady) || (listSort === 'helpful' && !hasHelpful)
+      ? 'all'
+      : listSort;
+
+  const filtered = useMemo(() => {
+    const matched = searchThoughts(thoughts, query).filter((item) => {
+      if (activeFilter === 'helpful') return (item.helpfulCount ?? 0) > 0;
+      if (activeFilter === 'untilReady') return item.rereadMode === 'untilReady';
+      return true;
+    });
+    return activeFilter === 'helpful'
+      ? matched.slice().sort((a, b) => (b.helpfulCount ?? 0) - (a.helpfulCount ?? 0))
+      : matched.sort((a, b) => Number(b.rereadMode === 'untilReady') - Number(a.rereadMode === 'untilReady'));
+  }, [thoughts, activeFilter, query]);
+
+  const contextLabel = manualQuery.trim()
+    ? 'Para lo que estás viviendo ahora'
+    : manualMoments.length > 0
+      ? `Para cuando sientes ${manualMoments.map((m) => m.label.toLowerCase()).join(', ')}`
+      : recentContext.label || 'Sugerido para este momento';
 
   return {
-    query, setQuery,
-    searchOpen, setSearchOpen,
-    listSort, setListSort,
-    pickerOpen, setPickerOpen,
-    pickerAiOpen, setPickerAiOpen,
-    manualMoments, setManualMoments,
-    manualQuery, setManualQuery,
-    excludedIds, setExcludedIds,
-    recentContext, recommended, hasHelpful, filtered, contextLabel,
+    query,
+    setQuery,
+    searchOpen,
+    setSearchOpen,
+    listSort: activeFilter,
+    setListSort,
+    pickerOpen,
+    setPickerOpen,
+    pickerAiOpen,
+    setPickerAiOpen,
+    manualMoments,
+    applyMoment,
+    manualQuery,
+    excludedIds,
+    setExcludedIds,
+    recentContext,
+    recommended,
+    manual,
+    hasNext,
+    hasHelpful,
+    hasUntilReady,
+    filtered,
+    contextLabel,
   };
 }

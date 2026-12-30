@@ -1,6 +1,6 @@
 import { synthesizeGeminiStream } from './gemini-stream';
 import type { FishModel } from '@laifos/core';
-import { buildVoiceCacheKey, getCachedClip, putCachedClip } from './audio-cache';
+import { buildVoiceCacheKey, DYNAMIC_ENCRYPTED_SLOT, getCachedClip, putCachedClip } from './audio-cache';
 import { runWithVoiceKeyRotation } from './key-pool';
 import {
   synthesizeFishPcmStream,
@@ -33,6 +33,7 @@ async function readStreamToBytes(stream: ReadableStream<Uint8Array>): Promise<Ui
 }
 
 export interface PrefetchContext {
+  persistDynamic?: boolean;
   onPrepared?: (text: string, ok: boolean) => void;
   fallback?: (failedProvider: 'fish' | 'gemini') => { provider: 'fish' | 'gemini'; voiceId: string } | null;
   fishKey: string;
@@ -60,8 +61,9 @@ export function createPrefetchQueue(
     text: string,
     missedKey?: string,
   ): Promise<boolean | undefined> {
+    const cacheSlot = ctx.persistDynamic ? DYNAMIC_ENCRYPTED_SLOT : undefined;
     const key = buildVoiceCacheKey(target.provider, target.voiceId, text, ctx.speed, ctx.deliveryStyle);
-    if (key !== missedKey && await getCachedClip(key, Boolean(ctx.onPrepared))) return true;
+    if (key !== missedKey && await getCachedClip(key, Boolean(ctx.onPrepared), cacheSlot)) return true;
     if (abort.signal.aborted) return false;
     const reqSignal = AbortSignal.any([abort.signal, AbortSignal.timeout(target.provider === 'fish' ? 75_000 : 20_000)]);
     const keys = target.provider === 'fish'
@@ -98,7 +100,7 @@ export function createPrefetchQueue(
       const usable = bytes.length - (bytes.length % 2);
       const clean = usable === bytes.length ? bytes : bytes.subarray(0, usable);
       if (!abort.signal.aborted && clean.length >= 64 && clean.some(Boolean)) {
-        await putCachedClip(key, clean);
+        await putCachedClip(key, clean, cacheSlot);
         return true;
       }
     } catch (err) {
@@ -138,7 +140,7 @@ export function createPrefetchQueue(
           }
           pending.delete(key);
           if (ctx.onPrepared && !abort.signal.aborted) {
-            const clip = await getCachedClip(resolved, true);
+            const clip = await getCachedClip(resolved, true, ctx.persistDynamic ? DYNAMIC_ENCRYPTED_SLOT : undefined);
             if (!abort.signal.aborted) ctx.onPrepared(job.text, !!clip);
           }
         } finally {

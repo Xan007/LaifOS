@@ -45,7 +45,50 @@ export function useTreePointerPhysics({
   const physicsRef = useRef<TreePhysicsEngine | null>(null);
   const rafRef = useRef<number | null>(null);
   const lastFrameRef = useRef<number>(0);
+  const lastPetal = useRef(0);
   const lastPtrRef = useRef<{ x: number; y: number; t: number } | null>(null);
+
+  useEffect(() => {
+    const svg = svgRef.current;
+    if (!svg || reduce || paused) return;
+    const hosts = skeleton.branches.flatMap(branch => {
+      const element = branchElsRef.current.get(branch.id)?.querySelector<SVGGElement>(':scope > .tree-sway');
+      if (!element) return [];
+      element.style.animation = 'none';
+      const phase = branch.tipX * .053 + branch.swayDelay;
+      return [{ element, phase, branch }];
+    });
+    let frame = 0;
+    let visible = false;
+    function breeze(now: number) {
+      const season = svg?.closest('[data-vitality]')?.getAttribute('data-vitality');
+      const intensity = season === 'dormant' ? .16 : season === 'autumn' ? .63 : 1;
+      for (const { element, phase, branch } of hosts) {
+        const angle = intensity * branch.swayDeg * Math.sin(now * .00628 / branch.swayDuration + phase);
+        element.setAttribute('transform', 'rotate(' + angle.toFixed(3) + ')');
+      }
+      frame = requestAnimationFrame(breeze);
+    }
+    function resume() {
+      cancelAnimationFrame(frame);
+      if (visible && !document.hidden) frame = requestAnimationFrame(breeze);
+    }
+    const observer = typeof IntersectionObserver === 'undefined' ? null : new IntersectionObserver(entries => {
+      visible = entries[0].isIntersecting;
+      resume();
+    });
+    observer?.observe(svg);
+    document.addEventListener('visibilitychange', resume);
+    return () => {
+      observer?.disconnect();
+      document.removeEventListener('visibilitychange', resume);
+      cancelAnimationFrame(frame);
+      for (const { element } of hosts) {
+        element.removeAttribute('transform');
+        element.style.removeProperty('animation');
+      }
+    };
+  }, [svgRef, skeleton, paused, reduce]);
 
   const registerBranch = useCallback((id: string, el: SVGGElement | null) => {
     if (el) branchElsRef.current.set(id, el);
@@ -147,13 +190,27 @@ export function useTreePointerPhysics({
       const prev = lastPtrRef.current;
       let vx = 0;
       let vy = 0;
+      if (!isTap && prev && prev.x === pt.x && prev.y === pt.y) return;
       if (!isTap && prev) {
         const dt = Math.max(0.008, (now - prev.t) / 1000);
         vx = (pt.x - prev.x) / dt;
         vy = (pt.y - prev.y) / dt;
       }
       lastPtrRef.current = { x: pt.x, y: pt.y, t: now };
-      if (engine.applyPointerMove(pt.x, pt.y, vx, vy)) startLoop();
+      if (engine.applyPointerMove(pt.x, pt.y, vx, vy)) {
+        startLoop();
+        const petal = svg.querySelector<SVGPathElement>('.tree-petal');
+        if (petal && now - lastPetal.current > 2600 && pt.y < 188 && typeof petal.animate === 'function') {
+          lastPetal.current = now;
+          petal.parentElement?.setAttribute('transform', 'translate(' + pt.x + ' ' + pt.y + ')');
+          petal.animate([
+            { opacity: 0, transform: 'scale(.36)' },
+            { opacity: .72, transform: 'translate(14px,14px) rotate(82deg) scale(.36)' },
+            { opacity: .46, transform: 'translate(-9px,38px) rotate(165deg) scale(.34)' },
+            { opacity: 0, transform: 'translate(18px,64px) rotate(300deg) scale(.32)' },
+          ], { duration: 1900, easing: 'ease-out' });
+        }
+      }
     },
     [disabled, paused, reduce, startLoop, svgRef],
   );

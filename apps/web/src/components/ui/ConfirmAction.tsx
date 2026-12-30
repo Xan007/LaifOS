@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Modal } from './Modal';
+import { Sheet } from './Sheet';
 import { Button } from './Controls';
 
 type Request = { message: string; action: string; resolve: (accepted: boolean) => void };
@@ -35,12 +35,15 @@ export function ConfirmationHost() {
 
   if (!request) return null;
   return (
-    <Modal open elevated compact label="Confirmar acción" onClose={() => request.resolve(false)}>
+    <Sheet open elevated size="sm" label="Confirmar acción" onClose={() => request.resolve(false)}
+      footer={(
+        <div className="app-sheet-actions">
+          <Button variant="quiet" onClick={() => request.resolve(false)}>Cancelar</Button>
+          <Button variant="primary" onClick={() => request.resolve(true)}>{request.action}</Button>
+        </div>
+      )}
+    >
       <p className="whitespace-pre-wrap text-base text-[var(--ink)]">{request.message}</p>
-      <div className="mt-5 flex flex-wrap justify-end gap-2">
-        <Button variant="quiet" className="min-h-12" onClick={() => request.resolve(false)}>Cancelar</Button>
-        <Button variant="primary" className="min-h-12" onClick={() => request.resolve(true)}>{request.action}</Button>
-      </div>
-    </Modal>
+    </Sheet>
   );
 }

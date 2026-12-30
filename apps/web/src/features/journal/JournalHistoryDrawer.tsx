@@ -1,4 +1,7 @@
-import { useEffect, type ReactNode } from 'react';
+import { useBackHandler } from '../../lib/navigation-history';
+import { FocusScope } from '../../components/ui/FocusScope';
+import { useBodyScrollLock } from '../../components/ui/hooks/useBodyScrollLock';
+import { type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { X } from 'lucide-react';
@@ -16,9 +19,9 @@ function HistoryPanelCloseButton({ onClose }: { onClose: () => void }) {
       aria-label="Cerrar historial"
       title="Cerrar historial (Alt+H)"
       onClick={onClose}
-      className="absolute right-3 top-3 z-10 grid size-7 cursor-pointer place-items-center rounded-lg text-[var(--ink-soft)] hover:bg-[var(--bg-inset)] hover:text-[var(--ink)] active:scale-[0.95]"
+      className="absolute right-2.5 top-2.5 z-10"
     >
-      <X size={14} />
+      <X size={18} aria-hidden />
     </IconButton>
   );
 }
@@ -89,17 +92,8 @@ export function JournalHistoryDrawer({
   const reduced = useReducedMotion();
   const { effectiveCollapsed } = useWorkspaceShell();
 
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.preventDefault();
-        onClose();
-      }
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onClose, open]);
+  useBackHandler(open, onClose);
+  useBodyScrollLock(open);
 
   if (typeof document === 'undefined') return null;
 
@@ -111,7 +105,7 @@ export function JournalHistoryDrawer({
   return createPortal(
     <AnimatePresence>
       {open && (
-        <>
+        <FocusScope key="journal-history-scope" onClose={onClose}>
           <motion.div
             key="journal-history-backdrop"
             aria-hidden="true"
@@ -121,11 +115,12 @@ export function JournalHistoryDrawer({
             exit={{ opacity: 0 }}
             transition={backdropTransition}
             style={{ left: leftOffset }}
-            className="fixed inset-y-0 right-0 z-40 bg-black/25"
+            className="fixed inset-y-0 right-0 z-40 app-modal-backdrop"
           />
           <motion.aside
             key="journal-history-drawer"
             role="dialog"
+            aria-modal="true"
             aria-label="Historial del diario"
             data-history-placement="left-overlay"
             initial={reduced ? { opacity: 0 } : { x: '-100%', opacity: 0.96 }}
@@ -141,7 +136,7 @@ export function JournalHistoryDrawer({
               <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4">{children}</div>
             </div>
           </motion.aside>
-        </>
+        </FocusScope>
       )}
     </AnimatePresence>,
     document.body,

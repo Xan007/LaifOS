@@ -1,6 +1,6 @@
 import type { TodoItem, TodoBucket, Timing } from '@laifos/core';
 
-export type Horizon = TodoBucket | 'all' | 'upcoming' | 'done';
+export type Horizon = TodoBucket | 'all' | 'upcoming' | 'tasks' | 'done';
 export type Tasks = {
   list: TodoItem[];
   write: (item: TodoItem) => void | Promise<boolean>;
@@ -24,6 +24,7 @@ export type Plan = {
   id: string;
   title: string;
   followTheme?: boolean;
+  keepsake?: import('@laifos/core').Plan['keepsake'];
   hue: number;
   tint: number;
   paintFirst?: boolean;

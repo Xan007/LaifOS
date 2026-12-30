@@ -1,4 +1,4 @@
-import { defaultRhythm, planRetention, type Activity, type Rhythm } from '@laifos/core';
+import { getLocalDateKey, defaultRhythm, planRetention, type Activity, type Rhythm } from '@laifos/core';
 
 const key = 'laifos:rhythm:v1';
 export function preferences(): Rhythm {
@@ -15,7 +15,9 @@ export function preferences(): Rhythm {
   } catch { return defaultRhythm; }
 }
 
+const morningKey = key + ':morningSince';
 export function saveRhythm(p: Rhythm) {
+  if (!p.morning) localStorage.removeItem(morningKey);
   localStorage.setItem(key, JSON.stringify(p));
   window.dispatchEvent(new Event(key));
 }
@@ -59,11 +61,13 @@ export function scheduleRhythm(activity: Activity) {
     const ledger = key+':slots';
     const previous = JSON.parse(localStorage.getItem(ledger) ?? '[]') as [number,number][];
     const elapsed = previous.filter(([ms]) => ms<=+now && new Date(ms).toDateString()===now.toDateString());
-    const items = planRetention(now,prefs,activity,elapsed.map(([,slot])=>slot));
+    const morningSince = prefs.morning ? localStorage.getItem(morningKey) ?? getLocalDateKey(now) : undefined;
+    if (morningSince) localStorage.setItem(morningKey, morningSince);
+    const items = planRetention(now,prefs,{ ...activity, morningSince },elapsed.map(([,slot])=>slot));
     const notifications = items.map(({at,kind,body},i)=>({
       id:4200+i, title:'LaifOS', body, channelId:kind==='deadline'?deadlines:daily,
       actionTypeId:kind==='closing'?'close-day':undefined,
-      extra:{action:kind==='deadline'?'pending':'hoy'}, schedule:{at,allowWhileIdle:true},
+      extra:{action:kind==='deadline'?'pending':kind==='morning'?'morning':'hoy'}, schedule:{at,allowWhileIdle:true},
     }));
     if (notifications.length) await api.schedule({notifications});
     localStorage.setItem(ledger, JSON.stringify([...elapsed,...items.map(({at,kind})=>

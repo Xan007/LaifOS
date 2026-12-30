@@ -1,6 +1,6 @@
-import { Pencil, Pin, Plus, X } from 'lucide-react';
+import { Pencil, Pin, Plus } from 'lucide-react';
 import { Button, IconButton } from '../../components/ui/Controls';
-import { Modal } from '../../components/ui/Modal';
+import { Sheet } from '../../components/ui/Sheet';
 import {
   useWorkspaceHeader,
   type BreadcrumbItem,
@@ -124,19 +124,7 @@ export function HabitsMobileSheet({
   onTogglePause: (habit: Habit) => void;
 }) {
   return (
-    <Modal open={open} onClose={onClose} label="Mis árboles" size="md" flexLayout>
-      <div className="shrink-0 px-4 pt-3 pb-2" data-sheet-grip>
-        <div className="mb-2.5 flex justify-center">
-          <span className="h-1 w-10 rounded-full bg-[var(--line)]" aria-hidden="true" />
-        </div>
-        <div className="flex min-h-10 items-center justify-between gap-2">
-          <h2 className="text-base font-semibold tracking-tight text-[var(--ink)]">Mis árboles</h2>
-          <IconButton type="button" variant="close" aria-label="Cerrar mis árboles" onClick={onClose}>
-            <X size={16} />
-          </IconButton>
-        </div>
-      </div>
-      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-[calc(1rem+env(safe-area-inset-bottom,0px))]">
+    <Sheet closeLabel="Cerrar mis árboles" open={open} onClose={onClose} label="Mis árboles" size="md">
         <HabitsSidebarPanel
           active={active}
           paused={paused}
@@ -147,7 +135,6 @@ export function HabitsMobileSheet({
           onTogglePause={onTogglePause}
           closeMobile={onClose}
         />
-      </div>
-    </Modal>
+    </Sheet>
   );
 }

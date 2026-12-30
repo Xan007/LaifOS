@@ -11,6 +11,8 @@ export function sanitizeHomeWidgetPayload(input: HomeWidgetPayload): HomeWidgetP
   const total = count(input.total);
   const discrete = input.discrete !== false;
   return {
+    morning: ['pending', 'in_progress', 'completed', 'dismissed'].includes(input.morning ?? '') ? input.morning : undefined,
+    morningEnd: input.morning ? Math.min(15, Math.max(6, count(input.morningEnd ?? 13))) : undefined,
     theme: input.theme === 'light' ? 'light' : 'dark',
     primaryHex: color(input.primaryHex),
     accentHex: color(input.accentHex),

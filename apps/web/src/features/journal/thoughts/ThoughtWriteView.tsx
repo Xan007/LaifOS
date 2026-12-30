@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react';
 import { EditorContent } from '@tiptap/react';
-import { motion, useReducedMotion } from 'motion/react';
-import { ArrowLeft } from 'lucide-react';
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
+import { ArrowLeft, MessageSquareText } from 'lucide-react';
+import { useWritingContext } from './useWritingContext';
 import type { Thought } from '@laifos/core';
 import { Button, Chip } from '../../../components/ui/Controls';
 import { MediaPickerModal } from '../../../components/ui/MediaPickerModal';
@@ -13,7 +14,8 @@ import { EmotionExplorerPopover } from '../emotions/EmotionExplorerPopover';
 import { canonicalEmotionKey } from '../emotions/emotionCheckIn';
 import type { JournalEmotion, JournalEntry } from '../types';
 import { thoughtBodyToHtml } from './thoughtContent';
-import type { ThoughtRunChat, ThoughtSuggestionResult } from './thoughtAi';
+import type { ThoughtRunChat } from './thoughtAi';
+import { ThoughtAiSuggestPanel } from './ThoughtAiSuggestPanel';
 import { ThoughtContextChips } from './ThoughtContextChips';
 import { useThoughtDraftSaver, type ThoughtDraft } from './useThoughtDraftSaver';
 
@@ -59,23 +61,15 @@ export function ThoughtWriteView({
   const reduced = useReducedMotion();
   const [title, setTitle] = useState(initial?.title ?? '');
   const [body, setBody] = useState(() => thoughtBodyToHtml(initial?.body ?? ''));
-  const [readWhen, setReadWhen] = useState(initial?.readWhen ?? '');
-  const [linkedEmotions, setLinkedEmotions] = useState<string[]>(initial?.linkedEmotions ?? []);
-  const [linkedTriggers, setLinkedTriggers] = useState<string[]>(initial?.linkedTriggers ?? []);
-  const [topics, setTopics] = useState<string[]>(initial?.topics ?? []);
-  const [tinyStep, setTinyStep] = useState(initial?.tinyStep ?? '');
-
   const [localShowFormat, setLocalShowFormat] = useState(false);
   const showFormat = controlledShowFormat ?? localShowFormat;
   const toggleFormat = onToggleFormat ?? (() => setLocalShowFormat((prev) => !prev));
 
   const [mediaModal, setMediaModal] = useState<MediaRequest>(CLOSED_MEDIA);
-  const [readWhenOpen, setReadWhenOpen] = useState(false);
-  const [tinyStepOpen, setTinyStepOpen] = useState(false);
   const [emotionsOpen, setEmotionsOpen] = useState(false);
   const [aiOpen, setAiOpen] = useState(false);
 
-  const { stableId, saveState, updateDraft, handleFinish } = useThoughtDraftSaver({
+  const { saveError, stableId, saveState, updateDraft, handleFinish } = useThoughtDraftSaver({
     initial,
     onCreate,
     onUpdate,
@@ -84,6 +78,12 @@ export function ThoughtWriteView({
     onSaveStateChange,
     finishRef,
   });
+
+  const {
+    rereadMode, readWhen, setReadWhen, linkedEmotions, setLinkedEmotions, linkedTriggers, topics,
+    tinyStep, setTinyStep, handleChangeRereadMode, handleAddTrigger, handleRemoveTrigger,
+    handleRemoveTopic, handleApplySuggestion,
+  } = useWritingContext(initial, updateDraft);
 
   const { editor, slashMenu } = useJournalEditor(
     body,
@@ -108,22 +108,6 @@ export function ThoughtWriteView({
       templateId: 'libre', emotions: ids, contentHtml: body, forReread: false, concepts: [],
     };
   }, [linkedEmotions, emotionByKey, stableId, title, body]);
-
-  const handleApplySuggestion = (suggestion: ThoughtSuggestionResult) => {
-    const next = {
-      readWhen: suggestion.readWhen ?? readWhen,
-      linkedEmotions: [...new Set([...linkedEmotions, ...suggestion.linkedEmotions])].slice(0, 8),
-      linkedTriggers: [...new Set([...linkedTriggers, ...suggestion.linkedTriggers])].slice(0, 12),
-      topics: [...new Set([...topics, ...suggestion.linkedTriggers])].slice(0, 12),
-      tinyStep: suggestion.tinyStep ?? tinyStep,
-    };
-    setReadWhen(next.readWhen);
-    setLinkedEmotions(next.linkedEmotions);
-    setLinkedTriggers(next.linkedTriggers);
-    setTopics(next.topics);
-    setTinyStep(next.tinyStep);
-    updateDraft(next);
-  };
 
   return (
     <motion.div
@@ -152,19 +136,6 @@ export function ThoughtWriteView({
           <span className="text-xs text-[var(--ink-faint)]" aria-live="polite">
             {saveState === 'saving' ? 'Guardando…' : saveState === 'saved' ? 'Guardado' : ''}
           </span>
-          <Chip
-            type="button"
-            onClick={toggleFormat}
-            aria-label="Formato de texto"
-            aria-pressed={showFormat}
-            className={`inline-flex h-11 min-w-11 cursor-pointer items-center justify-center rounded-full px-2.5 text-xs font-semibold transition-colors sm:h-8 sm:min-w-8 ${
-              showFormat
-                ? 'bg-[var(--accent)] text-[var(--accent-ink)]'
-                : 'text-[var(--ink-soft)] hover:bg-[var(--bg-elevated)] hover:text-[var(--ink)]'
-            }`}
-          >
-            Aa
-          </Chip>
           <Button
             type="button"
             variant="primary"
@@ -176,8 +147,25 @@ export function ThoughtWriteView({
         </div>
       </header>
 
+      {saveError && (
+        <div
+          role="alert"
+          className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-[var(--danger-soft)] px-3.5 py-2.5 text-xs text-[var(--danger)]"
+        >
+          <span>No se pudo guardar en la bóveda. Tus cambios siguen aquí.</span>
+          <Button
+            type="button"
+            variant="quiet"
+            onClick={() => void handleFinish()}
+            className="min-h-8 px-2.5 py-1 text-xs text-[var(--danger)]"
+          >
+            Reintentar
+          </Button>
+        </div>
+      )}
+
       <div className="pb-3 pt-1">
-        <textarea
+        <textarea maxLength={240}
           rows={1}
           value={title}
           onKeyDown={(e) => {
@@ -192,41 +180,75 @@ export function ThoughtWriteView({
             onTitleChange?.(next);
             updateDraft({ title: next });
           }}
-          placeholder="Título del escrito..."
+          placeholder="Título"
           aria-label="Título del escrito"
           className="block w-full resize-none [field-sizing:content] rounded-lg bg-transparent text-xl font-semibold leading-tight tracking-[-0.025em] text-[var(--ink)] placeholder:text-[var(--ink-faint)] sm:text-2xl"
         />
       </div>
 
+      <div className="flex flex-wrap items-center justify-between gap-2 border-y border-[var(--line)] py-2">
+        <Button
+          type="button"
+          onClick={() => setAiOpen((prev) => !prev)}
+          className="inline-flex min-h-10 cursor-pointer items-center gap-1.5 py-1.5 text-xs font-medium text-[var(--ink)] transition-colors hover:bg-[var(--bg-inset)] sm:min-h-8"
+        >
+          <MessageSquareText className="h-3.5 w-3.5 text-[var(--accent)]" aria-hidden="true" />
+          <span>Analizar con IA</span>
+        </Button>
+
+        <Chip
+          type="button"
+          onClick={toggleFormat}
+          aria-label="Formato de texto"
+          aria-pressed={showFormat}
+          className={`inline-flex h-10 min-w-10 cursor-pointer items-center justify-center rounded-full px-2.5 text-xs font-semibold transition-colors sm:h-8 sm:min-w-8 ${
+            showFormat
+              ? 'bg-[var(--accent)] text-[var(--accent-ink)]'
+              : 'text-[var(--ink-soft)] hover:bg-[var(--bg-elevated)] hover:text-[var(--ink)]'
+          }`}
+        >
+          Aa
+        </Chip>
+      </div>
+
+      <AnimatePresence initial={false}>
+        {aiOpen && (
+          <ThoughtAiSuggestPanel
+            title={title}
+            body={body}
+            availableEmotions={emotions.map((item) => item.label)}
+            runChat={runChat}
+            hasConfiguredModel={hasConfiguredModel}
+            demo={demo}
+            onOpenSettings={onOpenSettings}
+            onApply={handleApplySuggestion}
+            onClose={() => setAiOpen(false)}
+          />
+        )}
+      </AnimatePresence>
+
       {editor && <JournalToolbar editor={editor} showFormat={showFormat} setMediaModal={setMediaModal} />}
 
-      <div className="relative min-h-[240px] py-2 text-base leading-[1.72] text-[var(--ink)]">
+      <div className="relative min-h-[240px] py-3 text-base leading-[1.72] text-[var(--ink)]">
         <EditorContent editor={editor} />
         <SlashMenu {...slashMenu} />
       </div>
 
       <ThoughtContextChips
-        title={title}
-        body={body}
+        rereadMode={rereadMode}
+        onChangeRereadMode={handleChangeRereadMode}
         readWhen={readWhen}
         setReadWhen={setReadWhen}
-        readWhenOpen={readWhenOpen}
-        setReadWhenOpen={setReadWhenOpen}
         tinyStep={tinyStep}
         setTinyStep={setTinyStep}
-        tinyStepOpen={tinyStepOpen}
-        setTinyStepOpen={setTinyStepOpen}
         linkedEmotions={linkedEmotions}
         onOpenEmotions={() => setEmotionsOpen(true)}
-        aiOpen={aiOpen}
-        setAiOpen={setAiOpen}
-        availableEmotions={emotions.map((item) => item.label)}
-        runChat={runChat}
-        hasConfiguredModel={hasConfiguredModel}
-        demo={demo}
-        onOpenSettings={onOpenSettings}
+        linkedTriggers={linkedTriggers}
+        topics={topics}
+        onAddTrigger={handleAddTrigger}
+        onRemoveTrigger={handleRemoveTrigger}
+        onRemoveTopic={handleRemoveTopic}
         onUpdateDraft={updateDraft}
-        onApplySuggestion={handleApplySuggestion}
       />
 
       <MediaPickerModal

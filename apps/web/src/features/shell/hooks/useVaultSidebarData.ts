@@ -10,6 +10,8 @@ import type {
 } from '../../../components/layout/AppSidebarTypes';
 import type { Habit } from '../../habits/habits';
 import { color } from '../../habits/leaves';
+import { getPlanAttention } from '../../plans/planDates';
+import { useToday } from '../../schedule/useToday';
 import type { SettingsTab } from '../../settings/SettingsLayout';
 import type { useVaultSync } from '../../sync/useVaultSync';
 import type { ViewId } from '../navigation';
@@ -45,6 +47,7 @@ export function useVaultSidebarData(params: {
   showPetsButton: boolean;
   themeOpen: boolean;
   onSelectToday: () => void;
+  onSelectUniversity?: () => void;
   onOpenAssistant: () => void;
   onOpenSearch: () => void;
   onSelectJournal: (sub: JournalSubView) => void;
@@ -74,17 +77,23 @@ export function useVaultSidebarData(params: {
     [habits],
   );
 
+  const today = useToday();
+
   const planItems = useMemo(
     () =>
-      plans.map((p) => ({
-        id: p.id,
-        label: p.title,
-        dotColor: p.followTheme ? 'var(--accent)' : `oklch(0.68 0.14 ${p.colorHue})`,
-      })),
-    [plans],
+      plans.map((p) => {
+        const attention = getPlanAttention(p, today);
+        return {
+          id: p.id,
+          label: p.title,
+          dotColor: p.followTheme ? 'var(--accent)' : `oklch(0.68 0.14 ${p.colorHue})`,
+          dueToday: Boolean(attention?.isDueToday),
+        };
+      }),
+    [plans, today],
   );
 
-  const resolvedTreeId = selectedHabitId ?? activeTrees[0]?.id;
+  const resolvedTreeId = selectedHabitId ?? (activeTrees.length === 1 ? activeTrees[0]?.id : undefined);
   const resolvedPlanId = selectedPlanId ?? planItems[0]?.id;
 
   return {
@@ -102,6 +111,7 @@ export function useVaultSidebarData(params: {
     showPetsButton,
     themeOpen,
     onSelectToday,
+    onSelectUniversity: params.onSelectUniversity,
     onOpenAssistant: params.onOpenAssistant,
     onOpenSearch,
     onSelectJournal,

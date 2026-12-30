@@ -91,7 +91,7 @@ export function ShoppingSheets({
   return (
     <AnimatePresence>
       {panel && (
-        <BottomSheet title={panel} close={close}>
+        <BottomSheet size="lg" title={panel} close={close}>
           <motion.div
             key={panel}
             className="market market-form"
@@ -200,7 +200,7 @@ export function ShoppingSheets({
             )}
             {panel === 'Cámara' && <Scanner {...controls} show={show} />}
             {panel === 'Comparar productos' && (
-              <Suspense fallback={<Skeleton kind="shopping" immediate />}>
+              <Suspense fallback={<Skeleton kind="shopping" />}>
                 <CompareSheet
                   {...controls}
                   initialA={compareInitial}

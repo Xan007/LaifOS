@@ -32,6 +32,7 @@ export function useLabPlans() {
 
 export function LabPlansView({
   state,
+  courses,
   subView,
   onSubViewChange,
   selectedPlanId,
@@ -39,6 +40,7 @@ export function LabPlansView({
   createRequestKey,
 }: {
   state?: ReturnType<typeof useLabPlans>;
+  courses?: readonly string[];
   subView?: PlansTabId;
   onSubViewChange?: (next: PlansTabId) => void;
   selectedPlanId?: string;
@@ -58,6 +60,7 @@ export function LabPlansView({
       onSelectPlan={onSelectPlan}
       createRequestKey={createRequestKey}
       tasks={{ list: active.items, write: active.writeTodo }}
+      courses={courses}
     />
   );
 }

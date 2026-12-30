@@ -33,9 +33,9 @@ export interface LeafSpringNode {
 }
 
 const DEPTH_TUNING = {
-  0: { stiffness: 150, damping: 18, maxAngle: 1.5, radius: 52, weight: 0.08 },
-  1: { stiffness: 66, damping: 8.2, maxAngle: 9.5, radius: 66, weight: 0.72 },
-  2: { stiffness: 52, damping: 6.4, maxAngle: 15.5, radius: 54, weight: 1.24 },
+  0: { stiffness: 102, damping: 14, maxAngle: 3.2, radius: 52, weight: 0.08 },
+  1: { stiffness: 66, damping: 8.2, maxAngle: 6, radius: 66, weight: 0.72 },
+  2: { stiffness: 52, damping: 6.4, maxAngle: 9, radius: 54, weight: 1.24 },
 } as const;
 
 const ANGLE_EPSILON = 0.025;
@@ -102,11 +102,15 @@ export class TreePhysicsEngine {
   leafMap: Map<string, LeafSpringNode>;
   private reducedMotion: boolean;
   private awake = false;
+  private readonly hitsCrown: TreeSkeleton['hitsCrown'];
+  private readonly trunk: BranchSpringNode;
 
   constructor(skeleton: TreeSkeleton, placedLeaves: readonly PlacedLeaf[] = [], options: { reducedMotion?: boolean } = {}) {
     this.reducedMotion = Boolean(options.reducedMotion);
     this.branches = skeleton.branches.map(createBranchSpring);
     this.branchMap = new Map(this.branches.map((b) => [b.id, b]));
+    this.trunk = this.branchMap.get(skeleton.trunk.id)!;
+    this.hitsCrown = skeleton.hitsCrown;
     this.leaves = placedLeaves.map(createLeafSpring);
     this.leafMap = new Map(this.leaves.map((l) => [l.date, l]));
   }
@@ -124,6 +128,9 @@ export class TreePhysicsEngine {
       if (existing && existing.branchId === leaf.slot.branchId) {
         existing.x = leaf.slot.x;
         existing.y = leaf.slot.y;
+        const rad = ((leaf.slot.angle - 90) * Math.PI) / 180;
+        existing.dirX = Math.cos(rad);
+        existing.dirY = Math.sin(rad);
         next.push(existing);
         nextMap.set(leaf.date, existing);
       } else {
@@ -154,6 +161,15 @@ export class TreePhysicsEngine {
     const cvy = clamp(vy, -520, 520);
     const speed = Math.hypot(cvx, cvy);
     let touched = false;
+
+    // The painted canopy and articulated branches share this ground pivot.
+    if (this.hitsCrown(svgX, svgY)) {
+      const side = (svgX - this.trunk.pivotX) / 150;
+      const drag = cvx + cvy * side;
+      const push = Math.abs(drag) > 12 ? drag * .08 : -side * 12;
+      this.trunk.angularVelocity = clamp(this.trunk.angularVelocity + push, -44, 44);
+      touched = true;
+    }
 
     for (const node of this.branches) {
       const hit = pointToSegmentClosest(pointer, { x: node.pivotX, y: node.pivotY }, { x: node.tipX, y: node.tipY });
@@ -205,6 +221,9 @@ export class TreePhysicsEngine {
     const target = this.branchMap.get(branchId);
     if (!target) return false;
     target.angularVelocity = clamp(target.angularVelocity + impulseDegPerSec, -170, 170);
+    if (target !== this.trunk) {
+      this.trunk.angularVelocity = clamp(this.trunk.angularVelocity + impulseDegPerSec * .36, -44, 44);
+    }
     if (target.parentId) {
       const parent = this.branchMap.get(target.parentId);
       if (parent && parent.depth > 0) {

@@ -1,79 +1,48 @@
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { Plus, X } from 'lucide-react';
 import { Input, IconButton } from '../../components/ui/Controls';
+import { planLines } from './model';
 
-export function AddLine({
-  add,
-  label = 'Añadir paso',
-  autoFocus = false,
-  onCancel,
-}: {
-  add: (text: string) => void;
-  label?: string;
-  autoFocus?: boolean;
-  onCancel?: () => void;
-}) {
+export function AddLine({ add }: { add: (labels: string[]) => void }) {
   const [text, set] = useState('');
-  const formRef = useRef<HTMLFormElement>(null);
-
-  // Close cleanly when clicking outside if a cancel handler is provided.
-  useEffect(() => {
-    if (!onCancel) return;
-    const onPointerDown = (event: PointerEvent) => {
-      const target = event.target as Node | null;
-      if (formRef.current && target && !formRef.current.contains(target)) {
-        onCancel();
-      }
-    };
-    document.addEventListener('pointerdown', onPointerDown);
-    return () => document.removeEventListener('pointerdown', onPointerDown);
-  }, [onCancel]);
-
-  const cancel = () => {
+  const [error, setError] = useState(false);
+  const clear = () => {
     set('');
-    onCancel?.();
+    setError(false);
   };
-
   return (
-    <form
-      ref={formRef}
-      className="pl-line flex items-center gap-1"
-      onSubmit={(e) => {
-        e.preventDefault();
+    <form className="pl-line flex flex-wrap items-center gap-1"
+      onSubmit={event => {
+        event.preventDefault();
         if (!text.trim()) return;
-        add(text.trim());
-        set('');
-        e.currentTarget.querySelector('input')?.focus();
-      }}
-    >
-      <IconButton type="submit" aria-label={label} disabled={!text.trim()}>
-        <Plus size={16} />
+        add([text.trim()]);
+        clear();
+        event.currentTarget.querySelector('input')?.focus();
+      }}>
+      <IconButton type="submit" aria-label="Añadir paso" disabled={!text.trim()}>
+        <Plus size={17} />
       </IconButton>
-      <Input
-        autoFocus={autoFocus}
-        maxLength={240}
-        placeholder={label + '…'}
-        value={text}
-        onChange={(e) => set(e.target.value)}
-        onKeyDown={(e) => {
-          if (e.key === 'Escape') {
-            e.preventDefault();
-            if (text.trim()) set('');
-            else cancel();
-          }
+      <Input className="flex-1" maxLength={240} placeholder="Añadir paso…" value={text}
+        onChange={event => { set(event.target.value); setError(false); }}
+        onPaste={event => {
+          const raw = event.clipboardData.getData('text');
+          if (!raw.includes('\n')) return;
+          event.preventDefault();
+          const field = event.currentTarget;
+          const labels = planLines(text.slice(0, field.selectionStart ?? 0) + raw + text.slice(field.selectionEnd ?? 0));
+          if (labels.some(label => label.length > 240)) return setError(true);
+          if (!labels.length) return;
+          add(labels);
+          clear();
         }}
-      />
-      {(onCancel || text.trim()) && (
-        <IconButton
-          type="button"
-          aria-label="Cancelar"
-          title="Cancelar"
-          onClick={cancel}
-          className="shrink-0 text-[var(--ink-soft)] hover:text-[var(--ink)]"
-        >
-          <X size={15} />
-        </IconButton>
-      )}
+        onKeyDown={event => {
+          if (event.key === 'Escape') {
+            event.preventDefault();
+            clear();
+          }
+        }} />
+      {text && <IconButton aria-label="Cancelar" onClick={clear}><X size={15} /></IconButton>}
+      {error && <small className="w-full" role="alert">Cada paso admite hasta 240 caracteres.</small>}
     </form>
   );
 }

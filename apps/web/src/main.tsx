@@ -8,9 +8,12 @@ import './styles/fonts';
 import './index.css';
 import './styles/appearance.css';
 import { androidReturn } from './features/sync/androidReturn';
+import { installChunkRecoveryListeners } from './lib/chunkRecovery';
 import { App } from './App';
 
 initAppearance();
+window.__LAIFOS_BOOTED__ = true;
+installChunkRecoveryListeners();
 
 document.documentElement.style.setProperty('--loading-delay', loadingMotion.delayMs + 'ms');
 document.documentElement.style.setProperty('--loading-sweep', loadingMotion.sweepMs + 'ms');

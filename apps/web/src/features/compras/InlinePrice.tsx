@@ -1,20 +1,43 @@
 import { useState, useRef } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
 import { Check, X } from 'lucide-react';
+import { isPackageWeightUnit, type ShoppingItem } from '@laifos/core';
 import { SPRING_TACTILE } from '../../lib/motion';
 import { useCurrency, exchange, type Currency } from './currency';
 import { Button, Input } from './Controls';
+
+function unitPriceScopeLabel(
+  quantity?: number,
+  itemUnit?: ShoppingItem['unit'],
+  measureLabel?: string,
+): string {
+  if (itemUnit && isPackageWeightUnit(itemUnit)) {
+    return `Precio por ${measureLabel || `${quantity ?? 1} ${itemUnit}`}`;
+  }
+  if (quantity && quantity > 1) {
+    if (itemUnit === 'paq') return 'Precio por paquete';
+    if (itemUnit === 'und') return 'Precio por unidad';
+    if (itemUnit) return `Precio por ${itemUnit}`;
+  }
+  return '';
+}
 
 export function InlinePrice({
   name,
   amount,
   priceSource = 'none',
+  quantity,
+  itemUnit,
+  measureLabel,
   save,
   close,
 }: {
   name?: string;
   amount?: number;
   priceSource?: 'store' | 'web' | 'none';
+  quantity?: number;
+  itemUnit?: ShoppingItem['unit'];
+  measureLabel?: string;
   save: (n: number) => void;
   close: () => void;
 }) {
@@ -42,6 +65,10 @@ export function InlinePrice({
 
   const reduced = useReducedMotion();
   const canQuickConfirm = amount != null && priceSource !== 'store';
+  const scopeLabel = unitPriceScopeLabel(quantity, itemUnit, measureLabel);
+  const multipliesByQty =
+    quantity != null && quantity > 1 && (!itemUnit || !isPackageWeightUnit(itemUnit));
+  const totalPreview = multipliesByQty && value != null ? Math.round(value * quantity) : undefined;
 
   return (
     <motion.div
@@ -62,7 +89,8 @@ export function InlinePrice({
             ? priceSource === 'store'
               ? `Tienda: ${initial.money(amount)}`
               : `Web: ${initial.money(amount)}`
-            : 'Sin precio guardado'}
+            : scopeLabel || 'Sin precio guardado'}
+          {amount != null && scopeLabel ? ` (${scopeLabel.toLowerCase()})` : ''}
         </span>
         <Button className="price-popover-close" aria-label="Cerrar" onClick={close}>
           <X size={15} />
@@ -127,6 +155,11 @@ export function InlinePrice({
         <small>{fx.status || 'Sin tasa'}</small>
       ) : value == null && text ? (
         <small>Revisa el importe</small>
+      ) : totalPreview != null ? (
+        <small>
+          Total por {quantity} {itemUnit === 'paq' ? 'paq' : itemUnit === 'und' ? 'und' : itemUnit}:{' '}
+          {initial.money(totalPreview)}
+        </small>
       ) : initial.code !== code && value != null ? (
         <small>≈ {initial.money(value)}</small>
       ) : null}

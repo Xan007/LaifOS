@@ -10,6 +10,7 @@ export interface SidebarItemSummary {
   id: string;
   label: string;
   dotColor?: string;
+  dueToday?: boolean;
 }
 
 export interface SidebarSyncIndicator {
@@ -33,6 +34,7 @@ export interface AppSidebarData {
   showPetsButton?: boolean;
   themeOpen: boolean;
   onSelectToday: () => void;
+  onSelectUniversity?: () => void;
   onOpenAssistant?: () => void;
   onOpenSearch: () => void;
   onSelectJournal: (sub: JournalSubView) => void;

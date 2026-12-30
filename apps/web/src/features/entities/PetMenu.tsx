@@ -1,6 +1,6 @@
 import { motion, useReducedMotion, LayoutGroup } from 'motion/react';
 import { useId } from 'react';
-import { Heart, ArrowUp, Moon, Sun, MessagesSquare, EyeOff, ExternalLink, Pencil } from 'lucide-react';
+import { Heart, ArrowUp, Compass, Moon, Sun, MessagesSquare, EyeOff, ExternalLink, Pencil } from 'lucide-react';
 import type { EntityProfile, RuntimeEngine } from '@laifos/entities';
 import { SegmentedControl } from '../../components/ui/Controls';
 
@@ -42,6 +42,7 @@ export function PetMenu({
   hide,
   open,
   talk,
+  askGuide,
   desktop,
   resize,
   changeMode,
@@ -53,6 +54,7 @@ export function PetMenu({
   hide: () => void;
   open: () => void;
   talk: () => void;
+  askGuide?: () => void;
   desktop?: (action: 'quick' | 'open') => void;
   resize?: (scale: EntityProfile['scale']) => void;
   changeMode: (mode: EntityProfile['movementMode']) => void;
@@ -127,6 +129,12 @@ export function PetMenu({
               <ExternalLink size={16} />
             </button>
           </>
+        )}
+        {askGuide && (
+          <button onClick={run(askGuide)}>
+            <Compass size={14} />
+            ¿Qué hacemos?
+          </button>
         )}
         <button onClick={run(open)}>
           <Pencil size={14} />

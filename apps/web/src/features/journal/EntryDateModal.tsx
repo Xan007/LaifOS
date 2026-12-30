@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import { Clock, Minus, Plus, X } from 'lucide-react';
+import { Clock, Minus, Plus } from 'lucide-react';
 import { Button, Chip, IconButton } from '../../components/ui/Controls';
-import { Modal } from '../../components/ui/Modal';
+import { Sheet } from '../../components/ui/Sheet';
 import { DateGrid } from '../schedule/DateGrid';
 import { civil, shift } from '../schedule/calendar';
 import '../schedule/schedule.css';
@@ -113,8 +113,8 @@ export function EntryDateEditor({ date, createdAt, onSave, onCancel }: EditorPro
         )}
       </div>
 
-      <div className="flex items-center justify-end gap-2 pt-1">
-        <Button type="button" variant="quiet" onClick={onCancel} className="min-h-10 rounded-xl px-3.5 text-xs">
+      <div className="app-sheet-actions border-t border-[var(--line)] pt-3">
+        <Button type="button" variant="quiet" onClick={onCancel}>
           Cancelar
         </Button>
         <Button
@@ -122,7 +122,7 @@ export function EntryDateEditor({ date, createdAt, onSave, onCancel }: EditorPro
           variant="primary"
           disabled={!changed}
           onClick={() => onSave(draftDate, buildEntryTimestamp(draftDate, draftTime, createdAt))}
-          className="min-h-10 rounded-xl px-4 text-xs font-medium disabled:opacity-40"
+          className="disabled:opacity-40"
         >
           Guardar fecha
         </Button>
@@ -145,13 +145,7 @@ export function EntryDateModal({
   onClose: () => void;
 }) {
   return (
-    <Modal label="Cambiar fecha de la entrada" open={open} onClose={onClose} size="sm">
-      <div data-sheet-grip className="workspace-header">
-        <h2 className="workspace-title">Cambiar fecha</h2>
-        <IconButton aria-label="Cerrar" variant="close" onClick={onClose}>
-          <X size={16} />
-        </IconButton>
-      </div>
+    <Sheet heading="Cambiar fecha" label="Cambiar fecha de la entrada" open={open} onClose={onClose} size="sm">
       {open && (
         <EntryDateEditor
           key={`${date}-${createdAt ?? ''}`}
@@ -161,6 +155,6 @@ export function EntryDateModal({
           onCancel={onClose}
         />
       )}
-    </Modal>
+    </Sheet>
   );
 }

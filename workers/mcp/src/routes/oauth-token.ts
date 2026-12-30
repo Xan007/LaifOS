@@ -2,6 +2,7 @@ import type { Hono } from "hono";
 import { hashOpaqueId, issueSplitToken, parseSplitToken, verifyPkceS256 } from "../security/split-key.ts";
 import { isOwnerVault } from "../security/vault-auth.ts";
 import type { Env, McpCodeRow, McpGrantRow } from "../types.ts";
+import { resolveScopes } from "./scopes.ts";
 
 const ACCESS_TTL_SEC = 3600;
 const REFRESH_TTL_SEC = 90 * 24 * 3600;
@@ -85,7 +86,7 @@ export function registerOAuthTokenRoutes(oauthRoutes: Hono<{ Bindings: Env }>): 
           "UPDATE mcp_oauth_codes SET consumed_at = ? WHERE code_id_hash = ? AND consumed_at IS NULL",
         ).bind(nowIso, codeHash),
         c.env.DB.prepare(
-          "UPDATE mcp_oauth_grants SET access_token_hash = ?, access_expires_at = ?, refresh_token_hash = ?, refresh_expires_at = ?, last_used_at = ? WHERE grant_id = ? AND revoked_at IS NULL",
+          "UPDATE mcp_oauth_grants SET access_token_hash = ?, access_expires_at = ?, refresh_token_hash = ?, refresh_expires_at = ?, last_used_at = ? WHERE grant_id = ? AND revoked_at IS NULL AND access_token_hash IS NULL",
         ).bind(access.idHash, accessExpiresAt, refresh.idHash, refreshExpiresAt, nowIso, codeRow.grant_id),
       ]);
 
@@ -114,7 +115,7 @@ export function registerOAuthTokenRoutes(oauthRoutes: Hono<{ Bindings: Env }>): 
         .bind(refreshHash, nowIso)
         .first<McpGrantRow>();
 
-      if (!grant || !isOwnerVault(c.env, grant.vault_id)) {
+      if (!grant || !isOwnerVault(c.env, grant.vault_id) || (form.client_id && form.client_id !== grant.client_id)) {
         return c.json({ error: "invalid_grant" }, 400);
       }
 
@@ -123,10 +124,12 @@ export function registerOAuthTokenRoutes(oauthRoutes: Hono<{ Bindings: Env }>): 
       const accessExpiresAt = new Date(now.getTime() + ACCESS_TTL_SEC * 1000).toISOString();
       const refreshExpiresAt = new Date(now.getTime() + REFRESH_TTL_SEC * 1000).toISOString();
 
+      const effectiveScope = form.scope ? resolveScopes(grant.scope, form.scope) : grant.scope;
+      if (!effectiveScope) return c.json({ error: "invalid_scope" }, 400);
       const updated = await c.env.DB.prepare(
-        "UPDATE mcp_oauth_grants SET access_token_hash = ?, access_expires_at = ?, refresh_token_hash = ?, refresh_expires_at = ?, last_used_at = ? WHERE grant_id = ? AND refresh_token_hash = ? AND revoked_at IS NULL",
+        "UPDATE mcp_oauth_grants SET scope = ?, access_token_hash = ?, access_expires_at = ?, refresh_token_hash = ?, refresh_expires_at = ?, last_used_at = ? WHERE grant_id = ? AND refresh_token_hash = ? AND revoked_at IS NULL",
       )
-        .bind(access.idHash, accessExpiresAt, refresh.idHash, refreshExpiresAt, nowIso, grant.grant_id, refreshHash)
+        .bind(effectiveScope, access.idHash, accessExpiresAt, refresh.idHash, refreshExpiresAt, nowIso, grant.grant_id, refreshHash)
         .run();
 
       if (updated.meta.changes !== 1) {
@@ -138,7 +141,7 @@ export function registerOAuthTokenRoutes(oauthRoutes: Hono<{ Bindings: Env }>): 
         token_type: "Bearer",
         expires_in: ACCESS_TTL_SEC,
         refresh_token: refresh.token,
-        scope: grant.scope,
+        scope: effectiveScope,
       });
     }
 

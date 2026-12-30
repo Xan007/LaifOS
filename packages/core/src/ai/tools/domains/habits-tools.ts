@@ -49,10 +49,14 @@ export const habitTools = [
     async ({ id: habitId, date = today(), mark, leafType, frictionNote }, c) => {
       await db.get(c, habitId);
       const key = 'hlog-' + habitId + '-' + date;
-      const prev = await c.repo.get('habit_log', habitLogSchema, key);
+      // A moved leaf may retain its original id. Resolve by civil date first.
+      const entries = await logs.list(c);
+      const matches = entries.filter(l => l.habitId === habitId && l.date === date);
+      const prev = matches.find(l => l.positiveCount > 0) ?? matches[0];
+      const newId = key.length > 128 || entries.some(l => l.id === key) ? crypto.randomUUID() : key;
       const log = prev
         ? { ...prev }
-        : { id: key, habitId, date, positiveCount: 0, negativeCount: 0, updatedAt: now() };
+        : { id: newId, habitId, date, positiveCount: 0, negativeCount: 0, updatedAt: now() };
       if (mark === 'positive') {
         log.positiveCount++;
         if (leafType) log.leafType = leafType;

@@ -1,5 +1,5 @@
 import { prepareView } from './viewModules';
-import { motion } from 'motion/react';
+import { motion, useReducedMotion } from 'motion/react';
 import { MotionButton } from '../../components/ui/Controls';
 import { springs, timing } from '../../lib/motion';
 import { type ViewId, SECTIONS } from './navigation';
@@ -10,6 +10,7 @@ import { useIsImmersive } from '../../lib/immersive-mode';
 import './dock.css';
 
 export function MobileNav({ view, setView }: { view: ViewId; setView: (value: ViewId) => void }) {
+  const reduced = useReducedMotion();
   const dock = useDock(view, setView);
   const keyboardOpen = useKeyboardVisible();
   const immersive = useIsImmersive();
@@ -20,7 +21,7 @@ export function MobileNav({ view, setView }: { view: ViewId; setView: (value: Vi
       inert={hidden}
       initial={false}
       animate={{ y: hidden ? '110%' : '0%', opacity: hidden ? 0 : 1 }}
-      transition={timing.quick}
+      transition={reduced ? { duration: 0 } : timing.quick}
     >
       <nav style={{ '--dock-count': SECTIONS.length } as React.CSSProperties} aria-label="Navegación móvil" {...dock.events}>
         <div ref={dock.trackRef} className="dock-track" aria-hidden>
@@ -34,7 +35,7 @@ export function MobileNav({ view, setView }: { view: ViewId; setView: (value: Vi
           >
             <motion.span
               initial={false}
-              animate={{ scaleX: dock.pressed ? 1.065 : 1, scaleY: dock.pressed ? 0.95 : 1 }}
+              animate={{ scaleX: dock.pressed && !reduced ? 1.065 : 1, scaleY: dock.pressed && !reduced ? 0.95 : 1 }}
               transition={springs.dock}
             />
           </motion.div>
@@ -55,14 +56,7 @@ export function MobileNav({ view, setView }: { view: ViewId; setView: (value: Vi
               className="dock-item"
             >
               <DockIcon id={item.id} selected={selected} />
-              <motion.span
-                className="dock-label"
-                initial={false}
-                animate={{ scale: selected ? 1.045 : 1 }}
-                transition={springs.snappy}
-              >
-                {item.label}
-              </motion.span>
+              <span className="dock-label">{item.label}</span>
             </MotionButton>
           );
         })}

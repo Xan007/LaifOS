@@ -134,7 +134,7 @@ export function parseAppActionUrl(rawUrl: string): PlatformAppAction | null {
     return null;
   }
   const tab = parsed.searchParams.get('tab');
-  if (tab === 'hoy' || tab === 'arboles' || tab === 'entreno' || tab === 'active-workout') return tab;
+  if (tab === 'morning' || tab === 'hoy' || tab === 'arboles' || tab === 'entreno' || tab === 'active-workout') return tab;
   const action = parsed.searchParams.get('action');
   if (action === 'ugly-entry' || action === 'gentle-return') {
     return action;
@@ -225,7 +225,7 @@ export function createAndroidAdapter(overrides?: Partial<AndroidBridgeDeps>): Pl
               const target = event.notification?.extra?.action;
               if (event.actionId === 'rest-day' && target === 'hoy') listener('rest-day');
               else if ((event.actionId === 'tap' || event.actionId === 'today') &&
-                (target === 'hoy' || target === 'pending' || target === 'active-workout')) listener(target);
+                (target === 'morning' || target === 'hoy' || target === 'pending' || target === 'active-workout')) listener(target);
               else if (event.actionId === 'tap' && event.notification?.extra?.action === 'gentle-return')
                 listener('gentle-return');
             });

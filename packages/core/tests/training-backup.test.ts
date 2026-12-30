@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { createOptionalStarterLibrary, createStarterWikiNotes, vaultBackupPayloadSchema } from "../src/index.ts";
+import {
+  calisthenicsExerciseSchema,
+  createOptionalStarterLibrary,
+  createStarterWikiNotes,
+  vaultBackupPayloadSchema,
+} from "../src/index.ts";
 
 const NOW = "2026-12-24T20:00:00.000Z";
 
@@ -92,5 +97,106 @@ describe("training backup schema compatibility", () => {
       date: "2026-12-25",
       status: "light",
     });
+  });
+
+  it("round-trips custom motionSpec with tether, attached shapes, facing, and footMode in .laifos backups", () => {
+    const customExercise = calisthenicsExerciseSchema.parse({
+      id: "ex-suitcase-curl",
+      name: "Curl de bíceps con palo y maleta",
+      pattern: "pull_h",
+      mode: "reps",
+      equipment: "other",
+      primaryMuscles: ["biceps"],
+      secondaryMuscles: ["forearm"],
+      mediaLinks: [],
+      createdAt: NOW,
+      updatedAt: NOW,
+      deletedAt: null,
+      motionSpec: {
+        view: "side",
+        tempo: "rep",
+        cycleMs: 2400,
+        phaseLabel: "Sube controlado",
+        facing: -1,
+        footMode: "floor",
+        props: [
+          { kind: "floor", y: 136 },
+          { kind: "tether", from: "handN", to: "handF", tone: "inkSoft", layer: "front" },
+          {
+            kind: "custom",
+            layer: "front",
+            attachTo: "handN",
+            shapes: [
+              { type: "rect", x: -7, y: 2, w: 14, h: 12, rx: 2, fill: "surface", stroke: "accent" },
+              { type: "path", d: "M -3 2 Q 0 -3 3 2", stroke: "inkSoft" },
+              { type: "circle", cx: 0, cy: 8, r: 1.5, fill: "accent" },
+              { type: "label", x: 0, y: 22, text: "5 kg", tone: "inkSoft" },
+            ],
+          },
+        ],
+        start: { hip: [130, 92], shoulder: [130, 62], handN: [128, 94], footN: [130, 134] },
+        peak: { hip: [130, 92], shoulder: [130, 62], handN: [112, 74], footN: [130, 134] },
+      },
+    });
+
+    const parsed = vaultBackupPayloadSchema.parse({
+      ...basePayload(),
+      collections: {
+        ...basePayload().collections,
+        trainingExercises: [customExercise],
+      },
+    });
+    expect(parsed.collections.trainingExercises?.[0]?.motionSpec?.facing).toBe(-1);
+    expect(parsed.collections.trainingExercises?.[0]?.motionSpec?.footMode).toBe("floor");
+    expect(parsed.collections.trainingExercises?.[0]?.motionSpec?.props).toHaveLength(3);
+  });
+
+  it("rejects unsafe SVG path commands and out-of-bounds coordinates in motionSpec", () => {
+    const base = {
+      id: "ex-bad",
+      name: "Malo",
+      pattern: "other" as const,
+      mode: "reps" as const,
+      equipment: "none" as const,
+      primaryMuscles: [],
+      secondaryMuscles: [],
+      mediaLinks: [],
+      createdAt: NOW,
+      updatedAt: NOW,
+      deletedAt: null,
+    };
+
+    expect(() =>
+      calisthenicsExerciseSchema.parse({
+        ...base,
+        motionSpec: {
+          view: "side",
+          tempo: "rep",
+          phaseLabel: "Prueba",
+          props: [
+            {
+              kind: "custom",
+              shapes: [{ type: "path", d: "M 0 0 <script>alert(1)</script>" }],
+            },
+          ],
+          start: { hip: [130, 92], shoulder: [130, 62], handN: [130, 94], footN: [130, 134] },
+          peak: { hip: [130, 92], shoulder: [130, 62], handN: [130, 74], footN: [130, 134] },
+        },
+      }),
+    ).toThrow();
+
+    expect(() =>
+      calisthenicsExerciseSchema.parse({
+        ...base,
+        motionSpec: {
+          view: "side",
+          tempo: "rep",
+          phaseLabel: "Prueba",
+          props: [{ kind: "floor", y: 136 }],
+          start: { hip: [999, 92], shoulder: [130, 62], handN: [130, 94], footN: [130, 134] },
+          peak: { hip: [130, 92], shoulder: [130, 62], handN: [130, 74], footN: [130, 134] },
+        },
+      }),
+    ).toThrow();
   });
 });

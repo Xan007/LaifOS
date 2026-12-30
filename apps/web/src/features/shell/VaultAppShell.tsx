@@ -1,7 +1,11 @@
+import { MorningContext, useMorning } from '../today/hooks/useMorning';
+import { MorningFocus } from '../today/Morning';
+import { routeNames } from '../chat/chatConsent';
+import { ArrivalFocus, ExitArrivalFocus, useFocusedAction } from '../today/arrival/ArrivalFocus';
 import { ConfirmationHost } from '../../components/ui/ConfirmAction';
 import { UpdateNotice } from '../updates/UpdateNotice';
-import { matchWritingsForMoment } from '@laifos/core';
 import { useVaultThoughts } from '../vault/hooks/useVaultThoughts';
+import { useToday } from '../schedule/useToday';
 import { pickTodaySuggestedThought } from '../journal/thoughts/thoughtContent';
 import { useTodayEntry } from './hooks/useTodayEntry';
 import { UnifiedAppFrame } from '../../components/layout/UnifiedAppFrame';
@@ -12,7 +16,7 @@ import { CommandPalette, AskAssistant } from '../chat/CommandPalette';
 import { QuickAssistantDrawer } from '../chat/QuickAssistantDrawer';
 import { useEntityBridge } from '../entities/EntityBridge';
 import { prepareView } from './viewModules';
-import { useEffect, useRef, useState, useCallback, startTransition } from 'react';
+import { useEffect, useMemo, useRef, useState, useCallback, startTransition } from 'react';
 import { useSharedTrainingLink } from '../training/hooks/useSharedTrainingLink';
 import { usePendingWorkoutRecovery } from '../training/hooks/usePendingWorkoutRecovery';
 import type { SharedTrainingLink } from '../training/types';
@@ -26,6 +30,10 @@ import {
   useAppearance,
 } from '../../lib/appearance';
 import { AppearanceStudio } from '../theme/AppearanceStudio';
+import { BlockResult } from '../today/BlockControl';
+import { BlockFocusView } from '../today/BlockFocusView';
+import { useShortBlock } from '../today/useShortBlock';
+import { useDayTools } from '../today/useDayTools';
 import { VaultViewContent } from './VaultViewContent';
 import { useVaultChat } from '../vault/hooks/useVaultChat';
 import { useVaultHabits } from '../vault/hooks/useVaultHabits';
@@ -44,12 +52,18 @@ import { sendPushHeartbeat } from '../reminders/pushClient';
 import { useLocalReminders } from './hooks/useLocalReminders';
 import { useAndroidBridge } from './hooks/useAndroidBridge';
 import type { ViewId } from './navigation';
+import { ArrivalThreshold } from '../today/arrival/ArrivalThreshold';
+import { useVaultArrival } from '../today/arrival/useVaultArrival';
+import { AnimatePresence } from 'motion/react';
 export function VaultAppShell() {
   const vault = useVault();
   const platform = usePlatform();
   const navigationHistory = useNavigationHistory();
   const { view, setView: setRawView, selectTab: selectRawTab } = useSections();
   const [simpleView, setSimpleView] = useState(false);
+  const [gentleReturn] = useState(
+    () => typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('return') === 'gentle',
+  );
   useEffect(() => {
     if (platform.runtime === 'web') void sendPushHeartbeat();
     const params = new URLSearchParams(window.location.search);
@@ -146,6 +160,7 @@ export function VaultAppShell() {
     });
   };
   const todayBase = useVaultToday(vault.phrases, vault.boundaries);
+  const dayTools = useDayTools(vault.status === 'unlocked');
   const habitsState = useVaultHabits();
   const journalState = useVaultJournal();
   const plansState = useVaultPlans();
@@ -163,9 +178,24 @@ export function VaultAppShell() {
     },
     [navigationHistory, setRawView],
   );
-  const rescueThought = simpleView ? matchWritingsForMoment({ lowEnergy: true, limit: 1 }, thoughtsState.thoughts)[0]?.thought ?? null : null;
-  const suggestedThought = !simpleView ? pickTodaySuggestedThought(thoughtsState.thoughts, journalState.entries) : null;
-  const entities = useEntityBridge(view, simpleView, () => openSettings('entities'), journalState.saveState);
+  const currentDay = useToday();
+  const dailyWriting = useMemo(
+    () => pickTodaySuggestedThought(thoughtsState.thoughts, journalState.entries, journalState.emotions, simpleView),
+    [thoughtsState.thoughts, journalState.entries, journalState.emotions, simpleView, currentDay],
+  );
+  const rescueThought = simpleView ? dailyWriting : null;
+  const suggestedThought = simpleView ? null : dailyWriting;
+  const openArrivalRef = useRef<() => void>(() => undefined);
+  const activeIsToday = simpleView || view === 'today';
+  const morning = useMorning(currentDay, activeIsToday);
+  const entities = useEntityBridge(
+    view,
+    simpleView,
+    () => openSettings('entities'),
+    journalState.saveState,
+    () => openArrivalRef.current(),
+    activeIsToday && morning.inWindow && (morning.loading || morning.visible),
+  );
   const [quick, setQuick] = useState(false);
   const [search, setSearch] = useState(false);
   const [expanded, expand] = useState(false);
@@ -178,7 +208,6 @@ export function VaultAppShell() {
       palette: vault.settings.palette,
     });
   }, [vault.settings.appearance, vault.settings.palette, vault.settings.theme]);
-  const activeIsToday = simpleView || view === 'today';
   const todayEntry = useTodayEntry(view, journalState, setSelectedJournalId);
   const handleOpenJournalToday = () => {
     todayEntry.writeToday(); setSimpleView(false); setJournalSubView('entries');
@@ -190,10 +219,21 @@ export function VaultAppShell() {
   useLocalReminders();
   const training = useVaultTraining();
   useAndroidBridge({
+    morning: morning.config.enabled
+      ? morning.day?.freeUntil ? 'completed' : morning.day?.status
+      : undefined,
+    morningEnd: morning.config.windowEndHour,
+    morningLoading: morning.loading,
     theme: dark ? 'dark' : 'light', training, habitsState, plansState, journalState,
     open: action => {
       setSimpleView(false);
-      if (action === 'active-workout' || action === 'entreno') {
+      if (action === 'morning') {
+        setView('today');
+        arrival.closeArrival();
+        arrival.finish();
+        arrival.clearFocusMode();
+        morning.launch();
+      } else if (action === 'active-workout' || action === 'entreno') {
         setTrainingSection('routines'); openTrainingFromRecovery();
       } else if (action === 'arboles') {
         setHabitsSubView('trees'); navigationHistory?.pushView('habits'); setRawView('habits');
@@ -209,10 +249,11 @@ export function VaultAppShell() {
     habits: habitsState.habits, selectedHabitId, plans: plansState.plans, selectedPlanId,
     sync: vault.sync, showPetsButton: platform.capabilities.desktopPetOverlay, themeOpen,
     onSelectToday: () => { setSimpleView(false); setView('today'); },
+    onSelectUniversity: () => { setSimpleView(false); setView('university'); },
     onOpenSearch: () => setSearch(true), onOpenAssistant: () => setQuick(true),
     onSelectJournal: (sub) => { setSimpleView(false); if (sub === 'thoughts') { setSelectedThoughtId(null); window.dispatchEvent(new CustomEvent('laifos:thoughts-go-list')); } setJournalSubView(sub); navigationHistory?.pushView(sub === 'entries' ? 'journal' : `journal:${sub}`); setRawView('journal'); },
     onNewJournalEntry: () => { setSimpleView(false); setJournalSubView('entries'); setRawView('journal'); setNewJournalKey((n) => n + 1); },
-    onSelectTrees: (id) => { if (id) setSelectedHabitId(id); setSimpleView(false); setHabitsSubView('trees'); navigationHistory?.pushView('habits'); setRawView('habits'); },
+    onSelectTrees: (id) => { setSelectedHabitId(id); setSimpleView(false); setHabitsSubView('trees'); navigationHistory?.pushView('habits'); setRawView('habits'); },
     onNewTree: () => { setSimpleView(false); setHabitsSubView('trees'); setRawView('habits'); setNewTreeKey((n) => n + 1); },
     onSelectTraining: (sec) => { setSimpleView(false); setHabitsSubView('training'); setTrainingSection(sec); navigationHistory?.pushView('habits:training'); setRawView('habits'); },
     onSelectPlans: (sub, id) => { if (id) setSelectedPlanId(id); setSimpleView(false); setPlansSubView(sub); navigationHistory?.pushView(sub === 'plans' ? 'plans' : `plans:${sub}`); setRawView('plans'); },
@@ -221,6 +262,41 @@ export function VaultAppShell() {
     onToggleTheme: () => setThemeOpen((o) => !o),
     onOpenSettings: openSettings,
   });
+  const timer = useShortBlock(plansState, ask);
+  const arrival = useVaultArrival({
+    entities: entities.profiles,
+    entries: journalState.entries,
+    todos: plansState.todos,
+    plans: plansState.plans,
+    habits: habitsState.habits,
+    trainingCount: training.templates.length,
+    dayTools,
+    timer,
+    phrase: todayBase.phrase,
+    rescueThought,
+    suggestedThought,
+    suppressAutoOpen: morning.inWindow || gentleReturn || Boolean(incomingShare),
+    onWriteToday: handleOpenJournalToday,
+    onNewJournal: sidebar.onNewJournalEntry,
+    onGentleMode: () => { setSimpleView(true); setView('today'); },
+    onAskAssistant: ask,
+    onOpenThoughts: () => sidebar.onSelectJournal('thoughts'),
+    onOpenThought: openThoughtInShell,
+    onNewPlan: sidebar.onNewPlan,
+    onOpenPlan: (id) => sidebar.onSelectPlans('plans', id),
+    onOpenEntities: () => openSettings('entities'),
+    onNewHabit: sidebar.onNewTree,
+    onOpenUniversity: () => { setSimpleView(false); setView('university'); },
+    onOpenTraining: () => sidebar.onSelectTraining('routines'),
+    onFocusToday: () => { setSimpleView(false); setView('today'); },
+  });
+  openArrivalRef.current = arrival.openArrival;
+  function skipArrival() {
+    arrival.clearFocusMode();
+    setSimpleView(false);
+    arrival.closeArrival();
+  }
+  useBackHandler(arrival.open, skipArrival, 'arrival-threshold');
   function ask(text: string) {
     chatState.prepareQuestion(text);
     setQuick(true);
@@ -228,6 +304,15 @@ export function VaultAppShell() {
   function openEntry(id: string) {
     setQuick(false); setSelectedJournalId(id); sidebar.onSelectJournal('entries');
   }
+  const focused = useFocusedAction(arrival.action, activeIsToday, !simpleView && view === 'journal' && journalSubView === 'entries', arrival.finish);
+  useBackHandler(morning.open, morning.pause, 'morning');
+  const minimal = morning.open || arrival.open || Boolean(focused);
+  function finishFocus() {
+    arrival.finish();
+    setSimpleView(false);
+    arrival.clearFocusMode();
+  }
+  useBackHandler(Boolean(focused) && !timer.block, finishFocus, 'arrival-focus');
   return (
     <AgentRoute.Provider value={agent}>
       <ConfirmationHost/>
@@ -235,9 +320,12 @@ export function VaultAppShell() {
       <VaultMediaProvider value={{ unsplashKey: resolveUnsplashKey(vault.settings.apiKeys.unsplash), klipyKey: resolveKlipyKey(vault.settings.apiKeys.klipy), onOpenSettings: () => openSettings('integrations') }}>
         <UnifiedAppFrame
           sidebar={sidebar} docked={quick && !expanded}
+          minimalChrome={minimal}
           notices={
+            minimal ? null : (
             <>
               {view !== 'settings' && !simpleView && !quick && !entities.studio && !themeOpen && journalState.saveState !== 'saving' && !habitsState.writeFailed && <UpdateNotice />}
+              {!activeIsToday && timer.done && timer.minimized && <BlockResult timer={timer} />}
               {savedNotice && (
                 <p role="status" className="mx-auto mb-2 w-fit rounded-full bg-[var(--bg-elevated)] px-3.5 py-1.5 text-xs font-medium text-[var(--ink)] border border-[var(--line)]">
                   {savedNotice}
@@ -245,11 +333,13 @@ export function VaultAppShell() {
               )}
               <VaultNotices journalState={journalState} openJournal={() => { setSimpleView(false); setView('journal'); }} />
             </>
+            )
           }
           outside={
             <>
-              {!simpleView && <MobileNav view={view} setView={selectTab} />}
-              {entities.stage}
+              {!simpleView && !minimal && <MobileNav view={view} setView={selectTab} />}
+              {timer.block && !timer.minimized && <BlockFocusView timer={timer} />}
+              {!minimal && entities.stage}
               <CommandPalette open={search} setOpen={setSearch} sidebar={sidebar} ask={ask}
                 entries={journalState.entries} thoughts={thoughtsState.thoughts} todos={plansState.todos}
                 training={training} openEntry={openEntry} openThought={openThoughtInShell}
@@ -266,13 +356,35 @@ export function VaultAppShell() {
             </>
           }
         >
-          <main className="relative flex flex-1 flex-col pt-5 md:pt-7">
+          <MorningContext.Provider value={{
+            ...morning,
+            companion: simpleView || entities.activeEntity?.sleeping ? undefined : entities.activeEntity,
+          }}>
+          <ArrivalFocus.Provider value={focused}>
+          <main hidden={focused?.id === 'start-block' && !!timer.block && !timer.minimized} className={arrival.open ? 'relative flex flex-1 flex-col' : 'relative flex flex-1 flex-col pt-5 md:pt-7'}>
+          {focused && <ExitArrivalFocus finish={finishFocus} />}
+            <AnimatePresence mode="wait" initial={false}>
+              {morning.open ? (
+                <MorningFocus key="morning" />
+              ) : arrival.open ? (
+                <ArrivalThreshold
+                  key="arrival-threshold"
+                  scene={arrival.scene}
+                  sceneKey={arrival.sceneKey}
+                  repo={vault.status === 'unlocked' ? vault.getRepo() : null}
+                  onSelectDoor={arrival.selectDoor}
+                  ai={arrival.ai}
+                  recipients={arrival.ai ? routeNames(vault.settings) : undefined}
+                  onSkip={skipArrival}
+                />
+              ) : (
+                <div key="workspace-content" className="flex flex-1 flex-col">
             {(activeIsToday || view === 'habits') && habitsState.writeFailed && <p role="alert">No se pudo guardar el cambio de hábitos. Vuelve a intentarlo.</p>}
             <AskAssistant.Provider value={chatState.generating ? null : context => { chatState.startFromMap(context); setQuick(true); }}><VaultViewContent training={training}
               view={view} activeIsToday={activeIsToday} simpleView={simpleView}
               studioActive={entities.studio} studioLink={entities.link}
               habitsState={habitsState} journalState={journalState} plansState={plansState}
-              thoughtsState={thoughtsState} chatState={chatState} todayBase={todayBase}
+              thoughtsState={thoughtsState} chatState={chatState} todayBase={todayBase} dayTools={dayTools} timer={timer}
               todayEntry={todayEntry} rescueThought={rescueThought} suggestedThought={suggestedThought}
               selectedHabitId={selectedHabitId} habitsSubView={habitsSubView} setHabitsSubView={setHabitsSubView}
               trainingSection={trainingSection} setTrainingSection={setTrainingSection}
@@ -287,9 +399,18 @@ export function VaultAppShell() {
               setJournalSubView={setJournalSubView} setPlansSubView={setPlansSubView}
               onOpenThought={openThoughtInShell} openSettings={openSettings}
               handleOpenJournalToday={handleOpenJournalToday}
+              todayFocusMode={arrival.focusMode}
+              onClearTodayFocus={arrival.clearFocusMode}
+              onOpenArrival={arrival.openArrival}
+              raffleRequestKey={arrival.raffleRequestKey}
             />
             </AskAssistant.Provider>{entities.editor}
+                </div>
+              )}
+            </AnimatePresence>
           </main>
+          </ArrivalFocus.Provider>
+          </MorningContext.Provider>
         </UnifiedAppFrame>
       </VaultMediaProvider>
       </VoiceNavigation.Provider>

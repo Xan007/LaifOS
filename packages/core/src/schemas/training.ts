@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { idSchema, isoTimestampSchema } from "./common.ts";
+import { exerciseMotionSpecSchema } from "./training-motion.ts";
 import { exerciseEffortSchema, warmupModeSchema, warmupStepSchema } from "./training-warmup.ts";
 
 export const MUSCLE_GROUPS = [
@@ -88,6 +89,7 @@ export const calisthenicsExerciseSchema = z.object({
   mediaLinks: z.array(trainingMediaLinkSchema).max(12).default([]),
   easierId: idSchema.optional(),
   harderId: idSchema.optional(),
+  motionSpec: exerciseMotionSpecSchema.optional(),
   createdAt: isoTimestampSchema,
   updatedAt: isoTimestampSchema,
   deletedAt: isoTimestampSchema.nullable().optional(),
@@ -111,6 +113,7 @@ export const workoutKindSchema = z.enum(["strength", "mobility"]);
 export type WorkoutKind = z.infer<typeof workoutKindSchema>;
 
 export const workoutTemplateSchema = z.object({
+  familyId: idSchema.optional(),
   id: idSchema,
   name: z.string().trim().min(1).max(120),
   kind: workoutKindSchema.optional(),
@@ -236,5 +239,6 @@ export const trainingSettingsSchema = z.object({
 });
 export type TrainingSettings = z.infer<typeof trainingSettingsSchema>;
 export * from "./training-labels.ts";
+export * from "./training-motion.ts";
 export * from "./training-timer.ts";
 export * from "./training-warmup.ts";

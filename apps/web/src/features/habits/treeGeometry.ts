@@ -1,3 +1,6 @@
+import { crownHitTest, crownPoint, crownScale } from './treeLeaves';
+import { growthPhase } from '@laifos/core';
+import { species, type Species } from './species';
 import {
   buildBarkHighlightPath,
   buildTaperedBranchPath,
@@ -44,22 +47,35 @@ export type {
 export { buildRootGeometry, MAX_RENDERED_ROOT_NODES, ROOT_BOUNDS, type DrawnRoot } from './treeRoots';
 
 /** Procedurally builds a deterministic, articulated organic tree skeleton for a habit seed. */
-export function buildTreeSkeleton(seed = 'default'): TreeSkeleton {
+export function buildTreeSkeleton(seed = 'default', count = 35, rooted = false, kind: Species = 'oak'): TreeSkeleton {
   const rng = createRng(`laifos-tree:${seed}`);
   const jitter = (amp: number) => (rng() - 0.5) * 2 * amp;
 
+  const form = species[kind];
+  const phase = growthPhase(count).index;
+  const lean = form.bend + jitter(5);
   const trunkBase: Vec2 = { x: 180, y: 245 };
-  const trunkTop: Vec2 = { x: 180 + jitter(5), y: 118 + jitter(5) };
-  const lean = jitter(9);
+  const trunkTop: Vec2 = { x: 180 + lean * 0.55, y: 144 - Math.min(phase, 6) * 4 + jitter(4) };
   const trunkCurve: CubicBezier = {
     p0: trunkBase,
-    p1: { x: 180 + lean * 0.65, y: 204 },
-    p2: { x: 180 - lean * 0.55, y: 156 },
+    p1: { x: (kind === 'olive' && count >= 3 ? 152 : 170) + lean * 0.25, y: 204 },
+    p2: { x: 200 + lean * 0.85, y: 164 },
     p3: trunkTop,
   };
-  const trunkRStart = 11.2;
-  const trunkREnd = 4.4;
-  const trunkFlare = 13.5;
+  const maxTwigs = count < 8 ? 0 : count < 10 ? 1 : count < 15 ? 2 : 3;
+  const activeLimbIds =
+    count < 3
+      ? new Set(['b-front-left', 'b-front-right'])
+      : count < 8
+        ? new Set(['b-front-left', 'b-front-right', 'b-back-crown'])
+        : count < 10
+          ? new Set(['b-front-left', 'b-front-right', 'b-back-crown', 'b-front-top'])
+          : null;
+  const baseSpan = [0.52, 0.65, 0.76, 0.84, 0.91, 0.96, 1, 1.03, 1.06][phase];
+  const span = count < 2 ? 0.44 : baseSpan;
+  const trunkRStart = (3.6 + phase * 0.67) * form.weight + Number(rooted);
+  const trunkREnd = 2.7 * span;
+  const trunkFlare = (rooted ? 7 : 5) * span;
   const trunkMid = evalBezier(trunkCurve, 0.52);
 
   const trunk: TreeBranchNode = {
@@ -86,7 +102,7 @@ export function buildTreeSkeleton(seed = 'default'): TreeSkeleton {
       roundTip: true,
     }),
     highlightPath: buildBarkHighlightPath(trunkCurve, trunkRStart, trunkREnd, trunkFlare * 0.45),
-    swayDeg: 0.2,
+    swayDeg: 0.56,
     swayDuration: 8.4,
     swayDelay: 0,
     flexDir: 1,
@@ -101,17 +117,33 @@ export function buildTreeSkeleton(seed = 'default'): TreeSkeleton {
 
   for (let lIdx = 0; lIdx < LIMB_SPECS.length; lIdx += 1) {
     const spec = LIMB_SPECS[lIdx];
-    const attach = evalBezier(trunkCurve, spec.attachT);
-    const parentR = evalBranchRadius(spec.attachT, trunkRStart, trunkREnd, 0.92, trunkFlare, 0.28);
-    const rStart = clamp(parentR * spec.rFactor, 3.2, 7.2);
-    const tip: Vec2 = {
-      x: clamp(attach.x + spec.dx + jitter(10), 46, 314),
-      y: clamp(attach.y + spec.dy + jitter(8), 30, 194),
-    };
+    if (activeLimbIds && !activeLimbIds.has(spec.id)) continue;
+    const sprout = count < 3;
+    const side = spec.flexDir;
+    const attachT = sprout ? (side < 0 ? 0.87 : 0.98) : spec.attachT;
+    const attach = evalBezier(trunkCurve, attachT);
+    const angle = (32 + jitter(9)) * Math.PI / 180;
+    const lift = sprout ? 9 : 34 * span;
+    const parentR = evalBranchRadius(attachT, trunkRStart, trunkREnd, 0.92, trunkFlare, 0.28);
+    const rStart = sprout ? 1.35 : Math.min(trunkRStart, clamp(parentR * spec.rFactor, 1.4, 4.6));
+    const spread = span * form.width * (kind === 'cypress' ? 1.32 - attachT * .75 : 1);
+    const rise = span * form.rise * (count < 8 ? 1.35 : 1);
+    const arch = kind === 'willow' ? 14 : kind === 'cherry' ? -4 : 0;
+    const narrow = kind === 'cypress' || kind === 'poplar';
+    const width = narrow ? (kind === 'cypress' ? .29 : .55) : .94;
+    const levels = kind === 'cypress' ? [111, 98, 58, 161, 139, 89]
+      : narrow ? [91, 74, 46, 154, 139, 67]
+      : kind === 'olive' ? [107, 104, 81, 130, 119, 88] : [92, 86, 65, 130, 119, 69];
+    const tip = sprout
+      ? { x: attach.x + side * 19, y: attach.y - (side < 0 ? 14 : 21) }
+      : crownPoint(180 + spec.dx * width + jitter(6), levels[lIdx] + jitter(6), crownScale(count));
     const limbCurve: CubicBezier = {
       p0: attach,
-      p1: { x: attach.x + spec.ctrl1.x + jitter(6), y: attach.y + spec.ctrl1.y + jitter(5) },
-      p2: { x: attach.x + spec.ctrl2.x + jitter(6), y: attach.y + spec.ctrl2.y + jitter(5) },
+      p1: { x: attach.x + side * lift * Math.tan(angle), y: attach.y - lift },
+      p2: sprout ? { x: tip.x - side * 8, y: tip.y + 4 } : {
+        x: attach.x + spec.ctrl2.x * spread + jitter(6),
+        y: count < 8 ? tip.y + 23 : attach.y + spec.ctrl2.y * rise - arch - 10 + jitter(5),
+      },
       p3: tip,
     };
     const limbMid = evalBezier(limbCurve, 0.55);
@@ -121,7 +153,7 @@ export function buildTreeSkeleton(seed = 'default'): TreeSkeleton {
       parentId: trunk.id,
       depth: 1,
       layer: spec.layer,
-      attachT: spec.attachT,
+      attachT,
       pivotX: r1(attach.x),
       pivotY: r1(attach.y),
       tipX: r1(tip.x),
@@ -133,7 +165,7 @@ export function buildTreeSkeleton(seed = 'default'): TreeSkeleton {
       curve: limbCurve,
       path: buildTaperedBranchPath(limbCurve, rStart, spec.rEnd, { steps: 10, taperPower: 0.85 }),
       highlightPath: buildBarkHighlightPath(limbCurve, rStart, spec.rEnd, 0, 6),
-      swayDeg: spec.swayDeg,
+      swayDeg: 0.96,
       swayDuration: spec.swayDuration,
       swayDelay: spec.swayDelay,
       flexDir: spec.flexDir,
@@ -147,8 +179,8 @@ export function buildTreeSkeleton(seed = 'default'): TreeSkeleton {
     const limbSlots: TreeSlot[] = [];
     let slotCounter = 1;
     limbSlots.push(
-      makeSlotOnBranch(limb, `${spec.prefix}${slotCounter++}`, 0.97, spec.flexDir, 0.25, 0.96, (lIdx % 3) as 0 | 1 | 2),
-      makeSlotOnBranch(limb, `${spec.prefix}${slotCounter++}`, 0.72, spec.flexDir, 0.72, 0.92, ((lIdx + 1) % 3) as 0 | 1 | 2),
+      makeSlotOnBranch(limb, `${spec.prefix}${slotCounter++}`, 0.97, spec.flexDir, 0.25, sprout ? 2.2 : count < 8 ? 1.65 : 1.05, (lIdx % 3) as 0 | 1 | 2),
+      makeSlotOnBranch(limb, `${spec.prefix}${slotCounter++}`, count < 8 ? 0.53 : 0.72, spec.flexDir, 0.72, count < 8 ? 1.25 : 0.92, ((lIdx + 1) % 3) as 0 | 1 | 2),
     );
 
     if (lIdx < blossomThresholds.length) {
@@ -156,15 +188,21 @@ export function buildTreeSkeleton(seed = 'default'): TreeSkeleton {
       blossoms.push({ id: `blossom-${lIdx}`, branchId: limb.id, x: r1(bp.x), y: r1(bp.y), threshold: blossomThresholds[lIdx] });
     }
 
-    for (let tIdx = 0; tIdx < spec.twigs.length; tIdx += 1) {
+    for (let tIdx = 0; tIdx < Math.min(maxTwigs, spec.twigs.length); tIdx += 1) {
       const tSpec = spec.twigs[tIdx];
       const twigOrigin = evalBezier(limbCurve, tSpec.attachT);
       const limbTan = evalBezierTangent(limbCurve, tSpec.attachT);
-      const dirRad = Math.atan2(limbTan.y, limbTan.x) + tSpec.angleOffset + jitter(0.12);
-      const twigLen = tSpec.len + jitter(5);
+      const baseDir = Math.atan2(limbTan.y, limbTan.x) + tSpec.angleOffset;
+      // Blend direction vectors across the angle wrap so both sides drape equally.
+      const dx = Math.cos(baseDir);
+      const dy = Math.sin(baseDir);
+      const dirRad = jitter(.11) + (kind === 'willow'
+        ? Math.atan2(dy * .45 + .66, dx * .75)
+        : Math.atan2(Math.min(dy, twigOrigin.y > 125 ? -.42 : 0), dx));
+      const twigLen = tSpec.len * span * (kind === 'willow' ? 1.15 : kind === 'cypress' ? .34 : .72) + jitter(5);
       const twigTip: Vec2 = {
         x: clamp(twigOrigin.x + Math.cos(dirRad) * twigLen, 34, 326),
-        y: clamp(twigOrigin.y + Math.sin(dirRad) * twigLen, 22, 198),
+        y: clamp(twigOrigin.y + Math.sin(dirRad) * twigLen, 22, kind === 'olive' ? 162 : 198),
       };
       const perpX = -Math.sin(dirRad);
       const perpY = Math.cos(dirRad);
@@ -176,12 +214,12 @@ export function buildTreeSkeleton(seed = 'default'): TreeSkeleton {
         },
         p2: {
           x: twigOrigin.x + Math.cos(dirRad) * twigLen * 0.72 + perpX * tSpec.curveBend,
-          y: twigOrigin.y + Math.sin(dirRad) * twigLen * 0.72 + perpY * tSpec.curveBend,
+          y: twigOrigin.y + (twigTip.y - twigOrigin.y) * .72 + perpY * tSpec.curveBend,
         },
         p3: twigTip,
       };
       const limbRAtT = evalBranchRadius(tSpec.attachT, rStart, spec.rEnd, 0.85);
-      const twigRStart = clamp(limbRAtT * 0.74, 1.5, 3.3);
+      const twigRStart = Math.min(rStart, clamp(limbRAtT * 0.74, 1.0, 2.2));
       const twigMid = evalBezier(twigCurve, 0.55);
 
       const twig: TreeBranchNode = {
@@ -201,7 +239,7 @@ export function buildTreeSkeleton(seed = 'default'): TreeSkeleton {
         curve: twigCurve,
         path: buildTaperedBranchPath(twigCurve, twigRStart, 0.75, { steps: 9, taperPower: 0.85 }),
         highlightPath: '',
-        swayDeg: spec.swayDeg * 1.15,
+        swayDeg: 1.5,
         swayDuration: spec.swayDuration * 0.88,
         swayDelay: spec.swayDelay + tIdx * 0.35,
         flexDir: spec.flexDir,
@@ -218,6 +256,7 @@ export function buildTreeSkeleton(seed = 'default'): TreeSkeleton {
         makeSlotOnBranch(twig, `${spec.prefix}${slotCounter++}`, 0.56, (sideA * -1) as 1 | -1, 0.74, 0.87, ((lIdx + tIdx + 2) % 3) as 0 | 1 | 2),
       );
     }
+    if (maxTwigs) limbSlots.push(...limbSlots.splice(1, 1));
     slotsByLimb.push(limbSlots);
   }
 
@@ -225,7 +264,9 @@ export function buildTreeSkeleton(seed = 'default'): TreeSkeleton {
   const slots: TreeSlot[] = [];
   const maxPerLimb = Math.max(...slotsByLimb.map((list) => list.length));
   for (let round = 0; round < maxPerLimb; round += 1) {
-    for (const list of slotsByLimb) {
+    // Rotate the starting limb so regular full/minimal patterns reach both sides.
+    for (let i = 0; i < slotsByLimb.length; i++) {
+      const list = slotsByLimb[(i + round) % slotsByLimb.length];
       if (list[round]) slots.push(list[round]);
     }
   }
@@ -236,7 +277,7 @@ export function buildTreeSkeleton(seed = 'default'): TreeSkeleton {
     blossoms.push({ id: 'blossom-crown', branchId: crown.id, x: r1(topPt.x), y: r1(topPt.y), threshold: 30 });
   }
 
-  return { seed, trunk, branches: allBranches, branchMap, slots, blossoms };
+  return { hitsCrown: crownHitTest(kind, count), seed, trunk, branches: allBranches, branchMap, slots, blossoms };
 }
 
 const DEFAULT_SKELETON = buildTreeSkeleton('default');

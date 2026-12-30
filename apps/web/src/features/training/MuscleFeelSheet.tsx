@@ -49,7 +49,21 @@ export function MuscleFeelSheet({
   };
 
   return (
-    <TrainingSheet title={MUSCLE_LABELS_ES[muscle]} close={onClose} size="sm">
+    <TrainingSheet
+      title={MUSCLE_LABELS_ES[muscle]}
+      close={onClose}
+      size="sm"
+      footer={painSelected ? (
+        <div className="app-sheet-actions">
+          <Button type="button" variant="quiet" onClick={onClose}>
+            Cancelar
+          </Button>
+          <Button type="button" variant="primary" onClick={() => commit('pain', note)}>
+            Guardar molestia
+          </Button>
+        </div>
+      ) : undefined}
+    >
       <div className="training-scope space-y-4">
         {(readiness.nextTransitionEs || detail) && (
           <div className="space-y-0.5">
@@ -89,7 +103,7 @@ export function MuscleFeelSheet({
         </div>
 
         {painSelected && (
-          <div className="space-y-3 border-t border-[var(--line)] pt-3">
+          <div className="border-t border-[var(--line)] pt-3">
             <Input
               type="text"
               value={note}
@@ -98,14 +112,6 @@ export function MuscleFeelSheet({
               placeholder="Nota breve (ej. lado izquierdo, al estirar)"
               className="w-full rounded-xl border border-[var(--line)] bg-[var(--bg-inset)] px-3 py-2 text-sm text-[var(--ink)] placeholder:text-[var(--ink-faint)]"
             />
-            <div className="flex justify-end gap-2">
-              <Button type="button" variant="quiet" onClick={onClose}>
-                Cancelar
-              </Button>
-              <Button type="button" variant="primary" onClick={() => commit('pain', note)}>
-                Guardar molestia
-              </Button>
-            </div>
           </div>
         )}
       </div>

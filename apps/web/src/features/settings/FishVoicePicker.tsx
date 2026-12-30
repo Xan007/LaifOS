@@ -1,11 +1,17 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, Loader2, Search, Square, Volume2 } from 'lucide-react';
 import type { FishModel } from '@laifos/core';
 import { Button } from '../../components/ui/Controls';
 import { unlockWorkoutAudio } from '../../lib/voice-engine/pcm-player';
 import { searchFishVoices, type FishSortBy, type FishVoiceResult } from '../../lib/voice-engine/providers';
-import { createWorkoutVoiceRuntime, type WorkoutVoiceRuntime } from '../../lib/voice-engine/workout-voice-runtime';
+import { createVoiceRuntime, type VoiceRuntime } from '../../lib/voice-engine/voice-runtime';
 
+function releaseSample(sample: HTMLAudioElement | null) {
+  if (!sample) return;
+  sample.pause();
+  sample.removeAttribute('src');
+  sample.load();
+}
 const compactCount = new Intl.NumberFormat('es', { notation: 'compact' });
 
 const SORT_OPTIONS: ReadonlyArray<{ id: FishSortBy; label: string }> = [
@@ -37,29 +43,27 @@ export function FishVoicePicker({
   const [previewState, setPreviewState] = useState<{ id: string; status: 'loading' | 'playing' } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [items, setItems] = useState<FishVoiceResult[] | null>(null);
-  const activeRuntimeRef = useRef<WorkoutVoiceRuntime | null>(null);
+  const activeRuntimeRef = useRef<VoiceRuntime | null>(null);
   const searchAbortRef = useRef<AbortController | null>(null);
-
   const sampleTimeout = useRef<number | undefined>(undefined);
   const sampleRef = useRef<HTMLAudioElement | null>(null);
   const stopPreview = useCallback(() => {
     window.clearTimeout(sampleTimeout.current);
-    sampleRef.current?.pause();
+    releaseSample(sampleRef.current);
     sampleRef.current = null;
     activeRuntimeRef.current?.dispose();
     activeRuntimeRef.current = null;
     setPreviewState(null);
   }, []);
 
-  useEffect(() => () => {
+  useLayoutEffect(() => () => {
     window.clearTimeout(sampleTimeout.current);
-    sampleRef.current?.pause();
+    releaseSample(sampleRef.current);
     sampleRef.current = null;
     searchAbortRef.current?.abort();
     activeRuntimeRef.current?.dispose();
     activeRuntimeRef.current = null;
   }, []);
-
   const runSearch = useCallback(async (nextPage: number, nextQuery: string, nextLang: 'es' | '', nextSort: FishSortBy) => {
     stopPreview();
     setItems(null);
@@ -89,7 +93,6 @@ export function FishVoicePicker({
   useEffect(() => {
     void runSearch(1, query, language, sortBy);
   }, [language, sortBy, workerBase]);
-
   const handlePreview = async (voice: FishVoiceResult) => {
     if (previewState?.id === voice.id) { stopPreview(); return; }
     stopPreview();
@@ -130,13 +133,16 @@ export function FishVoicePicker({
       setError('Esta voz no tiene muestra pública. Para generar una prueba necesitas la clave de Fish Audio.');
       return;
     }
-    const runtime = createWorkoutVoiceRuntime({
+    const runtime = createVoiceRuntime({
       voiceSettings: {
         provider: 'fish', fishApiKey: apiKey.trim(), fishModel: model,
         fishVoiceId: voice.id, fishVoiceName: voice.title,
         geminiVoice: 'Kore', geminiFallback: false, speed: 1,
       },
       workerBase,
+      allowDynamicCloud: true,
+      allowFreeFishLive: true,
+      awaitDeviceEnd: true,
     });
     activeRuntimeRef.current = runtime;
     const res = await runtime.previewVoice('Diez segundos. Tres, dos, uno.', {

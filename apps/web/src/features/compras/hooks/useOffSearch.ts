@@ -5,7 +5,13 @@ import type { Vault } from '../types';
 
 export type OffSearchStatus = 'idle' | 'loading' | 'ok' | 'empty' | 'error';
 
-export function useOffSearch(vault: Vault | undefined, query: string, enabled = true) {
+export function useOffSearch(
+  vault: Vault | undefined,
+  query: string,
+  enabled = true,
+  options?: { autoSearch?: boolean },
+) {
+  const autoSearch = options?.autoSearch ?? false;
   const [results, setResults] = useState<OffProduct[]>([]);
   const [status, setStatus] = useState<OffSearchStatus>('idle');
   const [degraded, setDegraded] = useState(false);
@@ -43,11 +49,11 @@ export function useOffSearch(vault: Vault | undefined, query: string, enabled = 
   useEffect(() => {
     if (timerRef.current) window.clearTimeout(timerRef.current);
     const trimmed = query.trim();
-    if (!enabled || trimmed.length < 2) {
-      abortRef.current?.abort();
-      setResults([]);
-      setStatus('idle');
-      setDegraded(false);
+    abortRef.current?.abort();
+    setResults([]);
+    setStatus('idle');
+    setDegraded(false);
+    if (!autoSearch || !enabled || trimmed.length < 2) {
       return;
     }
     timerRef.current = window.setTimeout(() => {
@@ -56,7 +62,7 @@ export function useOffSearch(vault: Vault | undefined, query: string, enabled = 
     return () => {
       if (timerRef.current) window.clearTimeout(timerRef.current);
     };
-  }, [query, enabled, runSearch]);
+  }, [query, enabled, autoSearch, runSearch]);
 
   useEffect(() => () => abortRef.current?.abort(), []);
 

@@ -1,4 +1,6 @@
 import './skeleton.css';
+import { loadingMotion } from '../../lib/motion';
+import { useDelayedLoading } from './hooks/useDelayedLoading';
 import {
   AiThinkingSkeletonGeometry,
   MapSkeletonGeometry,
@@ -20,12 +22,14 @@ export type SkeletonKind =
   | 'map'
   | 'habits'
   | 'training'
+  | 'pending'
   | 'plans'
   | 'shopping'
   | 'off-search'
   | 'offers'
   | 'ai-thinking'
   | 'chat'
+  | 'university'
   | 'settings'
   | 'studio'
   | 'media'
@@ -65,12 +69,6 @@ function Geometry({ kind, label }: { kind: SkeletonKind; label?: string }) {
     case 'journal':
       return (
         <div className="mx-auto w-full max-w-2xl space-y-5">
-          <div className="relative pb-6">
-            <SkeletonBar shape="h-40 w-full rounded-2xl" soft />
-            <div className="absolute bottom-0 left-4 rounded-2xl p-1">
-              <SkeletonBar shape="size-14 rounded-xl" />
-            </div>
-          </div>
           <SkeletonBar shape="h-7 w-2/5" />
           <div className="flex flex-wrap items-center gap-2">
             <SkeletonBar shape="h-3 w-16" />
@@ -87,8 +85,8 @@ function Geometry({ kind, label }: { kind: SkeletonKind; label?: string }) {
           <div className="space-y-3 pt-1">
             <SkeletonBar shape="h-5 w-44" />
             <SkeletonBar shape="h-3.5 w-full" />
-            <SkeletonBar shape="h-3.5 w-11/12" />
-            <SkeletonBar shape="h-3.5 w-3/4" />
+            <SkeletonBar shape="h-3.5 w-[92%]" />
+            <SkeletonBar shape="h-3.5 w-[78%]" />
           </div>
           <div className="space-y-3 pt-2">
             <SkeletonBar shape="h-5 w-36" />
@@ -111,33 +109,18 @@ function Geometry({ kind, label }: { kind: SkeletonKind; label?: string }) {
       return <OffersSkeletonGeometry />;
     case 'ai-thinking':
       return <AiThinkingSkeletonGeometry label={label} />;
+    case 'pending':
     case 'plans':
       return (
-        <div className="mx-auto w-full max-w-2xl">
-          <div className="space-y-5 rounded-[22px] p-6">
-            <div className="flex items-center justify-between gap-3">
-              <div className="space-y-2">
-                <SkeletonBar shape="h-6 w-48" />
-                <SkeletonBar shape="h-3 w-28" />
-              </div>
-              <SkeletonBar shape="size-8 rounded-lg" />
-            </div>
-            <div>
-              {['w-3/5', 'w-1/2', 'w-2/3', 'w-2/5'].map((w, i) => (
-                <div key={i} className="flex items-center gap-3.5 py-3.5">
-                  <SkeletonBar shape="size-9 shrink-0 rounded-xl" soft />
-                  <div className="flex-1 space-y-2">
-                    <SkeletonBar shape={`h-3.5 ${w}`} />
-                    {i === 0 && <SkeletonBar shape="h-2.5 w-2/5" />}
-                  </div>
-                </div>
-              ))}
-            </div>
-            <div className="flex items-center justify-between pt-4">
-              <SkeletonBar shape="h-3 w-24" />
-              <SkeletonBar shape="h-8 w-24 rounded-full" />
-            </div>
+        <div className="mx-auto w-full max-w-3xl">
+          <div className="mb-5 flex h-11 items-center gap-2">
+            <SkeletonBar shape="h-9 w-24"/><SkeletonBar shape="h-9 w-20"/><SkeletonBar shape="h-9 w-16"/>
           </div>
+          {['w-3/5','w-2/5','w-1/2','w-2/3'].map(w =>
+            <div key={w} className={kind === 'pending' ? 'flex min-h-[50px] items-center gap-3' : 'flex h-16 items-center gap-4'}>
+              <SkeletonBar shape={kind === 'pending' ? 'size-5 rounded-md' : 'size-10 rounded-xl'}/>
+              <SkeletonBar shape={'h-3.5 '+w}/>
+            </div>)}
         </div>
       );
     case 'studio':
@@ -165,6 +148,31 @@ function Geometry({ kind, label }: { kind: SkeletonKind; label?: string }) {
           <SkeletonBar shape="mt-auto h-24 rounded-2xl" soft />
         </div>
       );
+    case 'university':
+      return (
+        <div className="mx-auto w-full max-w-4xl space-y-6">
+          <div className="space-y-2.5 border-b border-[var(--line)] pb-5">
+            <SkeletonBar shape="h-5 w-20 rounded-full" />
+            <SkeletonBar shape="h-7 w-2/5" />
+            <SkeletonBar shape="h-3.5 w-1/2" />
+            <SkeletonBar shape="h-1.5 w-full max-w-md rounded-full" soft />
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <SkeletonBar shape="h-9 w-20 rounded-full" />
+            <SkeletonBar shape="h-9 w-28 rounded-full" />
+            <SkeletonBar shape="h-9 w-24 rounded-full" />
+          </div>
+          <div className="grid grid-cols-5 gap-2">
+            {Array.from({ length: 5 }, (_, i) => (
+              <div key={i} className="space-y-2">
+                <SkeletonBar shape="h-6 rounded-lg" soft />
+                <SkeletonBar shape="h-24 rounded-xl" />
+                <SkeletonBar shape="h-20 rounded-xl" soft />
+              </div>
+            ))}
+          </div>
+        </div>
+      );
     case 'settings':
       return (
         <div className="grid gap-8 md:grid-cols-[224px_minmax(0,1fr)] md:gap-12">
@@ -181,7 +189,7 @@ function Geometry({ kind, label }: { kind: SkeletonKind; label?: string }) {
               <SkeletonBar shape="h-3 w-64 max-w-full" />
             </div>
             <SkeletonBar shape="h-10 w-full rounded-xl" />
-            <SkeletonBar shape="h-36 w-full rounded-2xl" soft />
+            <Rows actions />
             <div className="pt-4">
               <SkeletonBar shape="h-9 w-full rounded-xl" />
             </div>
@@ -199,16 +207,11 @@ function Geometry({ kind, label }: { kind: SkeletonKind; label?: string }) {
             </div>
           </div>
           <div className="flex flex-col items-center py-3">
-            <div className="relative grid size-52 place-items-center rounded-full sm:size-60">
-              <div className="flex flex-col items-center">
-                <div className="relative h-24 w-32">
-                  <SkeletonBar shape="absolute bottom-2 left-1/2 h-16 w-20 -translate-x-1/2 rounded-full" soft />
-                  <SkeletonBar shape="absolute top-1 left-6 size-12 rounded-full" soft />
-                  <SkeletonBar shape="absolute top-2 right-6 size-11 rounded-full" soft />
-                </div>
-                <SkeletonBar shape="-mt-2 h-12 w-2 rounded-full" />
-              </div>
-            </div>
+            <svg viewBox="0 0 320 260" className="skeleton-figure h-64 w-full sm:h-80" fill="currentColor">
+              <path d="M148 232Q164 209 153 149L99 99Q144 125 159 145L174 72L168 154Q193 124 222 119Q163 163 166 185L172 232Z"/>
+              <path opacity=".68" d="M94 155C34 147 39 79 93 79C84 44 124 27 146 40C172 1 231 39 219 73C276 57 290 139 234 146Q203 174 167 158Q116 175 94 155Z"/>
+              <path d="M102 235Q154 222 218 235Q148 241 102 235"/>
+            </svg>
             <div className="mt-5 flex justify-center gap-5">
               <SkeletonBar shape="h-3 w-16" />
               <SkeletonBar shape="h-3 w-16" />
@@ -237,17 +240,23 @@ function Geometry({ kind, label }: { kind: SkeletonKind; label?: string }) {
 export function Skeleton({
   kind,
   immediate = false,
+  delayMs = loadingMotion.delayMs,
   label,
 }: {
   kind: SkeletonKind;
   immediate?: boolean;
+  delayMs?: number;
   label?: string;
 }) {
+  const wait = immediate ? 0 : Math.max(0, delayMs);
+  const visible = useDelayedLoading(wait > 0, { showDelayMs: wait, minDisplayMs: 0 });
   return (
     <div
+      data-delay={wait}
+      style={{ visibility: wait && !visible ? 'hidden' : 'visible' }}
       role="status"
       aria-live="polite"
-      className={`skeleton w-full ${immediate ? 'skeleton-immediate' : ''}`}
+      className={`skeleton w-full ${immediate ? 'skeleton-immediate' : visible || !wait ? 'skeleton-ready' : ''}`}
       data-skeleton={kind}
     >
       <span className="sr-only">{label ?? 'Cargando contenido'}</span>

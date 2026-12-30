@@ -62,6 +62,7 @@
 .market-page .market-top .track > * { position: absolute; inset: 0; transform-origin: left; background: var(--accent); }
 .market-page .market-top .track.exceeded > * { background: var(--danger); }
 .market-page .market-top .forecast { opacity: 0.34; }
+.market-page .market-top .track.exceeded .forecast { opacity: 0.58; }
 
 .market-page .universal {
   display: flex; align-items: center; gap: 4px; border: 1px solid var(--line); background: var(--bg-elevated);
@@ -85,7 +86,69 @@
 @media (hover: hover) and (pointer: fine) {
   .market-page .universal .suggestions button:hover { background: var(--bg-inset); opacity: 1; }
 }
-.market-page .universal .suggestions button:last-child { color: var(--accent); }
+.market-page .universal .suggestions button.suggestion-primary { color: var(--accent); font-weight: 600; }
+.market-page .universal .suggestions button.suggestion-off-trigger {
+  margin-top: 4px; padding-top: 8px; border-top: 1px solid var(--line); border-radius: 0 0 10px 10px;
+  color: var(--ink-soft); font-size: 12.5px; font-weight: 500;
+}
+.market-page .ai-nudge {
+  display: flex; flex-direction: column; gap: 10px;
+  padding: 6px 0 12px; margin-bottom: 10px; border-bottom: 1px solid var(--line);
+}
+.market-page .ai-nudge-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+}
+.market-page .ai-nudge-label {
+  display: inline-flex; align-items: center; gap: 8px; min-width: 0;
+  font-size: 13px; font-weight: 500; color: var(--ink-soft);
+}
+.market-page .ai-nudge-icon { color: var(--accent); flex-shrink: 0; }
+.market-page .ai-nudge-actions { display: inline-flex; align-items: center; gap: 4px; flex-shrink: 0; }
+.market-page .ai-nudge-cta {
+  min-height: 32px; padding: 0 12px; font-size: 12.5px; font-weight: 600;
+  background: var(--wash); color: var(--accent);
+}
+.market-page .ai-nudge-dismiss {
+  min-height: 32px; width: 32px; padding: 0; background: transparent; color: var(--ink-faint);
+}
+.market-page .ai-nudge-panel {
+  display: flex; flex-direction: column; gap: 8px; padding-top: 2px;
+}
+.market-page .ai-nudge-answer {
+  margin: 0; font-size: 13.5px; line-height: 1.55; color: var(--ink); white-space: pre-wrap;
+}
+.market-page .ai-nudge-swaps {
+  margin: 0; padding-left: 16px; display: flex; flex-direction: column; gap: 4px; font-size: 13px;
+}
+.market-page .ai-nudge-error { margin: 0; font-size: 12.5px; }
+.market-page .inbox-pill-banner {
+  width: 100%; justify-content: flex-start; gap: 8px; min-height: 40px; padding: 0 12px;
+  margin-bottom: 10px; border-radius: 12px; background: var(--wash); color: var(--ink);
+  font-size: 13px; font-weight: 500;
+}
+.market-page .inbox-pill-banner svg { color: var(--accent); }
+.market-page .inbox-pill-cta { margin-left: auto; color: var(--accent); font-weight: 600; font-size: 12.5px; }
+.market-page .cook-live-banner-row {
+  display: flex; align-items: center; gap: 6px; margin-bottom: 10px;
+}
+.market-page .cook-live-banner-row .inbox-pill-banner { margin-bottom: 0; flex: 1; min-width: 0; }
+.market-page .cook-live-banner-close {
+  flex: 0 0 auto; width: 38px; min-width: 38px; height: 40px; min-height: 40px; padding: 0;
+  border-radius: 12px; background: var(--wash); color: var(--ink-soft);
+  display: inline-flex; align-items: center; justify-content: center; cursor: pointer;
+}
+.market-page .locked-shop-header {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 14px;
+}
+.market-page .locked-shop-badge {
+  display: inline-flex; align-items: center; gap: 6px; padding: 5px 11px; border-radius: 999px;
+  background: var(--bg-inset); color: var(--ink-soft); font-size: 12px; font-weight: 600;
+}
+
+@media (max-width: 639px) {
+  .market-page .universal textarea,
+  .market:is(section, div) .price-popover-form input { font-size: 16px; }
+}
 .market-page > div:has(> .universal) { position: relative; z-index: 4; }
 
 @media (max-width: 480px) {

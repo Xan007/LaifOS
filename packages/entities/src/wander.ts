@@ -12,6 +12,8 @@ export class Wander {
   private routine: EntityState = 'idle';
   private next = 0;
   private turn = 0;
+  private edgeSeconds = 0;
+  private returning = false;
 
   jumps = true;
   direction = 1;
@@ -39,6 +41,8 @@ export class Wander {
     this.cursor = { x, y, at };
   }
   stop() {
+    this.edgeSeconds = 0;
+    this.returning = false;
     this.ascent = undefined;
     this.plan = undefined;
     this.stepIndex = 0;
@@ -69,6 +73,23 @@ export class Wander {
   ): EntityState {
     const width = Math.max(1, b.width - size);
     const floor = this.body.support?.top ?? b.height - b.dock;
+    // Give a peek time to finish, then walk clear before planning another jump.
+    if (this.body.grounded && !this.ascent && !this.requested && width > 1) {
+      const margin = Math.min(0.14, size / width);
+      const edgeDistance = Math.min(this.body.x, 1 - this.body.x);
+      this.edgeSeconds = edgeDistance < margin ? this.edgeSeconds + dt : 0;
+      if (this.edgeSeconds >= 2.4) this.returning = true;
+      if (this.returning && edgeDistance < Math.min(0.36, margin + 110 / width)) {
+        this.plan = undefined;
+        this.direction = this.body.x < 0.5 ? 1 : -1;
+        this.body.x = clamp(this.body.x + this.direction * Math.min(dt * 52 / width, 0.5 - edgeDistance));
+        this.nextHop = now + 1200;
+        this.next = now + 500;
+        this.routine = 'idle';
+        return 'walk';
+      }
+      this.returning = false;
+    }
     this.elapsed += dt;
     const wait =
       level === 'quiet'

@@ -42,6 +42,7 @@ function normalizeOrigin(raw: string | null): string | null {
 
 export function McpConsentScreen() {
   const params = new URLSearchParams(window.location.search);
+  const [readOnly, setReadOnly] = useState(false);
   const requestId = params.get('request_id') ?? '';
   const mcpOrigin = normalizeOrigin(params.get('mcp_origin'));
 
@@ -129,6 +130,7 @@ export function McpConsentScreen() {
         body: JSON.stringify({
           mode: 'dropbox',
           requestId: details.requestId,
+          scope: readOnly ? "laifos:read" : details.scope,
           authVerifier: toBase64Url(authVerifier),
           dataKeyB64: toBase64Url(dataKeyBytes),
           dropboxRefreshToken,
@@ -203,7 +205,11 @@ export function McpConsentScreen() {
         <div className="space-y-6 pt-6">
           <div className="space-y-1 border-b border-[var(--line)] pb-5 text-xs text-[var(--ink-soft)]">
             <p className="font-medium text-[var(--ink)]">Permisos solicitados</p>
-            <p>Lectura y escritura en Hoy, Pendientes, Hábitos, Diario, Planes, Pensamientos, Compras y Mi base (sincronizado con Dropbox).</p>
+            <p>{!readOnly && details.scope.includes('laifos:write') ? 'Lectura y escritura' : 'Solo lectura'} en Hoy, Pendientes, Hábitos, Diario, Planes, Pensamientos, Compras, Cocina, Entreno, Universidad y Mi base. Incluye las sesiones en vivo.</p>
+            {details.scope.includes('laifos:write') && <label className="flex min-h-11 items-center gap-2">
+              <input type="checkbox" checked={readOnly} onChange={e => setReadOnly(e.target.checked)} />
+              Permitir solo lectura
+            </label>}
             <p>Bloqueado por diseño: tus secretos y API keys nunca se comparten.</p>
           </div>
 

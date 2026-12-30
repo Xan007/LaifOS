@@ -8,13 +8,6 @@ import {
 } from '../../lib/sound-haptics';
 import type { TreeSlot } from './treeGeometry';
 
-export interface PlantingBurst {
-  key: number;
-  x: number;
-  y: number;
-  color: string;
-}
-
 export interface FlyingLeafState {
   key: number;
   fromX: number;
@@ -26,7 +19,6 @@ export interface FlyingLeafState {
 interface UseLeafPlantingOptions {
   availableBuds: readonly TreeSlot[];
   reducedMotion: boolean;
-  leafColor: (kind: 'full' | 'minimal') => string;
   onCommitPlant: (date: string, kind: 'full' | 'minimal', slotId: string) => void;
 }
 
@@ -62,7 +54,6 @@ function clientPointToSvg(svg: SVGSVGElement, clientX: number, clientY: number):
 export function useLeafPlanting({
   availableBuds,
   reducedMotion,
-  leafColor,
   onCommitPlant,
 }: UseLeafPlantingOptions) {
   const svgRef = useRef<SVGSVGElement>(null);
@@ -71,7 +62,6 @@ export function useLeafPlanting({
   const [magnetBudId, setMagnetBudId] = useState<string | null>(null);
   const [flying, setFlying] = useState<FlyingLeafState | null>(null);
   const [flexBranchId, setFlexBranchId] = useState<string | null>(null);
-  const [burst, setBurst] = useState<PlantingBurst | null>(null);
 
   // GPU MotionValues in real viewport CSS pixels (1:1 with cursor, zero SVG offset).
   const dragX = useMotionValue(0);
@@ -121,9 +111,7 @@ export function useLeafPlanting({
       triggerHaptic('medium');
       if (!reducedMotion) {
         setFlexBranchId(slot.branchId);
-        setBurst({ key: Date.now(), x: slot.x, y: slot.y, color: leafColor(kind) });
         schedule(() => setFlexBranchId((prev) => (prev === slot.branchId ? null : prev)), 560);
-        schedule(() => setBurst(null), 620);
       }
       setPlanting(null);
       setFlying(null);
@@ -131,12 +119,12 @@ export function useLeafPlanting({
       setMagnetBudId(null);
       magnetRef.current = null;
     },
-    [leafColor, onCommitPlant, reducedMotion, schedule],
+    [onCommitPlant, reducedMotion, schedule],
   );
 
   const launchToBud = useCallback(
     (slot: TreeSlot, fromClient?: { x: number; y: number }) => {
-      if (!planting) return;
+      if (!planting || flying) return;
       const { date, kind } = planting;
       if (reducedMotion) {
         finalizePlant(date, kind, slot);
@@ -151,16 +139,11 @@ export function useLeafPlanting({
       setFlying({ key: Date.now(), fromX: start.x, fromY: start.y, target: slot, kind });
       schedule(() => finalizePlant(date, kind, slot), 240);
     },
-    [finalizePlant, planting, reducedMotion, schedule],
+    [finalizePlant, flying, planting, reducedMotion, schedule],
   );
 
   const startPlanting = useCallback(
     (date: string, kind: 'full' | 'minimal') => {
-      if (reducedMotion) {
-        const first = availableBuds[0];
-        if (first) finalizePlant(date, kind, first);
-        return;
-      }
       setPlanting({ date, kind });
       setIsDragging(false);
       setMagnetBudId(null);
@@ -168,21 +151,20 @@ export function useLeafPlanting({
       playLeafPickup();
       triggerHaptic('light');
     },
-    [availableBuds, finalizePlant, reducedMotion],
+    [],
   );
 
   const cancelPlanting = useCallback(() => {
+    for (const id of timersRef.current) window.clearTimeout(id);
+    timersRef.current = [];
+    setFlying(null);
+    setFlexBranchId(null);
     setPlanting(null);
     setIsDragging(false);
     setMagnetBudId(null);
     magnetRef.current = null;
     pointerIdRef.current = null;
   }, []);
-
-  const plantQuick = useCallback(() => {
-    const first = availableBuds[0];
-    if (first) launchToBud(first);
-  }, [availableBuds, launchToBud]);
 
   const onHandlePointerDown = useCallback(
     (event: ReactPointerEvent<HTMLDivElement>) => {
@@ -246,7 +228,7 @@ export function useLeafPlanting({
       const px = event.clientX;
       const py = event.clientY + yOffset;
       const hit = findNearestScreenBud(px, py, 48);
-      if (hit) {
+      if (hit && event.type !== 'pointercancel') {
         launchToBud(hit.bud, { x: px, y: py });
         return;
       }
@@ -267,11 +249,13 @@ export function useLeafPlanting({
     magnetBudId,
     flying,
     flexBranchId,
-    burst,
     startPlanting,
     cancelPlanting,
-    plantQuick,
-    plantAtBud: (slot: TreeSlot) => launchToBud(slot),
+    plantAtBud: (slot: TreeSlot, pointer?: { x: number; y: number }) => {
+      // Adjacent buds share part of their touch targets on young trees.
+      const nearest = pointer && findNearestScreenBud(pointer.x, pointer.y, 38);
+      launchToBud(nearest?.bud ?? slot);
+    },
     handleProps: {
       onPointerDown: onHandlePointerDown,
       onPointerMove: onHandlePointerMove,

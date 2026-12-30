@@ -24,6 +24,10 @@ object LaifosWidgetStore {
         val label = call.getString("routine")?.takeIf { it in labels && call.getBoolean("discrete") == false }
         load(context).edit()
             .putString("date", today())
+            .putString("morning", call.getString("morning")?.takeIf {
+                it in setOf("pending", "in_progress", "completed", "dismissed")
+            })
+            .putInt("morningEnd", (call.getInt("morningEnd") ?: 13).coerceIn(6, 15))
             .putBoolean("light", call.getString("theme") == "light")
             .putString("primary", call.getString("primaryHex")?.takeIf(hex::matches))
             .putString("accent", call.getString("accentHex")?.takeIf(hex::matches))

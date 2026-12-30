@@ -1,5 +1,5 @@
 import { resolveDeliveryStyle, resolveFishApiKeys, resolveProviderApiKeys, resolveSpokenCueText, type TtsProvider } from '@laifos/core';
-import { buildVoiceCacheKey, getCachedClip, getMemoryCachedClip, putCachedClip } from './audio-cache';
+import { buildVoiceCacheKey, DYNAMIC_ENCRYPTED_SLOT, getCachedClip, getMemoryCachedClip, putCachedClip } from './audio-cache';
 import { isProviderPoolCoolingDown, runWithVoiceKeyRotation } from './key-pool';
 import { getDecodedAudioBuffer, getSharedAudioContext, isPlaybackGenCurrent,
   playDecodedAudioBuffer, playPcm24kBuffer, playPcm24kStream, preDecodePcm24k } from './pcm-player';
@@ -24,6 +24,7 @@ export function createVoiceDelivery(config: VoiceRuntimeConfig, vocabulary: Set<
   const speed = vs?.speed ?? 1;
   const liveTimeoutMs = config.liveTimeoutMs ?? DEFAULT_LIVE_TIMEOUT_MS;
   const fishCacheVoice = fishModel + ':' + (fishVoiceId || 'default');
+  const persistDynamic = config.allowDynamicCloud === true;
 
   const isCoolingDown = (p: 'fish' | 'gemini') =>
     isProviderPoolCoolingDown(p, p === 'fish' ? fishKeys : geminiKeys);
@@ -32,6 +33,7 @@ export function createVoiceDelivery(config: VoiceRuntimeConfig, vocabulary: Set<
     buildVoiceCacheKey(p, p === 'fish' ? fishCacheVoice : geminiVoice, text, speed, styleOverride ?? deliveryStyle);
 
   async function warmCache(lines: readonly string[]) {
+    if (vocabulary.size === 0) return;
     const reads = playbackOrder.flatMap(provider => {
       if (provider === 'device') return [];
       return lines.filter(line => vocabulary.has(line)).map(async line => {
@@ -62,6 +64,7 @@ export function createVoiceDelivery(config: VoiceRuntimeConfig, vocabulary: Set<
         }
         return null;
       },
+      persistDynamic,
       onPrepared: config.onPrepared,
       onCooldown: () => undefined,
       fishKey, fishKeys, fishModel, fishVoiceId, geminiKey, geminiKeys, geminiVoice, deliveryStyle, speed, workerBase: config.workerBase,
@@ -71,32 +74,42 @@ export function createVoiceDelivery(config: VoiceRuntimeConfig, vocabulary: Set<
 
   const liveSignal = (base: AbortSignal, ms = liveTimeoutMs) => AbortSignal.any([base, AbortSignal.timeout(ms)]);
 
-  async function tryPlayCached(cacheKey: string, volume: number, base: AbortSignal, gen: number, label: string, cue: string): Promise<boolean> {
+  async function tryPlayCached(
+    cacheKey: string,
+    volume: number,
+    base: AbortSignal,
+    gen: number,
+    label: string,
+    cue: string,
+    onAudioStart?: () => void,
+  ): Promise<boolean> {
     if (typeof window !== 'undefined' && !getSharedAudioContext()) return false;
     const rate = cacheKey.includes('s3-pro:') && cacheKey.startsWith('fish:') ? 1 : speed;
     const decoded = getDecodedAudioBuffer(cacheKey);
     if (decoded) {
       setEngine(label);
-      await playDecodedAudioBuffer(decoded, volume, base, gen, rate);
+      await playDecodedAudioBuffer(decoded, volume, base, gen, rate, onAudioStart);
       return true;
     }
     const mem = getMemoryCachedClip(cacheKey);
     if (mem) {
       setEngine(label);
-      await playPcm24kBuffer(mem, volume, base, gen, rate, { cacheKey });
+      await playPcm24kBuffer(mem, volume, base, gen, rate, { cacheKey, onAudioStart });
       return true;
     }
+    if (vocabulary.size === 0 && !persistDynamic) return false;
+    const slot = cue || (persistDynamic ? DYNAMIC_ENCRYPTED_SLOT : undefined);
     // Never let a stalled database delay an imminent count or phase change.
     let timeout: ReturnType<typeof setTimeout> | undefined;
     const idb = isCritical()
       ? await Promise.race([
-          getCachedClip(cacheKey, false, cue),
+          getCachedClip(cacheKey, false, slot),
           new Promise<null>(resolve => { timeout = setTimeout(() => resolve(null), 150); }),
         ]).finally(() => clearTimeout(timeout))
-      : await getCachedClip(cacheKey, false, cue);
+      : await getCachedClip(cacheKey, false, slot);
     if (idb && isPlaybackGenCurrent(gen) && !base.aborted) {
       setEngine(label);
-      await playPcm24kBuffer(idb, volume, base, gen, rate, { cacheKey });
+      await playPcm24kBuffer(idb, volume, base, gen, rate, { cacheKey, onAudioStart });
       return true;
     }
     return false;
@@ -105,6 +118,7 @@ export function createVoiceDelivery(config: VoiceRuntimeConfig, vocabulary: Set<
   async function streamCue(
     engine: 'fish' | 'gemini', text: string, cacheKey: string, volume: number,
     base: AbortSignal, gen: number, preview?: { onAudioStart?: () => void }, style?: string, timeoutOverrideMs?: number, cacheSlot?: string,
+    onAudioStart?: () => void,
   ): Promise<boolean> {
     const fish = engine === 'fish';
     const deadline = new AbortController();
@@ -114,7 +128,7 @@ export function createVoiceDelivery(config: VoiceRuntimeConfig, vocabulary: Set<
     const activeStyle = style ?? deliveryStyle;
     let started = false;
     try {
-      const spoken = preview ? text : resolveSpokenCueText(text, vs?.cueOverrides);
+      const spoken = preview || !vocabulary.has(text) ? text : resolveSpokenCueText(text, vs?.cueOverrides);
       const stream = await runWithVoiceKeyRotation(
         engine,
         fish ? fishKeys : geminiKeys,
@@ -132,15 +146,19 @@ export function createVoiceDelivery(config: VoiceRuntimeConfig, vocabulary: Set<
         return base.aborted || !isPlaybackGenCurrent(gen);
       }
       setEngine(labelFor(engine));
-      const full = await playPcm24kStream(stream, volume, base, gen, {
+      const streamSignal = preview ? base : AbortSignal.any([base, deadline.signal]);
+      const full = await playPcm24kStream(stream, volume, streamSignal, gen, {
         cacheKey, rate: fish && fishModel === 's3-pro' ? 1 : speed,
         onAudioStart: () => {
           started = true;
           clearTimeout(timer);
           preview?.onAudioStart?.();
+          onAudioStart?.();
         },
       });
-      if (full.length >= 64) void putCachedClip(cacheKey, full, cacheSlot);
+      if (!started && !preview) return base.aborted || !isPlaybackGenCurrent(gen);
+      const effectiveSlot = cacheSlot ?? (persistDynamic ? DYNAMIC_ENCRYPTED_SLOT : undefined);
+      if (full.length >= 64) void putCachedClip(cacheKey, full, effectiveSlot);
       if (preview && !started) throw new Error('No se pudo iniciar la reproducción. Revisa el audio del navegador.');
       return true;
     } catch (err) {

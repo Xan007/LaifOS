@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { ChevronDown, Plus, Timer } from 'lucide-react';
+import { ChevronDown, Plus } from 'lucide-react';
 import {
   computeTrainingProgress,
   type CalisthenicsExercise,
@@ -77,7 +77,7 @@ export function TrainingHomeSection({
   onHoverExercise?: (ex: CalisthenicsExercise | null) => void;
   onSelectExercise?: (id: string) => void;
   onOpenMobileSheet?: () => void;
-  onStartWorkout: (tpl: WorkoutTemplate) => void;
+  onStartWorkout: (tpl: WorkoutTemplate, adapt?: boolean) => void;
   onOpenGentleDay: () => void;
   onStartMobilityQuick: () => void;
   onClearRestDay: () => void;
@@ -100,29 +100,17 @@ export function TrainingHomeSection({
   );
 
   return (
-    <div className="space-y-6">
-      <div className="flex items-center gap-2">
-        <div className="min-w-0 flex-1">
-          {onSelectTemplate && store.templates.length > 0 && (
-            <TrainingRoutineStrip
-              templates={store.templates}
-              selectedId={selectedTemplate?.id}
-              nextTemplateId={nextSession.template?.id}
-              schedulingMode={settings.schedulingMode}
-              onSelect={onSelectTemplate}
-              onHover={onHoverTemplate}
-            />
-          )}
-        </div>
-        <button
-          type="button"
-          onClick={onOpenTimerSetup}
-          className="tr-press inline-flex !min-h-10 !min-w-0 shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full bg-[var(--bg-inset)] px-3 text-xs font-medium text-[var(--ink)] hover:text-[var(--accent)] md:hidden"
-        >
-          <Timer size={13} aria-hidden="true" />
-          <span>Timer libre</span>
-        </button>
-      </div>
+    <div className="space-y-4">
+      {onSelectTemplate && store.templates.length > 0 && (
+        <TrainingRoutineStrip
+          templates={store.templates}
+          selectedId={selectedTemplate?.id}
+          nextTemplateId={nextSession.template?.id}
+          schedulingMode={settings.schedulingMode}
+          onSelect={onSelectTemplate}
+          onHover={onHoverTemplate}
+        />
+      )}
 
       <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)] lg:items-start lg:gap-10">
         {selectedTemplate ? (
@@ -140,6 +128,7 @@ export function TrainingHomeSection({
             onOpenMobileSheet={onOpenMobileSheet}
             onOpenEquipment={onOpenEquipment}
             onOpenSwap={onOpenSwap}
+            onSelectVariant={onSelectTemplate}
             onStartWorkout={onStartWorkout}
             onOpenGentleDay={onOpenGentleDay}
             onStartMobilityQuick={onStartMobilityQuick}
@@ -196,7 +185,13 @@ export function TrainingHomeSection({
         />
       </div>
 
-      <WeeklyBalanceStrip {...progress} onOpenHistory={onOpenHistory} />
+      <div className="flex items-start justify-between gap-2">
+        <details className="min-w-0 flex-1">
+          <summary className="min-h-11 cursor-pointer py-3 text-sm text-[var(--ink-soft)]">Mi semana</summary>
+          <WeeklyBalanceStrip {...progress} />
+        </details>
+        <button type="button" onClick={onOpenHistory} className="min-h-11 px-2 text-sm text-[var(--ink-soft)]">Historial</button>
+      </div>
 
       {isDesktop && (
         <MuscleFeelPopover

@@ -3,7 +3,7 @@ export type PlatformRuntime = 'web' | 'desktop' | 'android';
 
 export type LocalReminderMode = 'inactivity' | 'daily' | 'both';
 
-export type PlatformAppAction = 'ugly-entry' | 'gentle-return' | 'hoy' | 'entreno' | 'arboles' | 'active-workout' | 'rest-day' | 'pending';
+export type PlatformAppAction = 'morning' | 'ugly-entry' | 'gentle-return' | 'hoy' | 'entreno' | 'arboles' | 'active-workout' | 'rest-day' | 'pending';
 
 export interface SharedTextPayload {
   readonly text: string;
@@ -12,6 +12,8 @@ export interface SharedTextPayload {
 }
 
 export interface HomeWidgetPayload {
+  morning?: 'pending' | 'in_progress' | 'completed' | 'dismissed';
+  morningEnd?: number;
   readonly week?: number;
   readonly streak?: number;
   readonly idle?: number;

@@ -1,6 +1,7 @@
-import { planSchema, type Plan } from "@laifos/core";
+import { planSchema, timingSchema, type Plan } from "@laifos/core";
 import { z } from "zod";
 import type { McpToolDef } from "./tools.ts";
+import { TIMING_JSON_SCHEMA } from "./tools-todos.ts";
 import { THOUGHT_TOOLS } from "./tools-thoughts.ts";
 
 const planUpsertArgs = z.object({
@@ -8,6 +9,8 @@ const planUpsertArgs = z.object({
   title: z.string().trim().min(1).max(280).optional(),
   cadence: z.enum(["once", "daily"]).optional(),
   colorHue: z.number().min(0).max(360).optional(),
+  timing: timingSchema.nullable().optional(),
+  reset: z.boolean().optional(),
   stages: z
     .array(
       z.object({
@@ -42,12 +45,13 @@ export const PLAN_AND_THOUGHT_TOOLS: readonly McpToolDef[] = [
     inputSchema: { type: "object", properties: {} },
     execute: async (repo) => {
       const plans = await repo.list("plan", planSchema);
-      return { count: plans.length, plans: plans.map((p) => p.data) };
+      return { count: plans.length, plans: plans.map(({ data: { keepsake: _private, ...plan } }) => plan) };
     },
   },
   {
     name: "laifos_plan_upsert",
-    description: "Crea un nuevo plan post-it con etapas y pasos, o edita/elimina un plan existente.",
+    description:
+      "Crea un nuevo plan post-it con etapas, pasos y fechas/repetición (timing), o edita, reinicia nueva vuelta (reset) o elimina un plan existente.",
     action: "write",
     entityType: "plan",
     inputSchema: {
@@ -56,7 +60,12 @@ export const PLAN_AND_THOUGHT_TOOLS: readonly McpToolDef[] = [
         id: { type: "string", description: "Si se omite, crea un plan nuevo." },
         title: { type: "string" },
         cadence: { type: "string", enum: ["once", "daily"] },
-        colorHue: { type: "number" },
+        colorHue: { type: "number", minimum: 0, maximum: 360 },
+        timing: TIMING_JSON_SCHEMA,
+        reset: {
+          type: "boolean",
+          description: "Si true sobre un plan existente, limpia los pasos para empezar una nueva vuelta conservando historial.",
+        },
         stages: {
           type: "array",
           items: {
@@ -102,17 +111,33 @@ export const PLAN_AND_THOUGHT_TOOLS: readonly McpToolDef[] = [
         const existing = await repo.get("plan", planSchema, args.id);
         if (!existing) throw new Error("PLAN_NOT_FOUND");
         const deletedAt = args.delete ? now : null;
+        const baseStages: Plan["stages"] = normalizedStages ?? existing.data.stages;
+        const finalStages = args.reset
+          ? baseStages.map((stage) => ({
+              ...stage,
+              steps: stage.steps.map((step) => ({
+                ...step,
+                done: false,
+                fill: undefined,
+                substeps: step.substeps?.map((sub) => ({ ...sub, done: false, fill: undefined })),
+              })),
+            }))
+          : baseStages;
+        const nextTiming = args.timing === null ? undefined : (args.timing ?? existing.data.timing);
         const updated: Plan = {
           ...existing.data,
           title: args.title ?? existing.data.title,
           cadence: args.cadence ?? existing.data.cadence,
           colorHue: args.colorHue ?? existing.data.colorHue,
-          stages: normalizedStages ?? existing.data.stages,
+          timing: nextTiming,
+          counted: args.reset ? false : existing.data.counted,
+          stages: finalStages,
           updatedAt: now,
           deletedAt,
         };
         await repo.put("plan", planSchema, updated, { baseVersion: existing.version, updatedAt: now, deletedAt });
-        return { updated };
+        const { keepsake: _private, ...publicPlan } = updated;
+        return { updated: publicPlan };
       }
 
       if (!args.title) throw new Error("TITLE_REQUIRED");
@@ -121,6 +146,7 @@ export const PLAN_AND_THOUGHT_TOOLS: readonly McpToolDef[] = [
         title: args.title,
         cadence: args.cadence ?? "once",
         colorHue: args.colorHue ?? 255,
+        ...(args.timing ? { timing: args.timing } : {}),
         tapBehavior: "quick-fill",
         stages: normalizedStages ?? [{ id: crypto.randomUUID(), title: "Pasos", steps: [] }],
         createdAt: now,
@@ -135,6 +161,8 @@ export const PLAN_AND_THOUGHT_TOOLS: readonly McpToolDef[] = [
     name: "laifos_plan_step_toggle",
     description: "Marca o desmarca un paso (o subpaso) específico dentro de un plan.",
     action: "write",
+    destructive: false,
+    idempotent: true,
     entityType: "plan",
     inputSchema: {
       type: "object",

@@ -24,7 +24,7 @@ export function useActiveWorkoutTimers({
   setDurationSec?: number;
   restSeconds: number;
   autoStart?: boolean;
-  initialRest?: { restEndAtMs: number | null; restTotalSec: number; restHint: string | null };
+  initialRest?: { restEndAtMs: number | null; restPausedLeftMs?: number; restTotalSec: number; restHint: string | null };
   onHoldComplete: () => void;
 }) {
   const workDurationSec = Math.max(5, Math.round(setDurationSec ?? targetRepsOrSec));
@@ -33,7 +33,10 @@ export function useActiveWorkoutTimers({
     const end = initialRest?.restEndAtMs ?? null;
     return end && end > Date.now() ? end : null;
   });
-  const [restPausedLeftMs, setRestPausedLeftMs] = useState<number | null>(null);
+  const [restPausedLeftMs, setRestPausedLeftMs] = useState<number | null>(() => {
+    const left = initialRest?.restPausedLeftMs;
+    return !restEndAtMs && typeof left === 'number' && left > 0 && Number.isFinite(left) ? left : null;
+  });
   const [restTotalSec, setRestTotalSec] = useState(() => initialRest?.restTotalSec ?? 0);
   const [restHint, setRestHint] = useState<string | null>(() => initialRest?.restHint ?? null);
   const [holdInfo, setHoldInfo] = useState<{
@@ -270,6 +273,7 @@ export function useActiveWorkoutTimers({
 
   return {
     restEndAtMs,
+    restPausedLeftMs: restPausedLeftMs ?? undefined,
     restPaused: restPausedLeftMs !== null,
     restActive: Boolean(restEndAtMs || restPausedLeftMs !== null),
     restLeftSec,

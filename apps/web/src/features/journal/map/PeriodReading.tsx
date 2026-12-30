@@ -2,8 +2,7 @@ import { useContext, useState } from 'react';
 import { ArrowUpRight, ChevronDown } from 'lucide-react';
 import { periodSummary, PERIOD_TOOLS, SCIENCE_REFERENCES, type PeriodAnalysis, type PeriodEvidence } from '@laifos/core';
 import { AskAssistant } from '../../chat/CommandPalette';
-import { Modal } from '../../../components/ui/Modal';
-import { Button } from '../../../components/ui/Controls';
+import { Sheet } from '../../../components/ui/Sheet';
 import { formatEntryDateShort } from '../format';
 export { ReadingRepo } from '../hooks/usePeriodAnalysis';
 
@@ -61,11 +60,9 @@ export function PeriodReading({analysis,open,period}:{analysis:PeriodAnalysis;op
       {analysis.blindSpotsOrQuestions.map(q=>ask?<button className={link} key={q} onClick={()=>chat(q)}>{q}<ArrowUpRight className="shrink-0" size={15}/></button>:<p key={q}>{q}</p>)}
       {ask && <button className={link+' font-semibold'} onClick={()=>chat()}>Hablar de esto en el chat <ArrowUpRight size={16}/></button>}
     </div>
-    {source && <Modal open onClose={()=>setRef(undefined)} label="Base científica" size="md">
-      <h3 className="text-lg font-semibold">Base científica</h3>
+    {source && <Sheet open onClose={()=>setRef(undefined)} label="Base científica" size="md">
       <p className="my-4">{source.finding}</p>
       <p className="mb-4 text-sm text-[var(--ink-soft)] [overflow-wrap:anywhere]">{source.journal}, {source.year}<br/>{source.id}</p>
-      <Button variant="quiet" onClick={()=>setRef(undefined)}>Cerrar</Button>
-    </Modal>}
+    </Sheet>}
   </div>;
 }

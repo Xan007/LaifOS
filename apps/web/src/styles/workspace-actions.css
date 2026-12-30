@@ -63,3 +63,13 @@
     font-size: 0.875rem;
   }
 }
+
+/* Keep touch targets consistent without increasing desktop toolbar height. */
+:where(button[data-variant='primary'], button[data-variant='quiet']) {
+  min-height: 2.25rem;
+}
+@media (pointer: coarse) {
+  :where(button[data-variant='primary'], button[data-variant='quiet']) {
+    min-height: 2.75rem;
+  }
+}

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { getLocalDateKey, resolveTodayWellbeing } from '@laifos/core';
+import { type MorningStartStatus, getLocalDateKey, resolveTodayWellbeing } from '@laifos/core';
 import { usePlatform } from '@laifos/platform';
 import { useAppearance } from '../../../lib/appearance';
 import { habitDates, showToday } from '../../habits/habitDates';
@@ -10,10 +10,13 @@ import type { VaultViewContentProps } from '../VaultViewContent';
 import { readActiveWorkoutScratchpad } from '../../training/activeWorkoutScratchpad';
 
 export interface SyncData extends Pick<VaultViewContentProps,'training'|'habitsState'|'plansState'|'journalState'> {
+  morning?: MorningStartStatus;
+  morningEnd?: number;
+  morningLoading?: boolean;
   theme: 'dark'|'light';
 }
 
-export function useWidgetSync({training,habitsState,plansState,journalState,theme}:SyncData) {
+export function useWidgetSync({training,habitsState,plansState,journalState,theme,morning,morningEnd,morningLoading}:SyncData) {
   const platform = usePlatform();
   const {config,isDark} = useAppearance();
   const [revision,refresh] = useState(0);
@@ -21,7 +24,7 @@ export function useWidgetSync({training,habitsState,plansState,journalState,them
   const {entries} = journalState;
   const {todos} = plansState;
   const {sessions,settings,nextSession} = training;
-  const loading = training.loading || habitsState.loading || journalState.loading || plansState.loading;
+  const loading = morningLoading || training.loading || habitsState.loading || journalState.loading || plansState.loading;
   useEffect(()=>{
     if (platform.runtime !== 'android') return;
     const change = () => refresh(n=>n+1);
@@ -59,6 +62,7 @@ export function useWidgetSync({training,habitsState,plansState,journalState,them
     while (activity.size && idle < 3 && !activity.has(day(idle))) idle++;
     const rest = resolveTodayWellbeing(settings)==='rest';
     scheduleRhythm({
+      morningDone: morning === 'completed' || morning === 'dismissed' || morning === 'in_progress',
       rest, completed: done>0 && done===due.length, pending:done<due.length,
       journal:journal.includes(today),workout:workouts.includes(today),
       deadlines:todos.flatMap(todo=>!todo.done && !todo.timing?.paused && todo.timing?.until ? [todo.timing.until]:[]),
@@ -75,7 +79,7 @@ export function useWidgetSync({training,habitsState,plansState,journalState,them
       return bits | (Math.min(n,3) << (i*2));
     },0);
     void platform.homeWidget.syncHomeWidget({
-      ...widgetColors(config,isDark),theme,rest,total:due.length,done,streak,idle,week,
+      ...widgetColors(config,isDark),morning,morningEnd,theme,rest,total:due.length,done,streak,idle,week,
       discrete:prefs.discrete!==false,routine:prefs.discrete===false?routine?.name:undefined,
       exercises:routine?.exercises.length,
     }).then(()=>{
@@ -85,5 +89,5 @@ export function useWidgetSync({training,habitsState,plansState,journalState,them
       if (item) return platform.homeWidget.syncSession?.({steps:item.targetSets,
         step:Math.min(item.targetSets,1+item.sets.filter(set=>set.completed).length),circuit:active.executionStyle==='circuit'});
     }).catch(()=>undefined);
-  },[config,isDark,theme,platform,loading,habits,entries,todos,sessions,settings,nextSession.template,revision]);
+  },[config,isDark,theme,morning,morningEnd,platform,loading,habits,entries,todos,sessions,settings,nextSession.template,revision]);
 }

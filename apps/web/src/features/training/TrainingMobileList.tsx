@@ -13,7 +13,7 @@ export function TrainingMobileList({
   kind,
   exercises,
   notes,
-  desktop = false, saveExercise, bodyModel, ai, openGuide = false,
+  desktop = false, embedded = false, saveExercise, bodyModel, ai, openGuide = false,
   onSelectExercise,
   onSelectNote,
   onNewExercise,
@@ -24,6 +24,7 @@ export function TrainingMobileList({
   exercises: readonly CalisthenicsExercise[];
   notes: readonly TrainingWikiNote[];
   desktop?: boolean;
+  embedded?: boolean;
   ai?: TrainingAiContext;
   bodyModel?: 'male' | 'female';
   openGuide?: boolean;
@@ -37,7 +38,7 @@ export function TrainingMobileList({
   const desktopWidth = desktop ? (kind === 'exercises' ? 'w-full' : 'mx-auto w-full max-w-2xl') : '';
   return (
     <div className={`space-y-5 pb-8 ${desktopWidth}`}>
-      {!desktop && (
+      {!desktop && !embedded && (
         <>
           <button
             type="button"
@@ -65,7 +66,11 @@ export function TrainingMobileList({
         </>
       )}
 
-      {kind === 'notes' && <TrainingLessons ai={ai} bodyModel={bodyModel} defaultOpenFirst={openGuide} />}
+      {kind === 'notes' && (openGuide ? <TrainingLessons ai={ai} bodyModel={bodyModel} defaultOpenFirst /> :
+        <details>
+          <summary className="min-h-11 cursor-pointer py-2 text-sm font-medium">¿Por dónde empiezo?</summary>
+          <TrainingLessons ai={ai} bodyModel={bodyModel} />
+        </details>)}
       {kind === 'exercises' ? (
         <ExerciseLibrary exercises={exercises} onSelect={onSelectExercise} save={saveExercise} bodyModel={bodyModel} />
       ) : notes.length === 0 ? (

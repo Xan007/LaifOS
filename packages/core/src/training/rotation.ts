@@ -65,6 +65,20 @@ function templateReadinessPenalty(
  * Flexible circular rotation picker without rigid weekdays or guilt.
  * Supports free mode and manual "set as next" override.
  */
+export function routineFamily(t: WorkoutTemplate) {
+  return t.familyId ?? t.id;
+}
+
+export function groupRoutines(templates: readonly WorkoutTemplate[], selectedId?: string) {
+  const groups = new Map<string, WorkoutTemplate>();
+  for (const t of templates) {
+    const key = routineFamily(t);
+    const current = groups.get(key);
+    if (!current || t.id === selectedId || (current.id !== selectedId && t.id === key)) groups.set(key, t);
+  }
+  return [...groups.values()];
+}
+
 export function pickNextSession(
   templates: readonly WorkoutTemplate[],
   sessions: readonly WorkoutSession[],
@@ -74,10 +88,12 @@ export function pickNextSession(
   now: Date = new Date(),
 ): NextSessionRecommendation {
   const mode = settings?.schedulingMode ?? "rotation";
-  const active = templates
+  const available = templates
     .filter((t) => !t.archived && !t.deletedAt && t.kind !== "mobility")
     .sort((a, b) => a.orderIndex - b.orderIndex || a.createdAt.localeCompare(b.createdAt));
 
+  const active = groupRoutines(available, settings?.nextTemplateId ?? undefined);
+  const families = new Map(available.map(t => [t.id, routineFamily(t)]));
   const sortedSessions = sessions
     .filter((s) => !s.deletedAt && s.kind !== "mobility")
     .sort((a, b) => Date.parse(b.finishedAt) - Date.parse(a.finishedAt));
@@ -116,12 +132,12 @@ export function pickNextSession(
     )[0]!;
   } else {
     const lastWithTemplate = sortedSessions.find(
-      (s) => s.templateId && active.some((t) => t.id === s.templateId),
+      (s) => s.templateId && families.has(s.templateId),
     );
     if (!lastWithTemplate?.templateId) {
       chosen = active[0]!;
     } else {
-      const idx = active.findIndex((t) => t.id === lastWithTemplate.templateId);
+      const idx = active.findIndex((t) => routineFamily(t) === families.get(lastWithTemplate.templateId!));
       chosen = active[(idx + 1) % active.length]!;
     }
   }
@@ -135,12 +151,12 @@ export function pickNextSession(
     if (!session.templateId) continue;
     const finished = new Date(session.finishedAt);
     if (Number.isFinite(finished.getTime()) && isSameLocalCalendarDay(finished, now)) {
-      completedTodayIds.add(session.templateId);
+      completedTodayIds.add(families.get(session.templateId) ?? session.templateId);
     }
   }
 
   const others = active
-    .filter((t) => t.id !== chosen.id && !completedTodayIds.has(t.id))
+    .filter((t) => t.id !== chosen.id && !completedTodayIds.has(routineFamily(t)))
     .sort(
       (a, b) =>
         templateReadinessPenalty(a, exercises, muscleMap) -

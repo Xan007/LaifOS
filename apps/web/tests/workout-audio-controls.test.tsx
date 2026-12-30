@@ -22,14 +22,17 @@ describe('workout audio controls', () => {
     await clearVoiceAudioCache();
   });
 
-  it('shows only 3 clear profiles, reassurance copy, Probar voz, and 1 collapsed advanced disclosure', () => {
+  it('shows global Motor de voz, collapsed providers disclosure, module tabs (Entreno/Cocina), and 3 Entreno profiles', () => {
     const fish = page('fish');
+    expect(fish).toContain('Motor de voz');
+    expect(fish).toContain('Probar voz');
+    expect(fish).toContain('Proveedores y voz');
+    expect(fish).toContain('Entreno');
+    expect(fish).toContain('Cocina');
     expect(fish).toContain('Guía completa');
     expect(fish).toContain('Solo avisos cortos');
     expect(fish).toContain('Silencio');
-    expect(fish).toContain('Ya funciona sin configurar nada con la voz de tu teléfono o PC.');
-    expect(fish).toContain('Probar voz');
-    expect(fish).toContain('Personalizar voz (avanzado)');
+    expect(page('device')).toContain('Voz del sistema');
 
     // Removed clutter must not appear
     expect(fish).not.toContain('Porras');

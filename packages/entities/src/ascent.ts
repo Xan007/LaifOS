@@ -43,7 +43,9 @@ export class Ascent {
         ? choices[Math.floor(Math.random() * choices.length)]
         : undefined;
     const side = body.x < 0.5 ? 1 : -1;
-    let endX = clamp(body.x + side * (0.24 + 0.54 * Math.random()));
+    const margin = Math.min(0.18, size / width);
+    const destination = body.x + side * (0.24 + 0.54 * Math.random());
+    let endX = Math.max(margin, Math.min(1 - margin, destination));
     let endY = body.y * (0.07 + Math.random() * 0.25);
     if (target) {
       const center = clamp((target.left + target.right - size) / 2 / width);

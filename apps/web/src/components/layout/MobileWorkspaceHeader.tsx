@@ -1,8 +1,8 @@
+import { QuickSyncButton } from '../../features/sync/QuickSyncButton';
 import { MessageCircle } from 'lucide-react';
-import { Loader2, Palette, PanelLeft, Search } from 'lucide-react';
+import { PanelLeft, Search } from 'lucide-react';
 import { IconButton } from '../ui/Controls';
 import { triggerHaptic } from '../../lib/sound-haptics';
-import { prepareView } from '../../features/shell/viewModules';
 import type { AppSidebarData } from './AppSidebarTypes';
 
 function resolveMobileTitle(data: AppSidebarData): string {
@@ -11,6 +11,7 @@ function resolveMobileTitle(data: AppSidebarData): string {
   if (data.view === 'journal') return 'Diario';
   if (data.view === 'habits') return 'Hábitos';
   if (data.view === 'plans') return 'Planes';
+  if (data.view === 'university') return 'Universidad';
   if (data.view === 'settings') return 'Ajustes';
   if (data.view === 'chat') return 'Chat';
   return 'LaifOS';
@@ -28,8 +29,6 @@ export function MobileWorkspaceHeader({
   if (immersive) return null;
 
   const title = resolveMobileTitle(data);
-  const showSync =
-    data.syncIndicator?.state === 'syncing' || data.syncIndicator?.state === 'error';
 
   return (
     <header className="mobile-workspace-header sticky top-0 z-20 flex h-[52px] shrink-0 items-center justify-between gap-2 border-b border-[var(--line)]/70 bg-[var(--bg-canvas)] px-3 sm:px-5 md:hidden">
@@ -42,7 +41,7 @@ export function MobileWorkspaceHeader({
             triggerHaptic('light');
             onOpenDrawer();
           }}
-          className="grid size-10 shrink-0 cursor-pointer place-items-center rounded-xl text-[var(--ink-soft)] active:bg-[var(--bg-inset)] active:text-[var(--ink)]"
+          className="grid size-11 shrink-0 cursor-pointer place-items-center rounded-xl text-[var(--ink-soft)] active:bg-[var(--bg-inset)] active:text-[var(--ink)]"
         >
           <PanelLeft size={19} />
         </IconButton>
@@ -55,23 +54,10 @@ export function MobileWorkspaceHeader({
             </>
           ) : title}
         </span>
-
-        {showSync &&
-          (data.syncIndicator?.state === 'syncing' ? (
-            <Loader2
-              size={13}
-              aria-label={data.syncIndicator.label}
-              className="shrink-0 animate-spin text-[var(--accent)]"
-            />
-          ) : (
-            <span
-              aria-label={data.syncIndicator?.label}
-              className="size-1.5 shrink-0 rounded-full bg-[var(--danger)]"
-            />
-          ))}
       </div>
 
       <div className="flex shrink-0 items-center gap-1">
+        {!data.simpleView && <QuickSyncButton/>}
         {data.simpleView && (
           <button
             type="button"
@@ -83,35 +69,17 @@ export function MobileWorkspaceHeader({
         )}
         <IconButton
           type="button"
-          aria-label="Apariencia"
-          title="Apariencia"
-          aria-expanded={data.themeOpen}
-          onClick={() => {
-            triggerHaptic('selection');
-            data.onToggleTheme();
-          }}
-          className={`grid size-10 shrink-0 cursor-pointer place-items-center rounded-xl ${
-            data.themeOpen
-              ? 'bg-[var(--bg-inset)] text-[var(--ink)]'
-              : 'text-[var(--ink-soft)] active:bg-[var(--bg-inset)] active:text-[var(--ink)]'
-          }`}
-        >
-          <Palette size={18} />
-        </IconButton>
-        <IconButton
-          type="button"
           aria-label="Buscar"
           title="Buscar"
-          onPointerEnter={() => prepareView('chat')}
           onClick={() => {
             triggerHaptic('selection');
             data.onOpenSearch();
           }}
-          className="grid size-10 shrink-0 cursor-pointer place-items-center rounded-xl text-[var(--ink-soft)] active:bg-[var(--bg-inset)] active:text-[var(--ink)]"
+          className="grid size-11 shrink-0 cursor-pointer place-items-center rounded-xl text-[var(--ink-soft)] active:bg-[var(--bg-inset)] active:text-[var(--ink)]"
         >
           <Search size={18} />
         </IconButton>
-        {data.onOpenAssistant && <IconButton aria-label="Asistente" onClick={data.onOpenAssistant} className="size-10">
+        {data.onOpenAssistant && !data.simpleView && <IconButton aria-label="Asistente" onClick={data.onOpenAssistant} className="grid size-11 place-items-center rounded-xl text-[var(--ink-soft)] active:bg-[var(--bg-inset)]">
           <MessageCircle size={19}/>
         </IconButton>}
       </div>

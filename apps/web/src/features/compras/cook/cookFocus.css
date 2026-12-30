@@ -1,0 +1,726 @@
+/* Cook Mode focus hierarchy: calm typography, steady button anchors, compact timer controls. */
+
+/* Top bar */
+.cook-overlay .cook-topbar {
+  display: grid;
+  grid-template-columns: 1fr minmax(84px, 124px) 1fr;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  max-width: 560px;
+  margin-inline: auto;
+  padding: max(12px, env(safe-area-inset-top)) 14px 8px;
+  border: 0;
+}
+.cook-overlay .cook-topbar .cook-back {
+  justify-self: start;
+}
+.cook-overlay .cook-topbar .cook-top-actions {
+  justify-self: end;
+  gap: 4px;
+}
+.cook-overlay.cook-overlay .cook-topbar :is(.cook-back, .cook-voice-btn, .cook-ingredients-btn) {
+  min-width: 40px;
+  min-height: 40px;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--ink-soft);
+}
+.cook-overlay.cook-overlay .cook-topbar .cook-back:has(svg + *) {
+  width: auto;
+  padding-inline: 10px;
+}
+.cook-overlay.cook-overlay .cook-topbar .cook-voice-btn.is-on {
+  background: var(--wash);
+  color: var(--accent);
+}
+.cook-overlay .cook-progress-wrap {
+  width: 100%;
+  max-width: 124px;
+  justify-self: center;
+  gap: 5px;
+}
+.cook-overlay .cook-progress-label {
+  font-size: 13.5px;
+  line-height: 1.3;
+  font-weight: 550;
+  font-variant-numeric: tabular-nums;
+}
+.cook-overlay .cook-progress-track {
+  height: 2.5px;
+}
+
+/* Timers tray: clean horizontal readouts with properly proportioned controls */
+.cook-overlay .cook-timers-tray {
+  width: 100%;
+  max-width: 540px;
+  margin-inline: auto;
+  padding: 4px 16px 8px;
+  scroll-padding: 16px;
+  gap: 16px;
+  justify-content: safe center;
+  background: transparent;
+  border: 0;
+}
+.cook-overlay .cook-timer-chip {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  gap: 4px;
+  padding: 2px 2px 7px;
+  overflow: visible;
+}
+.cook-overlay .cook-timer-chip::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  border-radius: 99px;
+  background: var(--line);
+}
+.cook-overlay .cook-timer-chip-bar {
+  height: 2px;
+  border-radius: 99px;
+  opacity: 0.72;
+}
+.cook-overlay.cook-overlay .cook-timer-chip .cook-clock-name {
+  min-width: 0;
+  min-height: 36px;
+  height: 36px;
+  padding: 0 2px 0 0;
+  justify-content: flex-start;
+  background: transparent;
+  border: 0;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--ink-soft);
+  max-width: 104px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cook-overlay.cook-overlay .cook-timer-chip .cook-timer-chip-main {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  min-height: 36px;
+  height: 36px;
+  padding: 0 2px;
+  background: transparent;
+  border: 0;
+  border-radius: 8px;
+  color: inherit;
+  opacity: 1;
+}
+.cook-overlay .cook-timer-chip .cook-timer-chip-time {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 15.5px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+.cook-timer-chip-main[aria-expanded='true'] svg:last-child {
+  transform: rotate(180deg);
+}
+.cook-overlay .cook-timer-chip.is-done {
+  color: var(--accent);
+}
+.cook-overlay .cook-timer-chip.is-done .cook-clock-name {
+  color: inherit;
+}
+.cook-overlay .cook-timer-chip.is-done .cook-timer-chip-time {
+  font-weight: 560;
+}
+.cook-overlay .cook-timer-chip-actions {
+  gap: 5px;
+  margin-left: 4px;
+}
+.cook-overlay.cook-overlay .cook-timer-chip .cook-timer-mini {
+  width: 34px;
+  min-width: 34px;
+  height: 34px;
+  min-height: 34px;
+  padding: 0;
+  border-radius: 11px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.cook-overlay.cook-overlay .cook-timer-chip .cook-timer-mini.cook-timer-plus {
+  width: auto;
+  min-width: 0;
+  padding: 0 12px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+.cook-overlay.cook-overlay .cook-timers-tray .cook-timer-add-chip {
+  width: 34px;
+  min-width: 34px;
+  height: 34px;
+  min-height: 34px;
+  border-radius: 11px;
+}
+
+/* Main step stage */
+.cook-overlay .cook-main {
+  max-width: 520px;
+  padding: 20px clamp(22px, 6.5vw, 36px) calc(24px + env(safe-area-inset-bottom));
+}
+.cook-voice-note {
+  display: block;
+  color: var(--ink-soft);
+  margin-bottom: 12px;
+}
+.cook-focus-label {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 0 0 14px;
+  font-size: 14.5px;
+  font-weight: 520;
+  line-height: 1.35;
+  color: var(--ink-soft);
+}
+.cook-focus-track {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.cook-focus-heat {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--market-fill);
+  color: var(--ink-soft);
+  font-size: 13px;
+  font-weight: 520;
+  line-height: 1.3;
+}
+.cook-focus-heat.is-cold {
+  color: oklch(0.78 0.09 235);
+}
+.cook-overlay .cook-main .cook-step-lead {
+  font-size: clamp(1.375rem, 5.2vw, 1.65rem);
+  line-height: 1.38;
+  font-weight: 520;
+  letter-spacing: -0.005em;
+  text-wrap: pretty;
+  overflow-wrap: anywhere;
+  margin: 0 0 22px;
+}
+.cook-step-body .cook-step-tools {
+  margin-bottom: 0;
+}
+.cook-step-body .cook-step-tools:empty {
+  display: none;
+}
+.cook-overlay .cook-step-body .cook-step-tools:not(:empty) {
+  margin: 0 0 20px;
+}
+.cook-overlay.cook-overlay .cook-main .cook-timer-btn {
+  min-height: 46px;
+  padding: 0 18px;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  font-size: 15px;
+  font-weight: 560;
+  gap: 8px;
+}
+
+/* Primary navigation & check actions */
+.cook-overlay .cook-main .cook-step-forward {
+  grid-template-columns: 54px minmax(0, 1fr);
+  gap: 10px;
+}
+.cook-overlay .cook-main .cook-step-forward.is-first {
+  grid-template-columns: 1fr;
+}
+.cook-overlay .cook-step-forward [hidden] {
+  display: none;
+}
+.cook-overlay.cook-overlay .cook-main :is(.cook-btn-lg, .cook-btn-nav, .cook-btn-back-icon) {
+  min-height: 54px;
+  padding: 0 20px;
+  border-radius: 16px;
+  font-size: 16px;
+  line-height: 1.25;
+  font-weight: 600;
+}
+.cook-overlay.cook-overlay .cook-main .cook-btn-back-icon {
+  width: 54px;
+  min-width: 54px;
+  padding: 0;
+}
+.cook-focus-check {
+  display: flex;
+  flex-direction: column;
+}
+.cook-check-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.cook-overlay.cook-overlay .cook-check-actions .cook-quiet {
+  min-height: 44px;
+  margin: 0;
+  padding: 0 16px;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--ink-soft);
+  font-size: 14.5px;
+  font-weight: 500;
+}
+
+/* Collapsible "Ayuda y opciones" */
+.cook-overlay .cook-main .cook-extras {
+  margin: 6px 0 0;
+  padding: 0;
+  border: 0;
+}
+.cook-overlay .cook-main .cook-extras summary {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: 14px;
+  font-weight: 500;
+  list-style: none;
+  cursor: pointer;
+}
+.cook-extras summary::-webkit-details-marker {
+  display: none;
+}
+.cook-overlay .cook-main .cook-extras summary svg {
+  margin: 0;
+}
+.cook-extras[open] summary svg {
+  transform: rotate(180deg);
+}
+.cook-extras-body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 14px 0 8px;
+  border-top: 1px solid var(--line);
+}
+.cook-extras-title {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 560;
+  color: var(--ink);
+}
+.cook-extras .cook-tracks-bar {
+  padding: 0;
+  border-bottom: 0;
+  gap: 8px;
+}
+.cook-overlay.cook-overlay .cook-extras .cook-track-pill {
+  min-width: 0;
+  min-height: 38px;
+  height: 38px;
+  padding: 0 13px;
+  border-radius: 12px;
+  font-size: 13.5px;
+  font-weight: 550;
+}
+.cook-extras .cook-cues-inline {
+  margin: 0;
+  gap: 8px;
+}
+.cook-extras .cook-cue-line {
+  font-size: 13.5px;
+  line-height: 1.45;
+}
+.cook-extras .cook-step-tools {
+  margin: 0;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.cook-overlay.cook-overlay .cook-extras .cook-step-tools :is(button, .cook-ask-pill) {
+  min-width: 0;
+  min-height: 40px;
+  height: 40px;
+  padding: 0 13px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--market-fill);
+  color: var(--ink);
+  font-size: 13.5px;
+  font-weight: 540;
+  gap: 6px;
+}
+.cook-overlay.cook-overlay .cook-extras .cook-step-tools .cook-btn-done.is-done {
+  background: var(--wash);
+  color: var(--accent);
+  border-color: color-mix(in oklch, var(--accent) 45%, transparent);
+}
+.cook-overlay.cook-overlay .cook-extras .cook-parallel-next {
+  min-height: 46px;
+  padding: 10px 14px;
+  margin: 0;
+  border-radius: 14px;
+  font-size: 14px;
+  font-weight: 550;
+}
+
+/* Mise en place & Done */
+.cook-overlay .cook-main .cook-step-title {
+  font-size: clamp(1.35rem, 5vw, 1.6rem);
+  font-weight: 560;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+  margin: 0 0 18px;
+}
+.cook-overlay .cook-main .cook-mise-row {
+  min-height: 54px;
+  font-size: 15.5px;
+  line-height: 1.4;
+  gap: 14px;
+}
+.cook-overlay .cook-done {
+  width: 100%;
+  max-width: 340px;
+  margin-inline: auto;
+  gap: 16px;
+}
+.cook-overlay .cook-done .cook-step-title {
+  margin: 0;
+}
+.cook-overlay .cook-done .cook-done-note {
+  margin: 0;
+}
+.cook-overlay .cook-done .cook-done-note summary {
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  color: var(--ink-soft);
+  font-size: 14.5px;
+  font-weight: 500;
+}
+.cook-overlay .cook-done .cook-done-note summary svg {
+  margin-left: 0;
+}
+.cook-overlay .cook-done .cook-btn-lg {
+  width: 100%;
+  margin-top: 4px;
+}
+
+/* Overview sheet (Ingredients + Parallel steps) */
+.market.cook-overview-sheet .cook-scale-bar .cook-scale-pill {
+  min-width: 44px;
+  min-height: 36px;
+  height: 36px;
+  padding: 0 12px;
+  border-radius: 10px;
+  font-size: 13.5px;
+  font-weight: 600;
+}
+.market.cook-overview-sheet .cook-map-row .cook-map-check-btn {
+  width: 40px;
+  min-width: 40px;
+  height: 40px;
+  min-height: 40px;
+  padding: 0;
+  margin: -6px 0 -6px -8px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.cook-overview-sheet .cook-map-row {
+  gap: 6px;
+  padding: 10px 2px;
+}
+.market.cook-overview-sheet .cook-map-row .cook-map-jump {
+  min-height: 40px;
+  padding: 0;
+  border-radius: 8px;
+}
+.cook-overview-sheet .cook-sheet-ingredients {
+  gap: 0;
+  border-top: 1px solid var(--line);
+}
+.cook-overview-sheet .cook-sheet-ingredients li {
+  padding: 12px 2px;
+  border-bottom: 1px solid var(--line);
+  font-size: 15px;
+  line-height: 1.4;
+}
+
+/* Desktop vertical rhythm */
+@media (min-width: 601px) {
+  .cook-step-card .cook-step-body {
+    margin-bottom: 28px;
+  }
+  .cook-focus-check .cook-check-actions {
+    margin-top: 24px;
+  }
+}
+
+/* Mobile viewport anchoring: keep primary button steady across steps and checks */
+@media (max-width: 600px) and (min-height: 540px) {
+  .cook-overlay .cook-main {
+    justify-content: safe center;
+    padding-bottom: calc(20px + env(safe-area-inset-bottom));
+  }
+  .cook-step-card,
+  .cook-focus-check {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+  }
+  .cook-step-card .cook-step-body {
+    margin-block: auto;
+    padding-block: 24px;
+  }
+  .cook-step-card .cook-focus-check > .cook-focus-label:first-child {
+    margin-top: auto;
+  }
+  .cook-step-card .cook-focus-check:has(> h2:first-child) {
+    justify-content: center;
+  }
+  .cook-step-card .cook-focus-check .cook-check-actions {
+    margin-top: auto;
+  }
+  .cook-step-card:has(.cook-extras[open]) .cook-step-body {
+    margin-block: 0;
+    padding-bottom: 20px;
+  }
+}
+
+@media (max-width: 520px) {
+  .cook-overlay .cook-step-card {
+    touch-action: pan-y pinch-zoom;
+  }
+}
+
+@media (max-width: 365px) {
+  .cook-overlay .cook-timers-tray {
+    padding-inline: 12px;
+    gap: 10px;
+  }
+  .cook-overlay .cook-timer-chip .cook-timer-chip-time {
+    font-size: 15px;
+    gap: 3px;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .cook-extras summary svg,
+  .cook-done-note summary svg,
+  .cook-timer-chip-main svg:last-child {
+    transition: transform 180ms ease-out;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cook-overlay .is-speaking,
+  .cook-overlay .is-ringing {
+    animation: none;
+  }
+}
+
+/* Inline scaled step ingredients (quiet single line, no card) */
+.cook-step-ing-inline {
+  margin: -12px 0 20px;
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--ink-soft);
+}
+
+/* Mise en place equipment & subtle tags */
+.cook-mise-section {
+  margin-bottom: 22px;
+}
+.cook-mise-heading {
+  font-size: 14px;
+  font-weight: 560;
+  color: var(--ink-soft);
+  margin: 0 0 10px;
+}
+.cook-mise-label {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.cook-mise-tag {
+  font-size: 11px;
+  font-weight: 550;
+  color: var(--ink-soft);
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--market-fill);
+}
+
+/* 1-tap troubleshooting rescue chips inside Ayuda y opciones */
+.cook-rescue-block {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.cook-rescue-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.cook-overlay.cook-overlay .cook-rescue-chip {
+  min-height: 36px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--ink-soft);
+  font-size: 13px;
+  font-weight: 540;
+  cursor: pointer;
+}
+.cook-overlay.cook-overlay .cook-rescue-chip.is-active {
+  background: var(--wash);
+  color: var(--accent);
+  border-color: color-mix(in oklch, var(--accent) 45%, transparent);
+}
+.cook-rescue-fix {
+  margin: 0;
+  padding-left: 12px;
+  border-left: 2px solid var(--accent);
+  font-size: 13.5px;
+  line-height: 1.45;
+  color: var(--ink);
+}
+
+/* Live swap sheet */
+.cook-swap-sheet {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.cook-swap-current {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding-block: 10px;
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+  font-size: 13.5px;
+}
+.cook-swap-options {
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid var(--line);
+}
+.cook-swap-option {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  padding: 12px 4px;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.cook-swap-option.is-active {
+  color: var(--accent);
+}
+.cook-swap-option-title {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 14.5px;
+  font-weight: 560;
+}
+.cook-swap-option-title small,
+.cook-swap-option-note,
+.cook-swap-empty {
+  color: var(--ink-soft);
+  font-size: 13px;
+  margin: 0;
+}
+.cook-ask-chips button.is-swapped {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--accent);
+  border-color: color-mix(in oklch, var(--accent) 45%, transparent);
+}
+
+/* Post-cook calibration proposals & servings stepper */
+.cook-calibration-list {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid var(--line);
+}
+.cook-overlay.cook-overlay .cook-calibration-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 4px;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.cook-calibration-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 14px;
+  font-weight: 540;
+}
+.cook-calibration-copy small {
+  color: var(--ink-soft);
+  font-size: 12.5px;
+  font-weight: 450;
+}
+.cook-done-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.cook-done-servings {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 13.5px;
+  color: var(--ink-soft);
+}
+.cook-done-stepper {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+  font-weight: 600;
+}
+.cook-done-stepper button {
+  width: 34px;
+  min-width: 34px;
+  min-height: 34px;
+  padding: 0;
+  border-radius: 999px;
+}

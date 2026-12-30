@@ -1,3 +1,4 @@
+import { storedStages } from './artwork';
 import { Art, Step, Stage, Plan } from './types';
 
 export * from './types';
@@ -26,12 +27,28 @@ export const blank = (): Plan => ({
   hue: 45,
   tint: 55,
   daily: false,
-  paintFirst: true,
+  paintFirst: false,
   stages: [stage()],
 });
+export function planLines(text: string) {
+  return text.split(/\r?\n/).map(value => value.trim()).filter(Boolean);
+}
+
+export function appendSteps(plan: Plan, labels: string[]) {
+  const last = plan.stages.at(-1);
+  if (!labels.length) return plan;
+  return {
+    ...plan,
+    stages: last
+      ? [...plan.stages.slice(0, -1), { ...last, steps: [...last.steps, ...labels.map(step)] }]
+      : [stage('Pasos', ...labels)],
+  };
+}
+
 export function reset(plan: Plan) {
   return {
     ...plan,
+    keepsake: plan.counted ? { ...plan.keepsake, finished: undefined, lastRound: storedStages(plan.stages) } : plan.keepsake,
     counted: false,
     stages: plan.stages.map((s) => ({
       ...s,

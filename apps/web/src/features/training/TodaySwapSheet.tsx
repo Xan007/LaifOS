@@ -35,7 +35,7 @@ export function TodaySwapSheet({
       close={onClose}
       size="md"
       footer={
-        <div className="flex justify-end">
+        <div className="app-sheet-actions">
           <Button type="button" variant="primary" onClick={onClose}>
             Listo
           </Button>

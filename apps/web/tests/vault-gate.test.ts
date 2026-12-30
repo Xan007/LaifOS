@@ -13,7 +13,7 @@ it('shows Welcome only on first ordinary onboarding', () => {
     expect(shouldWelcome('web', 'onboarding', new URLSearchParams(query))).toBe(false);
 });
 
-it.each(['ugly-entry', 'gentle-return', 'active-workout', 'pending', 'arboles', 'entreno'] as const)('keeps %s until unlock and consumes it once', (action) => {
+it.each(['morning', 'ugly-entry', 'gentle-return', 'active-workout', 'pending', 'arboles', 'entreno'] as const)('keeps %s until unlock and consumes it once', (action) => {
   const inbox = createPendingActions();
   const open = vi.fn();
   inbox.offer(action);

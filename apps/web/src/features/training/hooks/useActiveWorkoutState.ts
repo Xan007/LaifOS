@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
 import {
-  FREE_SESSION_TEMPLATE_ID, adjustWorkoutCount, computeWorkoutRoundState,
+  type LiveFrame, FREE_SESSION_TEMPLATE_ID, adjustWorkoutCount, computeWorkoutRoundState,
   normalizeSupersetGroups, resolveCircuitPostSetAdvance, resolveFocusAfterStyleSwitch,
   resolvePostSetAdvance,
   type CalisthenicsExercise, type ExerciseEffort, type SetEffort, type WorkoutEntryLog,
@@ -92,12 +92,12 @@ export function useActiveWorkoutState({
   const buildScratchpad = useCallback(
     (
       status: 'active' | 'pending_save',
-      rest: { restEndAtMs: number | null; restTotalSec: number; restHint: string | null },
+      rest: { restEndAtMs: number | null; restPausedLeftMs?: number; restTotalSec: number; restHint: string | null },
       finishedAt?: string,
     ): ActiveWorkoutScratchpad => ({
       v: 1, status, templateId: isFreeSession ? undefined : template.id, templateName: template.name,
       executionStyle, warmedUp, startedAt: startedAtRef.current, finishedAt, focusIdx,
-      restEndAtMs: rest.restEndAtMs, restTotalSec: rest.restTotalSec, restHint: rest.restHint,
+      restEndAtMs: rest.restEndAtMs, restPausedLeftMs: rest.restPausedLeftMs, restTotalSec: rest.restTotalSec, restHint: rest.restHint,
       items: items.map((it) => ({
         exerciseId: it.exerciseId, name: exById.get(it.exerciseId)?.name ?? it.nameFallback,
         mode: exById.get(it.exerciseId)?.mode ?? it.modeFallback, targetSets: it.targetSets,
@@ -233,6 +233,31 @@ export function useActiveWorkoutState({
 
   return {
     executionStyle,
+    startedAt: startedAtRef.current,
+    applyLiveFrame: (frame: LiveFrame) => {
+      clearHold();
+      setShowGuide(false);
+      if (frame.executionStyle && frame.executionStyle !== executionStyle) {
+        setExecutionStyle(frame.executionStyle);
+      }
+      setDirection(frame.focus > focusIdx ? 1 : -1);
+      setFocusIdx((prev) => (frame.items[frame.focus] ? frame.focus : prev));
+      setItems((prev) => prev.map((item, i) => {
+        const remote = frame.items[i];
+        if (!remote || remote.exerciseId !== item.exerciseId) return item;
+        const nextSets = remote.sets.map((s, j) => ({
+          ...(item.sets[j] ?? { effort: 'good' as SetEffort }),
+          repsOrSec: s.repsOrSec,
+          completed: s.completed,
+        }));
+        return {
+          ...item,
+          restSeconds: remote.restSeconds,
+          ...(remote.effort !== undefined ? { effort: remote.effort } : {}),
+          sets: nextSets,
+        };
+      }));
+    },
     setExecutionStyleLive,
     toggleExecutionStyle: () => setExecutionStyleLive(executionStyle === 'circuit' ? 'sets' : 'circuit'),
     items, focusIdx, direction, showGuide, setShowGuide, roundState, totalSetsCount, completedCount,

@@ -239,8 +239,176 @@ test("vaultBackupPayloadSchema accepts backups with and without thoughts", () =>
       ...basePayload,
       collections: {
         ...basePayload.collections,
-        thoughts: [makeThought({ id: "t-backup", readWhen: "Cuando duda" })],
+        thoughts: [makeThought({ id: "t-backup", readWhen: "Cuando duda", rereadMode: "untilReady" })],
       },
     }),
   ).not.toThrow();
+});
+
+test("matchWritingsForMoment matches Spanish inflections and stems naturally", () => {
+  const writings: Thought[] = [
+    makeThought({
+      id: "t-procrastination",
+      title: "Primer paso sin perfección",
+      readWhen: "Cuando caigo en procrastinación",
+      linkedTriggers: ["comparación", "discusión con pareja"],
+      topics: ["exámenes"],
+    }),
+  ];
+
+  expect(
+    matchWritingsForMoment({ queryText: "estoy procrastinando demasiado", now: new Date(nowIso) }, writings)[0]?.thought.id,
+  ).toBe("t-procrastination");
+  expect(
+    matchWritingsForMoment({ queryText: "me comparo todo el tiempo", now: new Date(nowIso) }, writings)[0]?.thought.id,
+  ).toBe("t-procrastination");
+  expect(
+    matchWritingsForMoment({ queryText: "discutí fuerte ayer", now: new Date(nowIso) }, writings)[0]?.thought.id,
+  ).toBe("t-procrastination");
+  expect(
+    matchWritingsForMoment({ queryText: "tengo un examen difícil", now: new Date(nowIso) }, writings)[0]?.thought.id,
+  ).toBe("t-procrastination");
+});
+
+test("matchWritingsForMoment prioritizes concrete situation over generic emotion and excludes manual mode", () => {
+  const writings: Thought[] = [
+    makeThought({
+      id: "t-generic-emotion",
+      title: "Respirar",
+      linkedEmotions: ["Ansiedad"],
+      readWhen: "Cuando sobrepienso de noche",
+      linkedTriggers: ["insomnio"],
+    }),
+    makeThought({
+      id: "t-specific-situation",
+      title: "Poner límites en el trabajo",
+      readWhen: "Cuando mi jefe pide algo fuera de horario",
+      linkedTriggers: ["límites en el trabajo"],
+      topics: ["trabajo"],
+    }),
+    makeThought({
+      id: "t-manual",
+      title: "Solo archivo personal",
+      rereadMode: "manual",
+      readWhen: "Cuando mi jefe pide algo fuera de horario",
+      linkedEmotions: ["Ansiedad"],
+    }),
+  ];
+
+  const results = matchWritingsForMoment(
+    {
+      emotions: ["Ansiedad"],
+      queryText: "mi jefe volvió a escribir fuera de horario",
+      now: new Date(nowIso),
+    },
+    writings,
+  );
+  expect(results[0]?.thought.id).toBe("t-specific-situation");
+  expect(results.every((item) => item.thought.id !== "t-manual")).toBe(true);
+});
+
+test("matchWritingsForMoment finds neighboring emotions and postscript learnings without false positives", () => {
+  const writings: Thought[] = [
+    makeThought({
+      id: "t-anxiety",
+      title: "Bajar revoluciones",
+      linkedEmotions: ["Ansiedad"],
+      postscripts: [
+        {
+          id: "ps-1",
+          text: "Me sirvió muchísimo después de hablar con mi hermano sobre dinero.",
+          createdAt: "2026-12-10T10:00:00.000Z",
+        },
+      ],
+    }),
+  ];
+
+  const neighbor = matchWritingsForMoment({ emotions: ["Inquietud"], now: new Date(nowIso) }, writings);
+  expect(neighbor[0]?.thought.id).toBe("t-anxiety");
+  expect(neighbor[0]?.reason.toLowerCase()).toContain("ansiedad");
+
+  const fromPostscript = matchWritingsForMoment({ queryText: "hablé con mi hermano del dinero", now: new Date(nowIso) }, writings);
+  expect(fromPostscript[0]?.thought.id).toBe("t-anxiety");
+
+  const unrelated = matchWritingsForMoment({ queryText: "receta de pasta con tomate", now: new Date(nowIso) }, writings);
+  expect(unrelated).toEqual([]);
+});
+
+test("matchWritingsForMoment softens cooldown without dropping the sole valid match", () => {
+  const recent = "2026-12-22T19:55:00.000Z";
+  const writings: Thought[] = [
+    makeThought({
+      id: "t-sole",
+      title: "Calma",
+      linkedEmotions: ["Ansiedad"],
+      lastHelpfulAt: recent,
+    }),
+  ];
+  const results = matchWritingsForMoment({ emotions: ["Inquietud"], now: new Date(nowIso) }, writings);
+  expect(results[0]?.thought.id).toBe("t-sole");
+});
+
+test("inferRecentEmotionalContext extracts today's text without private blocks and backfills semantic AI candidates", () => {
+  const now = new Date("2026-12-23T12:00:00.000Z");
+  const ctx = inferRecentEmotionalContext(
+    [
+      {
+        date: "2026-12-23",
+        title: "Discusión sobre límites",
+        contentHtml: '<p>Me cuesta decir que no.</p><div data-private-block="true">SECRETO PRIVADO</div>',
+      },
+      {
+        date: "2026-12-21",
+        emotions: ["Tristeza"],
+      },
+    ],
+    now,
+  );
+  expect(ctx.source).toBe("today");
+  expect(ctx.queryText).toContain("Discusión sobre límites");
+  expect(ctx.queryText).not.toContain("SECRETO PRIVADO");
+
+  const library = Array.from({ length: 8 }, (_, idx) =>
+    makeThought({
+      id: `t-${idx}`,
+      title: idx === 7 ? "Síndrome del impostor" : `Nota ${idx}`,
+      readWhen: idx === 0 ? "Cuando hace frío" : undefined,
+      rereadMode: idx === 6 ? "manual" : idx === 7 ? "untilReady" : "context",
+      updatedAt: `2026-12-0${idx + 1}T10:00:00.000Z`,
+    }),
+  );
+  const candidates = buildThoughtCandidatesContext(library, { queryText: "fraude" }, 8, { backfillForSemanticAi: true });
+  expect(candidates.some((c) => c.id === "t-7")).toBe(true);
+  expect(candidates.every((c) => c.id !== "t-6")).toBe(true);
+});
+
+test("uses vault content without falling back to private paragraphs or older moods", () => {
+  const now = new Date(2026, 11, 23, 15);
+  const ctx = inferRecentEmotionalContext([
+    { date: "2026-12-22", emotions: ["Ansiedad"] },
+    { date: "2026-12-23", content: {
+      doc: { html: "<p>Examen de física</p><blockquote><p>Párrafo privado: secreto</p></blockquote>" },
+      plainText: "secreto",
+    } },
+  ], now);
+  expect(ctx.queryText).toBe("Examen de física");
+  expect(ctx.emotions).not.toContain("Ansiedad");
+  expect(inferRecentEmotionalContext([{ date: "2026-12-23", content: {
+    doc: { html: "<blockquote>Párrafo privado: secreto</blockquote>" }, plainText: "secreto",
+  } }], now).source).toBe("none");
+});
+
+test("does not infer sadness from solo or match short words inside unrelated terms", () => {
+  expect(inferEmotionsFromText("Solo quiero ir al cine").map(item => item.label)).not.toContain("Tristeza");
+  expect(matchWritingsForMoment({ triggers: ["ex"] }, [
+    makeThought({ id: "exam", topics: ["examen"] }),
+  ])).toEqual([]);
+});
+
+test("specific trigger phrases outrank popular single topics, regardless of tag order", () => {
+  const general = makeThought({ id: "general", topics: ["límites"], helpfulCount: 15, pinned: true });
+  const specific = makeThought({ id: "specific", topics: ["límites"], linkedTriggers: ["poner límites"] });
+  const results = matchWritingsForMoment({ queryText: "me cuesta poner limites" }, [general, specific]);
+  expect(results[0]?.thought.id).toBe("specific");
+  expect(results[0]?.reason).toContain("poner límites");
 });
