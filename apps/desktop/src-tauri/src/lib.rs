@@ -18,6 +18,7 @@ mod visual_edges;
 mod window_events;
 use pet::*;
 mod commands;
+mod ota;
 mod updates;
 
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -54,7 +55,15 @@ fn focus_main_window(app: &AppHandle) {
 pub fn run() {
     #[cfg(windows)]
     if std::env::args_os().nth(1).as_deref()==Some(std::ffi::OsStr::new("--pet-geometry")){uia_surfaces::helper();return;}
+    let mut context = tauri::generate_context!();
+    let ota_state = ota::OtaState::new(
+        ota::OtaState::default_root(&context.config().identifier),
+        env!("CARGO_PKG_VERSION").to_string(),
+    );
+    ota::wrap_context_assets(&mut context, ota_state.clone());
+
     let result = tauri::Builder::default()
+        .manage(ota_state)
         .manage(commands::oauth::Pending::default())
         .manage(commands::reminders::Scheduler::default())
         .manage(pet_overlay::Session::default())
@@ -174,7 +183,7 @@ pub fn run() {
             commands::reminders::cancel_local_reminder,
             commands::reminders::send_local_test_notification,
         ])
-        .run(tauri::generate_context!());
+        .run(context);
     if result.is_err() {
         eprintln!("No se pudo iniciar LaifOS.");
         std::process::exit(1)

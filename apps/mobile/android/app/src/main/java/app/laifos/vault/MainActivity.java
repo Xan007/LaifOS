@@ -1,6 +1,7 @@
 package app.laifos.vault;
 
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.os.Bundle;
 import android.os.Build;
 import android.view.ViewGroup;
@@ -10,6 +11,7 @@ import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 import app.laifos.vault.widget.LaifosWidgetBridge;
 import com.getcapacitor.BridgeActivity;
+import java.io.File;
 
 public class MainActivity extends BridgeActivity {
     @Override
@@ -33,6 +35,7 @@ public class MainActivity extends BridgeActivity {
         super.onCreate(savedInstanceState);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
         if (bridge == null) return;
+        applyWebOtaIfValid();
         bridge.getWebView().getSettings().setAllowFileAccess(false);
         if (Build.VERSION.SDK_INT >= 35) {
             // Apply one set of insets, including the IME, before WebView layout.
@@ -49,5 +52,31 @@ public class MainActivity extends BridgeActivity {
             });
             ViewCompat.requestApplyInsets(bridge.getWebView());
         }
+    }
+
+    private void applyWebOtaIfValid() {
+        SharedPreferences prefs = getSharedPreferences(UpdatesPlugin.OTA_PREFS, MODE_PRIVATE);
+        int savedCode = prefs.getInt("native_code", -1);
+        String savedPath = prefs.getString("path", null);
+        if (savedPath != null && savedCode == BuildConfig.VERSION_CODE && new File(savedPath, "index.html").isFile()) {
+            if (!savedPath.equals(bridge.getServerBasePath())) {
+                bridge.setServerBasePath(savedPath);
+            }
+            return;
+        }
+        if (savedCode != -1) {
+            prefs.edit().clear().apply();
+            getSharedPreferences("CapWebViewSettings", MODE_PRIVATE).edit().remove("serverBasePath").apply();
+            deleteDir(new File(getFilesDir(), "web-ota"));
+        }
+    }
+
+    private static void deleteDir(File dir) {
+        if (!dir.exists()) return;
+        File[] children = dir.listFiles();
+        if (children != null) {
+            for (File child : children) deleteDir(child);
+        }
+        dir.delete();
     }
 }

@@ -14,6 +14,7 @@
     "release:package": "powershell -ExecutionPolicy Bypass -File scripts/package-release.ps1",
     "release:publish": "powershell -ExecutionPolicy Bypass -File scripts/publish-release.ps1",
     "release": "powershell -ExecutionPolicy Bypass -File scripts/release.ps1",
+    "deploy:web": "powershell -ExecutionPolicy Bypass -File scripts/deploy-web.ps1",
     "dev": "npm run dev --workspace=@laifos/web",
     "dev:web": "npm run dev --workspace=@laifos/web",
     "dev:desktop": "npm run dev --workspace=@laifos/desktop",

@@ -1,4 +1,9 @@
+export function isWebOtaVersion(candidate: string) {
+  return /^web-\d{14}$/.test(candidate);
+}
+
 export function newerVersion(candidate: string, installed: string) {
+  if (isWebOtaVersion(candidate)) return true;
   const valid = /^(?:0|[1-9]\d{0,8})(?:\.(?:0|[1-9]\d{0,8})){2}$/;
   if (!valid.test(candidate) || !valid.test(installed)) return false;
   const next = candidate.split('.').map(Number);

@@ -6,11 +6,11 @@ import { Button } from '../../components/ui/Controls';
 import { releases } from '../../config/releases';
 import { SPRING_TACTILE } from '../../lib/motion';
 import { useVault } from '../vault/VaultContext';
-import { newerVersion, snoozed } from './versions';
+import { isWebOtaVersion, newerVersion, snoozed } from './versions';
 import { watchWebUpdates, webUpdates } from './webUpdates';
 
 const installed = releases.version ?? '';
-const NATIVE_INTERVAL = 6 * 60 * 60 * 1000;
+const NATIVE_INTERVAL = 30 * 60 * 1000;
 const WEB_INTERVAL = 15 * 60 * 1000;
 const WEB_SNOOZE_MS = 3 * 60 * 60 * 1000;
 const NATIVE_SNOOZE_MS = 24 * 60 * 60 * 1000;
@@ -132,19 +132,24 @@ export function UpdateNotice({ settings = false }: { settings?: boolean }) {
     update?.supported && (settings || (update.version && !update.hidden && !blocked)),
   );
   const available = Boolean(update?.version);
+  const webOta = Boolean(update?.version && isWebOtaVersion(update.version));
   const title = available
     ? update?.version === 'web'
       ? 'Hay una nueva versión de LaifOS'
-      : 'LaifOS ' + update?.version + ' disponible'
+      : webOta
+        ? 'Actualización rápida disponible'
+        : 'LaifOS ' + update?.version + ' disponible'
     : 'LaifOS' + (installed ? ' ' + installed : '');
   const detail = blocked
     ? 'Espera a que termine la sincronización.'
     : update?.message || (available
       ? runtime === 'web'
         ? 'Pulsa Actualizar para refrescar esta pestaña.'
-        : runtime === 'desktop'
-          ? 'La app se reiniciará al terminar.'
-          : 'Android te pedirá confirmación.'
+        : webOta
+          ? 'Se aplica al instante sin reinstalar la app.'
+          : runtime === 'desktop'
+            ? 'La app se reiniciará al terminar.'
+            : 'Android te pedirá confirmación.'
       : 'Buscamos actualizaciones al abrir la app.');
 
   return (
