@@ -48,6 +48,45 @@ describe('createWorkoutVoiceRuntime', () => {
     geminiFallback: false, speed: 1,
   } as const;
 
+  it('races approved comment voices after delay, cancels the loser and still starts with Fish next time', async () => {
+    vi.useFakeTimers();
+    const calls: string[] = [];
+    const cancelled: string[] = [];
+    const data = btoa(String.fromCharCode(...new Uint8Array(128).fill(7)));
+    globalThis.fetch = vi.fn(async (url, init) => {
+      const remote = String(url).endsWith('/fish') ? 'fish' : 'gemini';
+      calls.push(remote);
+      if (remote === 'fish') return new Promise<Response>((_, reject) => {
+        init?.signal?.addEventListener('abort', () => {
+          cancelled.push(remote);
+          reject(new DOMException('Aborted', 'AbortError'));
+        });
+      });
+      return Response.json({ steps: [{ type: 'model_output', content: [{ type: 'audio', data }] }] });
+    }) as typeof fetch;
+    const runtime = createWorkoutVoiceRuntime({
+      voiceSettings: { ...fish, providerOrder: ['fish', 'gemini', 'device'], geminiFallback: true },
+      geminiApiKey: 'test', workerBase: '', cachedCloudOnly: true,
+    });
+    const controller = new AbortController();
+    try {
+      runtime.prepareComments(['Primera frase'], controller.signal);
+      await vi.advanceTimersByTimeAsync(3199);
+      expect(calls).toEqual(['fish']);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(calls).toEqual(['fish', 'gemini']);
+      expect(cancelled).toEqual(['fish']);
+      runtime.prepareComments(['Segunda frase'], controller.signal);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(calls).toEqual(['fish', 'gemini', 'fish', 'gemini']);
+      expect(await getCachedClip(buildVoiceCacheKey('gemini', 'Kore', 'Segunda frase'))).toBeTruthy();
+    } finally {
+      controller.abort();
+      runtime.dispose();
+      vi.useRealTimers();
+    }
+  });
+
   it('does not send local-only text to a remote voice', async () => {
     globalThis.fetch = vi.fn();
     const runtime = createWorkoutVoiceRuntime({ voiceSettings: fish, workerBase: '' });
@@ -64,6 +103,38 @@ describe('createWorkoutVoiceRuntime', () => {
     await runtime.speak('Siguiente: Remo, 8 repeticiones.', { allowDynamic: true });
     expect(globalThis.fetch).not.toHaveBeenCalled();
     runtime.dispose();
+  });
+
+  it('prepares a dynamic comment once in memory and replays it with the chosen voice', async () => {
+    const line = 'Un poco de calma.';
+    const fetchMock = vi.fn(async () => new Response(new Uint8Array(128).fill(7)));
+    globalThis.fetch = fetchMock;
+    const rt = createWorkoutVoiceRuntime({ voiceSettings: fish, workerBase: '', cachedCloudOnly: true });
+    const key = buildVoiceCacheKey('fish', 's3-pro-free:default', line);
+    rt.prepareComments([line], new AbortController().signal);
+    await vi.waitFor(async () => expect(await getCachedClip(key)).not.toBeNull());
+    expect(await getCachedClip(key, true)).toBeNull();
+    await rt.speak(line, { priority: 'ambient', preparedComment: true });
+    expect(rt.getEngineLabel()).toBe('Fish Audio');
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    rt.dispose();
+  });
+
+  it('cancels pending comment synthesis without fetching at playback time', async () => {
+    const fetchMock = vi.fn().mockImplementation((_url: string, init: RequestInit) => new Promise((_resolve, reject) => {
+      init.signal?.addEventListener('abort', () => reject(new Error('aborted')));
+    }));
+    globalThis.fetch = fetchMock;
+    const rt = createWorkoutVoiceRuntime({ voiceSettings: fish, workerBase: '', cachedCloudOnly: true });
+    const controller = new AbortController();
+    rt.prepareComments(['Ritmo tranquilo.', 'Ya falta poco.'], controller.signal);
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+    await rt.speak('Ritmo tranquilo.', { priority: 'ambient', preparedComment: true });
+    await rt.speak('Tres', { priority: 'critical' });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    controller.abort();
+    expect(fetchMock.mock.calls[0]?.[1].signal.aborted).toBe(true);
+    rt.dispose();
   });
 
   it('uses a prepared countdown without fetching or reapplying paid Fish speed', async () => {
@@ -128,7 +199,7 @@ describe('createWorkoutVoiceRuntime', () => {
     expect(fetchMock).toHaveBeenCalledTimes(2);
     expect(String(fetchMock.mock.calls[0]?.[0])).toBe('https://worker.example/api/v1/voice/fish');
     expect(String(fetchMock.mock.calls[1]?.[0])).toBe('https://generativelanguage.googleapis.com/v1beta/interactions');
-    expect(onEngine).toHaveBeenCalledWith('Gemini — Kore');
+    expect(onEngine).toHaveBeenCalledWith('Respaldo: Gemini — Kore');
 
     runtime.dispose();
   });
@@ -268,7 +339,7 @@ describe('createWorkoutVoiceRuntime', () => {
     });
     await putCachedClip(buildVoiceCacheKey('gemini', 'Kore', 'Dos'), new Uint8Array(128).fill(1));
     await rt.speak('Dos', { priority: 'critical' });
-    expect(rt.getEngineLabel()).toBe('Gemini — Kore');
+    expect(rt.getEngineLabel()).toBe('Respaldo: Gemini — Kore');
     expect(globalThis.fetch).not.toHaveBeenCalled();
     rt.dispose();
   });

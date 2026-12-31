@@ -19,10 +19,18 @@ export function BotanicalArt({ paint, trunk }: { paint: Paint; trunk: TreeBranch
       </radialGradient>
     </defs>
     <path d="M0 261 Q151 223 360 259 V314 H0Z" fill={'url(#'+id+'-soil)'}/>
-    {paint.vitality === 'autumn' && trunk.children.slice(0,2).map((node,i) =>
+    {paint.vitality === 'autumn' && trunk.children.slice(0,3).map((node,i) =>
       <g key={node.id} transform={'translate('+node.tipX+' '+node.tipY+')'}>
-        <path className="tree-drift" style={{animationDelay: -i*4+'s'}} d={blade(paint.kind,i)} fill={paint.full}/>
+        <path className="tree-drift" style={{animationDelay: -i*2.7+'s'}} d={blade(paint.kind,i)} fill={paint.full}/>
       </g>)}
+    {paint.vitality === 'dormant' && (
+      <g opacity=".65">
+        {[[132, 249, -68, .48], [156, 253, 52, .44], [202, 251, 74, .5], [228, 248, -46, .42], [178, 255, 18, .4]].map(([x, y, rot, sc], i) => (
+          <path key={i} d={blade(paint.kind, i % 3)} fill={paint.full}
+            transform={`translate(${x} ${y}) rotate(${rot}) scale(${sc})`} />
+        ))}
+      </g>
+    )}
     {paint.vitality !== 'dormant' && <g><path className="tree-petal" opacity="0" d={blade(paint.kind, 0)} fill={paint.full}/></g>}
   </g>;
 }
@@ -42,8 +50,9 @@ export function LeafArt({ paint, leaf }: { paint: Paint; leaf: PlacedLeaf }) {
   const base = full ? paint.full : paint.minimal;
   const shadow = 'color-mix(in oklab, '+base+' 82%, oklch(20% .02 155))';
   const shape = blade(kind, variant);
-  const size = sprout ? .87 : (resting ? .66 : kind === 'cypress' ? .74 : .84) * paint.density;
-  return <g transform={'scale('+size+')'}>
+  const size = sprout ? .87 : (resting ? .64 : vitality === 'autumn' ? .79 : kind === 'cypress' ? .74 : .84) * paint.density;
+  const leafOpacity = resting ? .72 : 1;
+  return <g transform={'scale('+size+')'} opacity={leafOpacity}>
     <g className="tree-fan" style={{ animationDelay: -x % 7+'s' }}>
       <g transform={full || leaf.matured ? undefined : 'scale(.72 .82)'}>
         <path d={shape} fill={base} className="tree-leaf-shape"/>

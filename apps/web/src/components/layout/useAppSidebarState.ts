@@ -12,7 +12,7 @@ export interface SidebarExpandedLists {
   training: boolean;
 }
 
-const DEFAULT_SECTIONS: SidebarSectionsOpen = { journal: true, habits: true, plans: true };
+const DEFAULT_SECTIONS: SidebarSectionsOpen = { journal: false, habits: false, plans: false };
 const DEFAULT_EXPANDED: SidebarExpandedLists = { trees: false, plans: false, training: false };
 
 export function readStoredBool(key: string, fallback: boolean): boolean {

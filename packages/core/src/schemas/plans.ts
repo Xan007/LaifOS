@@ -4,6 +4,7 @@ import { idSchema, isoTimestampSchema, mediaRefSchema } from "./common.ts";
 
 export const planCadenceSchema = z.enum(["once", "daily"]);
 export const planTapBehaviorSchema = z.enum(["open-canvas", "quick-fill"]);
+export const planFinishSchema = z.enum(["matte", "holo", "prism", "cosmos", "gold", "aurora"]);
 export const todoBucketSchema = z.enum(["today", "week", "someday"]);
 
 export const planFillSchema = z.object({
@@ -57,6 +58,8 @@ export const planSchema = z.object({
   colorHue: z.number().min(0).max(360),
   colorTint: z.number().min(0).max(100).optional(),
   followTheme: z.boolean().optional(),
+  finish: planFinishSchema.optional(),
+  finishOpacity: z.number().min(0).max(100).optional(),
   tapBehavior: planTapBehaviorSchema,
   defaultFill: planFillSchema.optional(),
   stages: z.array(planStageSchema),
@@ -83,6 +86,7 @@ export const todoItemSchema = z.object({
 
 export type PlanCadence = z.infer<typeof planCadenceSchema>;
 export type PlanTapBehavior = z.infer<typeof planTapBehaviorSchema>;
+export type PlanFinish = z.infer<typeof planFinishSchema>;
 export type PlanFill = z.infer<typeof planFillSchema>;
 export type PlanSubstep = z.infer<typeof planSubstepSchema>;
 export type PlanStep = z.infer<typeof planStepSchema>;

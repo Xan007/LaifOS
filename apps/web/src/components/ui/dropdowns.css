@@ -1,0 +1,117 @@
+/* Keep native details keyboard and focus behavior. Leave icon-only menus alone. */
+:is([role="dialog"], dialog) details > summary:not([aria-label]),
+button.disclosure-trigger {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 46px;
+  padding: 9px 12px;
+  border-radius: 14px;
+  list-style: none;
+  cursor: pointer;
+  color: var(--ink);
+  font-size: 14px;
+  line-height: 1.4;
+  font-weight: 500;
+  text-align: left;
+  text-decoration: none;
+  background: color-mix(in oklch, var(--ink) 4%, transparent);
+  touch-action: manipulation;
+
+  &::-webkit-details-marker { display: none; }
+  &:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  @media (hover: hover) {
+    &:hover { background: color-mix(in oklch, var(--ink) 8%, transparent); }
+  }
+  &:where(:not(.disclosure-trigger):not(:has(> :is(.lucide-chevron-down, .lucide-chevron-right, .lucide-chevron-up))))::after {
+    content: "";
+    flex: none;
+    width: 8px;
+    height: 8px;
+    margin: -4px 5px 0 auto;
+    border: solid var(--ink-soft);
+    border-width: 0 1.6px 1.6px 0;
+    transform: rotate(45deg);
+  }
+  & > .lucide-chevron-down,
+  & .lucide-chevron-down {
+    color: var(--ink-soft);
+    flex: none;
+  }
+  & > .lucide-chevron-down {
+    order: 1;
+    margin-inline-start: auto;
+  }
+}
+
+:is([role="dialog"], dialog) details[open] > summary:not([aria-label]),
+button.disclosure-trigger[aria-expanded="true"] {
+  background: color-mix(in oklch, var(--accent) 11%, transparent);
+  color: var(--ink);
+  margin-bottom: 8px;
+  &::after {
+    transform: translateY(4px) rotate(225deg);
+    border-color: var(--accent);
+  }
+  & .lucide-chevron-down {
+    color: var(--accent);
+  }
+}
+
+:is([role="dialog"], dialog) details[open] > summary:not([aria-label]) > .lucide-chevron-down {
+  transform: rotate(180deg);
+}
+
+.choice-trigger {
+  cursor: pointer;
+  color: var(--ink);
+  touch-action: manipulation;
+  &:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  @media (hover: hover) {
+    &:hover { border-color: color-mix(in oklch, var(--ink) 24%, var(--line)); }
+  }
+  & > svg { color: var(--ink-soft); flex: none; }
+  &[aria-expanded="true"] {
+    border-color: var(--accent);
+    & > svg { transform: rotate(180deg); color: var(--accent); }
+  }
+}
+
+.choice-menu {
+  max-width: min(calc(100vw - 24px), var(--available-width));
+  min-width: min(var(--available-width), max(12rem, var(--anchor-width)));
+  overflow-wrap: anywhere;
+  overscroll-behavior: contain;
+  box-shadow: 0 6px 22px oklch(0 0 0 / 0.12);
+  & [role="option"][aria-selected="true"] {
+    background: color-mix(in oklch, var(--accent) 12%, transparent);
+    font-weight: 600;
+    & svg { color: var(--accent); }
+  }
+  & [role="option"][data-highlighted] {
+    outline: 1px solid color-mix(in oklch, var(--accent) 55%, transparent);
+    outline-offset: -1px;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :is([role="dialog"], dialog) details > summary:not([aria-label]),
+  button.disclosure-trigger {
+    transition: background-color 160ms ease-out, color 160ms ease-out;
+  }
+  .choice-trigger {
+    transition: border-color 160ms ease-out, background-color 160ms ease-out;
+  }
+  .choice-trigger > svg,
+  :is([role="dialog"], dialog) summary::after,
+  :is([role="dialog"], dialog) summary > .lucide-chevron-down,
+  button.disclosure-trigger .lucide-chevron-down {
+    transition: transform 160ms ease-out, color 160ms ease-out, border-color 160ms ease-out;
+  }
+  .choice-menu {
+    transform-origin: var(--transform-origin);
+    transition: opacity 120ms ease-out, transform 120ms ease-out;
+    &[data-starting-style], &[data-ending-style] { opacity: 0; transform: scale(.98); }
+  }
+}

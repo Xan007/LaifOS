@@ -13,6 +13,8 @@ import {
 import { fromBase64Url, toBase64Url } from '@laifos/crypto';
 import { registerPlugin } from '@capacitor/core';
 
+const automaticKey = (id: string) => 'laifos-passkey-auto:' + id;
+
 const biometrics = registerPlugin<{
   status(options: {id: string}): Promise<{supported: boolean; enabled: boolean; automatic: boolean}>;
   setAutomatic(options: {id: string; enabled: boolean}): Promise<void>;
@@ -42,7 +44,11 @@ export function usePasskeyUnlock(
         void biometrics.status({id}).then(state => {
           if (active) { setNative(state.supported); setAutomatic(state.automatic); setEnabled(state.enabled); }
         }).catch(() => { if (active) setNative(false); });
-      } else setEnabled(id ? hasStoredPasskey(id) : false);
+      } else {
+        setEnabled(id ? hasStoredPasskey(id) : false);
+        try { setAutomatic(Boolean(id && localStorage.getItem(automaticKey(id)) === '1')); }
+        catch { setAutomatic(false); }
+      }
     });
     return () => {
       active = false;
@@ -66,7 +72,10 @@ export function usePasskeyUnlock(
 
   const disable = useCallback(async () => {
     if (android && vaultId) await biometrics.remove({id: vaultId});
-    else if (vaultId) removeStoredPasskey(vaultId);
+    else if (vaultId) {
+      removeStoredPasskey(vaultId);
+      localStorage.removeItem(automaticKey(vaultId));
+    }
     setAutomatic(false);
     setEnabled(false);
   }, [vaultId, android]);
@@ -86,10 +95,11 @@ export function usePasskeyUnlock(
   }, [manager, onUnlocked, supported, android]);
 
   return {
-    automaticBiometrics: android && automatic,
+    automaticBiometrics: enabled && automatic,
     setAutomaticBiometrics: async (enabled: boolean) => {
-      if (!android || !vaultId) return;
-      await biometrics.setAutomatic({id: vaultId, enabled});
+      if (!vaultId) return;
+      if (android) await biometrics.setAutomatic({id: vaultId, enabled});
+      else localStorage.setItem(automaticKey(vaultId), enabled ? '1' : '0');
       setAutomatic(enabled);
     },
     passkeySupported: supported,

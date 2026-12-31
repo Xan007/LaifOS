@@ -22,7 +22,7 @@ export interface UseVaultSyncOptions {
   manager: VaultManager;
   unlocked: boolean;
   onboarding: boolean;
-  onRestored: () => void;
+  onRestored: () => void | Promise<void>;
   onRemoteDataApplied: () => Promise<void>;
 }
 
@@ -94,7 +94,7 @@ export function useVaultSync({
       try {
         await engine.link(grant, password, options);
         await onRemoteDataApplied();
-        if (password !== undefined) onRestored();
+        if (password !== undefined) await onRestored();
         setSyncError(null);
       } finally {
         await refreshMeta();

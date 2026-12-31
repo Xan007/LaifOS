@@ -32,7 +32,7 @@ export function UnlockScreen({
 }) {
   const android = usePlatform().runtime === 'android';
   const [manual, setManual] = useState(false);
-  const biometric = android && onUnlockWithPasskey && !manual;
+  const biometric = (android || automatic) && onUnlockWithPasskey && !manual;
   const [password, setPassword] = useState('');
   const [submitStatus, setSubmitStatus] = useState<VaultSubmitStatus>('idle');
   const [error, setError] = useState<string | null>(null);
@@ -103,9 +103,15 @@ export function UnlockScreen({
 
   const attempted = useRef(false);
   useEffect(() => {
-    if (!automatic || !biometric || attempted.current || password || document.hidden) return;
-    attempted.current = true;
-    void authenticate();
+    if (!automatic || !biometric || attempted.current || password) return;
+    const tryUnlock = () => {
+      if (document.hidden || attempted.current) return;
+      attempted.current = true;
+      void authenticate();
+    };
+    tryUnlock();
+    document.addEventListener('visibilitychange', tryUnlock);
+    return () => document.removeEventListener('visibilitychange', tryUnlock);
   }, [automatic, biometric, password]);
 
   const hour = new Date().getHours();

@@ -5,6 +5,7 @@ import {
   type AiProviderConfig,
   type AiProviderId,
 } from "../schemas/anchor.ts";
+import { aiKeyCooldownMs, markAiKeyFailure, markAiKeySuccess, orderAiKeys } from "./key-rotation.ts";
 import { getProviderAdapter, resolveProviderBaseUrl } from "./providers/index.ts";
 import {
   getAiProviderMeta,
@@ -105,7 +106,7 @@ export async function runWithFallback(
       model,
       label: meta.label,
       baseUrl,
-      keyCandidates: meta.requiresApiKey ? keys : [undefined],
+      keyCandidates: meta.requiresApiKey ? orderAiKeys(entry.provider, keys) : [undefined],
     });
   }
 
@@ -176,6 +177,7 @@ export async function runWithFallback(
           attempts.push({ provider: entry.provider, model, ok: false, reason: 'invalid_request', message: 'Formato de respuesta no válido.' });
           break;
         }
+        markAiKeySuccess(entry.provider, apiKey);
         attempts.push({ provider: entry.provider, model, ok: true });
         return {
           ...result,
@@ -201,6 +203,7 @@ export async function runWithFallback(
         }
 
         if (timedOut) {
+          markAiKeyFailure(entry.provider, apiKey, aiKeyCooldownMs(undefined));
           attempts.push({
             provider: entry.provider,
             model,
@@ -212,6 +215,8 @@ export async function runWithFallback(
         }
 
         if (error instanceof AiProviderError) {
+          const isKeyMessage = /api[_\s-]?key|quota|rate[\s_-]?limit|resource[_\s-]?exhausted|exceeded|billing|credit|balance|insufficient/i.test(error.message);
+          markAiKeyFailure(entry.provider, apiKey, isKeyMessage ? aiKeyCooldownMs(429) : aiKeyCooldownMs(error.status));
           attempts.push({
             provider: entry.provider,
             model,
@@ -222,7 +227,7 @@ export async function runWithFallback(
           });
           const canRotateKey =
             hasMoreKeys &&
-            (error.recoverable || error.status === 401 || error.status === 402 || error.status === 403);
+            (error.recoverable || error.status === 401 || error.status === 402 || error.status === 403 || isKeyMessage);
           if (canRotateKey) continue;
           if (!error.recoverable) break chainLoop;
           break;

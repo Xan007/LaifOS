@@ -20,7 +20,8 @@ import { ActiveExerciseHeading } from './ActiveExerciseHeading';
 import { ActiveExercisePickerSheet } from './ActiveExercisePickerSheet';
 import { ActiveExerciseSets } from './ActiveExerciseSets';
 import { ActiveWorkoutHeader } from './ActiveWorkoutHeader';
-import { writeActiveWorkoutScratchpad, type ActiveWorkoutScratchpad } from './activeWorkoutScratchpad';
+import { useWorkoutCheckpoint } from './hooks/useWorkoutCheckpoint';
+import { clearActiveWorkoutScratchpad, type ActiveWorkoutScratchpad } from './activeWorkoutScratchpad';
 import { useActiveWorkoutState } from './hooks/useActiveWorkoutState';
 import { useActiveWorkoutTimers } from './hooks/useActiveWorkoutTimers';
 import { useSmartWakeLock } from './hooks/useSmartWakeLock';
@@ -87,6 +88,7 @@ export function ActiveWorkoutView({
   const currentMode = currentEx?.mode ?? currentItem?.modeFallback ?? 'reps';
   const setDurationSec = estimateSetDurationSec(nextTarget, currentMode, coach.prefs.secPerRep, currentItem?.tempo);
   const timers = useActiveWorkoutTimers({
+    routine: { items: workout.items, exercises: exById, focus: workout.focusIdx, locked: vaultLocked },
     autoStart: coach.prefs.autoFlow && !pickerOpen && !confirmExit && !vaultLocked && !workout.showGuide &&
       Boolean(currentItem?.sets.some((set) => !set.completed)),
     coach,
@@ -134,17 +136,7 @@ export function ActiveWorkoutView({
   restApiRef.current.startRest = timers.startRest;
   restApiRef.current.clearHold = timers.clearHold;
 
-  useEffect(() => {
-    if (!persistScratchpad) return;
-    writeActiveWorkoutScratchpad(
-      workout.buildScratchpad('active', {
-        restEndAtMs: timers.restEndAtMs,
-        restTotalSec: timers.restTotalSec,
-        restPausedLeftMs: timers.restPausedLeftMs,
-        restHint: timers.restActive ? currentExName : null,
-      }),
-    );
-  }, [persistScratchpad, workout.buildScratchpad, timers.restEndAtMs, timers.restTotalSec, timers.restPausedLeftMs, timers.restActive, currentExName]);
+  const saveCheckpoint = useWorkoutCheckpoint(workout, timers, currentExName, persistScratchpad, vaultLocked);
 
   useSmartWakeLock({
     autoWake: Boolean(timers.holdInfo),
@@ -154,7 +146,14 @@ export function ActiveWorkoutView({
     alertBody: 'Terminó el descanso.',
   });
 
-  const handleExitAttempt = () => (vaultLocked ? onCancel() : workout.completedCount > 0 ? setConfirmExit(true) : workout.handleDiscardAndCancel());
+  const handleExitAttempt = () => {
+    coach.stop();
+    if (vaultLocked) return onCancel();
+    if (!persistScratchpad) return setConfirmExit(true);
+    saveCheckpoint();
+    clearActiveWorkoutScratchpad();
+    onCancel();
+  };
   const handleFinishAttempt = () => {
     if (workout.completedCount === 0) return workout.handleDiscardAndCancel();
     if (!vaultLocked && workout.completedCount < workout.totalSetsCount) return setConfirmExit(true);
@@ -192,7 +191,7 @@ export function ActiveWorkoutView({
       <ActiveWorkoutHeader
         position={workout.items.length > 1 ? `Ejercicio ${workout.focusIdx + 1} de ${workout.items.length}` : undefined}
         progress={progress}
-        voiceControl={<WorkoutVoicePopover showAutoFlow prefs={coach.prefs} engineLabel={coach.engineLabel} vaultLocked={vaultLocked} onPreview={coach.preview} previewing={coach.previewing} previewProvider={coach.previewProvider} onUpdate={coach.updatePrefs} />}
+        voiceControl={<WorkoutVoicePopover comments={timers.comments} showAutoFlow prefs={coach.prefs} engineLabel={coach.engineLabel} vaultLocked={vaultLocked} onPreview={coach.preview} previewing={coach.previewing} previewProvider={coach.previewProvider} onUpdate={coach.updatePrefs} onPreset={coach.applyPreset} onRepeat={coach.repeatLast} />}
         manualWake={manualWake}
         executionStyle={workout.executionStyle}
         vaultLocked={vaultLocked}

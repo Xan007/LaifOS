@@ -68,7 +68,7 @@ export function shouldCommitSwipe(
 ): boolean {
   const absDx = Math.abs(dx);
   if (absDx >= commitDistancePx) return true;
-  return absDx >= 22 && Math.abs(velocityPxMs) >= commitVelocityPxMs;
+  return absDx >= 22 && dx * velocityPxMs > 0 && Math.abs(velocityPxMs) >= commitVelocityPxMs;
 }
 
 interface GestureState {
@@ -187,9 +187,9 @@ export function useSubTabSwipe<T extends string>({
       const validTarget = nextIndex >= 0 && nextIndex < tabs.length;
 
       if (
-        !cancelled &&
+        !cancelled && !disabled &&
         validTarget &&
-        shouldCommitSwipe(dx, g.vx, commitDistancePx, commitVelocityPxMs)
+        shouldCommitSwipe(dx, event.timeStamp - g.lastTime > 100 ? 0 : g.vx, commitDistancePx, commitVelocityPxMs)
       ) {
         dragX.jump(0);
         triggerHaptic('light');
@@ -198,7 +198,7 @@ export function useSubTabSwipe<T extends string>({
         resetPosition();
       }
     },
-    [activeIndex, commitDistancePx, commitVelocityPxMs, dragX, onChange, resetPosition, tabs],
+    [activeIndex, disabled, commitDistancePx, commitVelocityPxMs, dragX, onChange, resetPosition, tabs],
   );
 
   const onPointerUp = useCallback(

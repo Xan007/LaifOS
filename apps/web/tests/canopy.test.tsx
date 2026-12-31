@@ -36,10 +36,17 @@ it.each(Object.keys(species) as Species[])('keeps %s foliage free of badges and 
       for (const palette of LEAF_PALETTES) {
         const svg = renderToStaticMarkup(<Sample kind={kind} count={count} season={season} {...palette}/>);
         expect(svg).not.toMatch(/stroke=|<circle|<filter|NaN|undefined/);
-        const leaves = [...svg.matchAll(/fill="([^"]+)" class="tree-leaf-shape"/g)];
-        expect(leaves.map(match => match[1])).toEqual([
-          leafTone(palette.full), leafTone(palette.minimal, true), leafTone(palette.minimal, true),
-        ]);
+        const leaves = [...svg.matchAll(/fill="([^"]+)" class="tree-leaf-shape"/g)].map(match => match[1]);
+        expect(leaves).toHaveLength(3);
+        if (season === 'vibrant') {
+          expect(leaves).toEqual([
+            leafTone(palette.full), leafTone(palette.minimal, true), leafTone(palette.minimal, true),
+          ]);
+        } else {
+          for (const fill of leaves) {
+            expect(fill).toContain('color-mix(');
+          }
+        }
       }
     }
   }
@@ -87,13 +94,17 @@ it('keeps olive twigs inside the upper canopy without drooping below the crown',
   }
 });
 
-it('anchors canopy tones to the selected hue family across species and seasons', () => {
+it('anchors vibrant canopy tones to the selected hue and shifts smoothly when drying', () => {
   for (const kind of Object.keys(species) as Species[]) {
-    for (const season of ['vibrant', 'autumn', 'dormant'] as const) {
-      const tones = canopyTones(kind, 305, season);
-      expect(tones).toHaveLength(4);
-      expect(tones[1]).toContain(' 305)');
-    }
+    const vibrant = canopyTones(kind, 305, 'vibrant');
+    const autumn = canopyTones(kind, 305, 'autumn');
+    const dormant = canopyTones(kind, 305, 'dormant');
+    expect(vibrant).toHaveLength(4);
+    expect(autumn).toHaveLength(4);
+    expect(dormant).toHaveLength(4);
+    expect(vibrant[1]).toContain(' 305)');
+    expect(autumn[1]).not.toEqual(vibrant[1]);
+    expect(dormant[1]).toContain(' 78)');
   }
 });
 

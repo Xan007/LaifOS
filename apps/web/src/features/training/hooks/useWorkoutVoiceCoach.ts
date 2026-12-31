@@ -11,6 +11,9 @@ import {
   normalizeWorkoutVoicePrefs,
   resolveCheerLines,
   resolveSecondTick,
+  applyWorkoutCoachPreset,
+  pickCheerIndex,
+  type WorkoutCoachPreset,
   type WorkoutVoicePrefs,
 } from '@laifos/core';
 import { resolveVoiceWorkerBase } from '../../../lib/voice-engine/providers';
@@ -31,6 +34,7 @@ import {
   warmWorkoutSounds,
 } from '../../../lib/workout-audio';
 import { unlockWorkoutAudio } from '../../../lib/voice-engine/pcm-player';
+import { flushVoiceDucking } from '../../../lib/voice-engine/audio-ducking';
 import { useOptionalVaultVoiceConfig } from '../../vault/VaultVoiceContext';
 
 type Tick = 1 | 2 | 3 | 4 | 5;
@@ -75,10 +79,13 @@ export function useWorkoutVoiceCoach(locked = false) {
     cancelVoicePrep();
     stopWorkoutSounds();
     runtime.current?.stop();
+    flushVoiceDucking();
   }
   const finishing = useRef(false);
+  const commenting = useRef(false);
   const lastSignal = useRef(-Infinity);
-  const lastCheerIdx = useRef(-1);
+  const recentCheers = useRef<number[]>([]);
+  const lastSpoken = useRef<{ line: string; opts: Parameters<WorkoutVoiceRuntime['speak']>[1] } | null>(null);
   const fallbackTone = useRef<() => void>(playPrepTone);
   const current = useRef(prefs);
   current.current = prefs;
@@ -105,10 +112,9 @@ export function useWorkoutVoiceCoach(locked = false) {
     runtime.current = rt;
     if (current.current.mode === 'voice' && current.current.volume) {
       const cuesToPrepare = workoutCueList(current.current);
+      // Warm existing cache immediately and quietly prefetch any missing cues with the #1 provider.
       void rt.warmCache(cuesToPrepare).then(() => {
-        if (runtime.current === rt && current.current.mode === 'voice' && current.current.volume) {
-          rt.prefetch(cuesToPrepare);
-        }
+        if (runtime.current === rt) rt.prefetch(cuesToPrepare);
       });
     }
     setEngine(rt.getEngineLabel());
@@ -122,18 +128,16 @@ export function useWorkoutVoiceCoach(locked = false) {
 
   function updatePrefs(patch: Partial<WorkoutVoicePrefs>) {
     const next = normalizeWorkoutVoicePrefs({ ...saved, ...patch });
-    if (!next.volume || patch.mode || patch.minimal !== undefined) {
+    if (!next.volume || patch.mode || patch.minimal !== undefined || patch.countdown !== undefined) {
       stop();
     }
     current.current = effectiveWorkoutVoicePrefs(next);
-    if (next.mode === 'voice' && (patch.mode || patch.minimal !== undefined)) {
+    if (next.mode === 'voice' && (patch.mode || patch.minimal !== undefined || patch.countdown !== undefined)) {
       const cuesToPrepare = workoutCueList(next);
       const rt = runtime.current;
       if (rt) {
         void rt.warmCache(cuesToPrepare).then(() => {
-          if (runtime.current === rt && current.current.mode === 'voice' && current.current.volume) {
-            rt.prefetch(cuesToPrepare);
-          }
+          if (runtime.current === rt) rt.prefetch(cuesToPrepare);
         });
       }
     }
@@ -149,16 +153,21 @@ export function useWorkoutVoiceCoach(locked = false) {
     const p = current.current;
     if (!p.volume || p.mode === 'muted') return;
     lastSignal.current = performance.now();
+    if (commenting.current) runtime.current?.interrupt();
+    commenting.current = false;
     fallbackTone.current = tone;
     if (p.mode === 'beeps' || p.countdownBeeps) tone();
     if (p.mode !== 'voice') return;
-    void runtime.current?.speak(line, {
+    const speakOpts = {
       priority: opts?.priority ?? 'normal',
       volume: p.volume,
       deviceText: p.announceExerciseNames ? opts?.full : undefined,
       detailText: p.announceExerciseNames ? opts?.detail : undefined,
       interruptDetail: opts?.interruptDetail ?? true,
-    });
+    } as const;
+    // Only informative cues are worth repeating, not countdown digits.
+    if (opts?.full || line === cues.rest || line === cues.start) lastSpoken.current = { line, opts: speakOpts };
+    void runtime.current?.speak(line, speakOpts);
   }
 
   function announceExerciseChange(name?: string, target?: number, mode?: 'reps' | 'hold') {
@@ -171,6 +180,16 @@ export function useWorkoutVoiceCoach(locked = false) {
     prefs,
     engineLabel,
     updatePrefs,
+    applyPreset(preset: WorkoutCoachPreset) {
+      updatePrefs(applyWorkoutCoachPreset(saved, preset));
+    },
+    repeatLast() {
+      const last = lastSpoken.current;
+      const p = current.current;
+      if (!last || !p.volume || p.mode !== 'voice') return;
+      unlockWorkoutAudio();
+      void runtime.current?.speak(last.line, { ...last.opts, priority: 'critical', volume: p.volume });
+    },
     announceExerciseChange,
     previewing,
     previewProvider: runtime.current?.getPrimaryProvider(),
@@ -204,8 +223,10 @@ export function useWorkoutVoiceCoach(locked = false) {
       const intro = formatSpokenExerciseIntro(name, target, resolvedMode);
       signal(cues.prep, playPrepTone, intro ? { full: `Prepárate: ${intro}.`, detail: `${intro}.` } : undefined);
     },
-    announceWorkStart(_name?: string, _target?: number, _mode?: 'reps' | 'hold') {
-      if (current.current.transitions) signal(cues.start, playWorkStartTone);
+    announceWorkStart(name?: string, target?: number, mode?: 'reps' | 'hold') {
+      if (!current.current.transitions) return;
+      const intro = formatSpokenExerciseIntro(name, target, mode ?? 'hold');
+      signal(cues.start, playWorkStartTone, intro ? { full: 'Empieza: ' + intro + '.', detail: intro + '.' } : undefined);
     },
     announceHalfway() {
       if (current.current.halfway) signal(cues.halfway, playHalfwayTone, { interruptDetail: false });
@@ -213,15 +234,25 @@ export function useWorkoutVoiceCoach(locked = false) {
     announceTenSeconds() {
       if (current.current.tenSecWarning) signal(cues.ten, playTenSecTone, { interruptDetail: false });
     },
+    prepareComments(lines: string[], signal: AbortSignal) {
+      runtime.current?.prepareComments(lines, signal);
+    },
+    announceComment(line: string, cloud: boolean) {
+      const p = current.current;
+      if (!p.volume || p.minimal || p.mode !== 'voice' || previewing) return;
+      lastSignal.current = performance.now();
+      commenting.current = true;
+      fallbackTone.current = () => {};
+      void runtime.current?.speak(line, { preparedComment: true, localOnly: !cloud, priority: 'ambient', volume: p.volume });
+    },
     announceCheer() {
       const p = current.current;
       if (!p.cheers || p.minimal || !p.volume || p.mode !== 'voice') return;
       const pool = resolveCheerLines(voice);
       if (!pool.length) return;
-      let idx = Math.floor(Math.random() * pool.length);
-      if (pool.length > 1 && idx === lastCheerIdx.current) idx = (idx + 1) % pool.length;
-      lastCheerIdx.current = idx;
-      const line = pool[idx]!;
+      const idx = pickCheerIndex(pool, recentCheers.current);
+      const line = pool[idx];
+      if (!line) return;
       lastSignal.current = performance.now();
       void runtime.current?.speak(line, {
         priority: 'ambient',
@@ -271,7 +302,7 @@ export function useWorkoutVoiceCoach(locked = false) {
     announceSessionDone() {
       if (current.current.minimal) return;
       finishing.current = true;
-      signal(cues.done, playSessionDoneTone);
+      signal(cues.done, playSessionDoneTone, { priority: 'critical' });
     },
   };
 }

@@ -1,3 +1,4 @@
+import { ProviderInfo } from '../../components/ui/ProviderInfo';
 import { useEffect, useRef, useState } from 'react';
 import {
   adaptWorkoutWithAi,
@@ -226,12 +227,13 @@ export function TrainingAiSheet({
           onToggle={(e) => setShowPreview((e.currentTarget as HTMLDetailsElement).open)}
           className="border-t border-[var(--line)] pt-2"
         >
-          <summary className="cursor-pointer text-xs text-[var(--ink-faint)]">Ver qué se enviará ({ai.modelSummary})</summary>
+          <summary className="cursor-pointer text-xs text-[var(--ink-faint)]">Ver qué se enviará</summary>
           <pre className="mt-2 max-h-36 overflow-y-auto whitespace-pre-wrap rounded-xl bg-[var(--bg-inset)] p-3 text-[11px] text-[var(--ink-soft)]">
             {mode === 'wiki' ? input || '(solo tu pregunta)' : previewText}
           </pre>
         </details>
 
+        <ProviderInfo route={ai.modelSummary} />
         {busy && <Skeleton kind="ai-thinking" label="Preparando propuesta…" />}
         {error && <p className="text-xs text-[var(--tr-muscle-pain)]">{error}</p>}
 

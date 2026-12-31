@@ -49,9 +49,10 @@ export function PlansHeader({
           aria-label="Nuevo plan"
           title="Nuevo plan"
           onClick={onNewPlan}
-          className="grid !size-11 shrink-0 cursor-pointer place-items-center !rounded-full bg-[var(--accent)] text-[var(--accent-ink)]"
+          className="!flex !size-[52px] max-[380px]:!size-11 !p-0 whitespace-nowrap shrink-0 cursor-pointer flex-col items-center justify-center !rounded-2xl bg-[var(--accent)] text-[var(--accent-ink)]"
         >
           <Plus size={18} />
+          <span className="text-[11px] font-medium max-[380px]:hidden">Nuevo</span>
         </IconButton>
       ) : (
         activeTab === 'pending' &&

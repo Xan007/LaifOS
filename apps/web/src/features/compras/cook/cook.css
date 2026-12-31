@@ -10,6 +10,10 @@
 }
 
 .cook-topbar {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  background: var(--bg-canvas);
   flex-shrink: 0;
   display: flex;
   align-items: center;

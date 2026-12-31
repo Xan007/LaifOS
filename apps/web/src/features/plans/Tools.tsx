@@ -8,7 +8,7 @@ import { inks, type Art } from './model';
 
 export function Colors({ value, choose }: { value: string; choose: (s: string) => void }) {
   return (
-    <div className="flex justify-between">
+    <div className="pl-inks flex justify-between">
       {inks.map((color, i) => (
         <IconButton
           key={color}
@@ -20,6 +20,33 @@ export function Colors({ value, choose }: { value: string; choose: (s: string) =
         </IconButton>
       ))}
     </div>
+  );
+}
+
+function Artwork({ art, reduce, preview }: { art: Art; reduce: boolean; preview?: boolean }) {
+  return (
+    <>
+      {art.gif && (
+        <img
+          alt="" loading={preview ? 'lazy' : undefined} decoding="async"
+          src={art.gif}
+          style={{
+            maskImage: art.mask ? 'url(' + art.mask + ')' : undefined,
+            maskSize: '100% 100%',
+          }}
+        />
+      )}
+      {art.ink && <InkStroke ink={art.ink} reduced={!!reduce} />}
+      {art.drawing && <img className="absolute inset-0" src={art.drawing} alt="" loading={preview ? 'lazy' : undefined} decoding="async" />}
+    </>
+  );
+}
+
+export function MarkPreview({ art }: { art?: Art }) {
+  return (
+    <span className="pl-box">
+      {art && <span className="absolute inset-0"><Artwork art={art} reduce preview /></span>}
+    </span>
   );
 }
 
@@ -63,18 +90,7 @@ export function Mark({
             exit={{ opacity: 0, scale: reduce ? 1 : .94 }}
             transition={{ ...beats.slide, scale: beats.tap }}
           >
-            {art.gif && (
-              <img
-                alt=""
-                src={art.gif}
-                style={{
-                  maskImage: art.mask ? 'url(' + art.mask + ')' : undefined,
-                  maskSize: '100% 100%',
-                }}
-              />
-            )}
-            {art.ink && <InkStroke ink={art.ink} reduced={!!reduce} />}
-            {art.drawing && <img className="absolute inset-0" src={art.drawing} alt="" />}
+            <Artwork art={art} reduce={!!reduce} />
           </motion.span>
         )}
       </AnimatePresence>

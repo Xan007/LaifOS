@@ -259,3 +259,18 @@ a,
     transition-duration: 160ms !important;
   }
 }
+
+/* Keep workspace navigation above scrolling toolbars and clear of the status bar. */
+html:has(.workspace-shell) { scroll-padding-top: calc(60px + env(safe-area-inset-top, 0px)); }
+.workspace-shell .app-frame > :is(.workspace-top-header, .mobile-workspace-header) {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 45;
+  background-color: var(--bg-canvas);
+}
+@media (max-width: 767px) {
+  .workspace-shell .mobile-workspace-header {
+    height: calc(52px + env(safe-area-inset-top, 0px));
+    padding-top: env(safe-area-inset-top, 0px);
+  }
+}

@@ -43,7 +43,6 @@ export function useTrainingHeader({
   onOpenTimerSetup?: () => void;
 }) {
   const base: BreadcrumbItem[] = [
-    { id: 'habits', label: 'Hábitos' },
     { id: 'training', label: 'Entreno', onClick: section !== 'routines' ? () => setSection('routines') : undefined },
   ];
 
@@ -76,11 +75,11 @@ export function useTrainingHeader({
       <div className="flex items-center gap-2">
         {onOpenTimerSetup && (
           <Button type="button" variant="quiet" onClick={onOpenTimerSetup} className="inline-flex h-8 items-center gap-1.5 rounded-full bg-[var(--bg-inset)] px-3 text-xs font-medium text-[var(--ink)]">
-            <Timer size={14} /> Timer libre
+            <Timer size={14} /> Temporizador
           </Button>
         )}
         {store.templates.length > 0 && (
-          <Button type="button" variant="primary" onClick={onNewTemplate} className="inline-flex h-8 items-center gap-1.5 rounded-full px-3.5 text-xs font-medium">
+          <Button type="button" variant="quiet" onClick={onNewTemplate} className="inline-flex h-8 items-center gap-1.5 rounded-full px-3.5 text-xs font-medium">
             <Plus size={14} /> Nueva rutina
           </Button>
         )}

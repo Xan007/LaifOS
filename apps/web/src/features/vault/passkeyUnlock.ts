@@ -75,6 +75,32 @@ function buildAad(vaultId: string, credentialId: string): Uint8Array {
   return utf8Encode(`laifos-v1|passkey|${vaultId}|${credentialId}`);
 }
 
+async function verifyPasskey(credIdBytes: Uint8Array, prfSalt: Uint8Array) {
+  const challenge = crypto.getRandomValues(new Uint8Array(32));
+
+  const assertion = (await navigator.credentials.get({
+    publicKey: {
+      challenge: toArrayBuffer(challenge),
+      allowCredentials: [{ type: 'public-key', id: toArrayBuffer(credIdBytes) }],
+      userVerification: 'required',
+      extensions: {
+        prf: { eval: { first: toArrayBuffer(prfSalt) } },
+      } as AuthenticationExtensionsClientInputs,
+    },
+  })) as PublicKeyCredential | null;
+
+  if (!assertion) {
+    throw new Error('No se completó la verificación biométrica.');
+  }
+  const ext = assertion.getClientExtensionResults() as PrfExtensionOutputs;
+  const prfOutput = ext.prf?.results?.first;
+  if (!prfOutput) {
+    throw new Error('El autenticador no devolvió la llave biométrica (PRF).');
+  }
+
+  return prfOutput;
+}
+
 export async function enrollPasskey(vaultId: string, masterKey: Uint8Array): Promise<void> {
   if (!isPasskeySupported()) {
     throw new Error('Tu navegador o dispositivo no soporta Passkeys con PRF.');
@@ -111,7 +137,10 @@ export async function enrollPasskey(vaultId: string, masterKey: Uint8Array): Pro
     throw new Error('No se pudo crear la llave biométrica.');
   }
   const ext = credential.getClientExtensionResults() as PrfExtensionOutputs;
-  const prfOutput = ext.prf?.results?.first;
+  // Some platform authenticators only evaluate PRF during an assertion.
+  const prfOutput = ext.prf?.results?.first ?? (ext.prf?.enabled
+    ? await verifyPasskey(new Uint8Array(credential.rawId), prfSalt)
+    : undefined);
   if (!prfOutput) {
     throw new Error('Este navegador o autenticador aún no soporta cifrado biométrico (WebAuthn PRF).');
   }
@@ -147,30 +176,8 @@ export async function unwrapMasterKeyWithPasskey(vaultId: string): Promise<Uint8
     throw new Error('No hay una huella / Passkey configurada en este dispositivo.');
   }
   const record = JSON.parse(raw) as StoredPasskeyRecord;
-  const challenge = crypto.getRandomValues(new Uint8Array(32));
-  const prfSalt = fromBase64Url(record.prfSalt);
-  const credIdBytes = fromBase64Url(record.credentialId);
-
-  const assertion = (await navigator.credentials.get({
-    publicKey: {
-      challenge: toArrayBuffer(challenge),
-      allowCredentials: [{ type: 'public-key', id: toArrayBuffer(credIdBytes) }],
-      userVerification: 'required',
-      extensions: {
-        prf: { eval: { first: toArrayBuffer(prfSalt) } },
-      } as AuthenticationExtensionsClientInputs,
-    },
-  })) as PublicKeyCredential | null;
-
-  if (!assertion) {
-    throw new Error('No se completó la verificación biométrica.');
-  }
-  const ext = assertion.getClientExtensionResults() as PrfExtensionOutputs;
-  const prfOutput = ext.prf?.results?.first;
-  if (!prfOutput) {
-    throw new Error('El autenticador no devolvió la llave biométrica (PRF).');
-  }
-
+  if (record.vaultId !== vaultId) throw new Error('La passkey pertenece a otra bóveda.');
+  const prfOutput = await verifyPasskey(fromBase64Url(record.credentialId), fromBase64Url(record.prfSalt));
   const wrapKey = await deriveWrappingKey(prfOutput, record.vaultId);
   const plain = new Uint8Array(
     await crypto.subtle.decrypt(

@@ -9,3 +9,8 @@ export const SECTIONS: { id: NavSectionId; label: string; icon: typeof Home }[] 
   { id: 'habits', label: 'Hábitos', icon: Repeat },
   { id: 'plans', label: 'Planes', icon: LayoutGrid },
 ];
+
+export type DockId = NavSectionId | 'training';
+export const TRAINING_DOCK = [
+  ...SECTIONS.slice(0, 3), { id: 'training' as const, label: 'Entreno' }, ...SECTIONS.slice(3),
+];

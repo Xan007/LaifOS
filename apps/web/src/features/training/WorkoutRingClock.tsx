@@ -47,7 +47,7 @@ export function WorkoutRingClock({
   phase: TimerPhase;
   displayMs: number;
   progress: number;
-  countdownTick: 3 | 2 | 1 | null;
+  countdownTick: 5 | 4 | 3 | 2 | 1 | null;
   compact?: boolean;
   paused?: boolean;
   onTapToggle?: () => void;
@@ -86,6 +86,7 @@ export function WorkoutRingClock({
           strokeWidth={stroke}
           strokeLinecap="round"
           strokeDasharray={circumference}
+          initial={false}
           animate={{ strokeDashoffset: dashOffset }}
           transition={reduced ? { duration: 0 } : { duration: 0.14, ease: 'linear' }}
         />

@@ -14,10 +14,12 @@ function planDotColor(p: Plan): string {
 export function usePlansDesktopHeader({
   focused,
   activeTab,
+  detailOpen,
   list,
   plan,
   editing,
   onSelectPlan,
+  onBackToGrid,
   onSelectTab,
   onNewPlan,
   canCleanDone,
@@ -25,10 +27,12 @@ export function usePlansDesktopHeader({
 }: {
   focused: boolean;
   activeTab: PlansTabId;
+  detailOpen: boolean;
   list: readonly Plan[];
   plan: Plan;
   editing: Plan | undefined;
   onSelectPlan: (id: string) => void;
+  onBackToGrid: () => void;
   onSelectTab: (next: PlansTabId) => void;
   onNewPlan: () => void;
   canCleanDone: boolean;
@@ -38,8 +42,12 @@ export function usePlansDesktopHeader({
     activeTab === 'pending'
       ? [{ id: 'plans-root', label: 'Planes', onClick: () => onSelectTab('plans') }, { id: 'pending', label: 'Pendientes' }]
       : [
-          { id: 'plans-root', label: 'Planes' },
-          ...(list.length > 0
+          {
+            id: 'plans-root',
+            label: 'Planes',
+            onClick: detailOpen ? onBackToGrid : undefined,
+          },
+          ...(detailOpen && list.length > 0
             ? [
                 {
                   id: plan.id,

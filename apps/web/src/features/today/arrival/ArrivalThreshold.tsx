@@ -1,3 +1,4 @@
+import { ProviderInfo } from '../../../components/ui/ProviderInfo';
 import '@fontsource/newsreader/latin-500.css';
 import './arrival.css';
 import { useEffect, useRef } from 'react';
@@ -102,7 +103,7 @@ export function ArrivalThreshold({
                 disabled={ai.pending} value={ai.note} onChange={event => ai.setNote(event.target.value)} />
               {ai.note.trim() && (
                 <div className="arrival-ai-preview">
-                  <p className="font-medium text-[var(--ink)]">Se enviará a {recipients || 'tu IA'}</p>
+                  <ProviderInfo route={recipients || 'tu IA'} />
                   <p className="my-2 whitespace-pre-wrap wrap-anywhere text-[var(--ink-soft)]">{ai.prompt}</p>
                   <button type="button" className="arrival-ai-send" disabled={ai.pending} onClick={ai.send}>
                     {ai.pending ? 'Consultando…' : 'Enviar a la IA'}

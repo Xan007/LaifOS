@@ -10,6 +10,7 @@ import { blade, speciesFor } from './species';
 import { color, generationOrderLabel } from './leaves';
 import { LivingTreeCaption, LivingTreePlantingDock, TreePhaseInfo } from './LivingTreeDock';
 import { LivingTreeSvg } from './LivingTreeSvg';
+import { TreeProgressBar } from './TreeProgressBar';
 import {
   buildRootGeometry,
   getAvailableBuds,
@@ -303,11 +304,12 @@ export function LivingTreeCanvas({
           {preview && habit.leafNotes?.[preview.date] && (
             <p className="max-w-full truncate text-sm text-[var(--ink)]">{habit.leafNotes[preview.date]}</p>
           )}
-          {vitality.state !== 'vibrant' && vitality.daysSinceLastLeaf !== null && (
-            <p className="text-center text-[11px] text-[var(--ink-faint)]">
-              {vitality.label}
-            </p>
-          )}
+          <TreeProgressBar
+            count={activeLeafCount}
+            vitality={vitality}
+            color={fullColor}
+            reduce={reduce}
+          />
         </div>
       )}
       {showCaption && (

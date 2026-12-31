@@ -4,4 +4,9 @@
     <string name="title_activity_main">LaifOS</string>
     <string name="package_name">app.laifos.vault</string>
     <string name="custom_url_scheme">app.laifos.vault</string>
+    <string name="widget_entity">Entidad de LaifOS</string>
+    <string name="widget_open">Toca para abrir LaifOS</string>
+    <string name="widget_release">Soltar algo</string>
+    <string name="widget_today">Hoy en LaifOS</string>
+    <string name="widget_training">Entreno de LaifOS</string>
 </resources>

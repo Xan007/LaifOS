@@ -47,14 +47,14 @@ export function ActiveWorkoutHeader({
 
   return (
     <div className="mx-auto w-full max-w-xl space-y-2">
-      <div className="grid grid-cols-[1fr_auto_1fr] items-center">
+      <div className="grid grid-cols-2 items-center min-[420px]:grid-cols-[1fr_auto_1fr]">
         <div className="flex min-w-0 items-center justify-self-start gap-1">
           <button
             type="button"
             onClick={onExit}
             className="tr-press inline-flex min-h-12 cursor-pointer items-center gap-1 whitespace-nowrap rounded-full px-1 text-sm text-[var(--ink-soft)] hover:text-[var(--ink)]"
           >
-            <ArrowLeft size={14} /> Salir
+            <ArrowLeft size={14} /> {vaultLocked ? 'Salir' : 'Pausar y salir'}
           </button>
           {vaultLocked && (
             <span
@@ -67,7 +67,7 @@ export function ActiveWorkoutHeader({
           )}
         </div>
 
-        <span className="text-xs tabular-nums text-[var(--ink-soft)]">{position}</span>
+        <span className="text-center text-xs tabular-nums text-[var(--ink-soft)] max-[420px]:col-span-2 max-[420px]:row-start-2">{position}</span>
 
         <div className="relative flex items-center justify-self-end">
           {voiceControl}
@@ -76,7 +76,7 @@ export function ActiveWorkoutHeader({
             aria-label="Más opciones de la sesión"
             aria-expanded={menuOpen}
             onClick={() => setMenuOpen((o) => !o)}
-            className="tr-press grid size-10 min-w-10! cursor-pointer place-items-center rounded-full text-[var(--ink-soft)] hover:bg-[var(--bg-inset)] hover:text-[var(--ink)] sm:size-12"
+            className="tr-press grid size-11 min-w-11! cursor-pointer place-items-center rounded-full text-[var(--ink-soft)] hover:bg-[var(--bg-inset)] hover:text-[var(--ink)] sm:size-12"
           >
             <MoreHorizontal size={16} />
           </button>

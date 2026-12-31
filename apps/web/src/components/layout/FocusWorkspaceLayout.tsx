@@ -20,7 +20,12 @@ const subscribeDesktop = (cb: () => void) => {
   if (typeof window === 'undefined' || !window.matchMedia) return () => undefined;
   const mql = window.matchMedia(DESKTOP_MQ);
   mql.addEventListener('change', cb);
-  return () => mql.removeEventListener('change', cb);
+  // A viewport resize can cross the breakpoint during a route transition.
+  window.addEventListener('resize', cb);
+  return () => {
+    mql.removeEventListener('change', cb);
+    window.removeEventListener('resize', cb);
+  };
 };
 export const getIsDesktop = () =>
   typeof window === 'undefined' ? true : Boolean(window.matchMedia?.(DESKTOP_MQ).matches);

@@ -19,9 +19,9 @@ export function TrainingDisclosure({
   return (
     <div>
       <button type="button" aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)}
-        className="flex min-h-11 w-full touch-manipulation items-center justify-between rounded-xl px-2 text-left text-[13px] font-medium hover:bg-[var(--bg-inset)]">
+        className="disclosure-trigger flex min-h-11 w-full touch-manipulation items-center justify-between rounded-xl px-2 text-left text-[13px] font-medium hover:bg-[var(--bg-inset)]">
         {label}
-        <motion.span initial={false} animate={{ rotate: open ? 180 : 0 }} transition={reduced ? instant : timing.quick}>
+        <motion.span className="ml-auto shrink-0 text-[var(--ink-soft)]" initial={false} animate={{ rotate: open ? 180 : 0 }} transition={reduced ? instant : timing.quick}>
           <ChevronDown aria-hidden size={16} />
         </motion.span>
       </button>

@@ -1,3 +1,4 @@
+import { createVoiceSchedule } from './orderedVoice';
 /** Module-level singleton background job manager for pre-generating workout voice cues. */
 
 import { COUNTDOWN, WORKOUT_CUES, resolveSpokenCueText, type VoiceSettings } from '@laifos/core';
@@ -110,7 +111,7 @@ async function synthesizeCueForTarget(
   target: VoicePrepTarget,
   canonicalCue: string,
   signal: AbortSignal,
-  opts?: { force?: boolean; spokenOverride?: string; cacheOnly?: boolean },
+  opts?: { force?: boolean; spokenOverride?: string; cacheOnly?: boolean; claim?: () => boolean },
 ): Promise<{ ok: boolean; stopReason?: string }> {
   const spokenText = opts?.spokenOverride?.trim() || resolveSpokenCueText(canonicalCue, target.cueOverrides);
   const key = buildVoiceCacheKey(target.provider, target.cacheVoiceId, spokenText, target.speed, target.deliveryStyle);
@@ -153,6 +154,7 @@ async function synthesizeCueForTarget(
     );
     if (signal.aborted) return { ok: false };
     if (pcm.length >= 64 && pcm.some(Boolean)) {
+      if (opts?.claim && !opts.claim()) return { ok: false };
       if (opts?.force) await deleteCachedClip(key, canonicalCue);
       if (signal.aborted) return { ok: false };
       await putCachedClip(key, pcm, canonicalCue);
@@ -221,23 +223,25 @@ export function startVoicePrep(
     let stopReason = '';
     let backedUp = 0;
     const chain = [target, ...backups];
+    // During background prep there is no live countdown racing us; give provider #1
+    // plenty of headroom before falling back to #2 (errors still fall back immediately).
+    const schedule = createVoiceSchedule(10_000);
 
     for (const line of lines) {
       if (controller.signal.aborted) break;
       emit({ currentText: line });
-      let res: { ok: boolean; stopReason?: string } = { ok: false };
-      for (const candidate of chain) {
-        if (controller.signal.aborted) break;
+      let reason = '';
+      const picked = await schedule(chain, controller.signal, async (candidate, signal, claim) => {
         const keys = candidate.provider === 'fish' ? candidate.fishApiKeys : candidate.geminiApiKeys;
         const cooling = completed > 0 && isProviderPoolCoolingDown(candidate.provider, keys);
         emit({ provider: candidate.provider, providerLabel: candidate.providerLabel });
-        res = await synthesizeCueForTarget(candidate, line, controller.signal, { cacheOnly: cooling });
-        if (res.ok) {
-          if (candidate !== target) backedUp++;
-          break;
-        }
-      }
+        const result = await synthesizeCueForTarget(candidate, line, signal, { cacheOnly: cooling, claim });
+        if (result.stopReason) reason = result.stopReason;
+        return result.ok;
+      });
       if (controller.signal.aborted) break;
+      if (picked && picked !== target) backedUp++;
+      const res = { ok: !!picked, stopReason: picked ? '' : reason };
       completed += 1;
       if (!res.ok) failed += 1;
       emit({ completed, failed, revision: state.revision + 1 });

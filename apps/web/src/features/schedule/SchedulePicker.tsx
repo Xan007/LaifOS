@@ -67,15 +67,15 @@ export function SchedulePicker({ value, change, expanded, history }: Props) {
         </Button>
       )}
       {(open || expanded) && (
-        <div className="space-y-3 py-2">
-          <div className="when-options">
+        <div className="space-y-2 py-1">
+          <div className="when-options when-presets">
             {presets.map(([label, from, to]) => (
               <Chip key={label} aria-pressed={start === from && until === to} onClick={() => dates(from, to)}>
                 {label}
               </Chip>
             ))}
           </div>
-          <div className="when-options">
+          <div className="when-options when-dates">
             <Chip aria-pressed={!!start && !until} onClick={() => { dates(start ?? today); select('start'); }}>
               {repeat ? 'Desde' : 'Fecha'}
             </Chip>
@@ -100,7 +100,7 @@ export function SchedulePicker({ value, change, expanded, history }: Props) {
           {field && range && <p className="when-hint">{field === 'start' ? 'Elige el primer día.' : 'Elige el último día.'}</p>}
           {field && <DateGrid start={start} end={until} key={field} value={value?.[field] ?? today} pick={pick} />}
           <p className="border-t border-[var(--line)] pt-3 font-medium">Repetir</p>
-          <div className="when-options">
+          <div className="when-options when-repeat">
             <Chip aria-pressed={!repeat} onClick={() => rule()}>Sin repetir</Chip>
             <Chip aria-pressed={repeat?.kind === 'interval'} onClick={() => rule(daily())}>Cada cierto tiempo</Chip>
             <Chip aria-pressed={repeat?.kind === 'weekdays'} onClick={() => rule({ kind: 'weekdays', days: [weekday(today)] })}>
@@ -178,7 +178,7 @@ export function SchedulePicker({ value, change, expanded, history }: Props) {
             </div>
           )}
           {repeat && (start || until) && <p className="when-hint">Las fechas delimitan toda la serie.</p>}
-          <p role="status" className="text-[var(--accent)]">{value?.resumeOn && value.resumeOn > today ? describe(value, history) : summary}</p>
+          <p role="status" className={value ? "text-[var(--accent)]" : "sr-only"}>{value?.resumeOn && value.resumeOn > today ? describe(value, history) : summary}</p>
         </div>
       )}
     </div>

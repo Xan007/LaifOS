@@ -29,6 +29,8 @@ export interface NavigationWindowLike {
 
 export type ViewRestoreListener = (viewId: string | null) => void;
 
+export type LayerBehavior = 'overlay' | 'drawer' | 'page';
+
 export interface LayerRegistration {
   readonly seq: number;
   dismiss(): void;
@@ -38,6 +40,7 @@ export interface InternalLayer {
   seq: number;
   id: string;
   onClose: () => void;
+  behavior: LayerBehavior;
   popped: boolean;
   detached: boolean;
 }
@@ -54,7 +57,7 @@ export interface NavigationController {
   pushView(viewId: string): void;
   replaceView(viewId: string): void;
   setViewListener(listener: ViewRestoreListener | null): void;
-  registerLayer(id: string, onClose: () => void): LayerRegistration;
+  registerLayer(id: string, onClose: () => void, behavior?: LayerBehavior): LayerRegistration;
   handleBack(): boolean;
   resetOnLock(): void;
   getSnapshot(): {

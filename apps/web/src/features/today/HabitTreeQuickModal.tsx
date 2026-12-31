@@ -24,6 +24,9 @@ export function HabitTreeQuickModal({ habit, initialKind, onClose, onLog, onGoTo
   const definition = request?.kind === 'minimal'
     ? habit.minimalDefinition
     : habit.successDefinition || habit.positiveLabel;
+  const workingTip = (habit.roots ?? [])
+    .filter((r) => r.status === 'working' && r.text.trim().length > 0)
+    .at(-1)?.text.trim();
 
   return (
     <Sheet heading={habit.label} closeLabel="Cerrar árbol" open onClose={onClose} size="sm" label={`Árbol de ${habit.label}`}>
@@ -32,6 +35,11 @@ export function HabitTreeQuickModal({ habit, initialKind, onClose, onLog, onGoTo
               : request ? definition || (request.kind === 'full' ? 'Hoja completa' : 'Hoja mínima')
               : 'Elige una hoja y luego su lugar en el árbol.'}
           </p>
+          {!leaf && !request && workingTip && (
+            <p className="mt-1 text-xs text-[var(--accent)] wrap-anywhere">
+              Te funciona: {workingTip}
+            </p>
+          )}
       <Canopy
         habit={habit}
         showRoots={false}

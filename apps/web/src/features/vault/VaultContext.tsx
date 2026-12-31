@@ -29,6 +29,7 @@ import { VaultSyncContext } from './VaultSyncContext';
 import { clearVoiceKeyPool } from '../../lib/voice-engine/key-pool';
 import { clearVoicePrepSession } from '../../lib/voice-engine/voice-prep-manager';
 import { stopActiveVoicePlayback } from '../../lib/voice-engine/pcm-player';
+import { forgetActivity, openActivity } from '../../lib/recentActivity';
 import { bindVoiceCache, clearSessionAudio } from '../../lib/voice-engine/audio-cache';
 import { VaultVoiceContext, useVaultVoiceConfig } from './VaultVoiceContext';
 import { useVaultSessionActions } from './hooks/useVaultSessionActions';
@@ -117,6 +118,7 @@ export function VaultProvider({ children }: { children: ReactNode }) {
         // Lock must never be blocked by a listener error.
       }
     }
+    forgetActivity();
     managerRef.current?.lockVault();
     setSettings(DEFAULT_USER_SETTINGS);
     setPhrases([]);
@@ -160,26 +162,28 @@ export function VaultProvider({ children }: { children: ReactNode }) {
     await loadUnlockedData();
     setRevision((value) => value + 1);
   }, [loadUnlockedData]);
-  const onRestored = useCallback(() => setStatus('unlocked'), []);
-  const sync = useVaultSync({
-    storage: storageRef.current,
-    manager: managerRef.current,
-    unlocked: status === 'unlocked',
-    onboarding: status === 'onboarding',
-    onRestored,
-    onRemoteDataApplied,
-  });
-
   const finishOpening = useCallback(async () => {
     const repo = managerRef.current!.getRepo();
     setOpening(true);
     try {
-      await loadUnlockedData();
+      const manager = managerRef.current!;
+      await Promise.all([loadUnlockedData(), manager.getMeta().then(meta => {
+        if (meta && !repo.signal.aborted) return openActivity(manager.getDataKey(), meta.vaultId, repo.signal);
+      })]);
       if (!repo.signal.aborted) setStatus('unlocked');
     } finally {
       setOpening(false);
     }
   }, [loadUnlockedData]);
+
+  const sync = useVaultSync({
+    storage: storageRef.current,
+    manager: managerRef.current,
+    unlocked: status === 'unlocked',
+    onboarding: status === 'onboarding',
+    onRestored: finishOpening,
+    onRemoteDataApplied,
+  });
 
   const sessionActions = useVaultSessionActions({
     manager: managerRef.current,

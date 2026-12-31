@@ -12,16 +12,24 @@ import type { Habit } from './types';
 
 function wood(kind: Species, vitality: TreeVitality = 'vibrant') {
   const hue = 46 + species[kind].hue * .16;
-  const lightness = vitality === 'dormant' ? 'calc(var(--tree-bark-l) + .06)' : 'var(--tree-bark-l)';
-  return 'oklch(' + lightness + ' .087 ' + hue + ')';
+  const lightness = vitality === 'dormant' ? 'calc(var(--tree-bark-l) + .08)' : vitality === 'autumn' ? 'calc(var(--tree-bark-l) + .03)' : 'var(--tree-bark-l)';
+  const chroma = vitality === 'dormant' ? '.036' : vitality === 'autumn' ? '.072' : '.087';
+  return 'oklch(' + lightness + ' ' + chroma + ' ' + hue + ')';
+}
+
+function dryLeaf(base: string, vitality: TreeVitality) {
+  if (vitality === 'autumn') return `color-mix(in oklab, ${base} 52%, oklch(0.69 0.115 74))`;
+  if (vitality === 'dormant') return `color-mix(in oklab, ${base} 22%, oklch(0.61 0.036 78))`;
+  return base;
 }
 
 export function useTreePaint(habit: Pick<Habit, 'id' | 'species' | 'fullLeafHue' | 'minimalLeafHue'>, vitality: TreeVitality = 'vibrant', count = 0) {
   const id = useId();
   const kind = speciesFor(habit);
   const [fullHue, minimalHue] = leafHues(habit, kind);
-  const full = leafTone(fullHue);
-  const minimal = leafTone(minimalHue, true);
+  const freshFull = leafTone(fullHue);
+  const full = dryLeaf(freshFull, vitality);
+  const minimal = dryLeaf(leafTone(minimalHue, true), vitality);
   const blossomHue = kind === 'cherry' ? fullHue : minimalHue;
   const blossomBase = `oklch(var(--tree-blossom-l, 0.9) var(--tree-blossom-c, 0.075) ${blossomHue})`;
   return {
@@ -34,8 +42,8 @@ export function useTreePaint(habit: Pick<Habit, 'id' | 'species' | 'fullLeafHue'
     full,
     minimal,
     canopy: canopyTones(kind, fullHue, vitality),
-    density: Math.max(.86, 1 - Math.max(0, count - 30) * .004),
-    auraColor: full,
+    density: Math.max(.86, 1 - Math.max(0, count - 15) * .005),
+    auraColor: vitality === 'autumn' ? 'oklch(0.70 0.11 74)' : freshFull,
     blossom:
       vitality === 'autumn'
         ? `color-mix(in oklab, ${blossomBase} 60%, var(--bg-canvas))`

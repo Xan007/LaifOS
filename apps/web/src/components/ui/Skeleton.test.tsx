@@ -18,6 +18,7 @@ const ALL_KINDS: readonly SkeletonKind[] = [
   'offers',
   'ai-thinking',
   'chat',
+  'university',
   'settings',
   'studio',
   'media',

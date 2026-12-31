@@ -6,12 +6,13 @@ import {
   type CalisthenicsExercise, type ExerciseEffort, type SetEffort, type WorkoutEntryLog,
   type WorkoutExecutionStyle, type WorkoutSession, type WorkoutTemplate,
 } from '@laifos/core';
+import { removeDraft } from '../trainingDrafts';
 import { nextPendingExercise } from '../trainingSessionHelpers';
 import { playWorkoutSound } from '../../../lib/workout-audio';
 import { triggerHaptic } from '../../../lib/sound-haptics';
 import type { RestStartVoiceInfo } from './useWorkoutVoiceCoach';
 import {
-  clearActiveWorkoutScratchpad, writeActiveWorkoutScratchpad,
+  writeActiveWorkoutScratchpad,
   type ActiveWorkoutScratchpad,
 } from '../activeWorkoutScratchpad';
 
@@ -40,8 +41,8 @@ function buildInitialItems(
     return scratchpad.items.map((it) => ({
       exerciseId: it.exerciseId, nameFallback: it.name, modeFallback: it.mode,
       targetSets: it.targetSets, targetRepsOrSec: it.targetRepsOrSec, restSeconds: it.restSeconds,
-      tempo: it.tempo, groupId: it.groupId, loadNote: '', exerciseNote: '', effort: it.effort,
-      sets: it.sets.map((s) => ({ repsOrSec: s.repsOrSec, completed: s.completed })),
+      tempo: it.tempo, groupId: it.groupId, note: it.note, loadNote: it.loadNote ?? '', exerciseNote: it.exerciseNote ?? '', effort: it.effort,
+      sets: it.sets.map(s => ({ ...s })),
     }));
   }
   return template.exercises.map((tplEx) => {
@@ -74,7 +75,7 @@ export function useActiveWorkoutState({
   onCancel: () => void;
 }) {
   const startedAtRef = useRef(initialScratchpad?.startedAt ?? new Date().toISOString());
-  const isFreeSession = template.id === FREE_SESSION_TEMPLATE_ID;
+  const isFreeSession = initialScratchpad ? !initialScratchpad.templateId : template.id === FREE_SESSION_TEMPLATE_ID;
   const [executionStyle, setExecutionStyle] = useState<WorkoutExecutionStyle>(
     initialScratchpad?.executionStyle ?? (template.executionStyle === 'circuit' ? 'circuit' : 'sets'),
   );
@@ -95,7 +96,7 @@ export function useActiveWorkoutState({
       rest: { restEndAtMs: number | null; restPausedLeftMs?: number; restTotalSec: number; restHint: string | null },
       finishedAt?: string,
     ): ActiveWorkoutScratchpad => ({
-      v: 1, status, templateId: isFreeSession ? undefined : template.id, templateName: template.name,
+      v: 1, vaultBound: vaultLocked ? initialScratchpad?.vaultBound : true, status, templateId: isFreeSession ? undefined : template.id, templateName: template.name,
       executionStyle, warmedUp, startedAt: startedAtRef.current, finishedAt, focusIdx,
       restEndAtMs: rest.restEndAtMs, restPausedLeftMs: rest.restPausedLeftMs, restTotalSec: rest.restTotalSec, restHint: rest.restHint,
       items: items.map((it) => ({
@@ -106,7 +107,7 @@ export function useActiveWorkoutState({
       })),
       updatedAt: Date.now(),
     }),
-    [isFreeSession, template.id, template.name, executionStyle, warmedUp, focusIdx, items, exById],
+    [isFreeSession, template.id, template.name, executionStyle, warmedUp, focusIdx, items, exById, vaultLocked, initialScratchpad?.vaultBound],
   );
 
   const advanceAfterSet = useCallback(
@@ -190,7 +191,7 @@ export function useActiveWorkoutState({
   }, [items, focusIdx, advanceAfterSet]);
 
   const handleDiscardAndCancel = () => {
-    if (!vaultLocked && persistScratchpad) clearActiveWorkoutScratchpad();
+    if (!vaultLocked && persistScratchpad) removeDraft(startedAtRef.current);
     onCancel();
   };
 
@@ -204,7 +205,7 @@ export function useActiveWorkoutState({
       onFinishWhileLocked?.(pending);
       return;
     }
-    if (persistScratchpad) clearActiveWorkoutScratchpad();
+    if (persistScratchpad) removeDraft(startedAtRef.current);
     const entries: WorkoutEntryLog[] = items.map((it) => ({
       exerciseId: it.exerciseId, exerciseName: exById.get(it.exerciseId)?.name ?? it.nameFallback,
       loadNote: it.loadNote.trim() || undefined, exerciseNote: it.exerciseNote.trim() || undefined, effort: it.effort, sets: it.sets,

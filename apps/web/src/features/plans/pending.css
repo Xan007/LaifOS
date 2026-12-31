@@ -21,6 +21,13 @@
   margin-inline: 4px;
   background: var(--line);
 }
+.pl .todo-filters .todo-more { display: none; }
+@media (max-width: 767px) {
+  .pl .todo-filters button { min-height: 44px; padding-inline: 9px; }
+  .pl .todo-filters .todo-more { display: inline-flex; }
+  .todo-filters-sep,
+  .todo-filters[data-expanded=false] [data-extra=true] { display: none; }
+}
 .todo-capture {
   border: 1px solid var(--line);
   border-radius: 14px;

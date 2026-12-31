@@ -43,8 +43,8 @@
 .market .step-guidance summary {
   display: flex; align-items: center; min-height: 44px; cursor: pointer; color: var(--ink-soft);
 }
-.market .step-guidance summary::after { content: '+'; margin-left: auto; }
-.market .step-guidance[open] > summary::after, .market .step-guidance details[open] > summary::after { content: '−'; }
+.market .step-guidance summary:not([role="dialog"] *)::after { content: '+'; margin-left: auto; }
+.market .step-guidance[open] > summary:not([role="dialog"] *)::after, .market .step-guidance details[open] > summary:not([role="dialog"] *)::after { content: '−'; }
 .market .step-guidance details button { display: block; width: 100%; text-align: left; min-height: 44px; }
 .market .step-guidance details button[aria-pressed=true] { color: var(--accent); }
 

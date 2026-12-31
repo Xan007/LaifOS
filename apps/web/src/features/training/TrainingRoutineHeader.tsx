@@ -200,7 +200,7 @@ export function TrainingRoutineHeader({
         )}
 
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-[var(--ink-soft)]">
-          {isNext && <span className="font-medium text-[var(--accent)]">Sigue hoy</span>}
+          {isNext && <span className="font-medium text-[var(--accent)]">Para hoy</span>}
           <span className="tabular-nums text-[var(--ink)]">
             {isMobility
               ? `${template.exercises.length} posturas, ~${estimateMobilityDurationMinutes(template)} min`
@@ -291,7 +291,7 @@ export function TrainingRoutineHeader({
         <div className="flex items-center gap-3">
           <Button type="button" variant="primary" onClick={() => onStartWorkout(template, unresolved.length > 0)}
             className="tr-press inline-flex h-12 min-h-12 flex-1 items-center justify-center gap-2 px-5 text-base!">
-            <Play size={18} /> Empezar
+            <Play size={18} /> {warmupChecked && !isMobility ? 'Empezar calentamiento' : isMobility ? 'Empezar movilidad' : 'Empezar rutina'}
           </Button>
         </div>
       </div>

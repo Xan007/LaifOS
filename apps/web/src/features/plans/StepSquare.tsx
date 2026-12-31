@@ -2,13 +2,13 @@ import { useRef, type PointerEvent } from 'react';
 import { Bloom } from '../../components/ui/Completion';
 import { triggerHaptic } from '../../lib/sound-haptics';
 import type { usePlans } from './hooks/usePlans';
-import { quick, type Step } from './model';
+import { quick, type PaintTarget } from './model';
 import { Mark } from './Tools';
 
 const size = 160;
 type Point = { x: number; y: number };
 
-export function StepSquare({ state, step }: { state: ReturnType<typeof usePlans>; step: Step }) {
+export function StepSquare({ state, step }: { state: ReturnType<typeof usePlans>; step: PaintTarget }) {
   const { plan, paint, fill, large } = state;
   const pen = useRef<{ id: number; start: Point; drawing: boolean } | undefined>(undefined);
   const skipClick = useRef(false);

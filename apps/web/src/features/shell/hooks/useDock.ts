@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef, useState, useTransition, type PointerEvent } f
 import { animate, useMotionValue, useReducedMotion, useTransform } from 'motion/react';
 import { springs } from '../../../lib/motion';
 import { triggerHaptic } from '../../../lib/sound-haptics';
-import { SECTIONS, type ViewId } from '../navigation';
+import type { DockId, ViewId } from '../navigation';
 
 type Gesture = {
   id: number;
@@ -13,11 +13,10 @@ type Gesture = {
   dragging: boolean;
 };
 
-const last = SECTIONS.length - 1;
-const clamp = (n: number) => Math.max(0, Math.min(last, n));
-
-export function useDock(view: ViewId, navigate: (next: ViewId) => void) {
-  const active = SECTIONS.findIndex((item) => item.id === view);
+export function useDock(view: ViewId | 'training', navigate: (next: DockId) => void,
+  sections: readonly { id: DockId }[]) {
+  const clamp = (n: number) => Math.max(0, Math.min(sections.length - 1, n));
+  const active = sections.findIndex((item) => item.id === view);
   const [pending, start] = useTransition();
   const [choice, setChoice] = useState(active);
   const [preview, setPreview] = useState<number | null>(null);
@@ -43,16 +42,16 @@ export function useDock(view: ViewId, navigate: (next: ViewId) => void) {
     cancelAnimationFrame(pendingFrame.current);
     if (index !== active) triggerHaptic('selection');
     setChoice(index);
-    if (view === 'today' && SECTIONS[index].id === 'journal') {
+    if (view === 'today' && sections[index].id === 'journal') {
       // Leave a paint for the lightweight dock and header before mounting the history.
       setPreview(index);
       pendingFrame.current = requestAnimationFrame(() => {
         pendingFrame.current = requestAnimationFrame(() => {
           setPreview(null);
-          start(() => navigate(SECTIONS[index].id));
+          start(() => navigate(sections[index].id));
         });
       });
-    } else start(() => navigate(SECTIONS[index].id));
+    } else start(() => navigate(sections[index].id));
   }
 
   function begin(event: PointerEvent<HTMLButtonElement>, index: number) {
@@ -68,7 +67,7 @@ export function useDock(view: ViewId, navigate: (next: ViewId) => void) {
       x: event.clientX,
       y: event.clientY,
       left,
-      width: width / SECTIONS.length,
+      width: width / sections.length,
       dragging: false,
     };
     setPreview(index);

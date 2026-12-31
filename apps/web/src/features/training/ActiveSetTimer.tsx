@@ -11,7 +11,7 @@ export interface ActiveHoldState {
   paused?: boolean;
   remainingMs: number;
   progress: number;
-  countdownTick: 3 | 2 | 1 | null;
+  countdownTick: 5 | 4 | 3 | 2 | 1 | null;
 }
 
 export function ActiveSetTimer({

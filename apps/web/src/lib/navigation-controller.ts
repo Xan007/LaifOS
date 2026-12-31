@@ -5,6 +5,7 @@ import {
   shouldBypassNavigationHistory,
   stripNavState,
   type InternalLayer,
+  type LayerBehavior,
   type LaifosNavState,
   type LayerRegistration,
   type NavEntryKind,
@@ -26,10 +27,8 @@ export function createNavigationController(
   let seq = 0;
   let stamped = false;
   let started = false;
-  let pendingBack = 0;
-  let pendingBackLayerId: string | null = null;
+  // Keep the physical cursor until React finishes closing or replacing layers.
   let pendingBackSeq: number | null = null;
-  let ignorePopCount = 0;
   let flushScheduled = false;
   let viewListener: ViewRestoreListener | null = null;
   const stack: { seq: number; kind: NavEntryKind; id: string }[] = [{ seq: 0, kind: 'root', id: 'root' }];
@@ -58,32 +57,42 @@ export function createNavigationController(
     flushScheduled = true;
     scheduleMicrotask(() => {
       flushScheduled = false;
-      if (pendingBack <= 0) return;
-      const delta = pendingBack;
-      pendingBack = 0;
-      pendingBackLayerId = null;
+      if (pendingBackSeq === null) return;
+      const delta = pendingBackSeq - seq;
       pendingBackSeq = null;
-      if (activeBypass()) return;
-      ignorePopCount += 1;
+      if (activeBypass() || delta <= 0) return;
       win.history.go(-delta);
     });
   }
 
   function pushOrReuse(kind: 'view' | 'layer', id: string): number {
+    // Lazy sections can finish mounting under an open workspace drawer.
+    // Preserve the drawer's registration and move its history slot to the top.
+    const top = stack[stack.length - 1];
+    const overlay = layers.get(top.seq);
+    if (overlay?.behavior === 'drawer' && pendingBackSeq === null) {
+      const slot = top.seq;
+      layers.delete(slot);
+      stack[stack.length - 1] = { seq: slot, kind, id };
+      if (!nativeBackMode) {
+        win.history.replaceState(mergeState(win.history.state, {
+          __laifosNav: true, gen, seq: slot, kind, id,
+        }), '');
+      }
+      overlay.seq = pushOrReuse('layer', overlay.id);
+      layers.set(overlay.seq, overlay);
+      return slot;
+    }
     if (nativeBackMode) {
       stack.push({ seq: ++seq, kind, id });
       return seq;
     }
     ensureRootStamped();
     const state: LaifosNavState = { __laifosNav: true, gen, seq: 0, kind, id };
-    if (pendingBack > 0) {
-      const targetSeq = pendingBackSeq ?? seq + 1;
-      pendingBack -= 1;
-      pendingBackLayerId = null;
+    if (pendingBackSeq !== null) {
+      seq = pendingBackSeq;
       pendingBackSeq = null;
-      seq = Math.max(seq, targetSeq);
       state.seq = seq;
-      if (pendingBack > 0) scheduleFlush();
       win.history.replaceState(mergeState(win.history.state, state), '');
       stack.push({ seq, kind, id });
       return seq;
@@ -97,10 +106,6 @@ export function createNavigationController(
 
   function onPopState(event: PopStateEvent): void {
     if (activeBypass()) return;
-    if (ignorePopCount > 0) {
-      ignorePopCount -= 1;
-      return;
-    }
     const raw = event.state;
     if (isLaifosNavState(raw) && raw.gen !== gen) {
       win.history.replaceState(
@@ -112,6 +117,17 @@ export function createNavigationController(
     const targetSeq = isLaifosNavState(raw) ? raw.seq : 0;
     const prevTop = stack[stack.length - 1];
     if (!prevTop) return;
+    // A drawer can unmount after its destination has already been pushed.
+    // Skip its obsolete browser slot without reopening it or consuming a view.
+    if (isLaifosNavState(raw) && raw.kind === 'layer' && !stack.some(entry => entry.seq === targetSeq)) {
+      if (targetSeq > prevTop.seq) {
+        win.history.go(1);
+      } else {
+        const previous = stack.findLast(entry => entry.seq < targetSeq);
+        if (previous) win.history.go(previous.seq - targetSeq);
+      }
+      return;
+    }
     if (targetSeq > prevTop.seq) {
       if (isLaifosNavState(raw) && raw.kind === 'view') {
         seq = raw.seq;
@@ -128,31 +144,17 @@ export function createNavigationController(
     }
     seq = stack[stack.length - 1].seq;
 
-    const topPopped = poppedEntries[0];
-    if (topPopped && topPopped.kind === 'layer') {
-      const layer = layers.get(topPopped.seq);
-      if (layer && !layer.detached) {
-        layer.popped = true;
-        layers.delete(topPopped.seq);
-        layer.onClose();
-        return;
-      }
-    }
-    let closedFallbackLayer = false;
+    // History menus and long back gestures can cross several layers at once.
+    const callbacks: Array<() => void> = [];
     for (const entry of poppedEntries) {
-      if (entry.kind !== 'layer') continue;
       const layer = layers.get(entry.seq);
-      if (layer) {
-        layer.popped = true;
-        layers.delete(entry.seq);
-        if (!closedFallbackLayer && !layer.detached) {
-          closedFallbackLayer = true;
-          layer.onClose();
-        }
-      }
+      if (!layer) continue;
+      layers.delete(entry.seq);
+      layer.popped = true;
+      if (!layer.detached) callbacks.push(layer.onClose);
     }
-    if (closedFallbackLayer) return;
-    viewListener?.(currentTopViewId());
+    for (const close of callbacks) close();
+    if (poppedEntries.some(entry => entry.kind === 'view')) viewListener?.(currentTopViewId());
   }
 
   function dismissLayer(entry: InternalLayer): void {
@@ -164,15 +166,36 @@ export function createNavigationController(
       stack.pop();
       seq = stack[stack.length - 1]?.seq ?? 0;
       if (!nativeBackMode) {
-        pendingBack += 1;
-        pendingBackLayerId = entry.id;
-        pendingBackSeq = entry.seq;
+        pendingBackSeq ??= entry.seq;
         scheduleFlush();
       }
     } else {
       const idx = stack.findIndex((item) => item.kind === 'layer' && item.seq === entry.seq);
+      // A page such as the mobile editor remounts with its section. Retain
+      // only its slot, never its callback, to avoid truncating Forward on return.
+      if (!nativeBackMode && idx >= 0 && entry.behavior === 'page' &&
+          stack.slice(idx + 1).some(item => item.kind === 'view')) return;
       if (idx >= 0) stack.splice(idx, 1);
     }
+  }
+
+  function pushView(viewId: string) {
+    if (activeBypass()) return;
+    if (nativeBackMode) {
+      const previous = stack.map((e) => (e.kind === 'view' ? e.id : '')).lastIndexOf(viewId);
+      if (viewId === 'today' || previous > 0) {
+        for (let i = stack.length - 1; i > Math.max(0, previous); i--) {
+          if (stack[i].kind === 'view') stack.splice(i, 1);
+        }
+        return;
+      }
+      if (viewId.includes(':') && currentTopViewId() !== viewId.split(':')[0]) {
+        pushView(viewId.split(':')[0]);
+      }
+    }
+    if (currentTopViewId() === viewId) return;
+    if (viewId === 'today' && stack.length === 1 && stack[0].kind === 'root') return;
+    pushOrReuse('view', viewId);
   }
 
   return {
@@ -187,24 +210,7 @@ export function createNavigationController(
       started = false;
       win.removeEventListener('popstate', onPopState);
     },
-    pushView(viewId: string) {
-      if (activeBypass()) return;
-      if (nativeBackMode) {
-        const previous = stack.map((e) => (e.kind === 'view' ? e.id : '')).lastIndexOf(viewId);
-        if (viewId === 'today' || previous > 0) {
-          for (let i = stack.length - 1; i > Math.max(0, previous); i--) {
-            if (stack[i].kind === 'view') stack.splice(i, 1);
-          }
-          return;
-        }
-        if (viewId.includes(':') && currentTopViewId() !== viewId.split(':')[0]) {
-          pushOrReuse('view', viewId.split(':')[0]);
-        }
-      }
-      if (currentTopViewId() === viewId) return;
-      if (viewId === 'today' && stack.length === 1 && stack[0].kind === 'root') return;
-      pushOrReuse('view', viewId);
-    },
+    pushView,
     replaceView(viewId: string) {
       if (activeBypass()) return;
       ensureRootStamped();
@@ -223,22 +229,14 @@ export function createNavigationController(
     setViewListener(listener: ViewRestoreListener | null) {
       viewListener = listener;
     },
-    registerLayer(id: string, onClose: () => void): LayerRegistration {
+    registerLayer(id: string, onClose: () => void, behavior: LayerBehavior = 'overlay'): LayerRegistration {
       if (activeBypass()) return { seq: -1, dismiss: () => {} };
-      if (pendingBack > 0 && pendingBackLayerId === id && pendingBackSeq !== null) {
-        const reusedSeq = pendingBackSeq;
-        pendingBack -= 1;
-        pendingBackLayerId = null;
-        pendingBackSeq = null;
-        const entry: InternalLayer = { seq: reusedSeq, id, onClose, popped: false, detached: false };
-        layers.set(reusedSeq, entry);
-        stack.push({ seq: reusedSeq, kind: 'layer', id });
-        return { seq: reusedSeq, dismiss: () => dismissLayer(entry) };
-      }
-      const entrySeq = pushOrReuse('layer', id);
-      const entry: InternalLayer = { seq: entrySeq, id, onClose, popped: false, detached: false };
+      const top = stack[stack.length - 1];
+      const resume = behavior === 'page' && top.kind === 'layer' && top.id === id && !layers.has(top.seq);
+      const entrySeq = resume ? top.seq : pushOrReuse('layer', id);
+      const entry: InternalLayer = { seq: entrySeq, id, onClose, behavior, popped: false, detached: false };
       layers.set(entrySeq, entry);
-      return { seq: entrySeq, dismiss: () => dismissLayer(entry) };
+      return { get seq() { return entry.seq; }, dismiss: () => dismissLayer(entry) };
     },
     handleBack() {
       if (activeBypass()) return false;
@@ -279,10 +277,7 @@ export function createNavigationController(
       gen += 1;
       seq = 0;
       stamped = true;
-      pendingBack = 0;
-      pendingBackLayerId = null;
       pendingBackSeq = null;
-      ignorePopCount = 0;
       layers.clear();
       stack.length = 0;
       stack.push({ seq: 0, kind: 'root', id: 'locked' });

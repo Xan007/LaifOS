@@ -14,3 +14,4 @@ export * from "./habit-root-coach.ts";
 export * from "./habit-start-bridge.ts";
 export * from "./training-coach.ts";
 export * from "./exercise-draft.ts";
+export * from "./key-rotation.ts";

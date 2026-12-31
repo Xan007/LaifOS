@@ -3,7 +3,7 @@
     overscroll-behavior-y: none;
     scroll-padding-bottom: calc(5rem + env(safe-area-inset-bottom, 0px));
   }
-  .app-frame {
+  .app-frame:not(:has(> .mobile-workspace-header)) {
     padding-top: env(safe-area-inset-top, 0px);
     padding-bottom: calc(6rem + env(safe-area-inset-bottom, 0px));
   }

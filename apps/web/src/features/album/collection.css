@@ -20,8 +20,8 @@
   top: 0;
   z-index: 5;
   background: var(--bg-canvas);
-  padding-block: calc(10px + env(safe-area-inset-top)) 10px;
-  margin-bottom: clamp(14px, 3vh, 30px);
+  padding-block: calc(6px + env(safe-area-inset-top)) 6px;
+  margin-bottom: clamp(10px, 2vh, 20px);
   border-bottom: 1px solid var(--line);
 }
 .collection-view header h2 {

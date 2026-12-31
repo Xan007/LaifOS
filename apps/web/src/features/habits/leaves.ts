@@ -68,15 +68,26 @@ export type TreeVitality = 'vibrant' | 'autumn' | 'dormant';
 export interface VitalityInfo {
   state: TreeVitality;
   daysSinceLastLeaf: number | null;
+  reawakening: boolean;
+  dryness: number;
+  autumnAt: number;
+  dormantAt: number;
   label: string;
 }
 
 export function treeVitality(habit: Habit, today = new Date()): VitalityInfo {
   const dates = currentGenerationLeaves(habit).map(l => civil(new Date(l.date)));
   const result = treeSeason({ schedule: habit.rhythm, daysOfWeek: habit.days, roots: habit.roots }, dates, civil(today));
-  const labels = { vibrant: 'Vivo', autumn: 'Otoño suave', dormant: 'En reposo, una hoja lo despierta' };
-  return { ...result, daysSinceLastLeaf: dates.length ? result.missed : null,
-    label: dates.length ? labels[result.state] : 'Listo para brotar' };
+  const labels = {
+    vibrant: result.reawakening ? 'Despertó, volvió el color a la copa' : 'Vivo',
+    autumn: 'Se está secando, una hoja hoy le devuelve el color',
+    dormant: 'Árbol seco en reposo, una hoja lo despierta',
+  };
+  return {
+    ...result,
+    daysSinceLastLeaf: dates.length ? result.missed : null,
+    label: dates.length ? labels[result.state] : 'Listo para brotar',
+  };
 }
 
 export function color(habit: Habit, type: 'full' | 'minimal') {

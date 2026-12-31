@@ -39,3 +39,20 @@
   background: var(--accent);
   color: var(--accent-ink);
 }
+
+.when.when .when-presets,
+.when.when .when-dates,
+.when.when .when-repeat {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.when.when .when-presets { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.when.when .when-presets button { grid-column: span 2; }
+.when.when .when-presets button:nth-last-child(-n+2) { grid-column: span 3; }
+.when.when .when-repeat { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.when.when :is(.when-presets, .when-dates, .when-repeat) button {
+  padding-inline: 4px;
+  height: 100%;
+  white-space: normal;
+  text-wrap: balance;
+}

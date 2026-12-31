@@ -46,9 +46,10 @@ export function JournalWorkspaceHeader({
               setSubView('entries');
             }
           }}
-          className="grid !size-11 shrink-0 cursor-pointer place-items-center rounded-full bg-[var(--accent)] text-[var(--accent-ink)]"
+          className="!flex !size-[52px] !p-0 whitespace-nowrap shrink-0 cursor-pointer flex-col items-center justify-center !rounded-2xl bg-[var(--accent)] text-[var(--accent-ink)]"
         >
-          <Plus size={18} />
+          <Plus size={16} />
+          <span className="text-[11px] font-medium">{subView === 'entries' ? 'Nueva' : 'Nuevo'}</span>
         </IconButton>
       )}
     </header>

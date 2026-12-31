@@ -5,46 +5,30 @@ import { AlbumLink } from '../album/Album';
 import { useBackHandler } from '../../lib/navigation-history';
 import { TaskSchedule } from './TaskSchedule';
 import { describe } from '../schedule/calendar';
-import { Fragment, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'motion/react';
 import {
   AlignLeft,
   ArrowLeft,
   ArrowUp,
-  CalendarClock,
-  CalendarDays,
   Check,
-  CheckCircle2,
-  Cloud,
   Dices,
   GraduationCap,
-  Layers,
   Plus,
-  Sun,
   X,
 } from 'lucide-react';
 import { Button, Chip, IconButton, Input } from '../../components/ui/Controls';
 import { BottomSheet } from '../../components/ui/BottomSheet';
-import { SPRING_TACTILE } from '../../lib/motion';
-import { triggerHaptic } from '../../lib/sound-haptics';
+import { PendingFilters } from './PendingFilters';
 import { subjectHue } from '../university/campusSchedule';
 import { Clock } from './Clock';
 import { BucketPicker, PendingRow } from './PendingRow';
 import { TaskRaffleSheet } from './TaskRaffleSheet';
-import { filters, horizons, type PendingState } from './hooks/usePending';
+import { horizons, type PendingState } from './hooks/usePending';
 import { normalizeCourseKey, raffleCandidates } from './taskDates';
 import './pending.css';
 
-const filterIcons = {
-  today: Sun,
-  week: CalendarDays,
-  upcoming: CalendarClock,
-  tasks: GraduationCap,
-  someday: Cloud,
-  all: Layers,
-  done: CheckCircle2,
-} as const;
 
 const empty = {
   upcoming: 'Aquí aparecerán los pendientes con fecha futura.',
@@ -268,58 +252,7 @@ export function Pending({ state }: { state: PendingState }) {
           <TaskFocus state={state} />
         ) : (
           <>
-            <nav
-              aria-label="Vistas de pendientes"
-              data-no-swipe="true"
-              className="todo-filters mb-4 flex items-center gap-1 overflow-x-auto pb-1"
-            >
-              {filters.map((key) => {
-                const active = view === key;
-                const Icon = filterIcons[key];
-                const count = state.counts(key);
-                return (
-                  <Fragment key={key}>
-                    {key === 'done' && <span className="todo-filters-sep" aria-hidden="true" />}
-                    <Chip
-                      aria-label={horizons[key]}
-                      aria-pressed={active}
-                      onClick={() => {
-                        if (!active) triggerHaptic('selection');
-                        state.filter(key);
-                      }}
-                      className={`relative inline-flex min-h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3 text-xs transition-colors ${
-                        active
-                          ? 'font-medium text-[var(--ink)]'
-                          : 'text-[var(--ink-soft)] hover:text-[var(--ink)]'
-                      }`}
-                    >
-                      {active && (
-                        <motion.span
-                          layoutId="pending-filter-active"
-                          transition={SPRING_TACTILE}
-                          aria-hidden="true"
-                          className="pointer-events-none absolute inset-0 rounded-full bg-[var(--bg-inset)]"
-                        />
-                      )}
-                      <Icon
-                        size={14}
-                        className={`relative z-10 shrink-0 ${active ? 'text-[var(--accent)]' : 'text-[var(--ink-faint)]'}`}
-                      />
-                      <span className="relative z-10">{horizons[key]}</span>
-                      {count > 0 && (
-                        <span
-                          className={`relative z-10 text-[11px] tabular-nums ${
-                            active ? 'text-[var(--ink-soft)]' : 'text-[var(--ink-faint)]'
-                          }`}
-                        >
-                          {count}
-                        </span>
-                      )}
-                    </Chip>
-                  </Fragment>
-                );
-              })}
-            </nav>
+            <PendingFilters state={state} />
 
             {view !== 'done' && <Capture state={state} />}
             {view === 'tasks' && state.courses.length > 1 && (

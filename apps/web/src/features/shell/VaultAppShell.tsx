@@ -1,3 +1,4 @@
+import { useBackHandler } from '../../lib/navigation-history';
 import { VaultAlbum } from '../album/VaultAlbum';
 import { MorningContext, useMorning } from '../today/hooks/useMorning';
 import { MorningFocus } from '../today/Morning';
@@ -24,7 +25,7 @@ import type { SharedTrainingLink } from '../training/types';
 import type { TrainingSidebarSection } from '../training/TrainingSidebar';
 import { VoiceNavigation } from '../training/VoiceNavigation';
 import type { SettingsTab } from '../settings/SettingsLayout';
-import { useBackHandler, useNavigationHistory } from '../../lib/navigation-history';
+import { useWorkspaceHistory } from './hooks/useWorkspaceHistory';
 import {
   hydrateAppearanceFromVault,
   toLegacyVaultFields,
@@ -53,14 +54,15 @@ import { sendPushHeartbeat } from '../reminders/pushClient';
 import { useLocalReminders } from './hooks/useLocalReminders';
 import { useAndroidBridge } from './hooks/useAndroidBridge';
 import type { ViewId } from './navigation';
+import { recent, remember } from '../../lib/recentActivity';
 import { ArrivalThreshold } from '../today/arrival/ArrivalThreshold';
 import { useVaultArrival } from '../today/arrival/useVaultArrival';
 import { AnimatePresence } from 'motion/react';
 export function VaultAppShell() {
   const vault = useVault();
   const platform = usePlatform();
-  const navigationHistory = useNavigationHistory();
-  const { view, setView: setRawView, selectTab: selectRawTab } = useSections();
+  const [last] = useState(() => new URLSearchParams(window.location.search).has('return') ? undefined : recent('location'));
+  const { view, setView, selectTab } = useSections(last?.view);
   const [simpleView, setSimpleView] = useState(false);
   const [gentleReturn] = useState(
     () => typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('return') === 'gentle',
@@ -75,10 +77,14 @@ export function VaultAppShell() {
   }, [platform.runtime]);
   const [themeOpen, setThemeOpen] = useState(false);
   const [selectedJournalId, setSelectedJournalId] = useState<string | null>(null);
-  const [journalSubView, setJournalSubView] = useState<'entries' | 'thoughts' | 'map'>('entries');
-  const [plansSubView, setPlansSubView] = useState<'plans' | 'pending' | 'shopping'>('plans');
-  const [habitsSubView, setHabitsSubView] = useState<'trees' | 'training'>('trees');
-  const [trainingSection, setTrainingSection] = useState<TrainingSidebarSection>('routines');
+  const [journalSubView, setJournalSubView] = useState<'entries' | 'thoughts' | 'map'>(last?.journalSubView ?? 'entries');
+  const [plansSubView, setPlansSubView] = useState<'plans' | 'pending' | 'shopping'>(last?.plansSubView ?? 'plans');
+  const [habitsSubView, setHabitsSubView] = useState<'trees' | 'training'>(last?.habitsSubView ?? 'trees');
+  const [trainingSection, setTrainingSection] = useState<TrainingSidebarSection>(last?.trainingSection ?? 'routines');
+  useEffect(() => {
+    if (simpleView || gentleReturn || view === 'settings' || view === 'chat' || view === 'university') return;
+    void remember('location', { view, journalSubView, plansSubView, habitsSubView, trainingSection });
+  }, [view, journalSubView, plansSubView, habitsSubView, trainingSection, simpleView, gentleReturn]);
   const [incomingShare, setIncomingShare] = useState<SharedTrainingLink | null>(null);
   const [selectedHabitId, setSelectedHabitId] = useState<string | undefined>(undefined);
   const [selectedPlanId, setSelectedPlanId] = useState<string | undefined>(undefined);
@@ -87,69 +93,39 @@ export function VaultAppShell() {
     if (view !== 'habits' || simpleView || habitsSubView !== 'trees') setNewTreeKey(0);
   }, [view, simpleView, habitsSubView]);
   const [newPlanKey, setNewPlanKey] = useState(0);
+  useEffect(() => {
+    if (view !== 'plans') setNewPlanKey(0);
+  }, [view]);
   const [newJournalKey, setNewJournalKey] = useState(0);
   const [settingsTab, setSettingsTab] = useState<SettingsTab | undefined>(undefined);
   const handleIncomingShare = useCallback(
     (link: SharedTrainingLink) => {
       setIncomingShare(link); setSimpleView(false); setHabitsSubView('training');
-      navigationHistory?.pushView('habits:training'); setRawView('habits');
+      setView('habits');
     },
-    [navigationHistory, setRawView],
+    [setView],
   );
   useSharedTrainingLink(handleIncomingShare);
   const openTrainingFromRecovery = useCallback(() => {
     setSimpleView(false);
     setHabitsSubView('training');
-    navigationHistory?.pushView('habits:training');
-    setRawView('habits');
-  }, [navigationHistory, setRawView]);
+    setView('habits');
+  }, [setView]);
   const { savedNotice } = usePendingWorkoutRecovery({
     unlocked: vault.status === 'unlocked',
     getRepo: vault.getRepo,
     refreshData: vault.refreshData,
     onOpenTraining: openTrainingFromRecovery,
   });
-  const routeKey = (next: ViewId) =>
-    next === 'journal' && journalSubView !== 'entries' ? `journal:${journalSubView}`
-      : next === 'plans' && plansSubView !== 'plans' ? `plans:${plansSubView}`
-        : next === 'habits' && habitsSubView === 'training' ? 'habits:training' : next;
-  const setView = (next: ViewId, restore = false) => {
-    navigationHistory?.pushView(routeKey(next));
-    setRawView(next, restore);
-  };
+  useWorkspaceHistory({
+    view, setView, journalSubView, setJournalSubView, plansSubView, setPlansSubView,
+    habitsSubView, setHabitsSubView, simpleView, setSimpleView,
+  });
   useEffect(() => {
     if (view !== 'today' || !window.matchMedia('(width < 48rem)').matches) return;
     const idle = window.requestIdleCallback?.(() => prepareView('journal'));
     return () => { if (idle !== undefined) window.cancelIdleCallback(idle); };
   }, [view]);
-  const selectTab = (next: ViewId) => {
-    if (view !== next) navigationHistory?.pushView(routeKey(next));
-    selectRawTab(next);
-  };
-  useEffect(() => {
-    if (!navigationHistory) return;
-    navigationHistory.setViewListener((viewId) => {
-      const raw = viewId ?? 'today';
-      setSimpleView(false);
-      if (raw === 'journal:map' || raw === 'journal:thoughts') {
-        setJournalSubView(raw === 'journal:map' ? 'map' : 'thoughts'); setRawView('journal', true);
-      } else if (raw === 'journal') {
-        setJournalSubView('entries'); setRawView('journal', true);
-      } else if (raw === 'plans:pending' || raw === 'plans:shopping') {
-        setPlansSubView(raw === 'plans:shopping' ? 'shopping' : 'pending'); setRawView('plans', true);
-      } else if (raw === 'plans') {
-        setPlansSubView('plans'); setRawView('plans', true);
-      } else if (raw === 'habits:training') {
-        setHabitsSubView('training'); setRawView('habits', true);
-      } else if (raw === 'habits') {
-        setHabitsSubView('trees'); setRawView('habits', true);
-      } else {
-        setRawView(raw as ViewId, true);
-      }
-    });
-    return () => navigationHistory.setViewListener(null);
-  }, [navigationHistory, setRawView]);
-  useBackHandler(simpleView, () => setSimpleView(false), 'despejar-view');
   const navigate = (next: ViewId) => setView(next);
   const openSettings = (tab?: SettingsTab) => {
     if (tab) setSettingsTab(tab);
@@ -170,10 +146,9 @@ export function VaultAppShell() {
       setSelectedThoughtId(id);
       setSimpleView(false);
       setJournalSubView('thoughts');
-      navigationHistory?.pushView('journal:thoughts');
-      setRawView('journal');
+      setView('journal');
     },
-    [navigationHistory, setRawView],
+    [setView],
   );
   const currentDay = useToday();
   const dailyWriting = useMemo(
@@ -208,7 +183,7 @@ export function VaultAppShell() {
   const todayEntry = useTodayEntry(view, journalState, setSelectedJournalId);
   const handleOpenJournalToday = () => {
     todayEntry.writeToday(); setSimpleView(false); setJournalSubView('entries');
-    navigationHistory?.pushView('journal'); setRawView('journal');
+    setView('journal');
   };
   const quickEntry = useRef(handleOpenJournalToday);
   quickEntry.current = () => { setQuick(false); handleOpenJournalToday(); };
@@ -233,9 +208,9 @@ export function VaultAppShell() {
       } else if (action === 'active-workout' || action === 'entreno') {
         setTrainingSection('routines'); openTrainingFromRecovery();
       } else if (action === 'arboles') {
-        setHabitsSubView('trees'); navigationHistory?.pushView('habits'); setRawView('habits');
+        setHabitsSubView('trees'); setView('habits');
       } else if (action === 'pending') {
-        setPlansSubView('pending'); navigationHistory?.pushView('plans:pending'); setRawView('plans');
+        setPlansSubView('pending'); setView('plans');
       } else setView('today');
     },
     onOpenUglyEntry: handleOpenJournalToday,
@@ -248,13 +223,13 @@ export function VaultAppShell() {
     onSelectToday: () => { setSimpleView(false); setView('today'); },
     onSelectUniversity: () => { setSimpleView(false); setView('university'); },
     onOpenSearch: () => setSearch(true), onOpenAssistant: () => setQuick(true),
-    onSelectJournal: (sub) => { setSimpleView(false); if (sub === 'thoughts') { setSelectedThoughtId(null); window.dispatchEvent(new CustomEvent('laifos:thoughts-go-list')); } setJournalSubView(sub); navigationHistory?.pushView(sub === 'entries' ? 'journal' : `journal:${sub}`); setRawView('journal'); },
-    onNewJournalEntry: () => { setSimpleView(false); setJournalSubView('entries'); setRawView('journal'); setNewJournalKey((n) => n + 1); },
-    onSelectTrees: (id) => { setSelectedHabitId(id); setSimpleView(false); setHabitsSubView('trees'); navigationHistory?.pushView('habits'); setRawView('habits'); },
-    onNewTree: () => { setSimpleView(false); setHabitsSubView('trees'); setRawView('habits'); setNewTreeKey((n) => n + 1); },
-    onSelectTraining: (sec) => { setSimpleView(false); setHabitsSubView('training'); setTrainingSection(sec); navigationHistory?.pushView('habits:training'); setRawView('habits'); },
-    onSelectPlans: (sub, id) => { if (id) setSelectedPlanId(id); setSimpleView(false); setPlansSubView(sub); navigationHistory?.pushView(sub === 'plans' ? 'plans' : `plans:${sub}`); setRawView('plans'); },
-    onNewPlan: () => { setSimpleView(false); setPlansSubView('plans'); setRawView('plans'); setNewPlanKey((n) => n + 1); },
+    onSelectJournal: (sub) => { setSimpleView(false); if (sub === 'thoughts') { setSelectedThoughtId(null); window.dispatchEvent(new CustomEvent('laifos:thoughts-go-list')); } setJournalSubView(sub); setView('journal'); },
+    onNewJournalEntry: () => { setSimpleView(false); setJournalSubView('entries'); setView('journal'); setNewJournalKey((n) => n + 1); },
+    onSelectTrees: (id) => { setSelectedHabitId(id); setSimpleView(false); setHabitsSubView('trees'); setView('habits'); },
+    onNewTree: () => { setSimpleView(false); setHabitsSubView('trees'); setView('habits'); setNewTreeKey((n) => n + 1); },
+    onSelectTraining: (sec) => { setSimpleView(false); setHabitsSubView('training'); setTrainingSection(sec); setView('habits'); },
+    onSelectPlans: (sub, id) => { if (sub === 'plans') setSelectedPlanId(id); setSimpleView(false); setPlansSubView(sub); setView('plans'); },
+    onNewPlan: () => { setSimpleView(false); setPlansSubView('plans'); setView('plans'); setNewPlanKey((n) => n + 1); },
     onToggleSimpleView: () => setSimpleView((v) => !v),
     onToggleTheme: () => setThemeOpen((o) => !o),
     onOpenSettings: openSettings,
@@ -336,7 +311,7 @@ export function VaultAppShell() {
           }
           outside={
             <>
-              {!simpleView && !minimal && <MobileNav view={view} setView={selectTab} />}
+              {!simpleView && !minimal && <MobileNav view={view} setView={selectTab} sidebar={sidebar} />}
               {timer.block && !timer.minimized && <BlockFocusView timer={timer} />}
               {!minimal && entities.stage}
               <CommandPalette open={search} setOpen={setSearch} sidebar={sidebar} ask={ask}
@@ -392,7 +367,7 @@ export function VaultAppShell() {
               settingsTab={settingsTab} incomingShare={incomingShare} onClearIncomingShare={() => setIncomingShare(null)}
               selectedJournalId={selectedJournalId} selectedThoughtId={selectedThoughtId}
               journalSubView={journalSubView} plansSubView={plansSubView}
-              navigationHistory={navigationHistory} setSimpleView={setSimpleView} setView={setView}
+              setSimpleView={setSimpleView} setView={setView}
               setQuick={setQuick} setSelectedHabitId={setSelectedHabitId} setSelectedJournalId={setSelectedJournalId}
               setSelectedThoughtId={setSelectedThoughtId}
               setJournalSubView={setJournalSubView} setPlansSubView={setPlansSubView}

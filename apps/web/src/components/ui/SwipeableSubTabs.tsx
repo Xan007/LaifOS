@@ -47,7 +47,7 @@ export function SwipeableSubTabs<T extends string>({
   return (
     <motion.div
       {...handlers}
-      style={{ x: dragX, touchAction: 'pan-y' }}
+      style={{ x: dragX, touchAction: 'pan-y pinch-zoom' }}
       className={`min-h-[62svh] min-w-0 flex-1 ${className}`}
     >
       <motion.div

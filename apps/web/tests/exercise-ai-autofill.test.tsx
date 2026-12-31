@@ -30,7 +30,9 @@ describe('ExerciseEditorSheet AI autofill', () => {
       />,
     );
     expect(withAi).toContain('Autocompletar con IA');
-    expect(withAi).toContain('Ver qué se envía (Demo AI)');
+    expect(withAi).toContain('Ver qué se envía');
+    expect(withAi).toMatch(/<summary[^>]*>.*Proveedores de IA.*<li>Demo AI<\/li>/);
+    expect(withAi).not.toContain('Ver qué se envía (Demo AI)');
 
     const withoutAi = renderToStaticMarkup(
       <ExerciseEditorSheet

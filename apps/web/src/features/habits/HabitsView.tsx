@@ -144,7 +144,7 @@ export function HabitsView(p: HabitsViewProps) {
     setEditor(null);
   }
 
-  const tabs = habitTabs(Boolean(tree), Boolean(trainingStore));
+  const tabs = habitTabs(Boolean(tree), false);
   const tab = trainingStore && activeSubView === 'training' ? 'training' : garden ? 'garden' : 'tree';
   const changeTab = (next: HabitTab) => {
     if (next === 'training') return setSubView('training');
@@ -166,12 +166,12 @@ export function HabitsView(p: HabitsViewProps) {
   return (
     <MotionConfig reducedMotion="user" transition={defaults}>
       <div className="workspace-page overflow-x-clip [&_button]:cursor-pointer">
-        {tabs.length > 1 && !focusWorkout && <HabitsSubTabs items={tabs} active={tab} onChange={changeTab} />}
+        {tab !== 'training' && tabs.length > 1 && !focusWorkout && <HabitsSubTabs items={tabs} active={tab} onChange={changeTab} />}
         <SwipeableSubTabs
           tabs={tabs.map(item => item.id)}
           active={tab}
           onChange={changeTab}
-          disabled={Boolean(tabs.length < 2 || focusWorkout || editor)}
+          disabled={Boolean(tab === 'training' || tabs.length < 2 || focusWorkout || editor)}
         >
           {trainingStore && activeSubView === 'training' ? (
             <LoadSurface key="habits-training" kind="training" defer>

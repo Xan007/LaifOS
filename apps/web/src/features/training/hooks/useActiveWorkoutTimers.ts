@@ -1,11 +1,13 @@
+import { useRoutineComments, type RoutineContext } from './useRoutineComments';
 import { useEffect, useRef, useState } from 'react';
 import { unlockWorkoutAudio } from '../../../lib/voice-engine/pcm-player';
 import { useWorkoutClock } from './useWorkoutClock';
+import { useWorkoutMediaSession } from './useWorkoutMediaSession';
 export { nextRestTick } from './useWorkoutClock';
 import type { RestStartVoiceInfo, WorkoutVoiceCoachApi } from './useWorkoutVoiceCoach';
 
 export function useActiveWorkoutTimers({
-  coach,
+  coach, routine,
   currentExName,
   currentMode = 'hold',
   lastSet,
@@ -17,6 +19,7 @@ export function useActiveWorkoutTimers({
   onHoldComplete,
 }: {
   coach: WorkoutVoiceCoachApi;
+  routine: RoutineContext;
   currentExName?: string;
   currentMode?: 'reps' | 'hold';
   lastSet?: boolean;
@@ -24,11 +27,11 @@ export function useActiveWorkoutTimers({
   setDurationSec?: number;
   restSeconds: number;
   autoStart?: boolean;
-  initialRest?: { restEndAtMs: number | null; restPausedLeftMs?: number; restTotalSec: number; restHint: string | null };
+  initialRest?: { hold?: { phase: 'prep' | 'hold'; durationSec: number; pausedRemainingMs: number }; restEndAtMs: number | null; restPausedLeftMs?: number; restTotalSec: number; restHint: string | null };
   onHoldComplete: () => void;
 }) {
   const workDurationSec = Math.max(5, Math.round(setDurationSec ?? targetRepsOrSec));
-  const autoArmed = useRef(false);
+  const autoArmed = useRef(Boolean(initialRest?.restPausedLeftMs || initialRest?.restEndAtMs));
   const [restEndAtMs, setRestEndAtMs] = useState<number | null>(() => {
     const end = initialRest?.restEndAtMs ?? null;
     return end && end > Date.now() ? end : null;
@@ -44,8 +47,9 @@ export function useActiveWorkoutTimers({
     startedAtMs: number;
     durationSec: number;
     pausedRemainingMs?: number;
-  } | null>(null);
-  const { nowMs, setNowMs, holdState } = useWorkoutClock(restEndAtMs, autoArmed, holdInfo);
+  } | null>(() => initialRest?.hold ? { ...initialRest.hold, startedAtMs: Date.now() } : null);
+  const { nowMs, setNowMs, holdState } = useWorkoutClock(restEndAtMs, autoArmed, holdInfo, Number(coach.prefs.countdown));
+  const comments = useRoutineComments(coach, routine, holdState, restPausedLeftMs !== null);
   const firedHoldCuesRef = useRef<Set<string>>(new Set());
   const firedRestCuesRef = useRef<Set<string>>(new Set());
 
@@ -62,7 +66,7 @@ export function useActiveWorkoutTimers({
         firedHoldCuesRef.current.clear();
         const prepSec = coach.prefs.prepSeconds;
         if (prepSec > 0) {
-          coach.announcePrep(currentExName, targetRepsOrSec, currentMode);
+          if (prepSec > (Number(coach.prefs.countdown) || 0)) coach.announcePrep(currentExName, targetRepsOrSec, currentMode);
           setHoldInfo({ phase: 'prep', startedAtMs: Date.now(), durationSec: prepSec });
         } else {
           coach.announceWorkStart(currentExName, targetRepsOrSec, currentMode);
@@ -87,7 +91,7 @@ export function useActiveWorkoutTimers({
       firedRestCuesRef.current.add('fiveWarn');
       coach.announceRestWarning(currentExName);
     }
-    if (!(autoStart && autoArmed.current) && restLeftSec >= 1 && restLeftSec <= 5 && restTotalSec >= restLeftSec + 2) {
+    if (restLeftSec >= 1 && restLeftSec <= 5) {
       const key = `cd:${restLeftSec}`;
       if (!firedRestCuesRef.current.has(key)) {
         firedRestCuesRef.current.add(key);
@@ -175,7 +179,7 @@ export function useActiveWorkoutTimers({
         coach.announceHalfway();
       }
     }
-    if (holdState.phase === 'hold' && holdInfo.durationSec >= 25 && secCeil > 12 && elapsed >= durMs * 0.68 && elapsed < durMs * 0.68 + 1500) {
+    if (!comments?.active && holdState.phase === 'hold' && holdInfo.durationSec >= 25 && secCeil > 12 && elapsed >= durMs * 0.68 && elapsed < durMs * 0.68 + 1500) {
       if (!firedHoldCuesRef.current.has('hold:cheer')) {
         firedHoldCuesRef.current.add('hold:cheer');
         coach.announceCheer();
@@ -187,9 +191,7 @@ export function useActiveWorkoutTimers({
         coach.announceTenSeconds();
       }
     }
-    const maxCd = holdState.phase === 'prep' ? 3 : holdInfo.durationSec >= 7 ? 5 : 3;
-    const prepReady = holdState.phase !== 'prep' || elapsed >= 1400;
-    if (prepReady && secCeil >= 1 && secCeil <= maxCd) {
+    if (secCeil >= 1 && secCeil <= 5) {
       const key = `${holdState.phase}:${secCeil}`;
       if (!firedHoldCuesRef.current.has(key)) {
         firedHoldCuesRef.current.add(key);
@@ -206,7 +208,8 @@ export function useActiveWorkoutTimers({
     if (holdState.remainingMs <= 0) {
       if (holdState.phase === 'prep') {
         firedHoldCuesRef.current.clear();
-        coach.announceWorkStart();
+        if (holdInfo.durationSec <= Number(coach.prefs.countdown)) coach.announceWorkStart(currentExName, targetRepsOrSec, currentMode);
+        else coach.announceWorkStart();
         setHoldInfo({ phase: 'hold', startedAtMs: Date.now(), durationSec: workDurationSec });
       } else {
         setHoldInfo(null);
@@ -228,7 +231,7 @@ export function useActiveWorkoutTimers({
     const prepSec = coach.prefs.prepSeconds;
     setNowMs(Date.now());
     if (prepSec > 0) {
-      coach.announcePrep(currentExName, targetRepsOrSec, currentMode);
+      if (prepSec > (Number(coach.prefs.countdown) || 0)) coach.announcePrep(currentExName, targetRepsOrSec, currentMode);
       setHoldInfo({ phase: 'prep', startedAtMs: Date.now(), durationSec: prepSec });
     } else {
       coach.announceWorkStart(currentExName, targetRepsOrSec, currentMode);
@@ -265,17 +268,28 @@ export function useActiveWorkoutTimers({
       setHoldInfo({ ...holdInfo, durationSec: nextDur });
     }
     if (delta > 0) {
-      for (const k of ['hold:30', 'hold:half', 'hold:ten', 'hold:5', 'hold:4', 'hold:3', 'hold:2', 'hold:1', 'prep:3', 'prep:2', 'prep:1']) {
+      for (const k of ['hold:30', 'hold:half', 'hold:ten', 'hold:5', 'hold:4', 'hold:3', 'hold:2', 'hold:1', 'prep:5', 'prep:4', 'prep:3', 'prep:2', 'prep:1']) {
         firedHoldCuesRef.current.delete(k);
       }
     }
   };
 
+  const restActive = Boolean(restEndAtMs || restPausedLeftMs !== null);
+  useWorkoutMediaSession({
+    active: restActive || Boolean(holdInfo),
+    paused: restActive ? restPausedLeftMs !== null : holdInfo?.pausedRemainingMs !== undefined,
+    title: restActive ? (restHint ?? currentExName ?? 'Descanso') : (currentExName ?? 'Entreno'),
+    phaseLabel: restActive ? 'Descanso' : holdInfo?.phase === 'prep' ? 'Preparación' : 'Serie activa',
+    onPlayPause: restActive ? toggleRestPause : toggleHoldPause,
+    onSkip: restActive ? skipRest : undefined,
+  });
+
   return {
+    comments,
     restEndAtMs,
     restPausedLeftMs: restPausedLeftMs ?? undefined,
     restPaused: restPausedLeftMs !== null,
-    restActive: Boolean(restEndAtMs || restPausedLeftMs !== null),
+    restActive,
     restLeftSec,
     restTotalSec,
     restHint,

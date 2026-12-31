@@ -1,3 +1,4 @@
+import { Skeleton } from '../../components/ui/Skeleton';
 import { lazy, Suspense } from 'react';
 import {
   computeProgressionSuggestions,
@@ -24,6 +25,8 @@ const WorkoutTimerView = lazy(() => import('./WorkoutTimerView').then((m) => ({ 
 export interface ActiveTimerSession {
   title: string;
   config: TimerPresetConfig;
+  restored?: import('@laifos/core').TimerState;
+  startedAt?: string;
   templateId?: string;
   variant: 'timer' | 'warmup' | 'mobility';
   nextTemplate?: WorkoutTemplate;
@@ -81,7 +84,7 @@ export function TrainingFocusSurface({
             priorSessions: store.sessions.filter((s) => s.id !== finishedState.session.id),
           });
     return (
-      <Suspense fallback={null}>
+      <Suspense fallback={<Skeleton kind="training" />}>
         <WorkoutSummaryView
           session={finishedState.session}
           muscleMap={store.muscleMap}
@@ -90,7 +93,7 @@ export function TrainingFocusSurface({
           prHighlights={finishedState.prs}
           suggestions={summarySuggestions}
           onApplySuggestion={finishedTpl ? (s) => store.saveTemplate(applyProgressionToTemplate(finishedTpl, s)) : undefined}
-          onSaveFeel={(feel, note) => store.saveSession({ ...finishedState.session, bodyFeelAfter: feel, note })}
+          onSaveFeel={(feel, note, templateName = finishedState.session.templateName) => store.saveSession({ ...finishedState.session, templateName, bodyFeelAfter: feel, note })}
           onPlantHabitLeaf={linkedHabit?.onPlantLeaf}
           onDone={onClearFinished}
         />
@@ -100,9 +103,11 @@ export function TrainingFocusSurface({
 
   if (activeTimer) {
     return (
-      <Suspense fallback={null}>
+      <Suspense fallback={<Skeleton kind="training" />}>
         <WorkoutTimerView
           title={activeTimer.title}
+          templateId={activeTimer.templateId} nextTemplate={activeTimer.nextTemplate}
+          restored={activeTimer.restored} startedAt={activeTimer.startedAt}
           config={activeTimer.config}
           variant={activeTimer.variant}
           onSkipToAction={
@@ -142,7 +147,7 @@ export function TrainingFocusSurface({
 
   if (activeWorkout) {
     return (
-      <Suspense fallback={null}>
+      <Suspense fallback={<Skeleton kind="training" />}>
         <ActiveWorkoutView
           template={activeWorkout.template}
           exercises={store.exercises}

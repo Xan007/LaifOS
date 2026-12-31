@@ -1,0 +1,467 @@
+/* Collectible Pokémon-grade dual-layer foil shaders, 3D tilt, and completion choreography. */
+
+.pl-tilt-wrap {
+  transform-style: preserve-3d;
+  transform: rotateX(var(--tilt-x, 0deg)) rotateY(var(--tilt-y, 0deg));
+  transition: transform 320ms cubic-bezier(0.23, 1, 0.32, 1);
+
+}
+
+.pl-tilt-wrap[data-tilting='true'] {
+  transition: transform 65ms linear;
+}
+
+.pl-foil-layer {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 0;
+}
+
+/* Keep card content cleanly above all foil & celebration overlays */
+.pl-note > :not(.pl-light-mask):not(.pl-foil-layer):not(.pl-paper-light):not(.pl-corner-flip):not(.pl-complete-sweep) {
+  position: relative;
+  z-index: 1;
+}
+
+.pl-foil,
+.pl-foil-sparkle,
+.pl-glare {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+}
+
+/* Focused specular spotlight scaled by user --foil-strength (0..1) */
+.pl-glare {
+  opacity: calc((0.08 + var(--foil-o, 0) * 0.28) * var(--foil-strength, 0.45));
+  background: radial-gradient(
+    farthest-corner circle at var(--px, 50%) var(--py, 35%),
+    oklch(1 0 0 / 0.44) 0%,
+    oklch(0.96 0.05 var(--paper-hue, 150) / 0.14) 34%,
+    transparent 68%
+  );
+  mix-blend-mode: soft-light;
+  transition: opacity 220ms ease-out;
+}
+
+.dark .pl-glare {
+  opacity: calc((0.10 + var(--foil-o, 0) * 0.30) * var(--foil-strength, 0.45));
+  background: radial-gradient(
+    farthest-corner circle at var(--px, 50%) var(--py, 35%),
+    oklch(1 0 0 / 0.30) 0%,
+    oklch(0.92 0.08 var(--paper-accent, 150) / 0.11) 36%,
+    transparent 68%
+  );
+  mix-blend-mode: screen;
+}
+
+/* Subtle specular rim & depth for active foil finishes */
+.pl-paper:not([data-finish='matte'])[data-finish] {
+  box-shadow:
+    inset 0 1px 0 oklch(1 0 0 / calc(0.14 + 0.22 * var(--foil-strength, 0.45))),
+    inset 0 0 0 1px oklch(1 0 0 / calc(0.04 + 0.08 * var(--foil-strength, 0.45))),
+    0 10px 24px -14px oklch(0.16 0.05 var(--paper-hue, 150) / 0.34);
+}
+
+/* 1. HOLO — Dual-layer opposing parallax prismatic ribbon (Pokémon Rare Holo) */
+.pl-paper[data-finish='holo'] .pl-foil {
+  opacity: calc((0.20 + var(--foil-o, 0) * 0.54) * var(--foil-strength, 0.45));
+  background-image:
+    linear-gradient(
+      115deg,
+      transparent 10%,
+      oklch(0.84 0.16 20 / 0.72) 24%,
+      oklch(0.87 0.15 88 / 0.72) 37%,
+      oklch(0.85 0.16 158 / 0.78) 50%,
+      oklch(0.83 0.16 225 / 0.74) 63%,
+      oklch(0.82 0.16 302 / 0.70) 76%,
+      transparent 90%
+    ),
+    linear-gradient(
+      -65deg,
+      transparent 22%,
+      oklch(0.94 0.09 180 / 0.32) 48%,
+      oklch(0.92 0.10 310 / 0.28) 54%,
+      transparent 78%
+    );
+  background-size: 250% 250%, 220% 220%;
+  background-position:
+    var(--bg-x, 50%) var(--bg-y, 50%),
+    calc(100% - var(--bg-x, 50%)) calc(100% - var(--bg-y, 50%));
+  mix-blend-mode: overlay;
+  transition: opacity 220ms ease-out;
+}
+
+.dark .pl-paper[data-finish='holo'] .pl-foil {
+  opacity: calc((0.18 + var(--foil-o, 0) * 0.48) * var(--foil-strength, 0.45));
+  mix-blend-mode: color-dodge;
+}
+
+/* 2. PRISM — Opposing crystalline facets (VMAX / Cracked Prism) */
+.pl-paper[data-finish='prism'] .pl-foil {
+  opacity: calc((0.20 + var(--foil-o, 0) * 0.52) * var(--foil-strength, 0.45));
+  background-image:
+    repeating-linear-gradient(
+      45deg,
+      transparent 0px,
+      transparent 26px,
+      oklch(0.86 0.13 200 / 0.34) 36px,
+      oklch(0.84 0.14 315 / 0.34) 44px,
+      transparent 54px
+    ),
+    repeating-linear-gradient(
+      -45deg,
+      transparent 0px,
+      transparent 28px,
+      oklch(0.88 0.12 85 / 0.30) 38px,
+      oklch(0.84 0.13 165 / 0.30) 46px,
+      transparent 56px
+    );
+  background-size: 220% 220%, 220% 220%;
+  background-position:
+    var(--bg-x, 50%) var(--bg-y, 50%),
+    calc(100% - var(--bg-x, 50%)) var(--bg-y, 50%);
+  mix-blend-mode: overlay;
+  transition: opacity 220ms ease-out;
+}
+
+.dark .pl-paper[data-finish='prism'] .pl-foil {
+  opacity: calc((0.18 + var(--foil-o, 0) * 0.46) * var(--foil-strength, 0.45));
+  mix-blend-mode: color-dodge;
+}
+
+/* 3. COSMOS — True Cosmos Holo: opposing parallax galaxy bokeh + twinkling stars */
+.pl-paper[data-finish='cosmos'] .pl-foil {
+  opacity: calc((0.30 + var(--foil-o, 0) * 0.56) * var(--foil-strength, 0.45));
+  background-image:
+    radial-gradient(circle at 18% 24%, oklch(0.97 0.11 85 / 0.92) 0 1.3px, transparent 3.4px),
+    radial-gradient(circle at 78% 18%, oklch(0.95 0.13 205 / 0.92) 0 1.7px, transparent 4.2px),
+    radial-gradient(circle at 62% 52%, oklch(0.96 0.13 335 / 0.88) 0 1.4px, transparent 3.6px),
+    radial-gradient(circle at 26% 72%, oklch(0.96 0.12 155 / 0.88) 0 1.5px, transparent 3.8px),
+    radial-gradient(circle at 84% 76%, oklch(0.97 0.11 65 / 0.92) 0 1.3px, transparent 3.2px),
+    radial-gradient(circle at 46% 86%, oklch(0.95 0.13 265 / 0.88) 0 1.4px, transparent 3.6px),
+    radial-gradient(circle at 38% 36%, oklch(0.84 0.14 215 / 0.24) 0 18px, transparent 36px),
+    radial-gradient(circle at 70% 66%, oklch(0.82 0.15 305 / 0.22) 0 22px, transparent 42px),
+    radial-gradient(
+      ellipse 72% 56% at var(--px, 50%) var(--py, 45%),
+      oklch(0.76 0.15 286 / 0.36) 0%,
+      oklch(0.74 0.14 205 / 0.22) 45%,
+      transparent 78%
+    );
+  background-size: 112% 112%, 118% 118%, 115% 115%, 120% 120%, 114% 114%, 116% 116%, 135% 135%, 135% 135%, 100% 100%;
+  background-position:
+    var(--bg-x, 50%) var(--bg-y, 50%),
+    calc(100% - var(--bg-x, 50%)) var(--bg-y, 50%),
+    var(--bg-x, 50%) calc(100% - var(--bg-y, 50%)),
+    calc(100% - var(--bg-x, 50%)) calc(100% - var(--bg-y, 50%)),
+    var(--bg-x, 50%) var(--bg-y, 50%),
+    calc(100% - var(--bg-x, 50%)) var(--bg-y, 50%),
+    var(--bg-x, 50%) var(--bg-y, 50%),
+    calc(100% - var(--bg-x, 50%)) calc(100% - var(--bg-y, 50%)),
+    0 0;
+  mix-blend-mode: screen;
+  transition: opacity 220ms ease-out;
+}
+
+/* 4. GOLD — Secret Rare Metallic Gold with dual opposing micro-glint layers */
+.pl-paper[data-finish='gold'] {
+  border-color: color-mix(in oklch, oklch(0.84 0.13 84) calc(52% * var(--foil-strength, 0.45)), var(--line));
+}
+
+.pl-paper[data-finish='gold'] .pl-foil {
+  opacity: calc((0.24 + var(--foil-o, 0) * 0.50) * var(--foil-strength, 0.45));
+  background-image:
+    linear-gradient(
+      122deg,
+      transparent 16%,
+      oklch(0.88 0.13 86 / 0.52) 36%,
+      oklch(0.97 0.08 92 / 0.86) 50%,
+      oklch(0.80 0.14 74 / 0.52) 64%,
+      transparent 84%
+    ),
+    radial-gradient(circle at 24% 30%, oklch(0.96 0.10 90 / 0.7) 0 1px, transparent 2.5px),
+    radial-gradient(circle at 74% 68%, oklch(0.96 0.10 82 / 0.7) 0 1.2px, transparent 2.8px),
+    radial-gradient(circle at 56% 24%, oklch(0.96 0.10 92 / 0.65) 0 1px, transparent 2.4px);
+  background-size: 250% 250%, 116% 116%, 120% 120%, 114% 114%;
+  background-position:
+    var(--bg-x, 50%) var(--bg-y, 50%),
+    var(--bg-x, 50%) var(--bg-y, 50%),
+    calc(100% - var(--bg-x, 50%)) calc(100% - var(--bg-y, 50%)),
+    calc(100% - var(--bg-x, 50%)) var(--bg-y, 50%);
+  mix-blend-mode: overlay;
+  transition: opacity 220ms ease-out;
+}
+
+.dark .pl-paper[data-finish='gold'] .pl-foil {
+  opacity: calc((0.22 + var(--foil-o, 0) * 0.44) * var(--foil-strength, 0.45));
+  mix-blend-mode: color-dodge;
+}
+
+/* 5. AURORA — Liquid pearlescent silk waves with opposing sheen */
+.pl-paper[data-finish='aurora'] .pl-foil {
+  opacity: calc((0.22 + var(--foil-o, 0) * 0.50) * var(--foil-strength, 0.45));
+  background-image:
+    radial-gradient(
+      ellipse 84% 60% at var(--px, 35%) var(--py, 30%),
+      oklch(0.86 0.14 168 / 0.64) 0%,
+      oklch(0.82 0.14 218 / 0.38) 40%,
+      oklch(0.80 0.14 305 / 0.26) 70%,
+      transparent 92%
+    ),
+    radial-gradient(
+      ellipse 70% 52% at calc(100% - var(--px, 35%)) calc(100% - var(--py, 30%)),
+      oklch(0.84 0.13 325 / 0.32) 0%,
+      oklch(0.84 0.13 185 / 0.22) 48%,
+      transparent 82%
+    );
+  mix-blend-mode: overlay;
+  transition: opacity 220ms ease-out;
+}
+
+.dark .pl-paper[data-finish='aurora'] .pl-foil {
+  opacity: calc((0.20 + var(--foil-o, 0) * 0.46) * var(--foil-strength, 0.45));
+  mix-blend-mode: color-dodge;
+}
+
+/* Completed card subtle collector rim */
+.pl-paper[data-completed='true'] {
+  border-color: color-mix(in oklch, var(--accent) 44%, var(--line));
+}
+
+/* Plan completion triumph diagonal foil sweep */
+@keyframes pl-complete-sweep {
+  0% {
+    transform: translateX(-120%) skewX(-18deg);
+    opacity: 0;
+  }
+  20% {
+    opacity: 0.9;
+  }
+  100% {
+    transform: translateX(220%) skewX(-18deg);
+    opacity: 0;
+  }
+}
+
+.pl-complete-sweep {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 3;
+}
+
+.pl-complete-sweep::after {
+  content: '';
+  position: absolute;
+  inset: -10% 0;
+  width: 55%;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    oklch(0.95 0.08 var(--paper-hue, 150) / 0.16) 28%,
+    oklch(0.98 0.06 88 / 0.46) 50%,
+    oklch(0.95 0.08 var(--paper-hue, 150) / 0.16) 72%,
+    transparent 100%
+  );
+  mix-blend-mode: screen;
+  animation: pl-complete-sweep 920ms cubic-bezier(0.23, 1, 0.32, 1) forwards;
+}
+
+/* Embossed completion seal stamp */
+.pl-complete-seal {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  border: 1.5px solid color-mix(in oklch, var(--accent) 68%, transparent);
+  background: color-mix(in oklch, var(--accent) 16%, transparent);
+  color: var(--accent);
+  flex-shrink: 0;
+}
+
+/* Gentle ambient idle shimmer on resting cards (hands off smoothly to pointer on hover) */
+@keyframes pl-foil-drift {
+  0%, 100% {
+    background-position: 22% 24%, 78% 76%;
+  }
+  50% {
+    background-position: 78% 74%, 22% 26%;
+  }
+}
+
+@keyframes pl-prism-drift {
+  0%, 100% {
+    background-position: 26% 26%, 74% 26%;
+  }
+  50% {
+    background-position: 74% 72%, 26% 72%;
+  }
+}
+
+@keyframes pl-cosmos-breathe {
+  0%, 100% {
+    opacity: calc(0.26 * var(--foil-strength, 0.45));
+  }
+  50% {
+    opacity: calc(0.58 * var(--foil-strength, 0.45));
+  }
+}
+
+@keyframes pl-aurora-breathe {
+  0%, 100% {
+    opacity: calc(0.20 * var(--foil-strength, 0.45));
+    transform: translate3d(-3%, -2%, 0) scale(1.04);
+  }
+  50% {
+    opacity: calc(0.46 * var(--foil-strength, 0.45));
+    transform: translate3d(3%, 2%, 0) scale(1.08);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .pl-tilt-wrap:not([data-tilting='true']) .pl-paper:is([data-finish='holo'], [data-finish='gold']) .pl-foil {
+    animation: pl-foil-drift 8.5s ease-in-out infinite;
+  }
+  .pl-tilt-wrap:not([data-tilting='true']) .pl-paper[data-finish='prism'] .pl-foil {
+    animation: pl-prism-drift 9.5s ease-in-out infinite;
+  }
+  .pl-tilt-wrap:not([data-tilting='true']) .pl-paper[data-finish='cosmos'] .pl-foil {
+    animation: pl-cosmos-breathe 6.5s ease-in-out infinite;
+  }
+  .pl-tilt-wrap:not([data-tilting='true']) .pl-paper[data-finish='aurora'] .pl-foil {
+    animation: pl-aurora-breathe 8s ease-in-out infinite;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pl-tilt-wrap {
+    transform: none !important;
+    transition: none;
+  }
+  .pl-foil,
+  .pl-glare,
+  .pl-complete-sweep::after {
+    animation: none !important;
+    transition: none;
+  }
+}
+
+/* Finish picker swatches inside Papel y tinta */
+.pl-finish-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.pl button.pl-finish-swatch {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 48px;
+  padding: 8px 6px;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background: var(--bg-inset);
+  color: var(--ink-soft);
+  font-size: 12px;
+  font-weight: 500;
+  overflow: hidden;
+  transition: border-color 150ms ease-out, color 150ms ease-out;
+}
+
+.pl button.pl-finish-swatch[aria-pressed='true'] {
+  border-color: var(--accent);
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.pl-finish-chip {
+  position: relative;
+  width: 28px;
+  height: 16px;
+  border-radius: 7px;
+  border: 1px solid color-mix(in oklch, currentColor 18%, transparent);
+  overflow: hidden;
+  --foil-strength: 0.78;
+  --foil-o: 0.65;
+}
+
+/* Responsive all-cards grid */
+.pl-grid-slot {
+  min-width: 0;
+  content-visibility: auto;
+  contain-intrinsic-block-size: auto 128px;
+  overflow-clip-margin: 12px;
+}
+
+.pl button.pl-grid-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-start;
+  width: 100%;
+  min-height: 128px;
+  padding: 14px 16px 16px;
+  gap: 7px;
+  border-radius: 16px 16px 22px 16px;
+  text-align: left;
+  transition: transform 160ms ease-out;
+}
+
+.pl-grid-progress {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: color-mix(in oklch, currentColor 8%, transparent);
+  font-size: 11px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  color: var(--soft);
+}
+
+.pl-paper[data-completed='true'] .pl-grid-progress {
+  background: color-mix(in oklch, var(--accent) 18%, transparent);
+  color: var(--accent);
+}
+
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .pl-grid-surface { transition: transform 320ms cubic-bezier(0.23, 1, 0.32, 1); }
+  .pl-grid-surface[data-tilting] {
+    transition: none;
+    will-change: transform;
+  }
+  .pl-grid-surface[data-tilting] .pl-foil-layer {
+    --foil-o: 1;
+  }
+}
+
+.pl-settings-preview {
+  position: relative;
+  padding: 12px 16px 14px;
+  border-radius: 16px 16px 22px 16px;
+}
+
+.pl input.pl-preview-input {
+  border-bottom: 0;
+  padding: 0;
+  min-height: 36px;
+  background: transparent;
+  color: inherit;
+  font-family: var(--font-hand), var(--font-sans);
+  font-size: 24px;
+  line-height: 1.2;
+}

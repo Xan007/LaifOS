@@ -1,3 +1,4 @@
+import { ProviderInfo } from '../../components/ui/ProviderInfo';
 import { useContext, useEffect, useRef, useState } from 'react';
 import { MORNING_VOICE_ID, morningPrompt, morningStartDaySchema, seedMorningDay } from '@laifos/core';
 import { Button } from '../../components/ui/Controls';
@@ -110,8 +111,9 @@ export function MorningVoiceSettings() {
             {route && <>
               <PreferenceSwitch label="Usar mi voz configurada" on={approved === route}
                 toggle={() => approve(approved === route ? '' : route)} />
+              {approved === route && <ProviderInfo route={route} voice />}
               {approved === route && <p className="text-xs whitespace-pre-wrap wrap-anywhere text-[var(--ink-soft)]">
-                Al reproducir, cada frase de arriba y esta indicación podrán enviarse a {route}. {greetingStyle}
+                Al reproducir se enviarán cada frase y esta indicación. {greetingStyle}
               </p>}
             </>}
             <div className="flex flex-wrap gap-2">
@@ -129,7 +131,7 @@ export function MorningVoiceSettings() {
               <textarea rows={3} maxLength={560} value={context} onChange={e => setContext(e.target.value)}
                 className="rounded-xl bg-[var(--bg-inset)] p-3" aria-label="Contexto opcional para los saludos"
                 placeholder="Opcional. ¿Cómo estuvo tu día?" />
-              <p className="text-xs text-[var(--ink-soft)]">Esto se enviará a {routeNames(settings)}</p>
+              <ProviderInfo route={routeNames(settings)} />
               <p className="text-xs whitespace-pre-wrap wrap-anywhere">{prompt}</p>
               <Button variant="primary" className="justify-self-start" onClick={generate}>Confirmar y generar</Button>
             </> : <p className="text-xs">Para personalizarlos con IA, conecta un modelo en Integraciones.</p>}

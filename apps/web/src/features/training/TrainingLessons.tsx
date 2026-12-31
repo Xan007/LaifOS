@@ -1,3 +1,4 @@
+import { ProviderInfo } from '../../components/ui/ProviderInfo';
 import { useEffect, useRef, useState } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
 import { BookOpen, ExternalLink } from 'lucide-react';
@@ -89,7 +90,7 @@ function ExplainLesson({ ai, text }: { ai: TrainingAiContext; text: string }) {
       <Button type="button" variant="quiet" className="h-auto min-h-11 max-w-full whitespace-normal py-2" disabled={loading} onClick={() => void explain()}>
         {loading ? 'Preparando…' : 'Explicar el primer párrafo con IA'}
       </Button>
-      <p className="text-xs text-[var(--ink-soft)]">{ai.modelSummary}</p>
+      <ProviderInfo route={ai.modelSummary} />
       {answer && <p role="status" className="mt-2 text-sm"><strong>IA</strong> / {answer}</p>}
     </div>
   );

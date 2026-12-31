@@ -9,7 +9,7 @@ function resolveMobileTitle(data: AppSidebarData): string {
   if (data.simpleView) return 'Vuelta suave';
   if (data.view === 'today') return 'Hoy';
   if (data.view === 'journal') return 'Diario';
-  if (data.view === 'habits') return 'Hábitos';
+  if (data.view === 'habits') return data.habitsSubView === 'training' ? 'Entreno' : 'Hábitos';
   if (data.view === 'plans') return 'Planes';
   if (data.view === 'university') return 'Universidad';
   if (data.view === 'settings') return 'Ajustes';

@@ -37,6 +37,21 @@ describe("voiceRoutes (/api/v1/voice/fish)", () => {
     expect(new URL(upstream.mock.calls[0]?.[0]).searchParams.get("title")).toBe("calma");
   });
 
+  it.each([
+    ["TimeoutError", 504, "FISH_TIMEOUT"],
+    ["NetworkError", 502, "FISH_UPSTREAM"],
+  ] as const)("distinguishes %s without exposing provider details", async (name, status, code) => {
+    globalThis.fetch = vi.fn().mockRejectedValue(new DOMException("private detail", name));
+    const response = await createApp().request("http://localhost/api/v1/voice/fish", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "tts", key: "sk-test", text: "Tres" }),
+    });
+    expect(response.status).toBe(status);
+    const body = await response.text();
+    expect(JSON.parse(body).error).toBe(code);
+    expect(body).not.toContain("private detail");
+  });
+
   it("rejects invalid payloads with 400", async () => {
     const app = createApp();
     const res = await app.request("http://localhost/api/v1/voice/fish", {

@@ -30,11 +30,11 @@ describe('Organic Living Tree geometry', () => {
     expect(getTreeStage(0).id).toBe('sprout');
     expect(getTreeStage(2).id).toBe('sprout');
     expect(getTreeStage(5).id).toBe('sapling');
-    expect(getTreeStage(12).id).toBe('young');
-    expect(getTreeStage(30).id).toBe('lush');
-    expect(getTreeStage(59).id).toBe('lush');
-    expect(getTreeStage(60).id).toBe('mature');
-    expect(getTreeStage(30).blossomCount).toBe(4);
+    expect(getTreeStage(7).id).toBe('young');
+    expect(getTreeStage(14).id).toBe('lush');
+    expect(getTreeStage(29).id).toBe('lush');
+    expect(getTreeStage(30).id).toBe('mature');
+    expect(getTreeStage(16).blossomCount).toBe(4);
   });
 
   it('generates deterministic unique skeletons per habit id with millimeter-exact joint continuity', () => {

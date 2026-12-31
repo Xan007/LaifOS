@@ -244,9 +244,10 @@ export function resolveTimerSnapshot(state: TimerState, nowMs: number = Date.now
 
 export function pauseTimer(state: TimerState, nowMs: number = Date.now()): TimerState {
   if (state.status !== "running") return state;
-  const { snapshot } = resolveTimerSnapshot(state, nowMs);
+  const { state: resolved, snapshot } = resolveTimerSnapshot(state, nowMs);
+  if (resolved.status === "finished") return resolved;
   const holdValue = state.config.mode === "stopwatch" ? snapshot.elapsedMs : snapshot.remainingMs;
-  return { ...state, status: "paused", pausedRemainingMs: holdValue };
+  return { ...resolved, status: "paused", pausedRemainingMs: holdValue };
 }
 
 export function resumeTimer(state: TimerState, nowMs: number = Date.now()): TimerState {

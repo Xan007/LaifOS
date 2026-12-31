@@ -1,15 +1,16 @@
+import { Skeleton } from '../../components/ui/Skeleton';
+import { ArrowLeft } from 'lucide-react';
 import { AlbumLink } from '../album/Album';
 import type { Vault } from '../compras/types';
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
-import { NavigationHistoryProvider, useBackHandler } from '../../lib/navigation-history';
+import { useBackHandler } from '../../lib/navigation-history';
 import { createPortal } from 'react-dom';
-import { defaults, beats } from '../../lib/motion';
+import { defaults, beats, timing, loadingMotion } from '../../lib/motion';
 import { Button } from '../../components/ui/Controls';
 import { BottomSheet } from '../../components/ui/BottomSheet';
 import { LoadSurface } from '../../components/ui/LoadSurface';
 import { SwipeableSubTabs } from '../../components/ui/SwipeableSubTabs';
-import { useWorkspaceShell } from '../../components/layout/WorkspaceHeaderContext';
-import { AnimatePresence, motion, MotionConfig } from 'motion/react';
+import { AnimatePresence, motion, MotionConfig, useReducedMotion } from 'motion/react';
 import { ensureHandwritingFont } from '../../styles/fonts';
 import { blank, reset, type Plan } from './model';
 import { NewPlan } from './NewPlan';
@@ -22,7 +23,7 @@ import type { Tasks } from './types';
 import { usePending } from './hooks/usePending';
 import { FocusModeView } from './FocusModeView';
 import { PlansHeader, type PlansTabId } from './PlansHeader';
-import { PlansMobileList } from './PlansMobileList';
+import { PlansCardGrid } from './PlansCardGrid';
 import { PostItCard } from './PostItCard';
 import { usePlansDesktopHeader } from './usePlansDesktopHeader';
 
@@ -51,13 +52,13 @@ export function PlansView({
   subView?: PlansTabId;
   onSubViewChange?: (next: PlansTabId) => void;
   selectedPlanId?: string;
-  onSelectPlan?: (id: string) => void;
+  onSelectPlan?: (id: string | undefined) => void;
   createRequestKey?: number;
 }) {
-  const { isDesktop } = useWorkspaceShell();
+  const reduced = useReducedMotion();
   useEffect(() => { ensureHandwritingFont(); }, []);
   const [shopping, shop] = useState(subView === 'shopping');
-  const [mobileDetailOpen, setMobileDetailOpen] = useState(() => Boolean(selectedPlanId));
+  const [detailOpen, setDetailOpen] = useState(() => Boolean(selectedPlanId));
   useBackHandler(!onSubViewChange && shopping, () => shop(false), 'plans-shopping');
   const state = usePlans(plans, save);
   const [creating, create] = useState<Plan>();
@@ -74,12 +75,18 @@ export function PlansView({
 
   useEffect(() => {
     if (selectedPlanId) {
-      if (selectedPlanId !== plan.id) rawSelect(selectedPlanId);
-      setMobileDetailOpen(true);
+      rawSelect(selectedPlanId);
+      setDetailOpen(true);
+    } else if (onSelectPlan) {
+      setDetailOpen(false);
     }
-  }, [plan.id, rawSelect, selectedPlanId]);
+  }, [rawSelect, selectedPlanId]);
 
-  const lastCreateKey = useRef(createRequestKey);
+  const backToGrid = () => {
+    setDetailOpen(false);
+    onSelectPlan?.(undefined);
+  };
+  const lastCreateKey = useRef(0);
   useEffect(() => {
     if (createRequestKey > lastCreateKey.current) {
       lastCreateKey.current = createRequestKey;
@@ -102,23 +109,25 @@ export function PlansView({
 
   useBackHandler(!onSubViewChange && loose, () => rawShow(false), 'plans-pending');
   useBackHandler(Boolean(focused), () => zoom(undefined), 'plans-focus');
-  useBackHandler(!isDesktop && activeTab === 'plans' && !editing && !focused && mobileDetailOpen && list.length > 0, () => setMobileDetailOpen(false), 'plans-mobile-detail');
+  useBackHandler(activeTab === 'plans' && !editing && !focused && detailOpen && list.length > 0, backToGrid, 'plans-detail');
 
   const pending = usePending(tasks, save, (id) => {
     select(id);
     selectTab('plans');
-    setMobileDetailOpen(true);
+    setDetailOpen(true);
     window.scrollTo({ top: 0, behavior: 'instant' });
   }, courses);
 
   usePlansDesktopHeader({
-    focused: Boolean(focused), activeTab, list, plan, editing,
-    onSelectPlan: select, onSelectTab: selectTab, onNewPlan: () => create(blank()),
+    focused: Boolean(focused), activeTab, detailOpen: detailOpen && list.length > 0, list, plan, editing,
+    onSelectPlan: (id) => { select(id); setDetailOpen(true); },
+    onBackToGrid: backToGrid,
+    onSelectTab: selectTab, onNewPlan: () => create(blank()),
     canCleanDone: pending.view === 'done' && pending.visible.length > 0,
     onCleanDone: () => pending.ask(true),
   });
 
-  const showMobileDetail = list.length === 0 || mobileDetailOpen;
+  const showDetail = detailOpen && list.length > 0;
 
   return (
     <MotionConfig reducedMotion="user">
@@ -140,7 +149,7 @@ export function PlansView({
           <motion.div transition={defaults} initial={{ opacity: 0, y: -5 }} animate={{ opacity: 1, y: 0 }} className="workspace-page">
             <PlansHeader
               activeTab={activeTab} onTabChange={selectTab} editing={!!editing}
-              onBack={mobileDetailOpen && list.length && !editing ? () => setMobileDetailOpen(false) : undefined}
+              onBack={showDetail && !editing ? backToGrid : undefined}
               onNewPlan={() => create(blank())}
               canCleanDone={pending.view === 'done' && pending.visible.length > 0}
               onCleanDone={() => pending.ask(true)}
@@ -152,21 +161,58 @@ export function PlansView({
               disabled={Boolean(focused || editing || creating || settings || painting || confirm)}
             >
               {activeTab === 'shopping' ? (
-                <LoadSurface kind="shopping" defer>
+                <LoadSurface kind="shopping" defer showDelayMs={loadingMotion.delayMs}>
                   {vault ? (
                     <LazyShopping vault={vault} />
                   ) : (
-                    <NavigationHistoryProvider labLayers><LazyShopping /></NavigationHistoryProvider>
+                    <LazyShopping />
                   )}
                 </LoadSurface>
               ) : activeTab === 'pending' ? (
                 <div className="pl-desk"><Pending state={pending} /></div>
-              ) : isDesktop || showMobileDetail ? (
-                <div className="pl-desk mx-auto w-full max-w-xl">
-                  {list.length ? <PostItCard key={plan.id} state={state} /> : <Button className="pl-paper pl-mini" style={paper(plan)} onClick={() => create(blank())}><strong>+ Escribe tu primer plan</strong></Button>}
-                </div>
               ) : (
-                <PlansMobileList list={list} draftId={draft.id} editing={!!editing} today={state.today} onSelect={(id) => { select(id); setMobileDetailOpen(true); }} />
+                <AnimatePresence mode="wait" initial={false}>
+                  {showDetail ? (
+                    <motion.div
+                      key={`detail-${plan.id}`}
+                      initial={reduced ? { opacity: 0 } : { opacity: 0, scale: 0.97, y: 8 }}
+                      animate={{ opacity: 1, scale: 1, y: 0 }}
+                      exit={reduced ? { opacity: 0 } : { opacity: 0, scale: 0.97, y: -6 }}
+                      transition={reduced ? { duration: 0.12 } : timing.quick}
+                      className="pl-desk mx-auto w-full max-w-xl"
+                    >
+                      {!editing && list.length > 1 && (
+                        <div className="mb-3 hidden md:flex">
+                          <Button
+                            type="button"
+                            onClick={backToGrid}
+                            className="inline-flex min-h-10 items-center gap-2 rounded-full px-3.5 text-xs text-[var(--ink-soft)] hover:text-[var(--ink)]"
+                          >
+                            <ArrowLeft size={14} /> Todos los planes
+                          </Button>
+                        </div>
+                      )}
+                      <PostItCard key={plan.id} state={state} />
+                    </motion.div>
+                  ) : (
+                    <motion.div
+                      key="plans-grid"
+                      initial={reduced ? { opacity: 0 } : { opacity: 0, y: 6 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={reduced ? { opacity: 0 } : { opacity: 0, scale: 0.985 }}
+                      transition={reduced ? { duration: 0.12 } : timing.quick}
+                    >
+                      <PlansCardGrid
+                        list={list}
+                        draftId={draft.id}
+                        editing={!!editing}
+                        today={state.today}
+                        onSelect={(id) => { select(id); setDetailOpen(true); }}
+                        onNewPlan={() => create(blank())}
+                      />
+                    </motion.div>
+                  )}
+                </AnimatePresence>
               )}
             </SwipeableSubTabs>
             {activeTab==='plans' && !editing && <div className="text-center"><AlbumLink page="plans"/></div>}
@@ -178,7 +224,7 @@ export function PlansView({
               if (await save(p) === false) return false;
               select(p.id);
               selectTab('plans');
-              setMobileDetailOpen(true);
+              setDetailOpen(true);
               create(undefined);
               return true;
             }} />
@@ -188,7 +234,7 @@ export function PlansView({
           )}
           {painting && (
             <BottomSheet key="painting" title={painting.label} close={() => paint(undefined)}>
-              <Suspense fallback={null}>
+              <Suspense fallback={<Skeleton kind="media" label="Cargando lienzo" />}>
                 <LazyPainter plan={plan} step={painting} stamp={stamp} save={(art, source) => fill(painting, art, source)} />
               </Suspense>
             </BottomSheet>

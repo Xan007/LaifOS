@@ -1,7 +1,7 @@
 import { SegmentedControl, Chip, Button, IconButton } from '../../components/ui/Controls';
 import { Eraser, Undo2 } from 'lucide-react';
 import { Colors, Picker, Tone } from './Tools';
-import type { Art, Plan, Step } from './model';
+import type { Art, PaintTarget, Plan } from './model';
 import { usePainter } from './hooks/usePainter';
 
 export function Painter({
@@ -11,7 +11,7 @@ export function Painter({
   stamp,
 }: {
   plan: Plan;
-  step: Step;
+  step: PaintTarget;
   save: (art?: Art, source?: DOMRect) => void;
   stamp: (url: string) => void;
 }) {

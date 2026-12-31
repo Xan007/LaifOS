@@ -90,14 +90,23 @@ export function TreeRootsLayer({
           <stop offset=".62" stopColor="oklch(57% .07 57)" stopOpacity=".75"/>
           <stop offset="1" stopColor="oklch(56% .06 57)" stopOpacity="0"/>
         </linearGradient>
+        <linearGradient id={gradient + '-working'} gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="244" y2="317">
+          <stop stopColor={workingColor}/>
+          <stop offset=".58" stopColor={workingColor} stopOpacity=".72"/>
+          <stop offset="1" stopColor={workingColor} stopOpacity="0"/>
+        </linearGradient>
       </defs>
       <g>
         {drawnRoots.map(({ root, d, centerline, opacity }, index) => {
           const isSelected = selectedRootId === root.id;
           const isWorking = root.status === 'working';
           const isCrossed = root.status === 'crossed';
-          const fill = isSelected ? workingColor : 'url(#' + gradient + ')';
-          const baseOpacity = isSelected ? 1 : isCrossed ? opacity * 0.42 : opacity;
+          const fill = isSelected
+            ? workingColor
+            : isWorking
+              ? 'url(#' + gradient + '-working)'
+              : 'url(#' + gradient + ')';
+          const baseOpacity = isSelected ? 1 : isWorking ? 0.96 : isCrossed ? opacity * 0.42 : opacity;
 
           return (
             <g
@@ -105,7 +114,7 @@ export function TreeRootsLayer({
               onClick={onSelectRoot ? () => onSelectRoot(root.id) : undefined}
               role={onSelectRoot ? 'button' : undefined}
               tabIndex={onSelectRoot ? 0 : undefined}
-              aria-label={onSelectRoot ? `Raíz: ${root.text}` : undefined}
+              aria-label={onSelectRoot ? `Raíz${isWorking ? ' que funciona' : ''}: ${root.text}` : undefined}
               onKeyDown={
                 onSelectRoot
                   ? (e) => {
@@ -118,8 +127,18 @@ export function TreeRootsLayer({
               }
               className={onSelectRoot ? 'cursor-pointer focus:outline-none' : undefined}
             >
-              <title>{root.text}</title>
-              <path className="tree-radicle" d={d} fill={fill} opacity={isWorking ? 1 : baseOpacity}/>
+              <title>{isWorking ? `Te funciona: ${root.text}` : root.text}</title>
+              <path className="tree-radicle" d={d} fill={fill} opacity={baseOpacity}/>
+              {isWorking && (
+                <path
+                  d={centerline}
+                  stroke={workingColor}
+                  strokeWidth="1.2"
+                  strokeLinecap="round"
+                  opacity="0.65"
+                  fill="none"
+                />
+              )}
               <path d={centerline} stroke="transparent" strokeWidth="7" fill="none"/>
               {!!rootPulseKey && !reduce && index === drawnRoots.length - 1 &&
                 <motion.path key={rootPulseKey} d={centerline} stroke="oklch(75% .13 68)" fill="none"

@@ -30,11 +30,18 @@ export function PlansMobileList({
             disabled={editing}
             key={p.id}
             whileHover={hover.paper}
+            data-finish={p.finish ?? 'matte'}
             className="pl-paper pl-mini"
             style={paper(p)}
             aria-pressed={draftId === p.id}
             onClick={() => onSelect(p.id)}
           >
+            {p.finish && p.finish !== 'matte' && (
+              <span aria-hidden className="pl-foil-layer">
+                <span className="pl-foil" />
+                <span className="pl-glare" />
+              </span>
+            )}
             <span className="flex w-full items-center gap-2">
               <strong className="min-w-0 flex-1 truncate">{p.title}</strong>
               {!!steps.length && <small>{steps.filter(t => t.art).length} de {steps.length}</small>}

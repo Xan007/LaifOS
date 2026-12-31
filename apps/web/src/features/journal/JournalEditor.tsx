@@ -144,6 +144,7 @@ export function JournalWorkspace({
     subView === 'entries' && !isDesktop && state.mobileScreen === 'editor' && !!selectedEntry,
     () => setMobileScreen('history'),
     'journal-mobile-editor',
+    'page',
   );
 
   const handleOpenFromMap = (entryId: string) => {

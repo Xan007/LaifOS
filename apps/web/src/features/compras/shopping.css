@@ -37,7 +37,7 @@
   & small, & .meta { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 12px; line-height: 1.45; color: var(--ink-soft); font-weight: 500; }
   & h3 { font-size: 13px; font-weight: 600; color: var(--ink-soft); margin-bottom: 8px; }
   & [role='alert'], & .avoid { color: var(--danger); }
-  & :is(button, summary) {
+  & :is(button:not(.disclosure-trigger), summary) {
     display: inline-flex; align-items: center; justify-content: center; gap: 6px; cursor: pointer;
     min-height: 38px; min-width: 0; padding: 0 14px; border-radius: 999px;
     background: var(--market-fill); color: var(--ink); font-weight: 550; font-size: 13px; line-height: 1.35;

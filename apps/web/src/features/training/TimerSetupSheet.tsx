@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react';
 import NumberFlow, { NumberFlowGroup } from '@number-flow/react';
 import { motion } from 'motion/react';
-import { Play, Trash2 } from 'lucide-react';
+import { recent, remember } from '../../lib/recentActivity';
+import { Pencil, Play, Trash2 } from 'lucide-react';
 import {
   TIMER_MODES,
   TIMER_MODE_LABELS_ES,
@@ -38,10 +39,11 @@ export function TimerSetupSheet({
   onDeleteTimer: (id: string) => void;
   onClose: () => void;
 }) {
-  const [config, setConfig] = useState<TimerPresetConfig>(() => defaultPresetForMode('intervals'));
-  const [name, setName] = useState('');
-  const [labelsDraft, setLabelsDraft] = useState('');
-  const [savingOpen, setSavingOpen] = useState(false);
+  const [last] = useState(() => recent('preset'));
+  const [editing, setEditing] = useState<SavedWorkoutTimer>();
+  const [config, setConfig] = useState<TimerPresetConfig>(() => last?.config ?? defaultPresetForMode('intervals'));
+  const [name, setName] = useState(last?.title ?? '');
+  const [labelsDraft, setLabelsDraft] = useState(config.roundLabels.join(', '));
 
   const totalSec = useMemo(() => computeTotalTimerSeconds(config), [config]);
   const totalMins = Math.floor(totalSec / 60);
@@ -49,6 +51,8 @@ export function TimerSetupSheet({
 
   const setMode = (mode: TimerMode) => {
     triggerHaptic('selection');
+    if (mode === config.mode) return;
+    if (!editing && name === TIMER_MODE_LABELS_ES[config.mode]) setName('');
     setConfig(defaultPresetForMode(mode));
     setLabelsDraft('');
   };
@@ -57,27 +61,29 @@ export function TimerSetupSheet({
     const labels = labelsDraft
       .split(',')
       .map((s) => s.trim())
-      .filter(Boolean);
+      .filter(Boolean).slice(0, 40).map(label => label.slice(0, 80));
     return { ...config, roundLabels: labels };
   };
 
   const handleSave = () => {
     const finalName = name.trim() || TIMER_MODE_LABELS_ES[config.mode];
     const now = new Date().toISOString();
+    const preset = buildFinalConfig();
     onSaveTimer({
-      id: crypto.randomUUID(),
+      id: editing?.id ?? crypto.randomUUID(),
       name: finalName,
-      config: buildFinalConfig(),
-      createdAt: now,
+      config: preset,
+      createdAt: editing?.createdAt ?? now,
       updatedAt: now,
       deletedAt: null,
     });
-    setSavingOpen(false);
+    void remember('preset', { title: finalName, config: preset });
+    onClose();
   };
 
   return (
     <TrainingSheet
-      title="Timer"
+      title={editing ? 'Editar temporizador' : 'Temporizador'}
       close={onClose}
       size="md"
       footer={(
@@ -94,8 +100,8 @@ export function TimerSetupSheet({
               </NumberFlowGroup>
             )}
           </div>
-          <Button type="button" variant="quiet" onClick={() => setSavingOpen((v) => !v)}>
-            Guardar
+          <Button type="button" variant="quiet" onClick={handleSave}>
+            {editing ? 'Actualizar' : 'Guardar'}
           </Button>
           <Button
             type="button"
@@ -111,12 +117,16 @@ export function TimerSetupSheet({
       )}
     >
       <div className="training-scope space-y-4">
+        <Input aria-label="Actividad" maxLength={80} value={name} onChange={e => setName(e.target.value)}
+          placeholder="¿Qué vas a hacer?" className="w-full" />
         {savedTimers.length > 0 && (
-          <div className="flex flex-wrap gap-1.5">
+          <details>
+            <summary className="cursor-pointer py-3 text-sm">Guardados ({savedTimers.length})</summary>
+            <div className="flex flex-col divide-y divide-[var(--line)]">
             {savedTimers.map((saved) => (
               <div
                 key={saved.id}
-                className="inline-flex items-center gap-1 rounded-full bg-[var(--bg-inset)] py-1 pr-1.5 pl-3 text-xs text-[var(--ink-soft)]"
+                className="flex items-center gap-1 py-1 text-sm text-[var(--ink-soft)]"
               >
                 <button
                   type="button"
@@ -124,22 +134,34 @@ export function TimerSetupSheet({
                     onStart(saved.config, saved.name);
                     onClose();
                   }}
-                  className="tr-press inline-flex cursor-pointer items-center gap-1.5 font-medium text-[var(--ink)] hover:text-[var(--accent)]"
+                  className="tr-press inline-flex min-h-11 min-w-0 flex-1 cursor-pointer text-left [overflow-wrap:anywhere] items-center gap-1.5 font-medium text-[var(--ink)] hover:text-[var(--accent)]"
                 >
                   <Play size={11} className="text-[var(--accent)]" />
                   {saved.name}
                 </button>
                 <button
                   type="button"
+                  aria-label={'Editar ' + saved.name}
+                  className="grid size-11 cursor-pointer place-items-center rounded-full hover:text-[var(--ink)]"
+                  onClick={() => {
+                    setEditing(saved);
+                    setName(saved.name);
+                    setConfig(saved.config);
+                    setLabelsDraft(saved.config.roundLabels.join(', '));
+                  }}
+                ><Pencil size={13} /></button>
+                <button
+                  type="button"
                   aria-label={`Eliminar ${saved.name}`}
-                  onClick={() => onDeleteTimer(saved.id)}
-                  className="grid size-6 cursor-pointer place-items-center rounded-full text-[var(--ink-faint)] hover:text-[var(--tr-muscle-pain)]"
+                  onClick={() => { if (editing?.id === saved.id) setEditing(undefined); onDeleteTimer(saved.id); }}
+                  className="grid size-11 cursor-pointer place-items-center rounded-full text-[var(--ink-faint)] hover:text-[var(--tr-muscle-pain)]"
                 >
-                  <Trash2 size={11} />
+                  <Trash2 size={15} />
                 </button>
               </div>
             ))}
-          </div>
+            </div>
+          </details>
         )}
 
         {/* 1-tap mode presets (5-column grid, zero text overflow on 360px+) */}
@@ -235,7 +257,7 @@ export function TimerSetupSheet({
         {(config.mode === 'intervals' || config.mode === 'tabata' || config.mode === 'emom') && (
           <details className="tr-disclosure">
             <summary className="cursor-pointer text-xs text-[var(--ink-soft)] hover:text-[var(--ink)]">
-              + Ciclos y nombres
+              Ciclos y nombres
             </summary>
             <div className="mt-2 space-y-2">
               <StepperRow
@@ -267,20 +289,7 @@ export function TimerSetupSheet({
           </details>
         )}
 
-        {savingOpen && (
-          <div className="flex gap-2">
-            <Input
-              type="text"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder="Nombre (ej. Tabata Core)"
-              className="min-w-0 flex-1 rounded-xl bg-[var(--bg-inset)] px-3 py-2 text-sm text-[var(--ink)]"
-            />
-            <Button type="button" variant="primary" onClick={handleSave} className="whitespace-nowrap px-4">
-              OK
-            </Button>
-          </div>
-        )}
+
       </div>
     </TrainingSheet>
   );

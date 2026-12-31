@@ -1,6 +1,7 @@
+import { isDemo } from '../../lib/isDemo';
 import type {
   CalisthenicsExercise,
-  ExerciseEffort,
+  ExerciseEffort, SetEffort,
   WorkoutEntryLog,
   WorkoutSession,
   WorkoutTemplate,
@@ -26,11 +27,16 @@ export interface ScratchpadExerciseSnapshot {
   tempo?: string;
   groupId?: string;
   effort?: ExerciseEffort;
-  sets: Array<{ repsOrSec: number; completed: boolean }>;
+  // Only the encrypted draft keeps notes and per-set effort.
+  loadNote?: string;
+  exerciseNote?: string;
+  note?: string;
+  sets: Array<{ repsOrSec: number; completed: boolean; effort?: SetEffort }>;
 }
 
 export interface ActiveWorkoutScratchpad {
   v: 1;
+  vaultBound?: boolean;
   status: ScratchpadStatus;
   templateId?: string;
   templateName: string;
@@ -39,6 +45,7 @@ export interface ActiveWorkoutScratchpad {
   startedAt: string;
   finishedAt?: string;
   focusIdx: number;
+  hold?: { phase: 'prep' | 'hold'; durationSec: number; pausedRemainingMs: number };
   restEndAtMs: number | null;
   restPausedLeftMs?: number;
   restTotalSec: number;
@@ -54,7 +61,7 @@ function notifyChanged(): void {
 }
 
 export function clearActiveWorkoutScratchpad(): void {
-  if (typeof window === 'undefined') return;
+  if (isDemo || typeof window === 'undefined') return;
   try {
     window.localStorage.removeItem(ACTIVE_WORKOUT_STORAGE_KEY);
   } catch {
@@ -76,7 +83,7 @@ function isValidScratchpad(value: unknown): value is ActiveWorkoutScratchpad {
 }
 
 export function readActiveWorkoutScratchpad(nowMs = Date.now()): ActiveWorkoutScratchpad | null {
-  if (typeof window === 'undefined') return null;
+  if (isDemo || typeof window === 'undefined') return null;
   try {
     const raw = window.localStorage.getItem(ACTIVE_WORKOUT_STORAGE_KEY);
     if (!raw) return null;
@@ -98,10 +105,11 @@ export function readActiveWorkoutScratchpad(nowMs = Date.now()): ActiveWorkoutSc
 }
 
 export function writeActiveWorkoutScratchpad(draft: ActiveWorkoutScratchpad): void {
-  if (typeof window === 'undefined') return;
+  if (isDemo || typeof window === 'undefined') return;
   // Strip any accidental non-minimal fields before persisting
   const sanitized: ActiveWorkoutScratchpad = {
     v: 1,
+    vaultBound: draft.vaultBound,
     status: draft.status,
     templateId: draft.templateId,
     templateName: draft.templateName,

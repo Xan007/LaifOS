@@ -1,42 +1,27 @@
-import { Chip } from '../../components/ui/Controls';
-import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
-import { DrawCheck } from '../../components/ui/Completion';
-import { beats } from '../../lib/motion';
-import { type Plan, type Step } from './model';
+import { Paintbrush } from 'lucide-react';
+import { IconButton } from '../../components/ui/Controls';
+import type { usePlans } from './hooks/usePlans';
+import { type PaintTarget, type Step } from './model';
+import { StepSquare } from './StepSquare';
 
-export function Substeps({ t, plan, update }: { t: Step; plan: Plan; update: (plan: Plan) => void }) {
-  const reduced = useReducedMotion();
-  return t.substeps?.map((a) => (
-    <Chip
-      key={a.id}
-      className="pl-sub"
-      aria-pressed={a.done}
-      onClick={() =>
-        update({
-          ...plan,
-          stages: plan.stages.map((s) => ({
-            ...s,
-            steps: s.steps.map((b) =>
-              b === t
-                ? {
-                    ...b,
-                    substeps: b.substeps?.map((c) => (c === a ? { ...c, done: !c.done } : c)),
-                  }
-                : b,
-            ),
-          })),
-        })
-      }
-    >
-      <span>
-        <AnimatePresence initial={false}>
-          {a.done && <motion.i className="block" initial={reduced ? false : { scale: .92 }}
-            animate={{ scale: reduced ? 1 : [.92, 1.18, 1] }} transition={beats.tap}>
-            <DrawCheck size={13}/>
-          </motion.i>}
-        </AnimatePresence>
-      </span>
-      {a.label}
-    </Chip>
-  ));
+export function Substeps({ t, state }: { t: Step; state: ReturnType<typeof usePlans> }) {
+  const { plan, paint } = state;
+  return t.substeps?.map((a) => {
+    const art = a.art ?? (a.done ? { ink: plan.ink } : undefined);
+    const target: PaintTarget = { id: a.id, label: a.label, art, parentStepId: t.id };
+    return (
+      <div key={a.id} className="pl-row pl-sub-row" data-filled={Boolean(art)}>
+        <StepSquare step={target} state={state} />
+        <span className="pl-sub-label">{a.label}</span>
+        <IconButton
+          className="pl-brush"
+          title="Pintar o poner un GIF"
+          aria-label={'Pintar o poner un GIF en ' + a.label}
+          onClick={() => paint(target)}
+        >
+          <Paintbrush size={14} />
+        </IconButton>
+      </div>
+    );
+  });
 }

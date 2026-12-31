@@ -1,3 +1,4 @@
+import { useWorkspaceHistory } from './hooks/useWorkspaceHistory';
 import { Album } from '../album/Album';
 import { INITIAL_ENTRIES } from '../journal/journal';
 import { ArrivalFocus, ExitArrivalFocus, useFocusedAction } from '../today/arrival/ArrivalFocus';
@@ -75,22 +76,34 @@ function ViewTransition({ ref, className, children }: React.ComponentProps<'sect
 }
 
 export function DevUI() {
+  return <NavigationHistoryProvider labLayers><LabWorkspace /></NavigationHistoryProvider>;
+}
+
+function LabWorkspace() {
   const { isDark: dark } = useAppearance();
-  const { view, setView, selectTab } = useSections();
+  const trainingPreview = new URLSearchParams(location.search).get('view') === 'training';
+  const { view, setView, selectTab } = useSections(trainingPreview ? 'habits' : 'today');
   const [simpleView, setSimpleView] = useState(false);
   const [todayFocusMode, setTodayFocusMode] = useState<TodayFocusMode>(null);
   const [simulateLoading, setSimulateLoading] = useState(false);
   const [themeOpen, setThemeOpen] = useState(false);
   const [selectedHabitId, setSelectedHabitId] = useState<string | undefined>(undefined);
-  const [habitsSubView, setHabitsSubView] = useState<'trees' | 'training'>('trees');
+  const [habitsSubView, setHabitsSubView] = useState<'trees' | 'training'>(trainingPreview ? 'training' : 'trees');
   const [trainingSection, setTrainingSection] = useState<TrainingSidebarSection>('routines');
   const [settingsTab, setSettingsTab] = useState<SettingsTab | undefined>(undefined);
   const [journalSubView, setJournalSubView] = useState<'entries' | 'thoughts' | 'map'>('entries');
   const [selectedThoughtId, setSelectedThoughtId] = useState<string | null>(null);
   const [plansSubView, setPlansSubView] = useState<PlansTabId>('plans');
+  useWorkspaceHistory({
+    view, setView, journalSubView, setJournalSubView, plansSubView, setPlansSubView,
+    habitsSubView, setHabitsSubView, simpleView, setSimpleView,
+  });
   const [selectedPlanId, setSelectedPlanId] = useState<string | undefined>(undefined);
   const [newTreeKey, setNewTreeKey] = useState(0);
   const [newPlanKey, setNewPlanKey] = useState(0);
+  useEffect(() => {
+    if (view !== 'plans') setNewPlanKey(0);
+  }, [view]);
   const [newJournalKey, setNewJournalKey] = useState(0);
   const [incomingShare, setIncomingShare] = useState<SharedTrainingLink | null>(null);
   const labTraining = useLabTraining();
@@ -292,7 +305,7 @@ export function DevUI() {
   const sidebar: AppSidebarData = {
     view, simpleView, journalSubView, habitsSubView, trainingSection, plansSubView,
     trees: activeTrees, selectedTreeId: selectedHabitId ?? (activeTrees.length === 1 ? activeTrees[0]?.id : undefined),
-    plans: planItems, selectedPlanId: selectedPlanId ?? planItems[0]?.id,
+    plans: planItems, selectedPlanId,
     themeOpen,
     onSelectToday: () => { setSimpleView(false); setView('today'); },
     onSelectUniversity: () => { setSimpleView(false); setView('university'); },
@@ -310,7 +323,7 @@ export function DevUI() {
     onSelectTrees: (id) => { setSelectedHabitId(id); setSimpleView(false); setHabitsSubView('trees'); setView('habits'); },
     onNewTree: () => { setSimpleView(false); setHabitsSubView('trees'); setView('habits'); setNewTreeKey((n) => n + 1); },
     onSelectTraining: (sec) => { setSimpleView(false); setHabitsSubView('training'); setTrainingSection(sec); setView('habits'); },
-    onSelectPlans: (sub, id) => { if (id) setSelectedPlanId(id); setSimpleView(false); setPlansSubView(sub); setView('plans'); },
+    onSelectPlans: (sub, id) => { if (sub === 'plans') setSelectedPlanId(id); setSimpleView(false); setPlansSubView(sub); setView('plans'); },
     onNewPlan: () => { setSimpleView(false); setPlansSubView('plans'); setView('plans'); setNewPlanKey((n) => n + 1); },
     onToggleSimpleView: () => setSimpleView((v) => !v),
     onToggleTheme: () => setThemeOpen((o) => !o),
@@ -326,7 +339,6 @@ export function DevUI() {
     setTodayFocusMode(null);
   }
   return (
-    <NavigationHistoryProvider>
       <VoiceNavigation.Provider value={() => { setSimpleView(false); setSettingsTab('voice'); setView('settings'); }}>
       <Album initial={new URLSearchParams(location.search).has('album') ? 'room' : undefined} data={()=>({
         plans:labPlans.list, tasks:{list:labPlans.items,write:labPlans.writeTodo},
@@ -348,7 +360,7 @@ export function DevUI() {
         minimalChrome={minimal}
         outside={
           <>
-            {!simpleView && !minimal && <MobileNav view={view} setView={selectTab} />}
+            {!simpleView && !minimal && <MobileNav view={view} setView={selectTab} sidebar={sidebar} />}
             {!simpleView && !minimal && lab.stage}
             <AppearanceStudio open={themeOpen} onClose={() => setThemeOpen(false)} />
           </>
@@ -461,6 +473,5 @@ export function DevUI() {
       </UnifiedAppFrame>
       </Album>
       </VoiceNavigation.Provider>
-    </NavigationHistoryProvider>
   );
 }

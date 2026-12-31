@@ -109,16 +109,32 @@ function Geometry({ kind, label }: { kind: SkeletonKind; label?: string }) {
       return <OffersSkeletonGeometry />;
     case 'ai-thinking':
       return <AiThinkingSkeletonGeometry label={label} />;
-    case 'pending':
     case 'plans':
+      return (
+        <div className="mx-auto w-full max-w-4xl space-y-4">
+          <SkeletonBar shape="h-9 w-48 rounded-xl" />
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            {['w-3/5', 'w-2/5', 'w-1/2', 'w-2/3'].map(width => (
+              <div key={width} className="min-h-32 space-y-3 p-4">
+                <SkeletonBar shape={'h-5 ' + width} />
+                <SkeletonBar shape="h-3 w-4/5" soft />
+                <div className="flex gap-2 pt-2">
+                  {[0, 1, 2, 3].map(i => <SkeletonBar key={i} shape="size-4 rounded-md" />)}
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      );
+    case 'pending':
       return (
         <div className="mx-auto w-full max-w-3xl">
           <div className="mb-5 flex h-11 items-center gap-2">
             <SkeletonBar shape="h-9 w-24"/><SkeletonBar shape="h-9 w-20"/><SkeletonBar shape="h-9 w-16"/>
           </div>
           {['w-3/5','w-2/5','w-1/2','w-2/3'].map(w =>
-            <div key={w} className={kind === 'pending' ? 'flex min-h-[50px] items-center gap-3' : 'flex h-16 items-center gap-4'}>
-              <SkeletonBar shape={kind === 'pending' ? 'size-5 rounded-md' : 'size-10 rounded-xl'}/>
+            <div key={w} className={'flex min-h-[50px] items-center gap-3'}>
+              <SkeletonBar shape={'size-5 rounded-md'}/>
               <SkeletonBar shape={'h-3.5 '+w}/>
             </div>)}
         </div>
@@ -151,7 +167,7 @@ function Geometry({ kind, label }: { kind: SkeletonKind; label?: string }) {
     case 'university':
       return (
         <div className="mx-auto w-full max-w-4xl space-y-6">
-          <div className="space-y-2.5 border-b border-[var(--line)] pb-5">
+          <div className="space-y-2.5 pb-5">
             <SkeletonBar shape="h-5 w-20 rounded-full" />
             <SkeletonBar shape="h-7 w-2/5" />
             <SkeletonBar shape="h-3.5 w-1/2" />

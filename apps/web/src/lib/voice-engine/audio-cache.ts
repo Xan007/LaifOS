@@ -22,8 +22,9 @@ export function formatVoiceBytes(bytes: number): string {
 
 const DB_NAME = 'laifos-workout-voice-cache';
 const STORE_NAME = 'clips';
-const MAX_MEMORY_ENTRIES = 80;
-const MAX_IDB_ENTRIES = 200;
+const MAX_MEMORY_ENTRIES = 128;
+const MAX_IDB_ENTRIES = 260;
+const TOUCH_INTERVAL_MS = 60_000;
 
 interface CachedClipRecord {
   key: string;
@@ -39,6 +40,11 @@ export function bindVoiceCache(key?: CryptoKey) {
   if (key === vaultKey) return;
   clearSessionAudio();
   vaultKey = key;
+  // Drop the shared connection so a new vault (or lock) never writes through a stale handle.
+  const stale = cachedDbPromise;
+  cachedDbPromise = null;
+  lastTouchAt.clear();
+  void stale?.then((db) => db?.close()).catch(() => undefined);
 }
 
 export const DYNAMIC_ENCRYPTED_SLOT = 'dynamic-encrypted';
@@ -88,7 +94,7 @@ export function buildVoiceCacheKey(
     : `${provider}:${cleanVoice}:${cleanSpeed}:${cleanText}`;
 }
 
-function setMemory(key: string, bytes: Uint8Array): void {
+export function setMemory(key: string, bytes: Uint8Array): void {
   if (memoryCache.has(key)) memoryCache.delete(key);
   memoryCache.set(key, bytes);
   if (memoryCache.size > MAX_MEMORY_ENTRIES) {
@@ -97,9 +103,13 @@ function setMemory(key: string, bytes: Uint8Array): void {
   }
 }
 
+let cachedDbPromise: Promise<IDBDatabase | null> | null = null;
+const lastTouchAt = new Map<string, number>();
+
 function openCacheDb(): Promise<IDBDatabase | null> {
   if (typeof indexedDB === 'undefined') return Promise.resolve(null);
-  return new Promise((resolve) => {
+  if (cachedDbPromise) return cachedDbPromise;
+  const pending = new Promise<IDBDatabase | null>((resolve) => {
     try {
       // Older derived clips could contain private text even under a stock cue key.
       const req = indexedDB.open(DB_NAME, 3);
@@ -110,12 +120,43 @@ function openCacheDb(): Promise<IDBDatabase | null> {
         db.createObjectStore(STORE_NAME, { keyPath: 'key' }).createIndex('lastUsedAt', 'lastUsedAt');
       };
       req.onsuccess = () => {
-        req.result.onversionchange = () => req.result.close();
-        resolve(req.result);
+        const db = req.result;
+        const reset = () => {
+          if (cachedDbPromise === pending) cachedDbPromise = null;
+        };
+        db.onversionchange = () => { reset(); db.close(); };
+        db.onclose = reset;
+        resolve(db);
       };
       req.onerror = () => resolve(null);
     } catch {
       resolve(null);
+    }
+  }).then((db) => {
+    if (!db && cachedDbPromise === pending) cachedDbPromise = null;
+    return db;
+  });
+  cachedDbPromise = pending;
+  return pending;
+}
+
+function touchRecordLru(slot: string, previousAt: number): void {
+  const now = Date.now();
+  const last = lastTouchAt.get(slot) ?? previousAt;
+  if (now - last < TOUCH_INTERVAL_MS) return;
+  lastTouchAt.set(slot, now);
+  void openCacheDb().then((db) => {
+    if (!db) return;
+    try {
+      const tx = db.transaction(STORE_NAME, 'readwrite');
+      const store = tx.objectStore(STORE_NAME);
+      const getReq = store.get(slot);
+      getReq.onsuccess = () => {
+        const rec = getReq.result as CachedClipRecord | undefined;
+        if (rec) store.put({ ...rec, lastUsedAt: now });
+      };
+    } catch {
+      // Best-effort LRU bump.
     }
   });
 }
@@ -150,6 +191,7 @@ export async function getCachedClip(key: string, storedOnly = false, cue?: strin
       : session && record.encrypted ? await decryptPayload(session, record.encrypted, 'workout-audio|' + key) : null;
     if (!bytes || bytes.length < 64 || bytes.length % 2 || session !== vaultKey) return null;
     setMemory(key, bytes);
+    touchRecordLru(slot, record.lastUsedAt);
     return bytes;
   } catch {
     return null;
@@ -170,11 +212,8 @@ async function readRecord(key: string): Promise<CachedClipRecord | null> {
         resolve(rec ?? null);
       };
       req.onerror = () => resolve(null);
-      tx.onabort = () => { db.close(); resolve(null); };
-      tx.oncomplete = () => db.close();
-      tx.onerror = () => db.close();
+      tx.onabort = () => resolve(null);
     } catch {
-      db.close();
       resolve(null);
     }
   });
@@ -193,7 +232,7 @@ export async function putCachedClip(key: string, pcm: Uint8Array, cue?: string):
     catch { return; }
   } else return;
   const db = await openCacheDb();
-  if (session !== vaultKey) { db?.close(); return; }
+  if (session !== vaultKey) return;
   if (!db) return;
 
   await new Promise<void>((resolve) => {
@@ -201,25 +240,24 @@ export async function putCachedClip(key: string, pcm: Uint8Array, cue?: string):
       const tx = db.transaction(STORE_NAME, 'readwrite');
       const store = tx.objectStore(STORE_NAME);
       store.put(record);
+      lastTouchAt.set(slot, record.lastUsedAt);
 
       const allReq = store.count();
       allReq.onsuccess = () => {
-        if (allReq.result <= MAX_IDB_ENTRIES) return;
+        let excess = allReq.result - MAX_IDB_ENTRIES;
+        if (excess <= 0) return;
         const oldest = store.index('lastUsedAt').openKeyCursor();
         oldest.onsuccess = () => {
-          if (oldest.result) store.delete(oldest.result.primaryKey);
+          const cursor = oldest.result;
+          if (!cursor || excess <= 0) return;
+          store.delete(cursor.primaryKey);
+          excess -= 1;
+          cursor.continue();
         };
       };
-      tx.oncomplete = () => {
-        db.close();
-        resolve();
-      };
-      tx.onabort = tx.onerror = () => {
-        db.close();
-        resolve();
-      };
+      tx.oncomplete = () => resolve();
+      tx.onabort = tx.onerror = () => resolve();
     } catch {
-      db.close();
       resolve();
     }
   });
@@ -242,10 +280,7 @@ export async function getVoiceAudioCacheStats(): Promise<{ count: number; bytes:
         resolve({ count: rows.length, bytes });
       };
       req.onerror = () => resolve({ count: memoryCache.size, bytes: 0 });
-      tx.oncomplete = () => db.close();
-      tx.onerror = () => db.close();
     } catch {
-      db.close();
       resolve({ count: 0, bytes: 0 });
     }
   });
@@ -267,10 +302,10 @@ export async function deleteCachedClip(key: string, cue?: string): Promise<void>
     try {
       const tx = db.transaction(STORE_NAME, 'readwrite');
       tx.objectStore(STORE_NAME).delete(slot);
-      tx.oncomplete = () => { db.close(); resolve(); };
-      tx.onabort = tx.onerror = () => { db.close(); resolve(); };
+      lastTouchAt.delete(slot);
+      tx.oncomplete = () => resolve();
+      tx.onabort = tx.onerror = () => resolve();
     } catch {
-      db.close();
       resolve();
     }
   });
@@ -278,22 +313,16 @@ export async function deleteCachedClip(key: string, cue?: string): Promise<void>
 
 export async function clearVoiceAudioCache(): Promise<void> {
   clearSessionAudio();
+  lastTouchAt.clear();
   const db = await openCacheDb();
   if (!db) return;
   await new Promise<void>((resolve) => {
     try {
       const tx = db.transaction(STORE_NAME, 'readwrite');
       tx.objectStore(STORE_NAME).clear();
-      tx.oncomplete = () => {
-        db.close();
-        resolve();
-      };
-      tx.onabort = tx.onerror = () => {
-        db.close();
-        resolve();
-      };
+      tx.oncomplete = () => resolve();
+      tx.onabort = tx.onerror = () => resolve();
     } catch {
-      db.close();
       resolve();
     }
   });

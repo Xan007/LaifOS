@@ -1,3 +1,4 @@
+import { ProviderInfo } from '../../components/ui/ProviderInfo';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import {
   DEFAULT_COACH_PROMPT,
@@ -139,7 +140,8 @@ export function WorkoutPhrases({ settings, prefs, voice, geminiKeys, workerBase,
         </div>
       ) : draft ? (
         <>
-          <p>{local ? 'Voz local' : 'Audio con ' + targets.map(t => t.providerLabel).join(' → ')}</p>
+          {local ? <p>Voz local</p> : <ProviderInfo voice route={targets.map(t => t.providerLabel).join(' → ')} />}
+          {!local && targets.length > 1 && <p>Si hay demora, dos proveedores pueden cobrar por la misma frase.</p>}
           <div className="space-y-2">
             <p className="text-xs font-medium text-[var(--ink-soft)]">Avisos del entreno</p>
             {slots.map(cue => (
@@ -207,9 +209,7 @@ export function WorkoutPhrases({ settings, prefs, voice, geminiKeys, workerBase,
               className="min-h-11 w-full rounded-xl border border-[var(--line)] bg-[var(--bg-inset)] px-3 text-sm text-[var(--ink)] placeholder:text-[var(--ink-faint)]"
             />
           </div>
-          <p className="break-words text-xs text-[var(--ink-soft)]">
-            Modelo: {route.map(r => r.model + (r.viaWorker ? ' vía Worker' : '')).join(' → ')}
-          </p>
+          <ProviderInfo route={route.map(r => r.model + (r.viaWorker ? ' vía Worker' : '')).join(' → ')} />
           <div className="flex flex-wrap items-center gap-2">
             {loading
               ? <Button type="button" variant="quiet" onClick={() => pending.current?.abort()}>Cancelar</Button>

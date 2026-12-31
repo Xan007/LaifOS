@@ -1,3 +1,5 @@
+import { Skeleton } from '../../components/ui/Skeleton';
+import { recent, remember } from '../../lib/recentActivity';
 import { WorkoutCheck } from './WorkoutCheck';
 import { Activity, lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import {
@@ -12,7 +14,7 @@ import { useWorkspaceShell } from '../../components/layout/WorkspaceHeaderContex
 import { useImmersiveMode } from '../../lib/immersive-mode';
 import { useBackHandler } from '../../lib/navigation-history';
 import { unlockWorkoutAudio } from '../../lib/voice-engine/pcm-player';
-import { readActiveWorkoutScratchpad, scratchpadToWorkoutTemplate } from './activeWorkoutScratchpad';
+import { TrainingResumeList } from './TrainingResumeList';
 import { consumeRecoveredWorkoutSession } from './hooks/usePendingWorkoutRecovery';
 import { useTodayEquipment } from './hooks/useTodayEquipment';
 import type { TrainingAiMode } from './TrainingAiSheet';
@@ -58,16 +60,16 @@ export function TrainingView({
   const [desktopDetailOpen, setDesktopDetailOpen] = useState(false);
   const [mobileSheetOpen, setMobileSheetOpen] = useState(false);
   const [mobileSubView, setMobileSubView] = useState<'list' | 'detail'>('list');
-  const [selectedTplId, setSelectedTplId] = useState<string>();
+  const [selectedTplId, setSelectedTplId] = useState(() => recent('routine'));
+  useEffect(() => {
+    if (selectedTplId && section === 'routines') void remember('routine', selectedTplId);
+  }, [selectedTplId, section]);
   const [hoveredTplId, setHoveredTplId] = useState<string | null>(null);
   const [hoveredEx, setHoveredEx] = useState<CalisthenicsExercise | null>(null);
   const [selectedExId, setSelectedExId] = useState<string>();
   const [selectedNoteId, setSelectedNoteId] = useState<string>();
   const [editingNote, setEditingNote] = useState<TrainingWikiNote | 'new' | null>(null);
-  const [activeWorkout, setActiveWorkout] = useState<ActiveWorkoutState | null>(() => {
-    const draft = readActiveWorkoutScratchpad();
-    return draft?.status === 'active' ? { template: scratchpadToWorkoutTemplate(draft), warmedUp: draft.warmedUp, scratchpad: draft } : null;
-  });
+  const [activeWorkout, setActiveWorkout] = useState<ActiveWorkoutState | null>(null);
   const [finishedState, setFinishedState] = useState<FinishedWorkoutState | null>(() => {
     const recovered = consumeRecoveredWorkoutSession();
     return recovered ? { session: recovered, prs: [], suggestions: [] } : null;
@@ -121,8 +123,8 @@ export function TrainingView({
     else { setMobileSubView('list'); setDesktopDetailOpen(false); }
   };
   useBackHandler(Boolean(finishedState), () => setFinishedState(null), 'training-summary');
-  useBackHandler(!isDesktop && section !== 'routines' && !editingNote && mobileSubView === 'detail', () => section === 'exercises' ? backFromExercise() : setMobileSubView('list'), 'training-detail-back');
-  useBackHandler(!isDesktop && section !== 'routines' && !editingNote && mobileSubView === 'list', () => setSection('routines'), 'training-list-back');
+  useBackHandler(!inFocus && !isDesktop && section !== 'routines' && !editingNote && mobileSubView === 'detail', () => section === 'exercises' ? backFromExercise() : setMobileSubView('list'), 'training-detail-back');
+  useBackHandler(!inFocus && !isDesktop && section !== 'routines' && !editingNote && mobileSubView === 'list', () => setSection('routines'), 'training-list-back');
 
   const todayWellbeing = resolveTodayWellbeing(store.settings);
   const selectedTemplate = useMemo(() => store.templates.find((t) => t.id === selectedTplId) ?? store.nextSession.template ?? store.templates[0] ?? null, [store.templates, store.nextSession.template, selectedTplId]);
@@ -162,6 +164,7 @@ export function TrainingView({
   };
   const [check, setCheck] = useState<WorkoutTemplate | null>(null);
   const handlePrimaryStart = (tpl: WorkoutTemplate, adapt = false) => {
+    setSelectedTplId(tpl.id);
     if (tpl.kind === 'mobility') { unlockWorkoutAudio(); launchTemplate(tpl); return; }
     const adjusted = buildTodayAdjustedTemplate(tpl, getOverridesForTemplate(tpl.id));
     if (adapt) setCheck(adjusted); else startChecked(adjusted);
@@ -232,6 +235,7 @@ export function TrainingView({
           onNewNote={() => { setPrefill(null); setEditingNote('new'); }}
         />
       )}
+      {!editingNote && <TrainingResumeList workout={setActiveWorkout} timer={setActiveTimer} confirm={setConfirmDeleteSpec} />}
       {check && <WorkoutCheck template={check} exercises={store.exercises} equipment={todayEquipment}
         close={() => setCheck(null)} start={startChecked} />}
       {store.writeFailed && <p role="alert" className="mb-3 text-xs text-[var(--tr-muscle-pain)]">No se pudo guardar el cambio de entrenamiento.</p>}
@@ -253,7 +257,7 @@ export function TrainingView({
           onEditTemplate={(tpl) => { setPrefill(null); setEditingTemplate(tpl); }}
           onRequestDeleteTemplate={(tpl) => setConfirmDeleteSpec({
             title: '¿Borrar esta rutina?', description: `Se eliminará "${tpl.name}". Tu historial de sesiones guardadas se mantiene intacto.`,
-            confirmLabel: 'Borrar rutina', onConfirm: () => { store.deleteTemplate(tpl.id); setSelectedTplId(undefined); },
+            confirmLabel: 'Borrar rutina', onConfirm: () => { store.deleteTemplate(tpl.id); void remember('routine'); setSelectedTplId(undefined); },
           })}
           onNewTemplate={() => { setPrefill(null); setEditingTemplate('new'); }}
           onSelectMuscle={(m, anchor) => {
@@ -279,7 +283,7 @@ export function TrainingView({
         </Activity>
       )}
       {section !== 'routines' && !showList && (
-        <Suspense fallback={null}>
+        <Suspense fallback={<Skeleton kind="training" />}>
           {section === 'exercises' ? (
             selectedExercise ? (
               <ExerciseDetailView backLabel={fromRoutine ? 'Rutina' : 'Ejercicios'} exercise={selectedExercise} allExercises={store.exercises} sessions={store.sessions} bodyModel={store.settings.bodyModel} onBack={backFromExercise} onEdit={(ex) => { setPrefill(null); setEditingExercise(ex); }} onDelete={(id) => { store.deleteExercise(id); setSelectedExId(undefined); }} onQuickAdd={store.saveExercise} onSelectExercise={(id) => setSelectedExId(id)} />
@@ -295,7 +299,7 @@ export function TrainingView({
         <TrainingMobileSheet open={mobileSheetOpen} onClose={() => setMobileSheetOpen(false)} section={section} onSectionChange={setSection} store={store} selectedTemplateId={selectedTemplate?.id} selectedExerciseId={selectedExercise?.id} selectedNoteId={selectedNote?.id} onSelectTemplate={(id) => { setHoveredTplId(null); setSelectedTplId(id); setSection('routines'); }} onHoverTemplate={setHoveredTplId} onNewTemplate={() => { setPrefill(null); setEditingTemplate('new'); }} onSelectExercise={(id) => { setSelectedExId(id); setSection('exercises'); setMobileSubView('detail'); }} onNewExercise={() => { setPrefill(null); setEditingExercise('new'); }} onSelectNote={(id) => { setSelectedNoteId(id); setEditingNote(null); setSection('notes'); setMobileSubView('detail'); }} onNewNote={() => { setPrefill(null); setEditingNote('new'); }} onOpenMobileSection={(next) => { setSection(next); setMobileSubView('list'); }} onOpenTimerSetup={() => setTimerSetupOpen(true)} onSimulateShare={onSimulateShare} />
       )}
       {hasAnyOverlay && (
-        <Suspense fallback={null}>
+        <Suspense fallback={<Skeleton kind="training" />}>
           <TrainingOverlays
             store={store} ai={ai} muscleSheet={muscleSheet} setMuscleSheet={setMuscleSheet}
             historyOpen={historyOpen} setHistoryOpen={setHistoryOpen}
@@ -306,7 +310,7 @@ export function TrainingView({
             onSelectSwapOverride={(idx, replacementId) => selectedTemplate && setOverride(selectedTemplate.id, idx, replacementId)}
             gentleOpen={gentleOpen} setGentleOpen={setGentleOpen} onLightSession={startLightSession} onMobilityQuick={startMobilityQuick}
             onRestDay={() => store.updateSettings({ dailyWellbeing: createDailyWellbeing('rest') })}
-            onStartTimer={(config, title) => { unlockWorkoutAudio(); setActiveTimer({ title: title || 'Timer', config, variant: 'timer' }); }}
+            onStartTimer={(config, title) => { unlockWorkoutAudio(); const preset = { title: title || 'Timer', config }; void remember('preset', preset); setActiveTimer({ ...preset, variant: 'timer' }); }}
             editingExercise={editingExercise} setEditingExercise={setEditingExercise} editingTemplate={editingTemplate} setEditingTemplate={setEditingTemplate}
             warmupEditorOpen={warmupEditorOpen} setWarmupEditorOpen={setWarmupEditorOpen} warmupTemplate={selectedTemplate}
             confirmDeleteSpec={confirmDeleteSpec} setConfirmDeleteSpec={setConfirmDeleteSpec}

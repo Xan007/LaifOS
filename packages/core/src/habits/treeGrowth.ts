@@ -52,17 +52,40 @@ export function deleteHabitLeaf(history: History, logId: string) {
   return editLeaf(history, logId);
 }
 
-export const REBIRTH_LEAF_THRESHOLD = 60;
+export const REBIRTH_LEAF_THRESHOLD = 30;
 export const TREE_STAGES = [
   { id: "sprout", label: "Brote", start: 0 },
   { id: "sapling", label: "Retoño", start: 3 },
-  { id: "young", label: "Árbol joven", start: 12 },
-  { id: "lush", label: "Árbol firme", start: 30 },
+  { id: "young", label: "Árbol joven", start: 7 },
+  { id: "lush", label: "Árbol firme", start: 14 },
   { id: "mature", label: "Consolidado", start: REBIRTH_LEAF_THRESHOLD },
 ] as const;
 
 export function treeStageFor(count: number) {
   return TREE_STAGES.reduce<(typeof TREE_STAGES)[number]>((stage, next) => count >= next.start ? next : stage, TREE_STAGES[0]);
+}
+
+export function nextTreeMilestone(count: number) {
+  const nextStage = TREE_STAGES.find((stage) => stage.start > count);
+  if (nextStage) {
+    return {
+      kind: "stage" as const,
+      target: nextStage.start,
+      label: nextStage.label,
+      remaining: nextStage.start - count,
+    };
+  }
+  const nextFruitIdx = matureFruitCount(count);
+  if (nextFruitIdx < 7) {
+    const target = fruitMilestoneLeaves(nextFruitIdx);
+    return {
+      kind: "fruit" as const,
+      target,
+      label: `fruto ${nextFruitIdx + 1}`,
+      remaining: Math.max(1, target - count),
+    };
+  }
+  return null;
 }
 
 export function growthStage(count: number) {
@@ -71,7 +94,7 @@ export function growthStage(count: number) {
 
 export function growthPhase(total: number) {
   const phases = ["Brote", "Retoño", "Árbol joven", "Copa abierta", "Árbol firme", "Copa frondosa", "Consolidado", "Árbol veterano", "Árbol ancestral"];
-  const index = [3, 12, 20, 30, 45, REBIRTH_LEAF_THRESHOLD, 90, 120].filter(n => total >= n).length;
+  const index = [3, 7, 11, 15, 22, REBIRTH_LEAF_THRESHOLD, 45, 60].filter(n => total >= n).length;
   return { index, label: phases[index] };
 }
 
@@ -104,7 +127,7 @@ export function treeGrowth(habit: Pick<Habit, "schedule" | "daysOfWeek" | "gener
   const total = days.size;
   return {
     stage: growthStage(total), phase: growthPhase(total), total, full, minimal: total - full, matured, maturedCount: matured.length,
-    flowers: total >= 19 ? Math.min(7, Math.floor(full / 7)) : 0,
+    flowers: total >= 10 ? Math.min(7, Math.floor(full / 4)) : 0,
     fruits: matureFruitCount(total),
   };
 }
@@ -114,7 +137,8 @@ export function treeSeason(
   dates: readonly string[], today: string,
 ) {
   const active = [...new Set(dates.filter(date => date <= today))].sort();
-  const margin = Math.min(2, habit.roots?.length ?? 0);
+  const workingCount = (habit.roots ?? []).filter(r => r.status === "working").length;
+  const margin = Math.min(2, habit.roots?.length ?? 0) + Math.min(1, workingCount);
   const weekdays = habit.schedule === "weekly" ? new Set(habit.daysOfWeek) : new Set<number>();
   function elapsed(last?: string) {
     if (!last) return 0;
@@ -125,14 +149,17 @@ export function treeSeason(
     for (let i = 0; i < n % 7; i++) if (weekdays.has((day + 7 - i) % 7)) due++;
     return due;
   }
+  const autumnAt = 3 + margin;
+  const dormantAt = 6 + margin;
   const missed = elapsed(active.at(-1));
-  const state = missed >= 6 + margin ? "dormant" : missed >= 3 + margin ? "autumn" : "vibrant";
-  const reawakening = active.at(-1) === today && elapsed(active.at(-2)) >= 3 + margin;
-  return { state, missed, reawakening } as const;
+  const state = missed >= dormantAt ? "dormant" : missed >= autumnAt ? "autumn" : "vibrant";
+  const reawakening = active.at(-1) === today && elapsed(active.at(-2)) >= autumnAt;
+  const dryness = active.length ? Math.min(1, Math.max(0, missed / dormantAt)) : 0;
+  return { state, missed, reawakening, dryness, autumnAt, dormantAt, resilienceDays: margin } as const;
 }
 
-export const FIRST_FRUIT_LEAVES = 30;
-export const FRUIT_INTERVAL_LEAVES = 7;
+export const FIRST_FRUIT_LEAVES = 15;
+export const FRUIT_INTERVAL_LEAVES = 5;
 export const MAX_VISIBLE_CANOPY_LEAVES = REBIRTH_LEAF_THRESHOLD;
 
 export function canSowNextGeneration(currentLeafCount: number): boolean {

@@ -7,7 +7,7 @@ import type {
   WorkoutSession,
 } from '@laifos/core';
 import { TrainingDisclosure } from '../../components/ui/TrainingDisclosure';
-import { Button } from '../../components/ui/Controls';
+import { Button, Input } from '../../components/ui/Controls';
 import { AnatomicalBodyMap } from './AnatomicalBodyMap';
 import { playWorkoutSound } from '../../lib/workout-audio';
 import { triggerHaptic } from '../../lib/sound-haptics';
@@ -44,15 +44,17 @@ export function WorkoutSummaryView({
   prHighlights?: readonly SessionPrHighlight[];
   suggestions?: readonly ProgressionSuggestion[];
   onApplySuggestion?: (suggestion: ProgressionSuggestion) => void;
-  onSaveFeel: (feel: BodyFeelAfter | undefined, note?: string) => void;
+  onSaveFeel: (feel: BodyFeelAfter | undefined, note?: string, title?: string) => void;
   onPlantHabitLeaf?: () => void;
   onDone: () => void;
 }) {
+  const [activity, setActivity] = useState(session.templateName);
   const [feel, setFeel] = useState<BodyFeelAfter | undefined>(session.bodyFeelAfter);
   const [note, setNote] = useState(session.note ?? '');
   const [leafPlanted, setLeafPlanted] = useState(false);
   const [appliedIds, setAppliedIds] = useState<string[]>([]);
 
+  const timerOnly = !session.templateId && !session.entries.length;
   const isMobility = session.kind === 'mobility';
   const completedSets = session.entries.reduce(
     (sum, entry) => sum + entry.sets.filter((s) => s.completed && s.repsOrSec > 0).length,
@@ -64,8 +66,9 @@ export function WorkoutSummaryView({
 
   const handleFinish = () => {
     const cleanNote = note.trim() || undefined;
-    if (feel || cleanNote !== session.note) {
-      onSaveFeel(feel, cleanNote);
+    const title = activity.trim() || session.templateName;
+    if (feel || cleanNote !== session.note || title !== session.templateName) {
+      onSaveFeel(feel, cleanNote, title);
     }
     onDone();
   };
@@ -77,7 +80,7 @@ export function WorkoutSummaryView({
           {isMobility ? `Movilidad completada (${durationMin} min)` : 'Sesión guardada'}
         </h2>
         <p className="text-sm tabular-nums text-[var(--ink-soft)]">
-          {isMobility
+          {timerOnly ? (hasDuration ? durationMin + ' min' : Math.max(0, Math.round(elapsedMs / 1000)) + ' s') : isMobility
             ? `${session.templateName}: sin carga extra en tus músculos ni cambios en tu rotación`
             : `${session.templateName}, ${completedSets} ${completedSets === 1 ? 'serie' : 'series'}${hasDuration ? `, ${durationMin} min` : ''}${session.warmedUp ? ', con calentamiento' : ''}`}
         </p>
@@ -91,7 +94,12 @@ export function WorkoutSummaryView({
         )}
       </div>
 
-      {!isMobility && (
+      {timerOnly && (
+        <label className="block space-y-2 text-sm">¿Qué hiciste?
+          <Input className="w-full" maxLength={120} value={activity} onChange={e => setActivity(e.target.value)} />
+        </label>
+      )}
+      {!isMobility && !timerOnly && (
         <TrainingDisclosure label="Mapa muscular">
           <AnatomicalBodyMap muscleMap={muscleMap} bodyModel={bodyModel} compact />
         </TrainingDisclosure>
@@ -175,7 +183,7 @@ export function WorkoutSummaryView({
           </>
         )}
         <input
-          aria-label="Nota breve"
+          aria-label="Nota breve" maxLength={1000}
           type="text"
           value={note}
           onChange={(e) => setNote(e.target.value)}

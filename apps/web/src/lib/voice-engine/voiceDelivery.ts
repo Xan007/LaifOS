@@ -1,3 +1,4 @@
+import { createVoiceSchedule } from './orderedVoice';
 import { resolveDeliveryStyle, resolveFishApiKeys, resolveProviderApiKeys, resolveSpokenCueText, type TtsProvider } from '@laifos/core';
 import { buildVoiceCacheKey, DYNAMIC_ENCRYPTED_SLOT, getCachedClip, getMemoryCachedClip, putCachedClip } from './audio-cache';
 import { isProviderPoolCoolingDown, runWithVoiceKeyRotation } from './key-pool';
@@ -9,8 +10,9 @@ import { createPrefetchQueue } from './voice-prefetch';
 import type { VoiceRuntimeConfig } from './workout-voice-runtime';
 
 export function createVoiceDelivery(config: VoiceRuntimeConfig, vocabulary: Set<string>,
-  playbackOrder: TtsProvider[], configuredOrder: TtsProvider[], labelFor: (p: TtsProvider) => string,
+  playbackOrder: TtsProvider[], configuredOrder: TtsProvider[], labelFor: (p: TtsProvider, fallback?: boolean) => string,
   setEngine: (label: string) => void, isCritical: () => boolean) {
+  const primaryProvider = playbackOrder[0] ?? 'device';
   const DEFAULT_LIVE_TIMEOUT_MS = 1100;
   const vs = config.voiceSettings;
   const fishKeys = resolveFishApiKeys(vs);
@@ -46,7 +48,9 @@ export function createVoiceDelivery(config: VoiceRuntimeConfig, vocabulary: Set<
     await Promise.allSettled(reads);
   }
 
-  const makeQueue = () => createPrefetchQueue(
+  // Give the #1 provider time to answer before racing #2 in parallel.
+  const commentSchedule = createVoiceSchedule(3200, 7500);
+  const makeQueue = (memoryOnly = false) => createPrefetchQueue(
     () => {
       for (const p of configuredOrder) {
         if (p === 'device') return null;
@@ -64,7 +68,8 @@ export function createVoiceDelivery(config: VoiceRuntimeConfig, vocabulary: Set<
         }
         return null;
       },
-      persistDynamic,
+      schedule: memoryOnly ? commentSchedule : undefined,
+      memoryOnly, persistDynamic,
       onPrepared: config.onPrepared,
       onCooldown: () => undefined,
       fishKey, fishKeys, fishModel, fishVoiceId, geminiKey, geminiKeys, geminiVoice, deliveryStyle, speed, workerBase: config.workerBase,
@@ -82,17 +87,20 @@ export function createVoiceDelivery(config: VoiceRuntimeConfig, vocabulary: Set<
     label: string,
     cue: string,
     onAudioStart?: () => void,
+    claim?: () => boolean,
   ): Promise<boolean> {
     if (typeof window !== 'undefined' && !getSharedAudioContext()) return false;
     const rate = cacheKey.includes('s3-pro:') && cacheKey.startsWith('fish:') ? 1 : speed;
     const decoded = getDecodedAudioBuffer(cacheKey);
     if (decoded) {
+      if (base.aborted || (claim && !claim())) return false;
       setEngine(label);
       await playDecodedAudioBuffer(decoded, volume, base, gen, rate, onAudioStart);
       return true;
     }
     const mem = getMemoryCachedClip(cacheKey);
     if (mem) {
+      if (base.aborted || (claim && !claim())) return false;
       setEngine(label);
       await playPcm24kBuffer(mem, volume, base, gen, rate, { cacheKey, onAudioStart });
       return true;
@@ -108,6 +116,7 @@ export function createVoiceDelivery(config: VoiceRuntimeConfig, vocabulary: Set<
         ]).finally(() => clearTimeout(timeout))
       : await getCachedClip(cacheKey, false, slot);
     if (idb && isPlaybackGenCurrent(gen) && !base.aborted) {
+      if (base.aborted || (claim && !claim())) return false;
       setEngine(label);
       await playPcm24kBuffer(idb, volume, base, gen, rate, { cacheKey, onAudioStart });
       return true;
@@ -145,12 +154,13 @@ export function createVoiceDelivery(config: VoiceRuntimeConfig, vocabulary: Set<
         await stream.cancel().catch(() => undefined);
         return base.aborted || !isPlaybackGenCurrent(gen);
       }
-      setEngine(labelFor(engine));
+      setEngine(labelFor(engine, engine !== primaryProvider));
       const streamSignal = preview ? base : AbortSignal.any([base, deadline.signal]);
       const full = await playPcm24kStream(stream, volume, streamSignal, gen, {
         cacheKey, rate: fish && fishModel === 's3-pro' ? 1 : speed,
         onAudioStart: () => {
           started = true;
+          setEngine(labelFor(engine, engine !== primaryProvider));
           clearTimeout(timer);
           preview?.onAudioStart?.();
           onAudioStart?.();

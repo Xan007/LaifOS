@@ -1,5 +1,5 @@
 import { LoadSurface } from '../../components/ui/LoadSurface';
-import { timing } from '../../lib/motion';
+import { timing, loadingMotion } from '../../lib/motion';
 import { motion, useIsPresent, useReducedMotion } from 'motion/react';
 import type { SkeletonKind } from '../../components/ui/Skeleton';
 
@@ -25,7 +25,7 @@ export function ViewTransition({ ref, className, children, kind, source }: ViewP
       className={className}
     >
       {kind === 'plans' ? children : (
-        <LoadSurface kind={kind} defer loading={source?.loading} failed={source?.loadFailed}>
+        <LoadSurface kind={kind} defer showDelayMs={loadingMotion.delayMs} loading={source?.loading} failed={source?.loadFailed}>
           {children}
         </LoadSurface>
       )}

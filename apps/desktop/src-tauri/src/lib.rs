@@ -182,6 +182,7 @@ pub fn run() {
             commands::reminders::schedule_local_reminder,
             commands::reminders::cancel_local_reminder,
             commands::reminders::send_local_test_notification,
+            commands::local_tts::synthesize_local_tts,
         ])
         .run(context);
     if result.is_err() {

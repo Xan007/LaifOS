@@ -59,7 +59,7 @@ it('edits structured products, keeping quantities and package weights separate',
   expect(measure(fromBook(data.book[1]), data.book)).toBe('300 g');
 });
 
-it('preloads formatted price, 4 essential fields, + Más detalles collapsed, and Borrar in ProductQuickSheet', () => {
+it('preloads formatted price, 4 essential fields, Más detalles collapsed, and Borrar in ProductQuickSheet', () => {
   const { data, prefs } = demo;
   const item = shoppingItemSchema.parse({
     id: 'test-row',
@@ -82,11 +82,11 @@ it('preloads formatted price, 4 essential fields, + Más detalles collapsed, and
   expect(html).toContain('Pasillo');
   expect(html).toContain('Nota breve');
   expect(html).toContain('Preferir caja pequeña');
-  expect(html).toContain('+ Más detalles');
+  expect(html).toContain('Más detalles');
   expect(html).toContain('aria-expanded="false"');
   expect(html).toContain('Borrar');
   expect(html).toContain('Guardar');
-  // Advanced fields remain hidden until + Más detalles is expanded
+  // Advanced fields remain hidden until Más detalles is expanded
   expect(html).not.toContain('Código PLU');
   expect(html).not.toContain('Tamaño del paquete');
 

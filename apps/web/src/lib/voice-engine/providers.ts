@@ -229,7 +229,7 @@ export function speakDeviceTts(text: string, volume = 0.95, speed = 1, onDone?: 
 }
 
 export async function previewDeviceVoice(
-  sampleText: string, speed: number, signal: AbortSignal, onAudioStart?: () => void, deviceVoiceUri?: string,
+  sampleText: string, speed: number, signal: AbortSignal, onAudioStart?: () => void, deviceVoiceUri?: string, volume = 0.95,
 ): Promise<{ ok: boolean; error?: string }> {
   let played = false;
   await new Promise<void>((resolve) => {
@@ -245,7 +245,7 @@ export async function previewDeviceVoice(
     }
     if (signal.aborted) return finish();
     signal.addEventListener('abort', cancel, { once: true });
-    speakDeviceTts(sampleText, 0.95, speed, finish, () => {
+    speakDeviceTts(sampleText, volume, speed, finish, () => {
       played = true;
       onAudioStart?.();
     }, undefined, deviceVoiceUri);

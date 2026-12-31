@@ -32,17 +32,17 @@ const silhouettes: Record<Species, Mass[]> = {
 };
 
 export function crownScale(count: number) {
-  if (count < 12) return .38 + .018 * count;
-  if (count < 30) return .596 + .012 * (count - 12);
-  return Math.min(1, .812 + .0063 * (count - 30));
+  if (count < 7) return .42 + .034 * count;
+  if (count < 15) return .658 + .022 * (count - 7);
+  return Math.min(1, .834 + .01106 * (count - 15));
 }
 
 export function crownDensity(count: number) {
-  return Math.min(1, .46 + count * .009);
+  return Math.min(1, .50 + count * .016);
 }
 
 export function crownOpacity(count: number) {
-  return Math.min(.62, Math.max(0, count - 7) * .012);
+  return Math.min(.58, Math.max(0, count - 7) * .012);
 }
 
 export function crownHitTest(kind: Species, count: number) {

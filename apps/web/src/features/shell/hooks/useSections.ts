@@ -3,13 +3,13 @@ import { SECTIONS, type ViewId } from '../navigation';
 
 const tabIndex = (id: ViewId) => SECTIONS.findIndex((section) => section.id === id);
 
-export function useSections() {
+export function useSections(initial: ViewId = 'today') {
   const [{ view, direction, restore }, setSection] = useState<{
     view: ViewId;
     direction: number;
     restore: boolean;
   }>({
-    view: 'today',
+    view: initial,
     direction: 0,
     restore: false,
   });

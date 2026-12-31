@@ -2,16 +2,27 @@ import { prepareView } from './viewModules';
 import { motion, useReducedMotion } from 'motion/react';
 import { MotionButton } from '../../components/ui/Controls';
 import { springs, timing } from '../../lib/motion';
-import { type ViewId, SECTIONS } from './navigation';
+import type { AppSidebarData } from '../../components/layout/AppSidebarTypes';
+import { type ViewId, SECTIONS, TRAINING_DOCK } from './navigation';
 import { DockIcon } from './DockIcon';
 import { useDock } from './hooks/useDock';
 import { useKeyboardVisible } from './hooks/useKeyboardVisible';
 import { useIsImmersive } from '../../lib/immersive-mode';
 import './dock.css';
 
-export function MobileNav({ view, setView }: { view: ViewId; setView: (value: ViewId) => void }) {
+export function MobileNav({ view, setView, sidebar }: {
+  view: ViewId;
+  setView: (value: ViewId) => void;
+  sidebar?: Pick<AppSidebarData, 'habitsSubView' | 'onSelectTraining' | 'onSelectTrees'>;
+}) {
   const reduced = useReducedMotion();
-  const dock = useDock(view, setView);
+  const sections = sidebar ? TRAINING_DOCK : SECTIONS;
+  const current = view === 'habits' && sidebar?.habitsSubView === 'training' ? 'training' : view;
+  const dock = useDock(current, next => {
+    if (next === 'training') sidebar?.onSelectTraining('routines');
+    else if (next === 'habits' && sidebar?.habitsSubView === 'training') sidebar.onSelectTrees();
+    else setView(next);
+  }, sections);
   const keyboardOpen = useKeyboardVisible();
   const immersive = useIsImmersive();
   const hidden = keyboardOpen || immersive;
@@ -23,7 +34,7 @@ export function MobileNav({ view, setView }: { view: ViewId; setView: (value: Vi
       animate={{ y: hidden ? '110%' : '0%', opacity: hidden ? 0 : 1 }}
       transition={reduced ? { duration: 0 } : timing.quick}
     >
-      <nav style={{ '--dock-count': SECTIONS.length } as React.CSSProperties} aria-label="Navegación móvil" {...dock.events}>
+      <nav style={{ '--dock-count': sections.length } as React.CSSProperties} aria-label="Navegación móvil" {...dock.events}>
         <div ref={dock.trackRef} className="dock-track" aria-hidden>
           <motion.div
             className="dock-indicator"
@@ -40,17 +51,17 @@ export function MobileNav({ view, setView }: { view: ViewId; setView: (value: Vi
             />
           </motion.div>
         </div>
-        {SECTIONS.map((item, index) => {
+        {sections.map((item, index) => {
           const selected = index === dock.selected;
           return (
             <MotionButton
               key={item.id}
               onPointerDown={(event) => {
-                prepareView(item.id);
+                prepareView(item.id === 'training' ? 'habits' : item.id);
                 dock.begin(event, index);
               }}
               onClick={(event) => dock.click(index, event.detail)}
-              aria-current={view === item.id ? 'page' : undefined}
+              aria-current={current === item.id ? 'page' : undefined}
               data-view={item.id}
               data-selected={selected}
               className="dock-item"

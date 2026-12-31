@@ -1,3 +1,4 @@
+import { ProviderInfo } from '../../components/ui/ProviderInfo';
 import { useEffect, useRef, useState } from 'react';
 import { Bot } from 'lucide-react';
 import { draftExerciseWithAi, type ExerciseDraftProposal } from '@laifos/core';
@@ -75,12 +76,13 @@ export function ExerciseAiAutofillRow({
 
       <details className="tr-disclosure">
         <summary className="cursor-pointer text-[11px] text-[var(--ink-faint)] hover:text-[var(--ink-soft)]">
-          Ver qué se envía ({ai.modelSummary})
+          Ver qué se envía
         </summary>
         <p className="mt-1 text-[11px] text-[var(--ink-soft)]">
           Solo el nombre: &ldquo;{name.trim() || '...'}&rdquo;
         </p>
       </details>
+      <ProviderInfo route={ai.modelSummary} />
     </div>
   );
 }

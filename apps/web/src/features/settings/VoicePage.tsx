@@ -1,3 +1,4 @@
+import { ProviderInfo } from '../../components/ui/ProviderInfo';
 import { useEffect, useMemo, useState } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
 import {
@@ -25,6 +26,7 @@ import { loadWorkoutVoicePrefs, saveWorkoutVoicePrefs } from '../../lib/workout-
 import { CookVoiceSettingsSection } from './CookVoiceSettingsSection';
 import { useVoicePreview } from './useVoicePreview';
 import { VoiceSettingsSection } from './VoiceSettingsSection';
+import { VoiceVolumeCompare } from './VoiceVolumeCompare';
 import { WorkerCheck } from './WorkerCheck';
 import { WorkoutVoiceSettingsSection } from './WorkoutVoiceSettingsSection';
 
@@ -179,7 +181,7 @@ export function VoicePage({ settings, onSave, onDirtyChange, onIntegrations }: P
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="min-w-0 space-y-0.5">
             <h2 className="text-base font-semibold tracking-tight text-[var(--ink)]">Motor de voz</h2>
-            <p className="text-xs leading-relaxed text-[var(--ink-soft)]">{orderSummary}</p>
+            <ProviderInfo voice route={orderSummary} />
           </div>
           {renderTestBtn(previewTarget, 'Probar voz', false)}
         </div>
@@ -234,6 +236,16 @@ export function VoicePage({ settings, onSave, onDirtyChange, onIntegrations }: P
               )}
             </div>
           </TrainingDisclosure>
+
+        <TrainingDisclosure label="Comparar volumen por proveedor">
+          <VoiceVolumeCompare
+            voice={voice}
+            hasFish={resolveFishApiKeys(voice).length > 0}
+            hasGemini={normalizedGeminiDraft.length > 0}
+            preview={preview}
+            onChange={setDraft}
+          />
+        </TrainingDisclosure>
       </section>
 
       <section aria-label="Por módulo" className="space-y-3 pt-2">

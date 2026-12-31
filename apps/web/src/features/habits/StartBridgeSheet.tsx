@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
-import { RefreshCw } from 'lucide-react';
+import { Check, RefreshCw } from 'lucide-react';
 import { normalizeHabitAnchors } from '@laifos/core';
 import { Sheet } from '../../components/ui/Sheet';
 import { Button, Chip, IconButton } from '../../components/ui/Controls';
@@ -56,6 +56,9 @@ export function StartBridgeSheet({
   }, [open, habit.id, habit.whyWant, habit.whyAvoid]);
 
   const defaultStep = pickDefaultStartStep(habit);
+  const workingStrategies = (habit.roots ?? []).filter(
+    (root) => root.status === 'working' && root.text.trim().length > 0,
+  );
   const wants = habit.whyWant ?? [];
   const avoids = habit.whyAvoid ?? [];
   const hasAnchors = wants.length > 0 || avoids.length > 0;
@@ -211,6 +214,27 @@ export function StartBridgeSheet({
                   Empezar ahora ({duration} min)
                 </Button>
               </div>
+
+              {workingStrategies.length > 0 && (
+                <div className="space-y-2 border-t border-[var(--line)] pt-4">
+                  <p className="text-xs font-medium text-[var(--ink-soft)]">
+                    Lo que ya te ha funcionado
+                  </p>
+                  <div className="flex flex-wrap gap-2">
+                    {workingStrategies.map((item) => (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={() => startTimer(item.text.trim(), duration)}
+                        className="inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-full border border-[var(--line)] bg-[var(--bg-inset)] px-3.5 text-left text-xs font-medium text-[var(--ink)] transition-colors hover:border-[var(--accent)]"
+                      >
+                        <Check size={12} className="shrink-0 text-[var(--accent)]" aria-hidden="true" />
+                        <span>{item.text.trim()}</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
 
               <div className="pt-1 text-center">
                 <button

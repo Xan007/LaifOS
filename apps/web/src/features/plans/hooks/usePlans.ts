@@ -5,7 +5,7 @@ import { useToday } from '../../schedule/useToday';
 import { animate, useReducedMotion } from 'motion/react';
 import { timing } from '../../../lib/motion';
 import { useEffect, useRef, useState } from 'react';
-import { type Plan, type Step, type Art, blank, clean } from '../model';
+import { type Plan, type Step, type Art, type PaintTarget, blank, clean } from '../model';
 import { all } from '../paper';
 
 export function usePlans(list: Plan[], save: (p: Plan) => void | Promise<boolean>) {
@@ -15,7 +15,7 @@ export function usePlans(list: Plan[], save: (p: Plan) => void | Promise<boolean
   const [active, select] = useState(list[0]?.id);
   const [large, resize] = useState(false);
   const [editing, edit] = useState<Plan>();
-  const [painting, paint] = useState<Step>();
+  const [painting, paint] = useState<PaintTarget>();
   const [confirm, ask] = useState(false);
   const [focus, zoom] = useState<string>();
   const [pending, setPending] = useState<Record<string, Plan>>({});
@@ -56,10 +56,11 @@ useEffect(()=>{show(route.view==='pendientes');if(route.planId)select(route.plan
     if (completion && !showCompletion) setCompletion(undefined);
   }, [completion, showCompletion]);
 
-  function fill(t: Step, art?: Art, source?: DOMRect) {
+  function fill(t: PaintTarget, art?: Art, source?: DOMRect) {
+    const isSubstep = Boolean(t.parentStepId);
     const key = ++sequence.current;
-    const last = !reduced && art && !t.art && steps.every(step => step.id === t.id || step.art);
-    if (!art) setCompletion(undefined);
+    const last = !isSubstep && !reduced && art && !t.art && steps.every(step => step.id === t.id || step.art);
+    if (!isSubstep && !art) setCompletion(undefined);
     if (source?.width && art && !reduced) {
       const box = document.getElementById('plan-mark-' + t.id);
       const target = box?.getBoundingClientRect();
@@ -79,13 +80,31 @@ useEffect(()=>{show(route.view==='pendientes');if(route.planId)select(route.plan
         );
       }
     }
-    const result = update(recordFill(plan, {
-      ...plan,
-      stages: plan.stages.map((s) => ({
-        ...s,
-        steps: s.steps.map((a) => (a.id === t.id ? { ...a, art } : a)),
-      })),
-    }, today));
+    const nextPlan: Plan = isSubstep
+      ? {
+          ...plan,
+          stages: plan.stages.map((s) => ({
+            ...s,
+            steps: s.steps.map((a) =>
+              a.id === t.parentStepId
+                ? {
+                    ...a,
+                    substeps: a.substeps?.map((sub) =>
+                      sub.id === t.id ? { ...sub, art, done: Boolean(art) } : sub,
+                    ),
+                  }
+                : a,
+            ),
+          })),
+        }
+      : recordFill(plan, {
+          ...plan,
+          stages: plan.stages.map((s) => ({
+            ...s,
+            steps: s.steps.map((a) => (a.id === t.id ? { ...a, art } : a)),
+          })),
+        }, today);
+    const result = update(nextPlan);
     paint(undefined);
     // Vault writes are asynchronous. Wait for the same successful edit before celebrating.
     if (last) void Promise.resolve(result).then(saved => {

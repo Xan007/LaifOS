@@ -1,3 +1,4 @@
+import { CountdownChoice } from '../training/CountdownChoice';
 import { motion, useReducedMotion } from 'motion/react';
 import { Check } from 'lucide-react';
 import {
@@ -121,6 +122,7 @@ export function WorkoutVoiceSettingsSection({
             </div>
           </div>
 
+          <CountdownChoice prefs={prefs} change={onChangePrefs} />
           <PrepareVoice
             voice={voice}
             geminiApiKeys={geminiApiKeys}

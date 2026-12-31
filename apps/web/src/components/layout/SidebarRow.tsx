@@ -58,7 +58,7 @@ export function SidebarMotionProvider({
   return (
     <SidebarMotionContext.Provider value={value}>
       <div
-        className="flex h-full flex-col"
+        className="flex h-full min-h-0 flex-col"
         onPointerLeave={() => {
           if (hoveredId !== null) setHoveredId(null);
         }}

@@ -21,9 +21,9 @@ export function PlanScheduleSheet({
     <TodaySheet title="Cuándo y repetir" close={onClose}
       footer={(
         <div className="app-sheet-actions">
-          <Button variant="quiet" onClick={() => { onSave(undefined); onClose(); }}>
+          {value && <Button variant="quiet" onClick={() => { onSave(undefined); onClose(); }}>
             Quitar fechas
-          </Button>
+          </Button>}
           <Button variant="primary" onClick={() => { onSave(draft); onClose(); }}>
             Aplicar
           </Button>

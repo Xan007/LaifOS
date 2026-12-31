@@ -1,3 +1,4 @@
+import { Skeleton } from '../../components/ui/Skeleton';
 import {
   createContext,
   lazy,
@@ -105,7 +106,7 @@ export function Album({ children, data, initial }: { children: ReactNode; data: 
                     </button>
                   </header>
                   <div className="collection-content" key={page}>
-                    <Suspense fallback={<p>Abriendo…</p>}>
+                    <Suspense fallback={<Skeleton kind="media" label="Abriendo colección" />}>
                       <Pages
                         data={{
                           ...content,

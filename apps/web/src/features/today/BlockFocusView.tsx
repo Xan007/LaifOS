@@ -80,10 +80,10 @@ export function BlockFocusView({ timer }: { timer: ShortBlock }) {
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, transition: timing.leave }}
       transition={timing.reveal}
-      className="fixed inset-0 z-[65] flex flex-col justify-between bg-[var(--bg-canvas)] px-5 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))]"
+      className="fixed inset-0 z-[65] overflow-y-auto overscroll-contain flex flex-col justify-between bg-[var(--bg-canvas)] px-5 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))]"
     >
       {/* Top minimal bar */}
-      <header className="mx-auto flex w-full max-w-2xl items-center justify-between gap-3">
+      <header className="sticky top-0 z-10 mx-auto flex w-full max-w-2xl items-center justify-between gap-3 bg-[var(--bg-canvas)]">
         <Button
           variant="quiet"
           className="-ml-3 inline-flex min-h-10 items-center gap-1.5 text-sm"

@@ -1,6 +1,6 @@
 import { Fragment, useRef, useState, type FormEvent } from 'react';
 import type { HabitRoot } from '@laifos/core';
-import { ArrowUp, ChevronDown, X } from 'lucide-react';
+import { ArrowUp, Check, ChevronDown, X } from 'lucide-react';
 import { AnimatePresence } from 'motion/react';
 import { Button, Input } from '../../components/ui/Controls';
 import { useBackHandler } from '../../lib/navigation-history';
@@ -40,6 +40,7 @@ export function Roots({ habit, ai, roots, selectedRootId, onSelectRoot, onSaveCo
   const input = useRef<HTMLInputElement>(null);
 
   const threads = buildRootThreads(roots);
+  const workingRoots = roots.filter((root) => root.status === 'working' && root.text.trim().length > 0);
   const visibleThreads = showAll ? threads : threads.slice(0, VISIBLE_THREADS);
   const hiddenCount = Math.max(0, threads.length - visibleThreads.length);
   const replyParent = roots.find((root) => root.id === replyParentId);
@@ -117,6 +118,38 @@ export function Roots({ habit, ai, roots, selectedRootId, onSelectRoot, onSaveCo
           )}
         </div>
       </header>
+
+      {workingRoots.length > 0 && (
+        <div className="mb-4 border-y border-[var(--line)] py-3">
+          <div className="mb-1.5 flex items-baseline justify-between gap-2">
+            <p className="text-xs font-medium text-[var(--accent)]">Lo que ya te funciona</p>
+            <span className="text-[11px] text-[var(--ink-faint)]">
+              +1 día extra antes de secarse
+            </span>
+          </div>
+          <div className="flex flex-wrap gap-1.5">
+            {workingRoots.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                aria-pressed={selectedRootId === item.id}
+                onClick={() => {
+                  onSelectRoot?.(selectedRootId === item.id ? undefined : item.id);
+                  document.getElementById(`root-${item.id}`)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+                }}
+                className={`inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-full border px-3 text-left text-xs font-medium transition-colors ${
+                  selectedRootId === item.id
+                    ? 'border-[var(--accent)] bg-[var(--bg-inset)] text-[var(--ink)]'
+                    : 'border-[var(--line)] text-[var(--ink)] hover:bg-[var(--bg-inset)]'
+                }`}
+              >
+                <Check size={12} className="shrink-0 text-[var(--accent)]" aria-hidden="true" />
+                <span className="wrap-anywhere">{item.text}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
 
       <form onSubmit={submitFriction} className="mb-4 flex items-center gap-2">
         <Input

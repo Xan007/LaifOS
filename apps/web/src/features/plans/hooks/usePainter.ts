@@ -1,6 +1,6 @@
 import { useFrameBatch } from '../../../components/ui/hooks/useFrameBatch';
 import { useEffect, useRef, useState, type PointerEvent } from 'react';
-import type { Art, Plan, Step } from '../model';
+import type { Art, PaintTarget, Plan } from '../model';
 
 function invert(source: HTMLCanvasElement) {
   const result = document.createElement('canvas');
@@ -12,7 +12,7 @@ function invert(source: HTMLCanvasElement) {
   return result;
 }
 
-export function usePainter(plan: Plan, step: Step, save: (art?: Art) => void) {
+export function usePainter(plan: Plan, step: PaintTarget, save: (art?: Art) => void) {
   const [gif, setGif] = useState(step.art?.gif ?? plan.favorite);
   const [reveal, mode] = useState(!!step.art?.gif || (!step.art && !!plan.favorite));
   const [search, open] = useState(false);

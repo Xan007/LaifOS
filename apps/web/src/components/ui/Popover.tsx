@@ -38,7 +38,7 @@ export function Popover({
               aria-modal="true"
               {...panel}
               ref={setTriggerOrigin}
-              className={`absolute ${desktopAlign === 'start-lg' ? 'right-0 lg:left-8 lg:right-auto' : 'right-0'} top-full z-40 mt-2 ${compact ? 'w-[280px]' : wide ? 'w-80' : 'w-60'} max-w-[90vw] rounded-[var(--radius-inner)] border border-[var(--line)] bg-[var(--bg-elevated)] p-1.5`}
+              className={`absolute ${desktopAlign === 'start-lg' ? 'right-0 lg:left-8 lg:right-auto' : 'right-0'} top-full z-40 mt-2 ${compact ? 'w-[280px]' : wide ? 'w-80' : 'w-60'} max-w-[90vw] max-h-[min(70dvh,32rem)] overflow-y-auto overscroll-contain rounded-[var(--radius-inner)] border border-[var(--line)] bg-[var(--bg-elevated)] p-1.5`}
             >
               {children}
             </motion.div>

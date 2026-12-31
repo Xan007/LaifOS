@@ -32,7 +32,7 @@ export function MobileSidebarDrawer({
 }) {
   const reduced = useReducedMotion();
 
-  useBackHandler(open, onClose, 'mobile-sidebar-drawer');
+  useBackHandler(open, onClose, 'mobile-sidebar-drawer', 'drawer');
 
   useBodyScrollLock(open);
 
@@ -67,10 +67,14 @@ export function MobileSidebarDrawer({
             transition={drawerTransition}
             drag="x"
             dragDirectionLock
+            dragMomentum={false}
+            dragSnapToOrigin
+            style={{ touchAction: 'pan-y pinch-zoom' }}
             dragConstraints={{ left: -320, right: 0 }}
             dragElastic={{ left: 0.14, right: 0 }}
-            onDragEnd={(_event, info) => {
-              if (info.offset.x < -64 || info.velocity.x < -300) {
+            onDragEnd={(event, info) => {
+              if (event.type === 'pointercancel') return;
+              if (info.offset.x < -64 || (info.offset.x < -16 && info.velocity.x < -350)) {
                 triggerHaptic('light');
                 onClose();
               }

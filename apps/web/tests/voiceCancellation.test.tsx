@@ -1,4 +1,6 @@
 // @vitest-environment jsdom
+import { createTimerState, defaultPresetForMode, resolveTimerSnapshot } from '@laifos/core';
+import { useTimerCues } from '../src/features/training/hooks/useTimerCues';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { beforeEach, afterEach, expect, it, vi } from 'vitest';
@@ -65,3 +67,40 @@ for (const mode of ['settings','live']) {
 }
 
 it('uses a short start cue',()=>expect(WORKOUT_CUES.start).toBe('Empieza.'));
+
+it.each(['5', '3', 'off'])('speaks the configured countdown %s once per second with no live requests', async countdown => {
+  const fetch = vi.fn();
+  vi.stubGlobal('fetch', fetch);
+  localStorage.setItem('laifos.training.voice-prefs.v1', JSON.stringify({
+    mode: 'voice', countdown, countdownBeeps: false, transitions: false,
+  }));
+  const timer = createTimerState({ ...defaultPresetForMode('intervals'), prepSeconds: 5 }, 0);
+  function Clock({ now }: { now: number }) {
+    const coach = useWorkoutVoiceCoach();
+    useTimerCues(timer, resolveTimerSnapshot(timer, now).snapshot, coach);
+    return null;
+  }
+  const voice: VoiceSettings = { ...DEFAULT_VOICE_SETTINGS, provider: 'gemini', providerOrder: ['gemini', 'device'] };
+  for (let now = 0; now < 5000; now += 500) {
+    await act(async () => root.render(
+      <VaultVoiceContext.Provider value={{ voiceSettings: voice, geminiApiKey: 'test' }}>
+        <Clock now={now} />
+      </VaultVoiceContext.Provider>
+    ));
+  }
+  expect(speak.mock.calls.map(([utterance]) => utterance.text)).toEqual(
+    countdown === 'off' ? [] : ['Cinco', 'Cuatro', 'Tres', 'Dos', 'Uno'].slice(-Number(countdown)),
+  );
+  expect(fetch).not.toHaveBeenCalled();
+});
+
+it('finishes the closing announcement after the timer unmounts', async () => {
+  localStorage.setItem('laifos.training.voice-prefs.v1', JSON.stringify({ countdownBeeps: false }));
+  function Closing() {
+    const coach = useWorkoutVoiceCoach();
+    return <button onClick={() => { coach.announceSessionDone(); root.render(null); }}>Cerrar</button>;
+  }
+  await act(async () => root.render(<Closing />));
+  await click('Cerrar');
+  expect(speak.mock.calls.at(-1)?.[0].text).toBe(WORKOUT_CUES.done);
+});

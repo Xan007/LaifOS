@@ -29,7 +29,7 @@ export function useDelayedLoading(
     }
 
     if (!visible) return;
-    const elapsed = shownAtRef.current ? Date.now() - shownAtRef.current : minDisplayMs;
+    const elapsed = shownAtRef.current !== null ? Date.now() - shownAtRef.current : minDisplayMs;
     const remaining = Math.max(0, minDisplayMs - elapsed);
     if (remaining === 0) {
       shownAtRef.current = null;

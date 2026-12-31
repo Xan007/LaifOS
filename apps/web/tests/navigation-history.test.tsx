@@ -227,3 +227,94 @@ it('uses only the native back stack, one layer per gesture and nothing after loc
  expect(browser.win.history.state).toBeNull();
  nav.stop();
 });
+
+it('skips a drawer unmounted after pushing a destination in either direction', () => {
+  const browser = createMockBrowser('/');
+  const nav = createNavigationController(browser.win);
+  nav.start();
+  const restore = vi.fn();
+  nav.setViewListener(restore);
+  nav.pushView('journal');
+  const drawer = nav.registerLayer('menu', vi.fn());
+  nav.pushView('plans');
+  drawer.dismiss();
+  browser.back();
+  expect(browser.getCursor()).toBe(1);
+  browser.win.history.go(1);
+  expect(restore.mock.calls).toEqual([['journal'], ['plans']]);
+});
+
+it('closes every crossed layer before restoring the destination of a history jump', () => {
+  const browser = createMockBrowser('/');
+  const nav = createNavigationController(browser.win);
+  nav.start();
+  const log = vi.fn();
+  nav.setViewListener(log);
+  nav.pushView('journal');
+  nav.registerLayer('outer', () => log('outer'));
+  nav.registerLayer('inner', () => log('inner'));
+  browser.goTo(0);
+  expect(log.mock.calls).toEqual([['inner'], ['outer'], [null]]);
+});
+
+it('keeps the replacement when multiple panels close in the same commit', async () => {
+  const browser = createMockBrowser('/');
+  const nav = createNavigationController(browser.win);
+  nav.start();
+  nav.pushView('plans');
+  const outer = nav.registerLayer('outer', vi.fn());
+  const inner = nav.registerLayer('inner', vi.fn());
+  inner.dismiss();
+  outer.dismiss();
+  nav.pushView('journal');
+  await flushMicrotasks();
+  expect(browser.getCursor()).toBe(3);
+  browser.back();
+  expect(browser.getCursor()).toBe(1);
+  expect(nav.getSnapshot().stack.at(-1)?.id).toBe('plans');
+});
+
+it('returns to the parent once when switching native sibling views', () => {
+  const nav = createNavigationController(createMockBrowser('/').win, { nativeBackMode: true });
+  nav.pushView('plans:pending');
+  nav.pushView('plans:shopping');
+  nav.handleBack();
+  expect(nav.getSnapshot().stack.map(item => item.id)).toEqual(['root', 'plans']);
+  nav.handleBack();
+  expect(nav.handleBack()).toBe(false);
+});
+
+it.each([false, true])('keeps the visible drawer above a late editor (native %s)', (nativeBackMode) => {
+  const browser = createMockBrowser('/');
+  const nav = createNavigationController(browser.win, { nativeBackMode });
+  nav.start();
+  const close = vi.fn();
+  const drawer = nav.registerLayer('drawer', () => close('drawer'), 'drawer');
+  nav.pushView('journal');
+  nav.registerLayer('editor', () => close('editor'));
+  const back = () => nativeBackMode ? nav.handleBack() : browser.back();
+  back();
+  expect(close.mock.calls).toEqual([['drawer']]);
+  drawer.dismiss();
+  back();
+  expect(close.mock.calls).toEqual([['drawer'], ['editor']]);
+  expect(nav.getSnapshot().stack.at(-1)?.id).toBe('journal');
+});
+
+it('reattaches a restored editor without discarding the browser forward destination', () => {
+  const browser = createMockBrowser('/');
+  const nav = createNavigationController(browser.win);
+  nav.start();
+  nav.pushView('journal');
+  const editor = nav.registerLayer('editor', vi.fn(), 'page');
+  nav.pushView('plans');
+  editor.dismiss();
+  const restore = vi.fn();
+  nav.setViewListener(restore);
+  browser.back();
+  expect(restore).toHaveBeenLastCalledWith('journal');
+  const restored = nav.registerLayer('editor', vi.fn(), 'page');
+  expect(restored.seq).toBe(editor.seq);
+  browser.win.history.go(1);
+  expect(restore).toHaveBeenLastCalledWith('plans');
+});

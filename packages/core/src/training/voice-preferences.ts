@@ -268,3 +268,57 @@ export function estimateSetDurationSec(
   const perRep = parseTempoSeconds(tempo) ?? secPerRep;
   return Math.min(180, Math.max(10, Math.round(reps * perRep)));
 }
+
+export type WorkoutCoachPreset = 'minimal' | 'companion' | 'coach';
+
+export const WORKOUT_COACH_PRESETS: Record<WorkoutCoachPreset, Partial<WorkoutVoicePrefs>> = {
+  minimal: { mode: 'voice', minimal: true, cheers: false },
+  companion: {
+    mode: 'voice', minimal: false, countdown: '3', transitions: true, restWarnings: true,
+    halfway: true, tenSecWarning: true, announceExerciseNames: true, cheers: true, prepSeconds: 5, tickMode: 'off',
+  },
+  coach: {
+    mode: 'voice', minimal: false, countdown: '5', transitions: true, restWarnings: true,
+    halfway: true, tenSecWarning: true, announceExerciseNames: true, cheers: true, prepSeconds: 10, tickMode: 'last30',
+  },
+};
+
+export const WORKOUT_COACH_PRESET_LABELS: Record<WorkoutCoachPreset, string> = {
+  minimal: 'Mínimo',
+  companion: 'Compañero',
+  coach: 'Entrenador',
+};
+
+export function applyWorkoutCoachPreset(prefs: WorkoutVoicePrefs, preset: WorkoutCoachPreset): WorkoutVoicePrefs {
+  return normalizeWorkoutVoicePrefs({ ...prefs, ...WORKOUT_COACH_PRESETS[preset] });
+}
+
+/** Returns the preset the prefs match exactly, or undefined when customised. */
+export function detectWorkoutCoachPreset(prefs: WorkoutVoicePrefs): WorkoutCoachPreset | undefined {
+  if (prefs.mode !== 'voice') return undefined;
+  const entries = Object.keys(WORKOUT_COACH_PRESETS) as WorkoutCoachPreset[];
+  return entries.find((id) => {
+    const preset = WORKOUT_COACH_PRESETS[id] as Record<string, unknown>;
+    return Object.entries(preset).every(([key, value]) => (prefs as unknown as Record<string, unknown>)[key] === value);
+  });
+}
+
+/**
+ * Picks a line that avoids the most recent ones. recent is mutated and capped
+ * to half the pool so every line eventually returns. Returns the pool index.
+ */
+export function pickCheerIndex(pool: readonly string[], recent: number[], random: () => number = Math.random): number {
+  if (pool.length === 0) return -1;
+  const unique = pool.map((_line, i) => i).filter((i) => pool.indexOf(pool[i]!) === i);
+  let choices = unique.filter((i) => !recent.includes(i));
+  if (choices.length === 0) {
+    choices = unique.filter((i) => i !== recent.at(-1));
+    recent.length = 0;
+  }
+  if (choices.length === 0) choices = unique;
+  const pick = choices[Math.min(choices.length - 1, Math.floor(random() * choices.length))]!;
+  recent.push(pick);
+  const cap = Math.max(1, Math.floor(unique.length / 2));
+  while (recent.length > cap) recent.shift();
+  return pick;
+}

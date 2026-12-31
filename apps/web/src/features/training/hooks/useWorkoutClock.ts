@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useState, type RefObject } from 'react';
 import type { ActiveHoldState } from '../ActiveExerciseSets';
 
-export function useWorkoutClock(restEndAtMs: number | null, autoArmed: RefObject<boolean>, holdInfo: {
+export function useWorkoutClock(restEndAtMs: number | null, _autoArmed: RefObject<boolean>, holdInfo: {
   phase: 'prep' | 'hold'; startedAtMs: number; durationSec: number; pausedRemainingMs?: number;
-} | null) {
+} | null, countdown = 3) {
   const [nowMs, setNowMs] = useState(() => Date.now());
   const holdRunning = Boolean(holdInfo && holdInfo.pausedRemainingMs === undefined);
   useEffect(() => {
@@ -11,7 +11,6 @@ export function useWorkoutClock(restEndAtMs: number | null, autoArmed: RefObject
     let timer: number;
     const tick = () => {
       window.clearTimeout(timer);
-      if (document.hidden) return;
       const now = Date.now();
       setNowMs(now);
       const delay = holdRunning && holdInfo
@@ -19,10 +18,9 @@ export function useWorkoutClock(restEndAtMs: number | null, autoArmed: RefObject
         : nextRestTick(restEndAtMs ?? now, now);
       if (delay > 0) timer = window.setTimeout(tick, delay);
     };
-    const onVisibility = () => {
-      if (document.hidden) autoArmed.current = false;
-      tick();
-    };
+    // Keep ticking in background so voice cues survive app switching / lock screen;
+    // resync immediately whenever visibility changes back.
+    const onVisibility = () => { tick(); };
     document.addEventListener('visibilitychange', onVisibility);
     tick();
     return () => {
@@ -46,9 +44,9 @@ export function useWorkoutClock(restEndAtMs: number | null, autoArmed: RefObject
       paused: holdInfo.pausedRemainingMs !== undefined,
       remainingMs: remMs,
       progress: durMs > 0 ? Math.min(1, elapsed / durMs) : 1,
-      countdownTick: secCeil >= 1 && secCeil <= 3 ? (secCeil as 3 | 2 | 1) : null,
+      countdownTick: secCeil >= 1 && secCeil <= countdown ? (secCeil as 5 | 4 | 3 | 2 | 1) : null,
     };
-  }, [holdInfo, nowMs]);
+  }, [holdInfo, nowMs, countdown]);
 
   return { nowMs, setNowMs, holdState };
 }

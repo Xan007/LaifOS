@@ -6,6 +6,7 @@ import { defaults, loadingMotion, timing } from './lib/motion';
 import { initAppearance } from './lib/appearance';
 import './styles/fonts';
 import './index.css';
+import './components/ui/dropdowns.css';
 import './styles/appearance.css';
 import { androidReturn } from './features/sync/androidReturn';
 import { installChunkRecoveryListeners } from './lib/chunkRecovery';

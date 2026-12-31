@@ -1,3 +1,4 @@
+import { ProviderInfo } from '../../components/ui/ProviderInfo';
 import { ChatEmotionHelp } from './ChatEmotionHelp';
 import { ThreadSheet, type ThreadAction } from './ThreadSheet';
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
@@ -62,7 +63,7 @@ export function VaultChatView({
     role:'assistant', id:'reading', threadId:activeThread.id, content:activeThread.reading, createdAt:activeThread.createdAt,
   });
   const { logs, prompt, notice } = chat.agent;
-  const statusText = feedback || notice || (draft.trim() && chat.destinations ? 'Enviar a ' + chat.destinations : '');
+  const statusText = feedback || notice;
   const viewport = useViewportState();
 
   useWorkspaceHeader(!compact && !wide ? { breadcrumbs: [{ id: 'chat', label: activeThread?.title || 'Chat' }] } : null);
@@ -249,6 +250,7 @@ export function VaultChatView({
       <div role="status" className="chat-status">
         {statusText}
       </div>
+      {draft.trim() && chat.destinations && <ProviderInfo route={chat.destinations} />}
       <ChatComposer
         inputRef={input}
         value={draft}

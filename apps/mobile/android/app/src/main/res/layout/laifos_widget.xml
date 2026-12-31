@@ -18,7 +18,7 @@
             android:id="@+id/widget_entity_icon"
             android:layout_width="28dp"
             android:layout_height="28dp"
-            android:contentDescription="Entidad de LaifOS"
+            android:contentDescription="@string/widget_entity"
             android:scaleType="fitCenter"
             android:src="@drawable/ic_laifos_entity_placeholder" />
 
@@ -29,7 +29,7 @@
             android:layout_marginStart="8dp"
             android:ellipsize="end"
             android:maxLines="1"
-            android:text="LaifOS"
+            android:text="@string/app_name"
             android:textColor="#a5a3a0"
             android:textSize="12sp"
             android:textStyle="bold" />
@@ -44,7 +44,7 @@
         android:ellipsize="end"
         android:gravity="center_vertical"
         android:maxLines="2"
-        android:text="Toca para abrir LaifOS"
+        android:text="@string/widget_open"
         android:textColor="#eae8e4"
         android:textSize="14sp" />
 
@@ -58,7 +58,7 @@
         android:paddingTop="8dp"
         android:paddingEnd="14dp"
         android:paddingBottom="8dp"
-        android:text="Soltar algo"
+        android:text="@string/widget_release"
         android:textColor="#eae8e4"
         android:textSize="12sp"
         android:textStyle="bold" />

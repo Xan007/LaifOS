@@ -44,7 +44,7 @@ export function makeSlotOnBranch(
 
 export function getTreeStage(totalLeaves: number, full = totalLeaves): TreeStageInfo {
   const { id, label } = treeStageFor(totalLeaves);
-  const blossomCount = totalLeaves < 19 ? 0 : Math.min(7, Math.floor(full / 7));
+  const blossomCount = totalLeaves < 10 ? 0 : Math.min(7, Math.floor(full / 4));
   if (id === 'sapling') return { id: 'sapling', label, haloRadius: 86, haloOpacity: 0.16, blossomCount, moteCount: 3 };
   if (id === 'sprout') return { id: 'sprout', label, haloRadius: 72, haloOpacity: 0.14, blossomCount, moteCount: 3 };
   if (id === 'young') return { id: 'young', label, haloRadius: 96, haloOpacity: 0.2, blossomCount, moteCount: 3 };

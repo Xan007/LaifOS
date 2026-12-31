@@ -84,7 +84,7 @@ export function Modal({
             className={`fixed inset-x-0 bottom-0 min-w-0 max-w-full overflow-x-clip [overflow-wrap:anywhere] ${
               flexLayout
                 ? 'flex flex-col overflow-hidden p-0'
-                : `${compact ? 'max-h-[82dvh]' : 'max-h-[85dvh]'} overflow-y-auto overscroll-contain px-4 py-4 pb-[calc(1rem+env(safe-area-inset-bottom,0px))] sm:p-6`
+                : `${compact ? 'max-h-[82dvh]' : 'max-h-[85dvh]'} overflow-y-auto overscroll-contain px-4 py-4 pb-[calc(1rem+env(safe-area-inset-bottom,0px))] sm:p-4`
             } ${widths[size]} rounded-t-[var(--radius-outer)] border border-b-0 border-[var(--line)] bg-[var(--bg-elevated)] sm:inset-x-auto sm:bottom-auto sm:left-1/2 sm:top-1/2 sm:w-[calc(100%-2rem)] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-[var(--radius-outer)] sm:border-b`}
           >
             <ModalLayer.Provider value={layer}>{children}</ModalLayer.Provider>

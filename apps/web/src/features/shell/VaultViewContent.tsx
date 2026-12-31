@@ -1,6 +1,5 @@
 import { serializeJournalForAi, type Thought } from '@laifos/core';
 import type { ReactNode } from 'react';
-import type { NavigationController } from '../../lib/navigation-history';
 import type { TrainingSidebarSection } from '../training/TrainingSidebar';
 import type { SettingsTab } from '../settings/SettingsLayout';
 import { TodayView } from '../today/TodayView';
@@ -55,7 +54,6 @@ export interface VaultViewContentProps {
   selectedThoughtId: string | null;
   journalSubView: 'entries' | 'thoughts' | 'map';
   plansSubView: 'plans' | 'pending' | 'shopping';
-  navigationHistory: NavigationController | null;
   setSimpleView: (next: boolean) => void;
   setView: (next: ViewId, restore?: boolean) => void;
   setQuick: (next: boolean) => void;
@@ -146,7 +144,6 @@ export function VaultViewContent(p: VaultViewContentProps) {
               subView={p.habitsSubView}
               onSubViewChange={(next) => {
                 p.setHabitsSubView(next);
-                p.navigationHistory?.pushView(next === 'training' ? 'habits:training' : 'habits');
               }}
               trainingSection={p.trainingSection}
               onTrainingSectionChange={p.setTrainingSection}
@@ -170,9 +167,6 @@ export function VaultViewContent(p: VaultViewContentProps) {
               subView={p.journalSubView}
               onSubViewChange={(next) => {
                 p.setJournalSubView(next);
-                p.navigationHistory?.pushView(
-                  next === 'map' ? 'journal:map' : next === 'thoughts' ? 'journal:thoughts' : 'journal',
-                );
               }}
               createEntryRequestKey={p.newJournalKey}
               onOpenSettings={() => p.openSettings()}
@@ -201,7 +195,6 @@ export function VaultViewContent(p: VaultViewContentProps) {
               subView={p.plansSubView}
               onSubViewChange={(next) => {
                 p.setPlansSubView(next);
-                p.navigationHistory?.pushView(next === 'plans' ? 'plans' : `plans:${next}`);
               }}
               selectedPlanId={p.selectedPlanId}
               onSelectPlan={p.setSelectedPlanId}

@@ -11,6 +11,7 @@ import { usePlatform } from '@laifos/platform';
 import {
   createNavigationController,
   type NavigationController,
+  type LayerBehavior,
 } from './navigation-controller';
 
 export {
@@ -60,7 +61,7 @@ export function useNavigationHistory(): NavigationController | null {
  * with the centralized History API stack so Android's Back button closes ONLY the topmost layer.
  * Closing the layer manually (X, Cancel, Escape, backdrop) cleanly removes its history entry.
  */
-export function useBackHandler(isOpen: boolean, onClose: () => void, id?: string): void {
+export function useBackHandler(isOpen: boolean, onClose: () => void, id?: string, behavior: LayerBehavior = 'overlay'): void {
   const controller = useContext(NavigationHistoryContext);
   const autoId = useId();
   const layerId = id ?? autoId;
@@ -69,7 +70,7 @@ export function useBackHandler(isOpen: boolean, onClose: () => void, id?: string
 
   useEffect(() => {
     if (!controller || controller.isBypassed || !isOpen) return;
-    const registration = controller.registerLayer(layerId, () => closeRef.current());
+    const registration = controller.registerLayer(layerId, () => closeRef.current(), behavior);
     return () => registration.dismiss();
-  }, [controller, isOpen, layerId]);
+  }, [controller, isOpen, layerId, behavior]);
 }

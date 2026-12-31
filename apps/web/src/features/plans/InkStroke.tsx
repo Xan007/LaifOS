@@ -24,12 +24,12 @@ export function InkHint({ ink }: { ink: string }) {
 export function InkStroke({ ink, reduced }: { ink: string; reduced: boolean }) {
   return (
     <svg viewBox="0 0 48 48" stroke={ink} strokeWidth="6" strokeLinecap="round" fill="none" aria-hidden>
-      {passes.map((d, index) => (
+      {reduced ? <path d={passes.join(' ')} /> : passes.map((d, index) => (
         <motion.path
           key={d}
           d={d}
           initial={
-            reduced ? false : { clipPath: index % 2 ? 'inset(0% 0% 100% 0%)' : 'inset(100% 0% 0% 0%)' }
+            { clipPath: index % 2 ? 'inset(0% 0% 100% 0%)' : 'inset(100% 0% 0% 0%)' }
           }
           animate={{ clipPath: 'inset(0% 0% 0% 0%)' }}
           transition={beats.ink(index)}

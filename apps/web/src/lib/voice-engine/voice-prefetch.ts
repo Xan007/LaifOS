@@ -1,6 +1,7 @@
+import { createVoiceSchedule } from './orderedVoice';
 import { synthesizeGeminiStream } from './gemini-stream';
 import type { FishModel } from '@laifos/core';
-import { buildVoiceCacheKey, DYNAMIC_ENCRYPTED_SLOT, getCachedClip, putCachedClip } from './audio-cache';
+import { buildVoiceCacheKey, DYNAMIC_ENCRYPTED_SLOT, getCachedClip, getMemoryCachedClip, putCachedClip, setMemory } from './audio-cache';
 import { runWithVoiceKeyRotation } from './key-pool';
 import {
   synthesizeFishPcmStream,
@@ -33,8 +34,10 @@ async function readStreamToBytes(stream: ReadableStream<Uint8Array>): Promise<Ui
 }
 
 export interface PrefetchContext {
+  memoryOnly?: boolean;
   persistDynamic?: boolean;
   onPrepared?: (text: string, ok: boolean) => void;
+  schedule?: ReturnType<typeof createVoiceSchedule>;
   fallback?: (failedProvider: 'fish' | 'gemini') => { provider: 'fish' | 'gemini'; voiceId: string } | null;
   fishKey: string;
   fishKeys?: readonly string[];
@@ -56,16 +59,21 @@ export function createPrefetchQueue(
   const abort = new AbortController();
 
 
+  // Give provider #1 enough headroom before launching #2 so user order is respected.
+  const schedule = ctx.schedule ?? createVoiceSchedule(ctx.memoryOnly ? 1200 : 3500);
   async function synthesizeOne(
     target: { provider: 'fish' | 'gemini'; voiceId: string },
     text: string,
+    signal: AbortSignal,
+    claim: () => boolean,
     missedKey?: string,
   ): Promise<boolean | undefined> {
     const cacheSlot = ctx.persistDynamic ? DYNAMIC_ENCRYPTED_SLOT : undefined;
     const key = buildVoiceCacheKey(target.provider, target.voiceId, text, ctx.speed, ctx.deliveryStyle);
-    if (key !== missedKey && await getCachedClip(key, Boolean(ctx.onPrepared), cacheSlot)) return true;
-    if (abort.signal.aborted) return false;
-    const reqSignal = AbortSignal.any([abort.signal, AbortSignal.timeout(target.provider === 'fish' ? 75_000 : 20_000)]);
+    if (key !== missedKey && (ctx.memoryOnly ? getMemoryCachedClip(key) : await getCachedClip(key, Boolean(ctx.onPrepared), cacheSlot))) return true;
+    if (signal.aborted) return false;
+    const budget = ctx.memoryOnly ? 5000 : target.provider === 'fish' ? 75_000 : 20_000;
+    const reqSignal = AbortSignal.any([signal, AbortSignal.timeout(budget)]);
     const keys = target.provider === 'fish'
       ? (ctx.fishKeys?.length ? ctx.fishKeys : ctx.fishKey ? [ctx.fishKey] : [])
       : (ctx.geminiKeys?.length ? ctx.geminiKeys : ctx.geminiKey ? [ctx.geminiKey] : []);
@@ -99,12 +107,18 @@ export function createPrefetchQueue(
       );
       const usable = bytes.length - (bytes.length % 2);
       const clean = usable === bytes.length ? bytes : bytes.subarray(0, usable);
-      if (!abort.signal.aborted && clean.length >= 64 && clean.some(Boolean)) {
-        await putCachedClip(key, clean, cacheSlot);
+      if (!reqSignal.aborted && clean.length >= 64 && clean.some(Boolean)) {
+        if (ctx.memoryOnly) {
+          // A long take could run into the next clock signal.
+          if (clean.length > 48000 * 4) return false;
+          if (!claim()) return false;
+          setMemory(key, clean);
+        } else if (!claim()) return false;
+        else await putCachedClip(key, clean, cacheSlot);
         return true;
       }
     } catch (err) {
-      if (abort.signal.aborted) return;
+      if (signal.aborted) return;
       const isAuth = err instanceof VoiceProviderError && (err.status === 401 || err.status === 402);
       if (isAuth || (err instanceof VoiceProviderError && err.status === 429)) ctx.onCooldown(target.provider, isAuth ? 300_000 : 15_000);
     }
@@ -131,13 +145,14 @@ export function createPrefetchQueue(
         if (!entry) break;
         const [key, job] = entry;
         try {
-          let ready = getTarget()?.provider === job.target.provider && await synthesizeOne(job.target, job.text, missedKey);
-          let resolved = key;
-          const backup = job.fallback ? ctx.fallback?.(job.target.provider) : null;
-          if (!ready && backup && !abort.signal.aborted) {
-            resolved = buildVoiceCacheKey(backup.provider, backup.voiceId, job.text, ctx.speed, ctx.deliveryStyle);
-            ready = await synthesizeOne(backup, job.text);
-          }
+          const first = getTarget();
+          const backup = first && job.fallback ? ctx.fallback?.(first.provider) : null;
+          const chain = first ? (backup ? [first, backup] : [first]) : [];
+          const picked = await schedule(chain, abort.signal, async (candidate, signal, claim) =>
+            !!await synthesizeOne(candidate, job.text, signal, claim, missedKey));
+          const resolved = picked
+            ? buildVoiceCacheKey(picked.provider, picked.voiceId, job.text, ctx.speed, ctx.deliveryStyle)
+            : key;
           pending.delete(key);
           if (ctx.onPrepared && !abort.signal.aborted) {
             const clip = await getCachedClip(resolved, true, ctx.persistDynamic ? DYNAMIC_ENCRYPTED_SLOT : undefined);
@@ -149,10 +164,18 @@ export function createPrefetchQueue(
       }
     };
     try {
-      const concurrency = getTarget()?.provider === 'gemini' ? 2 : 1;
+      // More keys (from separate projects) means more parallel quota; cap to stay polite.
+      const target = getTarget();
+      const keyCount = target?.provider === 'gemini'
+        ? (ctx.geminiKeys?.length ?? (ctx.geminiKey ? 1 : 0))
+        : (ctx.fishKeys?.length ?? (ctx.fishKey ? 1 : 0));
+      const concurrency = target?.provider === 'gemini'
+        ? Math.min(4, Math.max(2, keyCount))
+        : Math.min(2, Math.max(1, keyCount));
       await Promise.all(Array.from({ length: concurrency }, () => worker()));
     } finally {
       running = false;
+      if (pending.size && !abort.signal.aborted) void drain();
     }
   }
 

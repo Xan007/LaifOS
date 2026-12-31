@@ -78,7 +78,7 @@ export function VaultSettingsView({
           <div className="space-y-1">
             <h2 className="text-base font-semibold tracking-tight text-[var(--ink)]">Apariencia</h2>
             <p className="text-xs text-[var(--ink-soft)]">
-              Ajusta el tema, tus dos colores OKLCH y la tipografía en vivo. Se guarda en tu bóveda.
+              El tema, los colores y la letra se guardan en tu bóveda.
             </p>
           </div>
           <AppearanceStudioPanel

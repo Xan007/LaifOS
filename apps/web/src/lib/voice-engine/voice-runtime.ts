@@ -1,3 +1,4 @@
+import { createVoiceSchedule } from './orderedVoice';
 import {
   resolveFishApiKeys,
   resolveProviderApiKeys,
@@ -6,15 +7,11 @@ import {
   type TtsProvider,
   type VoiceSettings,
 } from '@laifos/core';
-import { DYNAMIC_ENCRYPTED_SLOT, getCachedClip } from './audio-cache';
+import { DYNAMIC_ENCRYPTED_SLOT, getCachedClip, getMemoryCachedClip } from './audio-cache';
 import { createVoiceDelivery } from './voiceDelivery';
-import {
-  getCurrentPlaybackGen,
-  isPlaybackGenCurrent,
-  playPcm24kBuffer,
-  stopActiveVoicePlayback,
-  stopPrimaryVoicePlayback,
-} from './pcm-player';
+import { getCurrentPlaybackGen, isPlaybackGenCurrent, playPcm24kBuffer, playWavBuffer,
+  stopActiveVoicePlayback, stopPrimaryVoicePlayback } from './pcm-player';
+import { hasNativeLocalTts, synthesizeNativeLocalWav } from './native-local-tts';
 import {
   cancelDeviceVoice,
   localSpanishVoices,
@@ -39,6 +36,7 @@ export interface VoiceRuntimeConfig {
   geminiApiKey?: string;
   geminiApiKeys?: readonly string[];
   workerBase: string;
+  cachedCloudOnly?: boolean;
   liveTimeoutMs?: number;
   fixedVocabulary?: ReadonlySet<string>;
   allowDynamicCloud?: boolean;
@@ -52,6 +50,7 @@ export interface VoiceRuntimeConfig {
 }
 
 export interface VoiceSpeakOptions {
+  preparedComment?: boolean;
   localOnly?: boolean;
   allowDynamic?: boolean;
   allowCloudDynamic?: boolean;
@@ -66,6 +65,7 @@ export interface VoiceSpeakOptions {
 }
 
 export interface VoiceRuntime {
+  prepareComments: (lines: readonly string[], signal: AbortSignal) => void;
   warmCache: (lines: readonly string[]) => Promise<void>;
   speak: (text: string, opts?: VoiceSpeakOptions) => Promise<boolean>;
   prefetch: (texts: readonly string[]) => void;
@@ -90,7 +90,6 @@ export function createVoiceRuntime(config: VoiceRuntimeConfig): VoiceRuntime {
   const vs = config.voiceSettings;
   const vocabulary = config.fixedVocabulary ? new Set(config.fixedVocabulary) : new Set<string>();
   const allowDynamicCloud = config.allowDynamicCloud === true;
-  const allowFreeFishLive = config.allowFreeFishLive === true;
   const awaitDeviceEnd = config.awaitDeviceEnd === true;
   const labelFormat = config.labelFormat ?? 'clean';
   const timeouts = config.firstByteTimeoutsMs;
@@ -103,6 +102,11 @@ export function createVoiceRuntime(config: VoiceRuntimeConfig): VoiceRuntime {
   const geminiKey = geminiKeys[0] ?? '';
   const geminiVoice = vs?.geminiVoice?.trim() || 'Kore';
   const speed = vs?.speed ?? 1;
+  const volFor = (p: TtsProvider, baseVol: number) => {
+    const mult = vs?.providerVolumes?.[p] ?? 1;
+    const cap = p === 'device' ? 2 : 1.5;
+    return Math.min(cap, Math.max(0, baseVol * mult));
+  };
 
   const rawOrder = resolveVoiceProviderOrder(vs);
   const configuredOrder = rawOrder.filter((p) =>
@@ -129,11 +133,13 @@ export function createVoiceRuntime(config: VoiceRuntimeConfig): VoiceRuntime {
 
   const labelFor = (provider: TtsProvider, fallback = false) => {
     if (labelFormat === 'workout') {
-      return provider === 'fish'
+      const base = provider === 'fish'
         ? fishVoiceName ? `Fish — ${fishVoiceName}` : 'Fish Audio'
         : provider === 'gemini'
           ? `Gemini — ${geminiVoice}`
-          : fallback ? 'Respaldo local' : 'Voz del dispositivo';
+          : 'Voz del dispositivo';
+      if (!fallback) return base;
+      return provider === 'device' ? 'Respaldo local' : `Respaldo: ${base}`;
     }
     return provider === 'fish'
       ? fishVoiceName ? `Fish Audio (${fishVoiceName})` : 'Fish Audio'
@@ -160,8 +166,10 @@ export function createVoiceRuntime(config: VoiceRuntimeConfig): VoiceRuntime {
       () => currentPriority === 'critical',
     );
 
+  let comments: ReturnType<typeof makeQueue> | undefined;
   let prefetcher = makeQueue();
   function cancelPrefetch() {
+    comments?.abort();
     prefetcher.abort();
     if (!disposed) prefetcher = makeQueue();
   }
@@ -175,6 +183,21 @@ export function createVoiceRuntime(config: VoiceRuntimeConfig): VoiceRuntime {
   ) {
     setEngine(labelFor('device', fallback));
     const generation = getCurrentPlaybackGen();
+    // On Android/Windows native shells, boost >100% works through Web Audio GainNode.
+    if (volume > 1 && hasNativeLocalTts()) {
+      const controller = speakAbort ?? undefined;
+      void synthesizeNativeLocalWav(text, speed, vs?.deviceVoiceUri, controller?.signal).then(async (wav) => {
+        if (disposed || !isPlaybackGenCurrent(generation)) return;
+        if (wav && await playWavBuffer(wav, volume, controller?.signal, generation, onStart)) return;
+        speakDeviceTts(text, volume, speed, undefined, onStart, () => {
+          if (disposed || !isPlaybackGenCurrent(generation)) return;
+          if (onFailure) return onFailure();
+          setEngine('Sin voz local en español');
+          config.onUnavailable?.();
+        }, vs?.deviceVoiceUri);
+      });
+      return;
+    }
     speakDeviceTts(
       text,
       volume,
@@ -239,29 +262,38 @@ export function createVoiceRuntime(config: VoiceRuntimeConfig): VoiceRuntime {
     const voices = await resolveLocalSpanishVoices(controller.signal);
     if (disposed || detailGen !== expectedDetailGen || controller.signal.aborted || !voices.length) return;
     // Keep Channel 2 slightly under Channel 1 so overlapping countdowns always cut through clearly.
-    speakDeviceTts(text, Math.min(1, volume * 0.82), speed, undefined, undefined, undefined, vs?.deviceVoiceUri);
+    speakDeviceTts(text, volFor('device', volume * 0.9), speed, undefined, undefined, undefined, vs?.deviceVoiceUri);
   }
 
   function resolveLiveBudget(provider: 'fish' | 'gemini', priority: VoiceSpeakPriority): number {
     if (config.liveTimeoutMs !== undefined) return config.liveTimeoutMs;
     if (priority === 'critical' && timeouts?.critical !== undefined) return timeouts.critical;
-    if (priority === 'critical') return 350;
-    if (provider === 'gemini') return timeouts?.gemini ?? 1800;
-    if (fishModel === 's3-pro-free') return timeouts?.fishFree ?? 1400;
-    return timeouts?.fishPaid ?? 1400;
+    if (priority === 'critical') return 450;
+    if (provider === 'gemini') {
+      if (timeouts?.gemini !== undefined) return timeouts.gemini;
+      // Give Gemini enough time to answer or rotate across keys before dropping to #2.
+      return geminiKeys.length > 1 ? 4500 : 2800;
+    }
+    if (fishModel === 's3-pro-free') return timeouts?.fishFree ?? 1800;
+    return timeouts?.fishPaid ?? 1800;
   }
 
+  const canStream = (provider: 'fish' | 'gemini') => !config.cachedCloudOnly &&
+    configuredOrder.includes(provider) && !isCoolingDown(provider) &&
+    (provider !== 'fish' || fishModel !== 's3-pro-free' || config.allowFreeFishLive || config.liveTimeoutMs !== undefined);
+  const schedules = new Map<VoiceSpeakPriority, ReturnType<typeof createVoiceSchedule>>();
   async function speak(rawText: string, opts?: VoiceSpeakOptions): Promise<boolean> {
     const text = allowDynamicCloud ? normalizeDynamicSpeech(rawText) : rawText.trim();
     if (!text || disposed) return false;
     const priority = opts?.priority ?? 'normal';
     const volume = opts?.volume ?? 0.95;
-    const fixed = vocabulary.has(text);
+    const comment = Boolean(opts?.preparedComment);
+    const fixed = !comment && vocabulary.has(text);
     const isApprovedCheer = Boolean(opts?.cueSlot && /^cheer:\d+$/.test(opts.cueSlot));
     const isCloudDynamic =
       allowDynamicCloud || Boolean(opts?.allowCloudDynamic && text.length <= 180 && !/[\r\n]/.test(text));
     if (
-      !opts?.localOnly &&
+      !comment && !opts?.localOnly &&
       !fixed &&
       !isApprovedCheer &&
       !isCloudDynamic &&
@@ -285,7 +317,7 @@ export function createVoiceRuntime(config: VoiceRuntimeConfig): VoiceRuntime {
     currentPriority = priority;
     const gen = getCurrentPlaybackGen();
     const myDetailGen = detailGen;
-    const order = playbackOrder.values();
+    let cursor = 0;
     const fullLocal = opts?.deviceText?.trim();
     const hybridDetail = opts?.detailText?.trim();
     const followUpDetail = (base: AbortSignal) => {
@@ -297,7 +329,7 @@ export function createVoiceRuntime(config: VoiceRuntimeConfig): VoiceRuntime {
 
     async function playNext(): Promise<boolean> {
       // Workout details stay on the device, even if a cloud voice is configured.
-      if (opts?.localOnly || (!fixed && !isApprovedCheer && !isCloudDynamic)) {
+      if (opts?.localOnly || (!comment && !fixed && !isApprovedCheer && !isCloudDynamic)) {
         if (awaitDeviceEnd) {
           return await playLocalAwait(spoken, volume, false, controller.signal, gen, opts?.onStart);
         }
@@ -306,7 +338,8 @@ export function createVoiceRuntime(config: VoiceRuntimeConfig): VoiceRuntime {
       }
       const base = controller.signal;
       let missedCloudCue = false;
-      for (const provider of order) {
+      while (cursor < playbackOrder.length) {
+        const provider = playbackOrder[cursor++]!;
         if (base.aborted || !isPlaybackGenCurrent(gen)) return true;
         if (provider === 'device') {
           const voices = await resolveLocalSpanishVoices(base);
@@ -314,19 +347,20 @@ export function createVoiceRuntime(config: VoiceRuntimeConfig): VoiceRuntime {
           if (typeof window !== 'undefined' && !voices.length) continue;
           const localLine = fullLocal || hybridDetail || spoken;
           if (awaitDeviceEnd) {
-            const ok = await playLocalAwait(localLine, volume, primaryProvider !== 'device', base, gen, opts?.onStart);
+            const ok = await playLocalAwait(localLine, volFor('device', volume), primaryProvider !== 'device', base, gen, opts?.onStart);
             if (ok) return true;
             continue;
           }
-          playLocal(localLine, volume, primaryProvider !== 'device', () => void playNext(), opts?.onStart);
+          playLocal(localLine, volFor('device', volume), primaryProvider !== 'device', () => void playNext(), opts?.onStart);
           if (missedCloudCue && spoken === text && !base.aborted && !disposed) {
             prefetcher.prefetch([text]);
           }
           return true;
         }
         const key = cacheKeyFor(provider, spoken, opts?.style);
+        if (comment && !getMemoryCachedClip(key)) continue;
         try {
-          if (await tryPlayCached(key, volume, base, gen, labelFor(provider), cacheSlot ?? '', opts?.onStart)) {
+          if (await tryPlayCached(key, volFor(provider, volume), base, gen, labelFor(provider, provider !== primaryProvider), cacheSlot ?? '', opts?.onStart)) {
             followUpDetail(base);
             return true;
           }
@@ -335,15 +369,29 @@ export function createVoiceRuntime(config: VoiceRuntimeConfig): VoiceRuntime {
         }
         if (base.aborted || !isPlaybackGenCurrent(gen)) return true;
 
-        // Free Fish can queue for tens of seconds; only use it from cache during live workouts unless explicitly enabled.
-        const isFreeFish = provider === 'fish' && fishModel === 's3-pro-free' && config.liveTimeoutMs === undefined;
-        const canStreamLive =
-          configuredOrder.includes(provider) &&
-          (allowFreeFishLive || !isFreeFish) &&
-          !isCoolingDown(provider);
-        if (canStreamLive) {
-          const liveBudget = resolveLiveBudget(provider, priority);
-          if (await streamCue(provider, text, key, volume, base, gen, undefined, opts?.style, liveBudget, cacheSlot, opts?.onStart)) {
+        if (canStream(provider)) {
+          const budget = resolveLiveBudget(provider, priority);
+          const schedule = schedules.get(priority) ?? createVoiceSchedule(Math.max(1, Math.floor(budget * .65)), budget * 2);
+          schedules.set(priority, schedule);
+          const chain = [provider];
+          const next = playbackOrder[cursor];
+          if (next && next !== 'device') {
+            chain.push(next);
+            cursor++;
+          }
+          const picked = await schedule(chain, base, async (candidate, signal, claim) => {
+            const candidateKey = cacheKeyFor(candidate, spoken, opts?.style);
+            if (candidate !== provider) {
+              if (await tryPlayCached(candidateKey, volFor(candidate, volume), signal, gen, labelFor(candidate, candidate !== primaryProvider), cacheSlot ?? '', opts?.onStart, claim)) return true;
+              if (!canStream(candidate)) return false;
+            }
+            if (signal.aborted || !isPlaybackGenCurrent(gen)) return false;
+            return streamCue(candidate, text, candidateKey, volFor(candidate, volume), signal, gen, undefined, opts?.style,
+              resolveLiveBudget(candidate, priority), cacheSlot, () => {
+                if (claim()) opts?.onStart?.();
+              });
+          });
+          if (picked) {
             followUpDetail(base);
             return true;
           }
@@ -385,7 +433,15 @@ export function createVoiceRuntime(config: VoiceRuntimeConfig): VoiceRuntime {
     const gen = getCurrentPlaybackGen();
     try {
       if (primaryRequested === 'device') {
-        return await previewDeviceVoice(sampleText, speed, controller.signal, opts?.onAudioStart, vs?.deviceVoiceUri);
+        const devVol = volFor('device', 0.95);
+        if (devVol > 1 && hasNativeLocalTts()) {
+          const wav = await synthesizeNativeLocalWav(sampleText, speed, vs?.deviceVoiceUri, controller.signal);
+          if (controller.signal.aborted || !isPlaybackGenCurrent(gen)) return { ok: false };
+          if (wav && await playWavBuffer(wav, devVol, controller.signal, gen, opts?.onAudioStart)) {
+            return { ok: true };
+          }
+        }
+        return await previewDeviceVoice(sampleText, speed, controller.signal, opts?.onAudioStart, vs?.deviceVoiceUri, devVol);
       }
       if (primaryRequested === 'fish' && !fishKey) {
         return { ok: false, error: 'Agrega tu clave de Fish Audio primero.' };
@@ -400,7 +456,7 @@ export function createVoiceRuntime(config: VoiceRuntimeConfig): VoiceRuntime {
         let started = false;
         await playPcm24kBuffer(
           cached,
-          0.95,
+          volFor(primaryRequested, 0.95),
           controller.signal,
           gen,
           primaryRequested === 'fish' && fishModel === 's3-pro' ? 1 : speed,
@@ -414,7 +470,7 @@ export function createVoiceRuntime(config: VoiceRuntimeConfig): VoiceRuntime {
         );
         if (!started) throw new Error('No se pudo iniciar el audio.');
       } else {
-        await streamCue(primaryRequested, sampleText, key, 0.95, controller.signal, gen, opts ?? {});
+        await streamCue(primaryRequested, sampleText, key, volFor(primaryRequested, 0.95), controller.signal, gen, opts ?? {});
       }
       return { ok: true };
     } catch (err) {
@@ -429,6 +485,14 @@ export function createVoiceRuntime(config: VoiceRuntimeConfig): VoiceRuntime {
 
   return {
     speak,
+    prepareComments(lines, signal) {
+      if (disposed || signal.aborted) return;
+      comments?.abort();
+      const queue = makeQueue(true);
+      comments = queue;
+      signal.addEventListener('abort', () => queue.abort(), { once: true });
+      queue.prefetch(lines);
+    },
     warmCache,
     prefetch: (texts) => {
       if (disposed) return;
@@ -458,7 +522,7 @@ export function createVoiceRuntime(config: VoiceRuntimeConfig): VoiceRuntime {
     },
     dispose: (keepClosingCue = false) => {
       disposed = true;
-      prefetcher.abort();
+      cancelPrefetch();
       stopDetailVoice();
       if (!keepClosingCue || currentPriority !== 'critical') speakAbort?.abort();
       if (!keepClosingCue) stopActiveVoicePlayback();

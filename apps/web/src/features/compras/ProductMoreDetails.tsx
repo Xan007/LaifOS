@@ -59,11 +59,11 @@ export function ProductMoreDetails({
     <div className="more-details-wrap">
       <button
         type="button"
-        className="more-details-toggle"
+        className="disclosure-trigger justify-between"
         aria-expanded={open}
         onClick={onToggle}
       >
-        <span>{open ? 'Ocultar detalles' : '+ Más detalles'}</span>
+        <span>Más detalles</span>
         <ChevronDown size={15} className={open ? 'rotate-180' : ''} />
       </button>
 

@@ -117,6 +117,19 @@ export function MuscleFeelPopover({
     if (h > 0) setMeasuredHeight(Math.round(h));
   }, [selection, painOpen]);
 
+  const isOpen = Boolean(selection);
+  useLayoutEffect(() => {
+    const panel = popoverRef.current;
+    if (!isOpen || !panel) return;
+    const previous = document.activeElement;
+    panel.focus({ preventScroll: true });
+    return () => {
+      if (previous instanceof HTMLElement && previous.isConnected && panel.contains(document.activeElement)) {
+        previous.focus({ preventScroll: true });
+      }
+    };
+  }, [isOpen]);
+
   const commit = useCallback(
     (status: MuscleFeelStatus, painNote?: string) => {
       if (!selection) return;
@@ -186,6 +199,7 @@ export function MuscleFeelPopover({
           key="muscle-feel-popover"
           ref={popoverRef}
           role="dialog"
+          tabIndex={-1}
           aria-label={`Estado de ${MUSCLE_LABELS_ES[selection.muscle]}`}
           initial={reduced ? { opacity: 0 } : { opacity: 0, scale: 0.95 }}
           animate={{ opacity: 1, scale: 1 }}
@@ -198,7 +212,7 @@ export function MuscleFeelPopover({
             width: POPOVER_WIDTH,
             transformOrigin: placement.transformOrigin,
           }}
-          className="training-scope z-50 rounded-2xl border border-[var(--line)] bg-[var(--bg-elevated)] p-2 text-[var(--ink)]"
+          className="training-scope z-50 max-h-[calc(100dvh-24px)] max-w-[calc(100vw-24px)] overflow-y-auto overscroll-contain rounded-2xl border border-[var(--line)] bg-[var(--bg-elevated)] p-2 text-[var(--ink)]"
         >
           <div className="mb-1 flex items-start justify-between gap-2 px-2 pt-1 pb-1.5">
             <div className="min-w-0">

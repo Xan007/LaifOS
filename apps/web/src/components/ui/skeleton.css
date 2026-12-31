@@ -30,17 +30,17 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .skeleton-bar, .skeleton-figure {
-    animation: skeleton-breathe var(--loading-sweep, 2.35s) ease-in-out infinite alternate;
+  .skeleton > [aria-hidden="true"] {
+    animation: skeleton-breathe var(--loading-sweep, 1.5s) ease-in-out infinite;
   }
   @keyframes skeleton-breathe {
-    from { opacity: .72; }
-    to { opacity: 1; }
+    0%, 100% { opacity: .68; }
+    45% { opacity: 1; }
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .skeleton {
+  .skeleton, .skeleton-ready {
     animation: none;
   }
   .skeleton-bar::after {

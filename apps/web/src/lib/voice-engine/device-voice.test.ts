@@ -27,7 +27,8 @@ function mockDevice() {
   return { speak, cancel, acquire, release };
 }
 
-it('releases audio focus on stop even when the engine omits end and ignores late errors', () => {
+it('releases audio focus on stop even when the engine omits end and ignores late errors', async () => {
+  vi.useFakeTimers();
   const { speak, acquire, release } = mockDevice();
   const unavailable = vi.fn();
   speakDeviceTts('Plancha', 1, 1, undefined, undefined, unavailable, 'remote');
@@ -35,6 +36,9 @@ it('releases audio focus on stop even when the engine omits end and ignores late
   expect(utterance.voice?.voiceURI).toBe('local');
   expect(acquire).toHaveBeenCalledOnce();
   stopActiveVoicePlayback();
+  // Focus is held briefly so back-to-back cues don't pump the music volume.
+  expect(release).not.toHaveBeenCalled();
+  await vi.advanceTimersByTimeAsync(600);
   expect(release).toHaveBeenCalledOnce();
   utterance.onerror?.({ error: 'synthesis-failed' } as SpeechSynthesisErrorEvent);
   expect(unavailable).not.toHaveBeenCalled();
@@ -46,7 +50,7 @@ it('stops a stalled device preview and releases focus', async () => {
   const { cancel, release } = mockDevice();
   const preview = previewDeviceVoice('Tres', 1, new AbortController().signal);
   cancel.mockClear();
-  await vi.advanceTimersByTimeAsync(10000);
+  await vi.advanceTimersByTimeAsync(10600);
   expect((await preview).ok).toBe(false);
   expect(cancel).toHaveBeenCalledOnce();
   expect(release).toHaveBeenCalledOnce();

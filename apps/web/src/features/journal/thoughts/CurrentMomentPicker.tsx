@@ -23,10 +23,11 @@ import {
 import { MomentAiPanel } from './MomentAiPanel';
 
 const MAX_SELECTED = 5;
+const EMPTY_GUIDES: EmotionGuideEntry[] = [];
 
 export function CurrentMomentPicker({
   open,
-  initialEmotions = [],
+  initialEmotions = EMPTY_GUIDES,
   initialQuery = '',
   initialAiOpen = false,
   thoughts,

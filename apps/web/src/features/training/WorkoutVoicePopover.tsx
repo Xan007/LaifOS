@@ -1,7 +1,18 @@
+import { isDemo } from '../../lib/isDemo';
+import { LiveCommentChoice } from './LiveCommentChoice';
+import type { LiveCommentControl } from './hooks/useLiveComments';
+import { CountdownChoice } from './CountdownChoice';
 import { useContext, useState, useSyncExternalStore } from 'react';
-import { ArrowRight, Play, Volume2, VolumeX } from 'lucide-react';
+import { ArrowRight, Play, RotateCcw, Volume2, VolumeX } from 'lucide-react';
 import { motion, useReducedMotion } from 'motion/react';
-import type { WorkoutAudioMode, WorkoutSecPerRep, WorkoutVoicePrefs } from '@laifos/core';
+import {
+  WORKOUT_COACH_PRESET_LABELS,
+  detectWorkoutCoachPreset,
+  type WorkoutAudioMode,
+  type WorkoutCoachPreset,
+  type WorkoutSecPerRep,
+  type WorkoutVoicePrefs,
+} from '@laifos/core';
 import { Popover } from '../../components/ui/Popover';
 import { VoiceSelector } from '../../components/ui/VoiceSelector';
 import { useSheetMotion } from '../../components/ui/hooks/useSheetMotion';
@@ -70,13 +81,17 @@ function QuickToggle({
 }
 
 export function WorkoutVoicePopover({
+  comments,
   prefs,
   showAutoFlow = false,
   engineLabel,
   vaultLocked,
   onPreview, previewing, previewProvider,
-  onUpdate,
+  onUpdate, onPreset, onRepeat,
 }: {
+  onPreset?: (preset: WorkoutCoachPreset) => void;
+  onRepeat?: () => void;
+  comments?: LiveCommentControl;
   prefs: WorkoutVoicePrefs;
   showAutoFlow?: boolean;
   engineLabel: string;
@@ -109,7 +124,7 @@ export function WorkoutVoicePopover({
   };
 
   const content = (
-    <div className="voice-controls space-y-2 p-1 text-sm">
+    <div className="voice-controls no-scrollbar space-y-2 p-1 text-sm md:max-h-[65svh] md:overflow-y-auto">
       <VoiceSelector<WorkoutAudioMode>
         label="Modo de audio"
         value={prefs.mode}
@@ -120,6 +135,39 @@ export function WorkoutVoicePopover({
           { id: 'muted', label: 'Silencio' },
         ]}
       />
+
+      {prefs.mode === 'voice' && onPreset && (() => {
+        const activePreset = detectWorkoutCoachPreset(prefs);
+        return (
+          <div className="space-y-1">
+            <div className="flex items-center justify-between gap-2 px-1">
+              <span className="text-[13px] font-medium text-[var(--ink-soft)]">Estilo del coach</span>
+              {!activePreset && (
+                <span className="text-[11px] text-[var(--ink-soft)]">Personalizado</span>
+              )}
+            </div>
+            <VoiceSelector<string>
+              label="Estilo del coach"
+              value={activePreset ?? ''}
+              change={(value) => onPreset(value as WorkoutCoachPreset)}
+              items={(Object.keys(WORKOUT_COACH_PRESET_LABELS) as WorkoutCoachPreset[]).map((id) => ({
+                id,
+                label: WORKOUT_COACH_PRESET_LABELS[id],
+              }))}
+            />
+          </div>
+        );
+      })()}
+      {prefs.mode === 'voice' && onRepeat && (
+        <button
+          type="button"
+          onClick={onRepeat}
+          className="tr-press inline-flex min-h-9 w-full cursor-pointer items-center justify-start gap-2 rounded-xl px-2 text-[13px] font-medium text-[var(--ink)] hover:bg-[var(--bg-inset)]"
+        >
+          <RotateCcw size={13} className="shrink-0 text-[var(--ink-soft)]" aria-hidden="true" />
+          Repetir lo último
+        </button>
+      )}
 
       {prefs.mode !== 'muted' && (
         <div className="flex min-h-10 items-center gap-2 px-1.5 text-[13px]">
@@ -152,18 +200,25 @@ export function WorkoutVoicePopover({
           Probar enviará «Tres, dos, uno.» a {previewProvider === 'fish' ? 'Fish Audio' : 'Gemini'}.
         </p>
       )}
+      <CountdownChoice prefs={prefs} change={onUpdate} />
+      {isDemo && !comments && prefs.mode === 'voice' && !vaultLocked && (
+        <p className="border-t border-[var(--line)] px-1 pt-3 text-xs text-[var(--ink-soft)]">
+          Para probar comentarios con IA, abre tu bóveda y configura un modelo en Integraciones.
+        </p>
+      )}
+      {comments && !vaultLocked && <LiveCommentChoice control={comments} />}
       {showAutoFlow && (
         <div className="space-y-1.5 border-t border-[var(--line)] pt-1.5">
           <QuickToggle
             label="Modo manos libres"
-            hint="Cuenta las reps y pasa al descanso solo"
+            hint="Cuenta repeticiones y empieza el descanso"
             checked={prefs.autoFlow}
             onToggle={() => onUpdate({ autoFlow: !prefs.autoFlow })}
           />
           {prefs.autoFlow && (
             <div className="space-y-1 px-1">
               <VoiceSelector<string>
-                label="Ritmo por rep"
+                label="Segundos por repetición"
                 value={String(prefs.secPerRep)}
                 change={(v) => onUpdate({ secPerRep: Number(v) as WorkoutSecPerRep })}
                 items={[
@@ -172,7 +227,6 @@ export function WorkoutVoicePopover({
                   { id: '5', label: '5 s' },
                 ]}
               />
-              <p className="text-center text-[11px] text-[var(--ink-faint)]">por rep</p>
             </div>
           )}
         </div>
@@ -201,13 +255,15 @@ export function WorkoutVoicePopover({
     <div className="relative" data-voice-panel={open && desktop ? 'open' : undefined}>
       <button
         type="button"
-        aria-label={'Voz y sonidos: ' + mode}
+        aria-label={'Voz y sonidos: ' + mode + (comments?.active ? ', IA activa' : '')}
         aria-expanded={open}
         onClick={() => setOpen(!open)}
         className="tr-press inline-flex min-h-11 cursor-pointer items-center justify-center gap-1 rounded-full bg-[var(--bg-inset)] px-2 text-xs text-[var(--ink)] sm:px-3"
       >
         {prefs.mode === 'muted' ? <VolumeX size={15} /> : <Volume2 size={15} />}
+        <span className="sm:hidden">Voz</span>
         <span className="hidden sm:inline">{mode}</span>
+        {comments?.active && <span className="font-medium text-[var(--accent)]">IA</span>}
       </button>
       <Popover compact size="sm" desktopAlign="end" open={open} onClose={close} label="Voz y sonidos">
         {content}

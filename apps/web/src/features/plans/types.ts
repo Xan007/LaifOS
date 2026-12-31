@@ -1,4 +1,6 @@
-import type { TodoItem, TodoBucket, Timing } from '@laifos/core';
+import type { TodoItem, TodoBucket, Timing, PlanFinish } from '@laifos/core';
+
+export type { PlanFinish };
 
 export type Horizon = TodoBucket | 'all' | 'upcoming' | 'tasks' | 'done';
 export type Tasks = {
@@ -11,6 +13,12 @@ export type Art = {
   gif?: string;
   drawing?: string;
   mask?: string;
+};
+export type PaintTarget = {
+  id: string;
+  label: string;
+  art?: Art;
+  parentStepId?: string;
 };
 export type Step = {
   id: string;
@@ -27,6 +35,8 @@ export type Plan = {
   keepsake?: import('@laifos/core').Plan['keepsake'];
   hue: number;
   tint: number;
+  finish?: PlanFinish;
+  finishOpacity?: number;
   paintFirst?: boolean;
   stamp?: string;
   daily: boolean;

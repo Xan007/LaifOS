@@ -54,15 +54,15 @@ it("matures oldest first in non-overlapping blocks and recomputes after deletion
 });
 
 it("uses daily leaves for stages and full leaves for deterministic flowers", () => {
-  expect([0,2,3,11,12,29,30,59,60].map(n => treeGrowth(habit, history(n)).stage))
+  expect([0,2,3,6,7,13,14,29,30].map(n => treeGrowth(habit, history(n)).stage))
     .toEqual(["Brote","Brote","Retoño","Retoño","Árbol joven","Árbol joven","Árbol firme","Árbol firme","Consolidado"]);
-  expect(treeGrowth(habit, history(19, [0,1]))).toMatchObject({ flowers: 2, fruits: 0 });
-  expect(treeGrowth(habit, history(40))).toMatchObject({ flowers: 5, fruits: 2 });
-  expect(treeGrowth(habit, history(90)).fruits).toBe(7);
+  expect(treeGrowth(habit, history(10, [0,1]))).toMatchObject({ flowers: 2, fruits: 0 });
+  expect(treeGrowth(habit, history(20))).toMatchObject({ flowers: 5, fruits: 2 });
+  expect(treeGrowth(habit, history(50)).fruits).toBe(7);
 });
 
 it("advances through nine visual phases without changing the stored logs", () => {
-  const milestones = [0, 3, 12, 20, 30, 45, 60, 90, 120];
+  const milestones = [0, 3, 7, 11, 15, 22, 30, 45, 60];
   for (const [index, count] of milestones.entries()) {
     expect(treeGrowth(habit, history(count)).phase.index).toBe(index);
     if (count) expect(treeGrowth(habit, history(count - 1)).phase.index).toBe(index - 1);
@@ -85,6 +85,10 @@ it("counts scheduled days with up to two days of resilience", () => {
     const log = history(1,minimal)[0];
     expect(treeSeason(habit, ["2023-12-01",log.date],log.date)).toMatchObject({state:"vibrant",reawakening:true});
   }
+  const workingRoot = { ...root, id: "w", kind: "experiment" as const, status: "working" as const };
+  expect(treeSeason({ ...habit, roots: [workingRoot] }, dates, "2024-01-05").state).toBe("vibrant");
+  expect(treeSeason({ ...habit, roots: [workingRoot] }, dates, "2024-01-06").state).toBe("autumn");
+  expect(treeSeason({ ...habit, roots: [workingRoot] }, dates, "2024-01-06").resilienceDays).toBe(2);
 });
 
 it("keeps species optional and stable across serialization", () => {
@@ -94,27 +98,27 @@ it("keeps species optional and stable across serialization", () => {
   }
 });
 
-it("unlocks rebirth at 60 leaves, ripens fruits every 7 extra leaves, and accumulates living soil", () => {
-  expect(REBIRTH_LEAF_THRESHOLD).toBe(60);
-  expect(canSowNextGeneration(59)).toBe(false);
-  expect(canSowNextGeneration(60)).toBe(true);
+it("unlocks rebirth at 30 leaves, ripens fruits every 5 extra leaves, and accumulates living soil", () => {
+  expect(REBIRTH_LEAF_THRESHOLD).toBe(30);
+  expect(canSowNextGeneration(29)).toBe(false);
+  expect(canSowNextGeneration(30)).toBe(true);
 
-  expect(matureFruitCount(29)).toBe(0);
-  expect(matureFruitCount(30)).toBe(1);
-  expect(matureFruitCount(36)).toBe(1);
-  expect(matureFruitCount(37)).toBe(2);
-  expect(matureFruitCount(44)).toBe(3);
-  expect(matureFruitCount(100)).toBe(7);
-  expect(fruitMilestoneLeaves(0)).toBe(30);
-  expect(fruitMilestoneLeaves(1)).toBe(37);
+  expect(matureFruitCount(14)).toBe(0);
+  expect(matureFruitCount(15)).toBe(1);
+  expect(matureFruitCount(19)).toBe(1);
+  expect(matureFruitCount(20)).toBe(2);
+  expect(matureFruitCount(25)).toBe(3);
+  expect(matureFruitCount(60)).toBe(7);
+  expect(fruitMilestoneLeaves(0)).toBe(15);
+  expect(fruitMilestoneLeaves(1)).toBe(20);
 
   expect(soilRichnessLevel(10, 0)).toBe(0);
-  expect(soilRichnessLevel(30, 0)).toBe(1);
-  expect(soilRichnessLevel(37, 0)).toBe(2);
+  expect(soilRichnessLevel(15, 0)).toBe(1);
+  expect(soilRichnessLevel(20, 0)).toBe(2);
   expect(soilRichnessLevel(0, 1)).toBe(2);
   expect(soilRichnessLevel(0, 2)).toBe(4);
   expect(soilRichnessLevel(0, 3)).toBe(5);
-  expect(soilRichnessLevel(50, 4)).toBe(5);
+  expect(soilRichnessLevel(30, 4)).toBe(5);
 
   const parsed = habitSchema.shape.generations.parse([
     {

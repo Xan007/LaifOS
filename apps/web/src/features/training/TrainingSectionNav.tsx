@@ -31,9 +31,9 @@ export function TrainingSectionNav({
     <nav
       aria-label="Secciones de entreno"
       data-no-swipe="true"
-      className="mb-4 flex items-center justify-between gap-2 border-b border-[var(--line)]"
+      className="mb-3 flex flex-col gap-2 md:flex-row md:items-center md:justify-between"
     >
-      <div role="tablist" aria-label="Vistas de entreno" className="flex items-center gap-1">
+      <div role="tablist" aria-label="Vistas de entreno" className="flex w-full items-center justify-between gap-1 border-b border-[var(--line)] md:justify-start">
         {SECTIONS.map((item) => {
           const active = section === item.id;
           return (
@@ -46,7 +46,7 @@ export function TrainingSectionNav({
                 if (!active) triggerHaptic('selection');
                 onSelect(item.id);
               }}
-              className={`relative !min-h-10 !min-w-0 cursor-pointer px-1.5 min-[400px]:px-3 pb-2.5 pt-1 text-sm font-medium transition-colors ${
+              className={`relative !min-h-11 !min-w-0 flex-1 md:flex-none cursor-pointer px-1.5 min-[400px]:px-3 pb-2.5 pt-1 text-sm font-medium transition-colors ${
                 active ? 'text-[var(--ink)]' : 'text-[var(--ink-soft)] hover:text-[var(--ink)]'
               }`}
             >
@@ -64,36 +64,36 @@ export function TrainingSectionNav({
         })}
       </div>
 
-      <div className="flex shrink-0 items-center gap-1.5 pb-1.5 md:hidden">
+      <div className="flex shrink-0 items-center gap-2 md:hidden">
         {section === 'routines' ? (
           <>
             <button
               type="button"
               onClick={onOpenTimerSetup}
-              aria-label="Timer libre"
-              title="Timer libre"
-              className="tr-press inline-flex !min-h-9 !min-w-9 cursor-pointer items-center justify-center rounded-full bg-[var(--bg-inset)] text-[var(--ink-soft)] hover:text-[var(--ink)]"
+              aria-label="Temporizador"
+              title="Temporizador"
+              className="tr-press inline-flex min-h-11 min-w-0 flex-1 gap-1.5 px-2 text-sm font-medium cursor-pointer items-center justify-center rounded-full bg-[var(--bg-inset)] text-[var(--ink-soft)] hover:text-[var(--ink)]"
             >
-              <Timer size={15} aria-hidden="true" />
+              <Timer size={16} aria-hidden="true" /> Temporizador
             </button>
             <button
               type="button"
               onClick={onNewTemplate}
               aria-label="Nueva rutina"
               title="Nueva rutina"
-              className="tr-press inline-flex !min-h-9 !min-w-9 cursor-pointer items-center justify-center rounded-full bg-[var(--bg-inset)] text-[var(--ink)]"
+              className="tr-press inline-flex min-h-11 min-w-0 flex-1 gap-1.5 px-2 text-sm font-medium cursor-pointer items-center justify-center rounded-full bg-[var(--bg-inset)] text-[var(--ink)]"
             >
-              <Plus size={15} aria-hidden="true" />
+              <Plus size={16} aria-hidden="true" /> Nueva rutina
             </button>
           </>
         ) : (
           <button
             type="button"
             onClick={section === 'exercises' ? onNewExercise : onNewNote}
-            className="tr-press inline-flex !min-h-9 !min-w-0 cursor-pointer items-center gap-1 rounded-full bg-[var(--bg-inset)] px-3 text-xs font-medium text-[var(--ink)]"
+            className="tr-press inline-flex min-h-11 min-w-0 cursor-pointer items-center gap-1 rounded-full bg-[var(--bg-inset)] px-3 text-xs font-medium text-[var(--ink)]"
           >
             <Plus size={13} aria-hidden="true" />
-            <span className="max-[370px]:sr-only">{section === 'exercises' ? 'Nuevo' : 'Apunte'}</span>
+            <span>{section === 'exercises' ? 'Nuevo ejercicio' : 'Nuevo apunte'}</span>
           </button>
         )}
       </div>

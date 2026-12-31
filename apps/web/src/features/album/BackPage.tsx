@@ -1,6 +1,5 @@
 import { Camera, CornerUpLeft, X } from 'lucide-react';
-import { useState } from 'react';
-import { Modal } from '../../components/ui/Modal';
+import { useEffect, useState } from 'react';
 import { Button } from '../../components/ui/Controls';
 import type { Plan } from '../plans/types';
 
@@ -24,14 +23,58 @@ async function compress(file: File) {
   }
 }
 
-export function BackPage({ plan, save }: { plan: Plan; save: (p: Plan) => void | Promise<boolean> }) {
-  const [open, show] = useState(false);
+export function BackPageLink({ plan, onFlip }: { plan: Plan; onFlip: () => void }) {
+  return (
+    <button
+      type="button"
+      className="back-link"
+      aria-label="Voltear al reverso"
+      onClick={onFlip}
+    >
+      <CornerUpLeft size={14} />
+      {plan.keepsake?.note || plan.keepsake?.idea || 'Reverso'}
+    </button>
+  );
+}
+
+export function BackPage({
+  plan,
+  open,
+  onClose,
+  save,
+}: {
+  plan: Plan;
+  open: boolean;
+  onClose: () => void;
+  save: (p: Plan) => void | Promise<boolean>;
+}) {
   const [draft, set] = useState(plan.keepsake ?? {});
   const [busy, wait] = useState(false);
   const [error, report] = useState('');
+
+  useEffect(() => {
+    if (open) {
+      set(plan.keepsake ?? {});
+      report('');
+    }
+  }, [open, plan.id, plan.keepsake]);
+
+  useEffect(() => {
+    if (!open) return;
+    function onKey(event: KeyboardEvent) {
+      if (event.key !== 'Escape' || event.defaultPrevented || event.isComposing || busy) return;
+      if (document.querySelector('[role="dialog"], dialog[open]')) return;
+      event.preventDefault();
+      onClose();
+    }
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [open, busy, onClose]);
+
   const close = () => {
-    if (!busy) show(false);
+    if (!busy) onClose();
   };
+
   async function upload(key: 'before' | 'after', file: File) {
     wait(true);
     report('');
@@ -44,98 +87,94 @@ export function BackPage({ plan, save }: { plan: Plan; save: (p: Plan) => void |
       wait(false);
     }
   }
+
   async function submit() {
     wait(true);
     try {
       if ((await save({ ...plan, keepsake: draft })) === false) throw Error();
-      show(false);
+      onClose();
     } catch {
       report('No se pudo guardar. Inténtalo otra vez.');
     } finally {
       wait(false);
     }
   }
+
   return (
-    <>
-      <button
-        type="button"
-        className="back-link"
-        onClick={() => {
-          set(plan.keepsake ?? {});
-          report('');
-          show(true);
-        }}
-      >
-        <CornerUpLeft size={14} />
-        {plan.keepsake?.note || plan.keepsake?.idea || 'Reverso'}
-      </button>
-      {open && (
-        <Modal open onClose={close} label="Reverso">
-          <div className="memory">
-            <header>
-              <h2>{plan.title}</h2>
-              <button aria-label="Cerrar" onClick={close}>
-                <X size={18} />
-              </button>
-            </header>
-            <label className="back-field">
-              Lo que quiero conseguir
-              <input
-                maxLength={280}
-                value={draft.idea ?? ''}
-                onChange={(e) => set({ ...draft, idea: e.target.value })}
-              />
-            </label>
-            <label className="back-field">
-              Por dónde iba
-              <textarea
-                rows={3}
-                maxLength={480}
-                value={draft.note ?? ''}
-                onChange={(e) => set({ ...draft, note: e.target.value })}
-              />
-            </label>
-            <div className="back-photos">
-              {(['before', 'after'] as const).map((key) => {
-                const label = key === 'before' ? 'Idea' : 'Resultado';
-                return (
-                  <div key={key}>
-                    {draft[key] ? (
-                      <button
-                        aria-label={'Quitar foto de ' + label}
-                        onClick={() => set({ ...draft, [key]: undefined })}
-                      >
-                        <img src={draft[key]} alt={label} />
-                        <X size={17} />
-                      </button>
-                    ) : (
-                      <label>
-                        <Camera size={20} />
-                        {label}
-                        <input
-                          type="file"
-                          disabled={busy}
-                          className="sr-only"
-                          accept="image/jpeg,image/png,image/webp"
-                          onChange={(e) => {
-                            const file = e.target.files?.[0];
-                            if (file) void upload(key, file);
-                            e.target.value = '';
-                          }}
-                        />
-                      </label>
-                    )}
-                  </div>
-                );
-              })}
+    <div className="pl-back-body">
+      <header className="pl-note-head pl-back-head">
+        <div className="min-w-0 flex-1">
+          <h1>{plan.title}</h1>
+          <small>Reverso de la tarjeta</small>
+        </div>
+        <Button type="button" className="pl-flip-back" disabled={busy} onClick={close}>
+          <CornerUpLeft size={14} />
+          Frente
+        </Button>
+      </header>
+      <label className="back-field">
+        Lo que quiero conseguir
+        <input
+          maxLength={280}
+          placeholder="Una idea breve o intención..."
+          value={draft.idea ?? ''}
+          onChange={(e) => set({ ...draft, idea: e.target.value })}
+        />
+      </label>
+      <label className="back-field">
+        Por dónde iba
+        <textarea
+          rows={3}
+          maxLength={480}
+          placeholder="Notas, pendiente o dónde lo dejaste..."
+          value={draft.note ?? ''}
+          onChange={(e) => set({ ...draft, note: e.target.value })}
+        />
+      </label>
+      <div className="back-photos">
+        {(['before', 'after'] as const).map((key) => {
+          const label = key === 'before' ? 'Idea' : 'Resultado';
+          return (
+            <div key={key}>
+              {draft[key] ? (
+                <button
+                  type="button"
+                  aria-label={'Quitar foto de ' + label}
+                  onClick={() => set({ ...draft, [key]: undefined })}
+                >
+                  <img src={draft[key]} alt={label} />
+                  <X size={17} />
+                </button>
+              ) : (
+                <label>
+                  <Camera size={20} />
+                  {label}
+                  <input
+                    type="file"
+                    disabled={busy}
+                    className="sr-only"
+                    accept="image/jpeg,image/png,image/webp"
+                    onChange={(e) => {
+                      const file = e.target.files?.[0];
+                      if (file) void upload(key, file);
+                      e.target.value = '';
+                    }}
+                  />
+                </label>
+              )}
             </div>
-            {error && <p role="alert">{error}</p>}
-            <Button variant="primary" disabled={busy} onClick={submit}>
-              Guardar
-            </Button>
-          </div>
-        </Modal>
-      )}
-    </>
+          );
+        })}
+      </div>
+      {error && <p role="alert" className="pl-back-error">{error}</p>}
+      <footer className="pl-back-actions">
+        <Button type="button" disabled={busy} onClick={close}>
+          Cancelar
+        </Button>
+        <Button type="button" className="pl-primary" disabled={busy} onClick={submit}>
+          Guardar
+        </Button>
+      </footer>
+    </div>
   );
 }

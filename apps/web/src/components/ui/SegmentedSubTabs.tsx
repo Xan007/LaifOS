@@ -55,7 +55,7 @@ export function SegmentedSubTabs<T extends string>({
               if (!isCurrent) triggerHaptic('selection');
               onChange(item.id);
             }}
-            className={`relative z-10 flex !min-h-11 md:!min-h-9 !min-w-0 flex-1 cursor-pointer items-center justify-center rounded-xl px-1.5 text-sm font-medium transition-colors disabled:opacity-45 ${
+            className={`relative z-10 flex !min-h-11 md:!min-h-9 !min-w-0 flex-auto cursor-pointer items-center justify-center rounded-xl px-1.5 text-sm max-[380px]:px-0.5 max-[380px]:text-xs font-medium transition-colors disabled:opacity-45 ${
               isCurrent ? 'text-[var(--ink)]' : 'text-[var(--ink-soft)] hover:text-[var(--ink)]'
             }`}
           >

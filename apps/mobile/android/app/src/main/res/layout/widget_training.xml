@@ -1,3 +1,3 @@
 <ImageView xmlns:android="http://schemas.android.com/apk/res/android"
-    android:id="@+id/scene" android:layout_width="match_parent" android:layout_height="match_parent"
+    android:id="@+id/scene" android:contentDescription="@string/widget_training" android:layout_width="match_parent" android:layout_height="match_parent"
     android:scaleType="fitXY" android:src="@drawable/training_preview" />

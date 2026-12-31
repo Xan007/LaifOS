@@ -38,7 +38,7 @@ export function SettingsView({
           <div className="space-y-1">
             <h2 className="text-base font-semibold tracking-tight text-[var(--ink)]">Apariencia</h2>
             <p className="text-xs text-[var(--ink-soft)]">
-              Tema, dos colores OKLCH libres y tipografía local en vivo.
+              Prueba el tema, los colores y la letra.
             </p>
           </div>
           <AppearanceStudioPanel embedded />

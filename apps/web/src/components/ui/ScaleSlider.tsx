@@ -19,6 +19,8 @@ export function ScaleSlider({ label, min, max, step = 1, value, change, onPointe
     const rect = e.currentTarget.getBoundingClientRect();
     update(min + (max - min) * (e.clientX - rect.left - 10) / Math.max(1, rect.width - 20));
   }
+  const pct = ((value - min) / Math.max(1, max - min)) * 100;
+  const isHue = max === 360 && min === 0;
   return (
     <span role="slider" data-no-swipe="true" tabIndex={0} aria-label={label} aria-valuenow={value}
       aria-valuemin={min} aria-valuemax={max}
@@ -42,10 +44,22 @@ export function ScaleSlider({ label, min, max, step = 1, value, change, onPointe
         e.preventDefault();
         update(targets[e.key]);
       }}>
-      <span className="relative h-1.5 w-full rounded-full bg-[var(--line)]"
-        style={max === 360 ? { background: 'linear-gradient(to right in oklch longer hue, oklch(70% .13 0), oklch(70% .13 360))' } : undefined}>
-        <span className="absolute top-1/2 size-5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-[var(--bg-elevated)] bg-[var(--accent)]"
-          style={{ left: ((value - min) / (max - min)) * 100 + '%' }} />
+      <span className="relative h-2 w-full rounded-full bg-[var(--bg-inset)] ring-1 ring-[var(--line)]"
+        style={isHue ? { background: 'linear-gradient(to right in oklch longer hue, oklch(72% .14 0), oklch(72% .14 360))' } : undefined}>
+        {!isHue && (
+          <span
+            aria-hidden="true"
+            className="absolute inset-y-0 left-0 rounded-full bg-[var(--accent)]"
+            style={{ width: pct + '%' }}
+          />
+        )}
+        <span
+          className="absolute top-1/2 size-5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-[var(--bg-elevated)] shadow-sm"
+          style={{
+            left: pct + '%',
+            backgroundColor: isHue ? `oklch(0.72 0.14 ${value})` : 'var(--accent)',
+          }}
+        />
       </span>
     </span>
   );

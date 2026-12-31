@@ -60,6 +60,19 @@ function sanitizeFishCover(raw: unknown): string | undefined {
   return undefined;
 }
 
+function fishConnectionError(reason: unknown): Response {
+  if (reason instanceof Error && reason.name === "TimeoutError") {
+    return Response.json(
+      { error: "FISH_TIMEOUT", message: "Fish Audio tardó demasiado en responder." },
+      { status: 504 },
+    );
+  }
+  return Response.json(
+    { error: "FISH_UPSTREAM", message: "No se pudo conectar con Fish Audio." },
+    { status: 502 },
+  );
+}
+
 function mapFishError(status: number): Response {
   if (status === 401 || status === 403) {
     return Response.json(
@@ -149,11 +162,8 @@ voiceRoutes.post("/fish", async (c) => {
         body: JSON.stringify(body),
         signal,
       });
-    } catch {
-      return Response.json(
-        { error: "FISH_UPSTREAM", message: "No se pudo conectar con Fish Audio." },
-        { status: 502 },
-      );
+    } catch (error) {
+      return fishConnectionError(signal.reason ?? error);
     }
 
     if (upstream.status >= 300 && upstream.status < 400) {
@@ -198,11 +208,8 @@ voiceRoutes.post("/fish", async (c) => {
       headers: { Accept: "application/json" },
       signal,
     });
-  } catch {
-    return Response.json(
-      { error: "FISH_UPSTREAM", message: "No se pudo conectar con Fish Audio." },
-      { status: 502 },
-    );
+  } catch (error) {
+    return fishConnectionError(signal.reason ?? error);
   }
 
   if (upstream.status >= 300 && upstream.status < 400) {

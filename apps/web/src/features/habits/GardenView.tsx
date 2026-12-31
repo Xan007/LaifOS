@@ -259,7 +259,7 @@ export function GardenView({ habits, select, record, plant, edit }: Props) {
                       className="flex min-h-11 items-center justify-center gap-1 rounded-full bg-[var(--bg-inset)] px-3 text-xs text-[var(--ink)] hover:bg-[var(--bg-elevated)]"
                     >
                       <Plus size={14} />
-                      <span>Hoja</span>
+                      <span className="whitespace-nowrap">Registrar hoy</span>
                     </button>
                   )}
                   {edit && (

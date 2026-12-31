@@ -29,7 +29,7 @@ export function OpeningFrame({ sealed = false }: { sealed?: boolean }) {
       <div className="relative z-10 flex min-h-svh w-full">
         <div inert aria-hidden="true" className="hidden md:flex">
           <AppSidebar collapsed={readStoredBool(SIDEBAR_COLLAPSED_KEY, false)} immersive={false}
-            sectionsOpen={{ journal: true, habits: true, plans: true }}
+            sectionsOpen={{ journal: false, habits: false, plans: false }}
             expanded={{ trees: true, plans: true, training: true }} peeking={false}
             onToggleSection={ignore} onToggleExpanded={ignore} onCollapse={ignore} onEdgeEnter={ignore}
             onEdgeLeave={ignore} onPeekEnter={ignore} onPeekLeave={ignore} closePeek={ignore}

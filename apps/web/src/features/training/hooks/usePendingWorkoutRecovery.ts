@@ -1,3 +1,4 @@
+import { removeDraft, savedDrafts } from '../trainingDrafts';
 import { useOptionalVault } from '../../vault/vaultAccess';
 import { closeLiveWorkout } from './useWorkoutLive';
 import { useEffect, useRef, useState } from 'react';
@@ -9,7 +10,6 @@ import {
 } from '@laifos/core';
 import type { VaultContextValue } from '../../vault/vaultContextTypes';
 import {
-  clearActiveWorkoutScratchpad,
   readActiveWorkoutScratchpad,
   scratchpadToWorkoutSession,
 } from '../activeWorkoutScratchpad';
@@ -51,7 +51,7 @@ export function usePendingWorkoutRecovery({
     }
     if (handledRef.current) return;
     const draft = readActiveWorkoutScratchpad();
-    if (!draft) return;
+    if (!draft || (draft.vaultBound && !savedDrafts().some(item => item.startedAt === draft.startedAt))) return;
 
     handledRef.current = true;
 
@@ -102,7 +102,7 @@ export function usePendingWorkoutRecovery({
         if (vault && vault.sync.provider !== 'local') {
           void closeLiveWorkout(vault, draft.startedAt).catch(() => undefined);
         }
-        clearActiveWorkoutScratchpad();
+        removeDraft(draft.startedAt);
         pendingSummarySession = session;
         await refreshData('training_session');
         setSavedNotice('Guardamos tu entreno de hoy en la bóveda');

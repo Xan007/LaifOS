@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, Pause, Play, SkipBack, SkipForward, Sun } from 'lucide-react';
 import {
   createTimerState, incrementAmrapRound, pauseTimer, recordStopwatchLap,
@@ -8,6 +8,11 @@ import {
 import { Button } from '../../components/ui/Controls';
 import { useBackHandler } from '../../lib/navigation-history';
 import { unlockWorkoutAudio } from '../../lib/voice-engine/pcm-player';
+import { blockPrompt } from '../../lib/voice-engine/live-comments';
+import { useLiveComments } from './hooks/useLiveComments';
+import { removeDraft } from './trainingDrafts';
+import { useTimerCheckpoint } from './hooks/useTimerCheckpoint';
+import { useTimerCues } from './hooks/useTimerCues';
 import { useSmartWakeLock } from './hooks/useSmartWakeLock';
 import { useWorkoutVoiceCoach } from './hooks/useWorkoutVoiceCoach';
 import { WorkoutRingClock } from './WorkoutRingClock';
@@ -31,7 +36,7 @@ export function resolveTimerNextDisplay(timeline: readonly TimerPhase[], phaseIn
 }
 
 export function WorkoutTimerView({
-  title,
+  title, restored, startedAt, templateId, nextTemplate,
   config,
   variant = 'timer',
   skipToActionLabel,
@@ -40,6 +45,10 @@ export function WorkoutTimerView({
   onExit,
 }: {
   title: string;
+  templateId?: string;
+  nextTemplate?: import('@laifos/core').WorkoutTemplate;
+  restored?: TimerState;
+  startedAt?: string;
   config: TimerPresetConfig;
   variant?: 'timer' | 'warmup' | 'mobility';
   skipToActionLabel?: string;
@@ -48,24 +57,27 @@ export function WorkoutTimerView({
   onExit: () => void;
 }) {
   const coach = useWorkoutVoiceCoach();
-  const startedAtRef = useRef(new Date().toISOString());
-  const [state, setState] = useState<TimerState>(() => {
-    const prepSeconds =
-      config.mode === 'stopwatch'
-        ? 0
-        : config.prepSeconds > 0
-          ? config.prepSeconds
-          : coach.prefs.prepSeconds;
-    return createTimerState({ ...config, prepSeconds }, Date.now(), true);
-  });
+  const startedAtRef = useRef(startedAt ?? new Date().toISOString());
+  const [state, setState] = useState<TimerState>(() => restored ?? createTimerState(config));
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [manualWake, setManualWake] = useState(false);
-  const [confirmExit, setConfirmExit] = useState(false);
-  const firedCuesRef = useRef<Set<string>>(new Set());
+
   const finishedFiredRef = useRef(false);
 
   const resolved = resolveTimerSnapshot(state, nowMs);
   const snap = resolved.snapshot;
+  const blocks = useMemo(() => state.timeline.map(phase =>
+    phase.kind === 'work' || phase.kind === 'amrap' ? {
+      ejercicio: phase.label === 'Trabajo' || phase.kind === 'amrap' ? title : phase.label,
+      modo: config.mode, serie: phase.round, total: phase.totalRounds,
+      ciclo: phase.cycle, segundos: phase.durationSec,
+    } : undefined), [state.timeline, title, config.mode]);
+  const plan = useMemo(() => blocks.flatMap(block => block ? [blockPrompt(block)] : []).filter(Boolean), [blocks]);
+  const current = blocks[snap.phaseIndex];
+  const comments = useLiveComments(coach, plan, current ?? blocks[snap.phaseIndex + 1],
+    current ? snap.remainingMs : null, snap.status !== 'running');
+  const firedCuesRef = useTimerCues(state, snap, coach, comments?.active);
+  const saveCheckpoint = useTimerCheckpoint(state, title, startedAtRef.current, variant, templateId, nextTemplate);
 
   useEffect(() => {
     if (resolved.state !== state) setState(resolved.state);
@@ -94,43 +106,12 @@ export function WorkoutTimerView({
   useEffect(() => {
     if (snap.status === 'finished' && !finishedFiredRef.current) {
       finishedFiredRef.current = true;
+      removeDraft(startedAtRef.current);
       if (variant !== 'warmup') coach.announceSessionDone();
       onFinish({ startedAt: startedAtRef.current, finishedAt: new Date().toISOString(), roundsDone: config.mode === 'amrap' ? snap.amrapRounds : snap.currentPhase.round });
       return;
     }
-    if (snap.status !== 'running') return;
-    const fireOnce = (key: string, fn: () => void) => {
-      if (firedCuesRef.current.has(key)) return;
-      firedCuesRef.current.add(key);
-      fn();
-    };
-    const { kind, label, durationSec } = snap.currentPhase;
-    const isRest = kind === 'rest' || kind === 'cycle_rest';
-    const isWork = kind === 'work' || kind === 'amrap';
-    const secCeil = durationSec > 0 ? Math.ceil(snap.remainingMs / 1000) : 0;
-
-    if (snap.elapsedMs < 900) {
-      fireOnce(`phase:${snap.phaseIndex}`, () => {
-        const prevKind = state.timeline[snap.phaseIndex - 1]?.kind;
-        if (kind === 'prep') coach.announcePrep(snap.nextPhase?.label ?? label, snap.nextPhase?.durationSec);
-        else if (isRest) coach.announceRestStart({ restSeconds: durationSec, nextName: snap.nextPhase?.label, nextTarget: snap.nextPhase?.durationSec, nextMode: 'hold' });
-        else if (isWork) coach.announceWorkStart(prevKind === 'prep' ? undefined : label, prevKind === 'prep' ? undefined : durationSec);
-      });
-    }
-    if (isWork && durationSec >= 55 && secCeil === 30) fireOnce(`cp30:${snap.phaseIndex}`, () => coach.announceTimeCheckpoint(30));
-    if (snap.halfwayReached && Math.abs(durationSec / 2 - 30) > 3) fireOnce(`half:${snap.phaseIndex}`, () => coach.announceHalfway());
-    if (isWork && durationSec >= 25 && secCeil > 12 && snap.progress >= 0.68 && snap.progress < 0.78) {
-      fireOnce(`cheer:${snap.phaseIndex}`, () => coach.announceCheer());
-    }
-    if (snap.tenSecWarn || snap.emomTenSecWarn) fireOnce(`ten:${snap.phaseIndex}`, () => coach.announceTenSeconds());
-    if (isRest && durationSec >= 45 && secCeil === 15) fireOnce(`rcp15:${snap.phaseIndex}`, () => coach.announceTimeCheckpoint(15));
-    const warnAt = durationSec >= 10 ? 8 : 6;
-    if (isRest && durationSec >= 8 && secCeil === warnAt) fireOnce('next:' + snap.phaseIndex, () => coach.announceRestWarning(snap.nextPhase?.label));
-    if (snap.countdownTick5 && (kind !== 'prep' || (snap.countdownTick5 <= 3 && snap.elapsedMs >= 1400))) {
-      fireOnce(`tick:${snap.phaseIndex}:${snap.countdownTick5}`, () => coach.announceCountdown(snap.countdownTick5!));
-    }
-    if (secCeil >= 1 && (isWork || isRest || kind === 'prep')) fireOnce(`sec:${snap.phaseIndex}:${secCeil}`, () => coach.announceSecondTick(secCeil, durationSec));
-  }, [snap, coach, config.mode, onFinish, state.timeline, variant]);
+  }, [snap, coach, config.mode, onFinish, variant]);
 
   const backgroundAlertAtMs =
     snap.status === 'running' && config.mode !== 'stopwatch' && snap.remainingMs > 1500
@@ -146,9 +127,9 @@ export function WorkoutTimerView({
   });
 
   const handleExitAttempt = () => {
-    if (variant === 'warmup') { coach.stop(); onExit(); return; }
-    if (snap.phaseIndex > 0 || snap.elapsedMs > 5000 || snap.amrapRounds > 0) setConfirmExit(true);
-    else { coach.stop(); onExit(); }
+    coach.stop();
+    saveCheckpoint();
+    onExit();
   };
 
   useBackHandler(true, handleExitAttempt, 'workout-timer-exit');
@@ -157,10 +138,8 @@ export function WorkoutTimerView({
     unlockWorkoutAudio();
     const t = Date.now();
     setNowMs(t);
-    setState((prev) => {
-      if (prev.status === 'running') { coach.stop(); return pauseTimer(prev, t); }
-      return resumeTimer(prev, t);
-    });
+    if (state.status === 'running') coach.stop();
+    setState(prev => prev.status === 'running' ? pauseTimer(prev, t) : resumeTimer(prev, t));
   };
 
   const stepPhase = (delta: -1 | 1) => {
@@ -181,14 +160,16 @@ export function WorkoutTimerView({
           onClick={handleExitAttempt}
           className="tr-press inline-flex min-h-12 cursor-pointer items-center gap-1 whitespace-nowrap rounded-full px-2 text-xs text-[var(--ink-soft)] hover:text-[var(--ink)]"
         >
-          <ArrowLeft size={14} /> Salir
+          <ArrowLeft size={14} /> Pausar y salir
         </button>
         <div className="flex items-center gap-1.5">
-          <WorkoutVoicePopover
+          <WorkoutVoicePopover comments={comments}
             prefs={coach.prefs}
             engineLabel={coach.engineLabel}
             onPreview={coach.preview} previewing={coach.previewing} previewProvider={coach.previewProvider}
             onUpdate={coach.updatePrefs}
+            onPreset={coach.applyPreset}
+            onRepeat={coach.repeatLast}
           />
           <button
             type="button"
@@ -207,7 +188,7 @@ export function WorkoutTimerView({
       </header>
 
       <div className="mx-auto flex w-full min-w-0 flex-1 flex-col items-center justify-center gap-4 px-2 text-center [overflow-wrap:anywhere]">
-        {(variant === 'warmup' || variant === 'mobility') && (
+        {title && (
           <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-sm text-[var(--ink-soft)]">
             <span className="font-medium">
               {variant === 'warmup' ? `Calentamiento: ${title}` : title}
@@ -215,7 +196,7 @@ export function WorkoutTimerView({
             {variant === 'warmup' && onSkipToAction && (
               <button
                 type="button"
-                onClick={onSkipToAction}
+                onClick={() => { removeDraft(startedAtRef.current); onSkipToAction(); }}
                 className="min-h-12 cursor-pointer font-medium text-[var(--ink-soft)] underline decoration-[var(--line)] underline-offset-2 hover:text-[var(--ink)]"
               >
                 {skipToActionLabel || 'Ir a la rutina'}
@@ -228,7 +209,7 @@ export function WorkoutTimerView({
           phase={snap.currentPhase}
           displayMs={config.mode === 'stopwatch' ? snap.elapsedMs : snap.remainingMs}
           progress={snap.progress}
-          countdownTick={snap.countdownTick}
+          countdownTick={snap.countdownTick5 && snap.countdownTick5 <= Number(coach.prefs.countdown) ? snap.countdownTick5 : null}
           paused={snap.status !== 'running'}
           onTapToggle={togglePause}
         />
@@ -248,18 +229,15 @@ export function WorkoutTimerView({
         />
       </div>
 
-      {confirmExit && (
-        <div className="flex items-center justify-between gap-2 rounded-2xl bg-[var(--bg-elevated)] px-4 py-3 text-xs">
-          <span className="text-[var(--ink)]">
-            {variant === 'mobility' ? '¿Salir de movilidad?' : '¿Salir de este temporizador?'}
-          </span>
-          <div className="flex gap-2">
-            <Button type="button" variant="quiet" onClick={() => setConfirmExit(false)}>Seguir</Button>
-            <Button type="button" variant="primary" onClick={onExit}>Salir</Button>
-          </div>
-        </div>
+      {variant === 'timer' && (
+        <Button type="button" variant="quiet" onClick={() => {
+          coach.stop();
+          setState(prev => ({ ...prev, status: 'finished' }));
+        }}>Terminar y guardar</Button>
       )}
-
+      {restored && snap.status === 'paused' && (
+        <p className="text-center text-sm text-[var(--ink-soft)]">En pausa. Pulsa reproducir para seguir.</p>
+      )}
       <footer className="flex items-center justify-center gap-6 pb-16 md:pb-2">
         <button
           type="button"

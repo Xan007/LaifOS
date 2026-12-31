@@ -61,11 +61,11 @@ export function PasskeyToggleRow() {
           {busy ? 'Configurando…' : passkeyEnabled ? 'Desactivar' : 'Activar'}
         </Button>
       </div>
-      {android && passkeyEnabled && <label className="flex min-h-11 items-center gap-3 text-sm">
+      {passkeyEnabled && <label className="flex min-h-11 items-center gap-3 text-sm">
         <input type="checkbox" checked={automaticBiometrics} onChange={e => {
           void setAutomaticBiometrics(e.currentTarget.checked).catch(() => setMessage('No se pudo guardar la preferencia.'));
         }}/>
-        Pedir la huella al abrir LaifOS
+        {android ? 'Pedir la huella al abrir LaifOS' : 'Pedir la passkey al abrir LaifOS'}
       </label>}
       {message && (
         <p role="status" className="text-xs text-[var(--ink-soft)]">

@@ -7,6 +7,7 @@ export const plans: Plan[] = [
     ...blank(),
     title: 'Ordenar la cama',
     daily: true,
+    finish: 'holo',
     stages: [
       stage('Despejar la superficie', 'Quitar lo de encima', 'Retirar la sábana'),
       stage('Terminar y acomodar', 'Poner una sábana limpia', 'Estirar el edredón', 'Acomodar las almohadas'),
@@ -17,6 +18,7 @@ export const plans: Plan[] = [
     title: 'Ordenar la habitación',
     followTheme: false,
     hue: 290,
+    finish: 'cosmos',
     stages: [
       stage('Recoger', 'Llevar los vasos a la cocina', 'Echar la ropa al cesto', 'Sacar la basura'),
       stage('Dejar espacio', 'Despejar la mesa', 'Guardar los zapatos', 'Barrer el suelo'),

@@ -1,5 +1,6 @@
 @import "./board.css";
 @import "./panels.css";
+@import "./card-finishes.css";
 .pl button.pl-disclosure {
   flex: 1;
   justify-content: flex-start;
@@ -15,44 +16,47 @@
   transform: rotate(-90deg);
 }
 .pl-subs {
-  margin-inline-start: 54px;
+  margin-inline-start: 42px;
 }
 .pl-large .pl-subs {
-  margin-inline-start: 100px;
+  margin-inline-start: 92px;
 }
 .pl-focus .pl-subs {
   width: fit-content;
   max-width: 100%;
   margin-inline: auto;
 }
-.pl button.pl-sub {
-  display: flex;
-  width: 100%;
-  justify-content: flex-start;
-  gap: 10px;
-  padding: 0 4px;
-  font-size: 13px;
-  text-align: left;
+.pl-note .pl-sub-row {
+  min-height: 46px;
+  gap: 8px;
+  font-size: 14px;
 }
-.pl-sub span {
-  display: grid;
-  place-items: center;
-  width: 17px;
-  height: 17px;
-  border-radius: 5px;
-  border: 1px solid currentColor;
-  flex-shrink: 0;
+.pl-sub-row .pl-box {
+  width: 28px;
+  border-radius: 8px 7px 9px 7px;
 }
-.pl-sub[aria-pressed='true'] {
-  opacity: 0.68;
-  text-decoration: line-through;
+.pl-large .pl-sub-row .pl-box {
+  width: 44px;
+  border-radius: 11px 10px 12px 10px;
+}
+.pl-sub-row .pl-sub-label {
+  flex: 1;
+  min-width: 0;
+}
+.pl-sub-row[data-filled='true'] > .pl-sub-label {
+  color: var(--soft);
+}
+.pl-focus .pl-sub-row {
+  min-height: 48px;
+  font-size: 15px;
 }
 .pl-range {
   display: grid;
   align-items: center;
-  grid-template-columns: 44px 1fr 36px;
+  grid-template-columns: 64px 1fr 40px;
   gap: 8px;
   font-size: 12px;
+  white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
 .pl-editor .pl-box {
@@ -185,7 +189,7 @@
   }
 
   .pl-subs {
-    margin-inline-start: 50px;
+    margin-inline-start: 34px;
   }
   .pl-note .pl-row {
     min-height: 48px;
@@ -276,6 +280,9 @@
   display: flex;
   align-items: center;
 }
+.pl-note-head {
+  gap: 6px;
+}
 .pl-note-head h1 {
   flex: 1;
   min-width: 0;
@@ -284,15 +291,22 @@
 .pl-note-head button, .pl-note .pl-brush { flex-shrink: 0; }
 .pl-meta {
   flex-wrap: wrap;
-  gap: 0 4px;
+  gap: 4px 10px;
+  padding-block: 4px;
   color: var(--soft);
   border-bottom: 1px solid var(--line);
 }
 .pl-meta small {
   font-variant-numeric: tabular-nums;
-  margin-inline-end: 6px;
+  margin-inline-end: 4px;
 }
-.pl-meta button { padding-inline: 6px; }
+.pl-meta button { padding-inline: 10px; gap: 7px; }
+.pl-note button.back-link {
+  gap: 8px;
+  padding: 4px 10px;
+  margin-inline-start: -10px;
+  margin-top: 4px;
+}
 .pl-note .pl-row {
   min-height: 56px;
   gap: 10px;
@@ -335,5 +349,158 @@
 @media (max-width: 639px) {
   .pl-note .pl-row { gap: 6px; }
   .pl-note.pl-large .pl-box { width: 70px; }
-  .pl-note.pl-large .pl-subs { margin-inline-start: 76px; }
+  .pl-note.pl-large .pl-sub-row .pl-box { width: 38px; }
+  .pl-note.pl-large .pl-subs { margin-inline-start: 70px; }
+}
+
+/* 3D card flip for Post-it Reverso */
+.pl-flip-scene {
+  perspective: 1400px;
+}
+.pl-flip-card {
+  display: grid;
+  transform-style: preserve-3d;
+  transition: transform 460ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+.pl-flip-card.is-flipped {
+  transform: rotateY(180deg);
+}
+.pl-face {
+  grid-area: 1 / 1;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+.pl-face-front {
+  transform: rotateY(0deg);
+}
+.pl-face-back {
+  transform: rotateY(180deg);
+  display: flex;
+  flex-direction: column;
+}
+.pl-flip-card.is-flipped .pl-face-front,
+.pl-flip-card:not(.is-flipped) .pl-face-back {
+  pointer-events: none;
+}
+.pl button.pl-corner-flip {
+  position: absolute;
+  bottom: 0;
+  right: 0;
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border-radius: 12px 0 22px 0;
+  background: transparent;
+  z-index: 2;
+}
+.pl button.pl-corner-flip:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -3px;
+}
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .pl-face-front:after {
+    transition: transform 180ms cubic-bezier(0.23, 1, 0.32, 1);
+    transform-origin: bottom right;
+  }
+  .pl-face-front:has(.pl-corner-flip:hover):after {
+    transform: scale(1.28);
+  }
+}
+.pl-back-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+}
+.pl-back-head {
+  align-items: flex-start;
+  gap: 12px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--line);
+}
+.pl-back-head h1 {
+  font-size: 28px;
+}
+.pl button.pl-flip-back {
+  flex-shrink: 0;
+  color: inherit;
+  gap: 7px;
+  padding-inline: 14px;
+  background: color-mix(in oklch, currentColor 7%, transparent);
+}
+.pl-face-back .back-field {
+  margin: 14px 0 0;
+  color: var(--soft);
+}
+.pl-face-back .back-field input,
+.pl-face-back .back-field textarea {
+  margin-top: 4px;
+  padding: 8px 2px;
+  background: transparent;
+  color: inherit;
+  border-bottom: 1px solid var(--line);
+  border-radius: 4px 4px 0 0;
+  resize: none;
+}
+.pl-face-back .back-field input::placeholder,
+.pl-face-back .back-field textarea::placeholder {
+  color: var(--soft);
+  opacity: 0.68;
+}
+.pl-face-back .back-field textarea:focus-visible {
+  outline: 2px solid var(--focus-ring);
+}
+.pl-face-back .back-photos {
+  display: flex;
+  gap: 10px;
+  margin: 16px 0 0;
+}
+.pl-face-back .back-photos label,
+.pl-face-back .back-photos button {
+  background: color-mix(in oklch, currentColor 6%, transparent);
+  border: 1px dashed color-mix(in oklch, currentColor 20%, transparent);
+  color: var(--soft);
+}
+.pl-face-back .back-photos button {
+  border-style: solid;
+  padding: 0;
+}
+.pl-face-back .back-photos button svg {
+  background: var(--sheet);
+  color: inherit;
+  padding: 2px;
+}
+.pl-back-error {
+  margin-top: 10px;
+  font-size: 13px;
+  color: var(--danger, #e5534b);
+}
+.pl-face-back footer.pl-back-actions {
+  margin-top: 20px;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.pl-face-back footer.pl-back-actions button:not(.pl-primary) {
+  background: transparent;
+  color: var(--soft);
+}
+@media (prefers-reduced-motion: reduce) {
+  .pl-flip-card {
+    transform-style: flat;
+    transition: none;
+  }
+  .pl-flip-card.is-flipped {
+    transform: none;
+  }
+  .pl-face-front,
+  .pl-face-back {
+    transform: none;
+    transition: opacity 150ms ease-out;
+  }
+  .pl-flip-card.is-flipped .pl-face-front,
+  .pl-flip-card:not(.is-flipped) .pl-face-back {
+    opacity: 0;
+    pointer-events: none;
+  }
 }

@@ -1,4 +1,4 @@
-import { BackPage } from '../album/BackPage';
+import { BackPage, BackPageLink } from '../album/BackPage';
 import { AlbumLink } from '../album/Album';
 import { DrawCheck } from '../../components/ui/Completion';
 import { canRestart, isNewCycleReady, planLabel, planTiming } from './planDates';
@@ -8,9 +8,11 @@ import { AddLine } from './AddLine';
 import { IconButton, Button } from '../../components/ui/Controls';
 import { Substeps } from './Substeps';
 import { beats, hover } from '../../lib/motion';
-import { motion } from 'motion/react';
+import { motion, useReducedMotion } from 'motion/react';
 import { CalendarDays, Paintbrush, ChevronDown, Pencil, Settings2, RotateCcw, Repeat2, Focus } from 'lucide-react';
+import { playCheckSoft, triggerHaptic } from '../../lib/sound-haptics';
 import { PlanScheduleSheet } from './PlanScheduleSheet';
+import { PlanCompleteBurst } from './PlanCompleteBurst';
 import { appendSteps, reset, type Plan, type Step } from './model';
 import { StepSquare } from './StepSquare';
 import { Editor } from './Editor';
@@ -19,7 +21,6 @@ import { paper } from './paper';
 import { type usePlans } from './hooks/usePlans';
 
 export function PostItCard({ state }: { state: ReturnType<typeof usePlans> }) {
-  const { events, light } = usePaperLight();
   const {
     large,
     editing,
@@ -37,10 +38,31 @@ export function PostItCard({ state }: { state: ReturnType<typeof usePlans> }) {
     setCollapsed,
     valid,
   } = state;
+  const finish = draft.finish ?? 'matte';
+  const hasFoil = finish !== 'matte';
+  const { surfaceRef, events, light } = usePaperLight(!editing);
+  const reduced = useReducedMotion();
   const [scheduleOpen, setScheduleOpen] = useState(false);
+  const [flipped, setFlipped] = useState(false);
   const [undoToast, setUndoToast] = useState<{ label: string; previous: Plan; revision: number } | null>(null);
   const activeTiming = planTiming(plan);
   const readyForNewCycle = isNewCycleReady(plan, state.today);
+  const isCompleted = !next && steps.length > 0 && !readyForNewCycle;
+  const showBack = flipped && !editing;
+
+  useEffect(() => {
+    if (!state.completion) return;
+    playCheckSoft();
+    triggerHaptic('medium');
+  }, [state.completion]);
+
+  useEffect(() => {
+    setFlipped(false);
+  }, [plan.id]);
+
+  useEffect(() => {
+    if (editing) setFlipped(false);
+  }, [editing]);
 
   useEffect(() => {
     if (!undoToast) return;
@@ -91,22 +113,43 @@ export function PostItCard({ state }: { state: ReturnType<typeof usePlans> }) {
         </div>
         {hasChildren && (
           <div id={'substeps-' + t.id} className="pl-subs" hidden={!expanded}>
-            <Substeps {...{ t, plan, update }} />
+            <Substeps t={t} state={state} />
           </div>
         )}
       </motion.div>
     );
   }
   return (
-    <div className="min-w-0">
-      <motion.article
-        key={draft.id}
-        initial={{ opacity: 0, y: 6 }}
-        animate={{ opacity: 1, y: 0 }}
-        className={'pl-paper pl-note ' + (large ? 'pl-large' : '')}
-        style={paper(draft)}
+    <motion.div
+      key={draft.id}
+      initial={{ opacity: 0, y: 6 }}
+      animate={{ opacity: 1, y: 0 }}
+      className="min-w-0 pl-flip-scene"
+    >
+      <div
+        ref={surfaceRef}
+        className="pl-tilt-wrap"
         {...(!editing && events)}
       >
+      <div className={'pl-flip-card' + (showBack ? ' is-flipped' : '')}>
+        <article
+          data-finish={finish}
+          data-completed={isCompleted ? 'true' : undefined}
+          className={'pl-face pl-face-front pl-paper pl-note ' + (large ? 'pl-large' : '')}
+          style={paper(draft)}
+          aria-hidden={showBack}
+          inert={showBack || undefined}
+        >
+        {!editing && hasFoil && (
+          <div aria-hidden className="pl-foil-layer">
+            <span className="pl-foil" />
+            <span className="pl-glare" />
+          </div>
+        )}
+        {state.completion && !reduced && (
+          <div key={`sweep-${state.completion}`} aria-hidden className="pl-complete-sweep" />
+        )}
+        {state.completion && <PlanCompleteBurst triggerKey={state.completion} />}
         {!editing && (
           <div aria-hidden className="pl-light-mask">
             <motion.span className="pl-cursor-light" style={light} />
@@ -160,7 +203,7 @@ export function PostItCard({ state }: { state: ReturnType<typeof usePlans> }) {
                 <Focus size={15} /> Enfocarme
               </Button>}
             </div>
-            <BackPage plan={plan} save={update}/>
+            <BackPageLink plan={plan} onFlip={() => setFlipped(true)} />
             {plan.stages.map((s) => (
               <section key={s.id}>
                 {s.title && (s.title !== 'Pasos' || plan.stages.length > 1) && <h2>{s.title}</h2>}
@@ -189,16 +232,58 @@ export function PostItCard({ state }: { state: ReturnType<typeof usePlans> }) {
                   </footer>
                 ) : (
                   <footer role="status">
-                    <span className="inline-flex items-center gap-2">
-                      <DrawCheck size={18} animate={!!state.completion}/> Plan completo
+                    <span className="inline-flex items-center gap-2.5 font-medium">
+                      <motion.span
+                        key={state.completion ?? 'seal'}
+                        className="pl-complete-seal"
+                        initial={state.completion && !reduced ? { scale: 1.4, rotate: -16, opacity: 0 } : false}
+                        animate={{ scale: 1, rotate: -5, opacity: 1 }}
+                        transition={{ type: 'spring', duration: 0.45, bounce: 0.25 }}
+                      >
+                        <DrawCheck size={15} animate={!!state.completion} />
+                      </motion.span>
+                      Plan completo
                     </span>
                     <AlbumLink page="stack" planId={plan.id}>Ver la pila</AlbumLink>
                   </footer>
                 )
             )}
+            {!editing && (
+              <button
+                type="button"
+                className="pl-corner-flip"
+                aria-label="Voltear al reverso"
+                title="Voltear al reverso"
+                onClick={() => setFlipped(true)}
+              />
+            )}
           </>
         )}
-      </motion.article>
+        </article>
+        {!editing && (
+          <article
+            data-finish={finish}
+            className={'pl-face pl-face-back pl-paper pl-note ' + (large ? 'pl-large' : '')}
+            style={paper(draft)}
+            aria-hidden={!showBack}
+            inert={!showBack || undefined}
+          >
+            {hasFoil && (
+              <div aria-hidden className="pl-foil-layer">
+                <span className="pl-foil" />
+                <span className="pl-glare" />
+              </div>
+            )}
+            <BackPage
+              plan={plan}
+              open={showBack}
+              onClose={() => setFlipped(false)}
+              save={update}
+            />
+          </article>
+        )}
+      </div>
+      </div>
       {scheduleOpen && (
         <PlanScheduleSheet
           value={activeTiming}
@@ -228,6 +313,6 @@ export function PostItCard({ state }: { state: ReturnType<typeof usePlans> }) {
           </motion.div>,
           document.body,
         )}
-    </div>
+    </motion.div>
   );
 }

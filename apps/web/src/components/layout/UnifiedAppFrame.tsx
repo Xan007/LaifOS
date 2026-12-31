@@ -69,7 +69,7 @@ export function UnifiedAppFrame({
 
   return (
     <WorkspaceShellContext.Provider value={shellValue}>
-      <div className="relative isolate min-h-svh overflow-x-clip">
+      <div className="relative isolate min-h-svh overflow-x-clip workspace-shell">
         <PremiumAtmosphere paused={immersive} />
 
         <div className={'relative z-10 flex min-h-svh w-full' + (docked ? ' md:pr-[400px]' : '')}>
@@ -94,7 +94,7 @@ export function UnifiedAppFrame({
             {/* Mobile clean 48px header (< 768px only) */}
             {!hideChrome &&
               (mobileHeader ? (
-                <div className="px-4 sm:px-6 md:hidden">{mobileHeader}</div>
+                <div className="mobile-workspace-header px-4 sm:px-6 md:hidden">{mobileHeader}</div>
               ) : (
                 <MobileWorkspaceHeader
                   data={sidebar}

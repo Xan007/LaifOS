@@ -253,7 +253,7 @@ export function RoutineBuilderSheet({
             open={mediaLinks.length > 0 || Boolean(notes)}
           >
             <summary className="cursor-pointer text-xs font-medium text-[var(--ink-soft)] hover:text-[var(--ink)]">
-              + Más detalles
+              Más detalles
             </summary>
             <div className="mt-3 space-y-4">
               <MediaLinksField links={mediaLinks} onChange={setMediaLinks} label="Videos" />

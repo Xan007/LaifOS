@@ -208,10 +208,10 @@ export function TreePhaseInfo({ stageId }: { stageId: TreeStageId }) {
               })}
             </ul>
             <p className="mt-3 leading-relaxed">
-              Cada día suma una hoja. El primer fruto aparece a las {FIRST_FRUIT_LEAVES} y luego cada {FRUIT_INTERVAL_LEAVES} hojas. A las {REBIRTH_LEAF_THRESHOLD} puedes sembrar otro árbol sin perder tus raíces.
+              Cada día suma una hoja en un ciclo de {REBIRTH_LEAF_THRESHOLD} días. El primer fruto aparece a las {FIRST_FRUIT_LEAVES} y luego cada {FRUIT_INTERVAL_LEAVES} hojas. Al llegar a {REBIRTH_LEAF_THRESHOLD} puedes sembrar otro árbol sin perder tus raíces.
             </p>
             <p className="mt-2 leading-relaxed">
-              Tras una pausa, la siguiente hoja devuelve el color al árbol.
+              Si pasan varios días sin regarlo, el árbol se va secando poco a poco. Basta una sola hoja (incluso mínima) para devolverle el color.
             </p>
           </Popover.Popup>
         </Popover.Positioner>

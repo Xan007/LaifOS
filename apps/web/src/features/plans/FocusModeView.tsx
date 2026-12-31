@@ -13,7 +13,7 @@ import { Clock } from './Clock';
 
 export function FocusModeView({ state, focused }: { state: ReturnType<typeof usePlans>; focused: Step }) {
   useImmersiveMode(true, 'plans-focus-mode');
-  const { zoom, plan, steps, update, fill, nextStep, index, paint } = state;
+  const { zoom, plan, steps, fill, nextStep, index, paint } = state;
   const reduced = useReducedMotion();
   const title = useRef<HTMLHeadingElement>(null);
   const hasNext = steps.some(step => step.id !== focused.id && !step.art);
@@ -65,7 +65,7 @@ export function FocusModeView({ state, focused }: { state: ReturnType<typeof use
         ) : (
           <>
             {Boolean(focused.substeps?.length) && (
-              <div className="pl-subs"><Substeps t={focused} {...{ plan, update }} /></div>
+              <div className="pl-subs"><Substeps t={focused} state={state} /></div>
             )}
             <Clock />
           </>

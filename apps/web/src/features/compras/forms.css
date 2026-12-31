@@ -45,11 +45,9 @@
   & .currency-prefix { position: absolute; left: 11px; font-size: 13.5px; font-weight: 600; color: var(--ink-soft); pointer-events: none; }
   & .currency-input-wrap input { margin-top: 0; padding-left: 25px; font-variant-numeric: tabular-nums; }
   & .more-details-wrap { border-top: 1px solid var(--line); padding-top: 10px; }
-  & .more-details-toggle {
-    width: 100%; justify-content: space-between; background: transparent; padding: 6px 2px;
-    min-height: 36px; border-radius: 8px; font-size: 13px; font-weight: 550; color: var(--ink-soft);
+  @media (prefers-reduced-motion: no-preference) {
+    & .disclosure-trigger svg { transition: transform 160ms ease-out; }
   }
-  & .more-details-toggle svg { transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1); }
   & .more-details-body { overflow: hidden; display: flex; flex-direction: column; gap: 14px; padding-top: 10px; }
   & .more-details-section { display: flex; flex-direction: column; gap: 8px; padding-top: 10px; border-top: 1px solid var(--line); }
   & .sheet-footer-actions {

@@ -212,3 +212,18 @@
     margin-left: 24px;
   }
 }
+
+.pl .pl-inks {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(44px, 1fr));
+}
+.pl .pl-inks button { min-width: 0; width: 100%; padding-inline: 0; }
+@media (max-width: 360px) {
+  .pl .pl-inks { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+.pl .pl-inks .pl-dot { flex: none; }
+.pl [role="tablist"] button[role="tab"] { padding-inline: 6px; }
+@media (max-width: 380px) {
+  .pl [role="tablist"] button[role="tab"] { padding-inline: 2px; font-size: .75rem; }
+  .pl .pl-switch { flex-wrap: wrap; }
+}

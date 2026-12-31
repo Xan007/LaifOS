@@ -44,7 +44,7 @@ export function LabPlansView({
   subView?: PlansTabId;
   onSubViewChange?: (next: PlansTabId) => void;
   selectedPlanId?: string;
-  onSelectPlan?: (id: string) => void;
+  onSelectPlan?: (id: string | undefined) => void;
   createRequestKey?: number;
 } = {}) {
   const fallback = useLabPlans();

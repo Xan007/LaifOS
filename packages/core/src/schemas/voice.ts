@@ -47,6 +47,11 @@ export const voiceSettingsSchema = z.object({
   geminiVoice: z.string().max(60).default("Kore"),
   geminiFallback: z.boolean().default(true),
   speed: z.number().min(0.85).max(1.25).default(1),
+  providerVolumes: z.object({
+    fish: z.number().min(0.2).max(1.5).optional(),
+    gemini: z.number().min(0.2).max(1.5).optional(),
+    device: z.number().min(0.2).max(2).optional(),
+  }).optional(),
   coachPrompt: z.preprocess(
     (v) => (typeof v === "string" ? v : undefined),
     z.string().max(600).optional(),
@@ -88,6 +93,12 @@ export const DEFAULT_CHEER_LINES: readonly string[] = [
   "Ya pasaste lo más pesado.",
   "Sin apuro, mantén la forma.",
   "Vas bien, no sueltes todavía.",
+  "Suelta el aire despacio.",
+  "Mantén el ritmo que llevas.",
+  "Revisa la postura.",
+  "Sigue a tu paso.",
+  "Queda el último tramo.",
+  "Respira con calma.",
 ];
 
 export function resolveDeliveryStyle(voice?: Pick<VoiceSettings, "deliveryStyle">): string {

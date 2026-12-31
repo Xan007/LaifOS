@@ -1,3 +1,4 @@
+import { loadingMotion } from '../../lib/motion';
 import { useMemo } from 'react';
 import { LoadSurface } from '../../components/ui/LoadSurface';
 import type { Plan as CorePlan } from '@laifos/core';
@@ -16,6 +17,8 @@ export function fromVault(p: CorePlan): Plan {
     hue: p.colorHue,
     tint: p.colorTint ?? 20,
     followTheme: p.followTheme,
+    finish: p.finish,
+    finishOpacity: p.finishOpacity,
     timing: p.timing,
     completions: p.completions,
     counted: p.counted,
@@ -49,6 +52,8 @@ function toVault(p: Plan, previous?: CorePlan): CorePlan {
     colorHue: p.hue,
     colorTint: p.tint,
     followTheme: p.followTheme,
+    finish: p.finish,
+    finishOpacity: p.finishOpacity,
     timing: p.timing,
     completions: p.completions,
     counted: p.counted,
@@ -71,7 +76,7 @@ export function VaultPlansView({
   subView?: 'plans' | 'pending' | 'shopping';
   onSubViewChange?: (next: 'plans' | 'pending' | 'shopping') => void;
   selectedPlanId?: string;
-  onSelectPlan?: (id: string) => void;
+  onSelectPlan?: (id: string | undefined) => void;
   createRequestKey?: number;
   vaultPlans?: ReturnType<typeof useVaultPlans>;
   courses?: readonly string[];
@@ -81,7 +86,7 @@ export function VaultPlansView({
   const vault = vaultPlans ?? fallbackVault;
   const plans = useMemo(() => vault.plans.map(fromVault), [vault.plans]);
   return (
-    <LoadSurface kind={subView ?? 'plans'} defer loading={vault.loading} failed={vault.loadFailed}>
+    <LoadSurface kind={subView ?? 'plans'} defer showDelayMs={loadingMotion.delayMs} loading={vault.loading} failed={vault.loadFailed}>
       {vault.error && (
         <p role="alert" className="py-2 text-sm">
           {vault.error}

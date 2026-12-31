@@ -94,7 +94,7 @@ export function useVaultSidebarData(params: {
   );
 
   const resolvedTreeId = selectedHabitId ?? (activeTrees.length === 1 ? activeTrees[0]?.id : undefined);
-  const resolvedPlanId = selectedPlanId ?? planItems[0]?.id;
+
 
   return {
     view,
@@ -106,7 +106,7 @@ export function useVaultSidebarData(params: {
     trees: activeTrees,
     selectedTreeId: resolvedTreeId,
     plans: planItems,
-    selectedPlanId: resolvedPlanId,
+    selectedPlanId,
     syncIndicator: buildSyncIndicator(sync, () => onOpenSettings('sync')),
     showPetsButton,
     themeOpen,
