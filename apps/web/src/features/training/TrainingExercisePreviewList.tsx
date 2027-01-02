@@ -39,7 +39,7 @@ export function TrainingExercisePreviewList({
     );
   }
 
-  const limit = isDesktop ? 5 : MOBILE_PREVIEW_LIMIT;
+  const limit = isDesktop ? 6 : MOBILE_PREVIEW_LIMIT;
   const shouldTruncate = !expanded && template.exercises.length > limit;
   const visibleItems = shouldTruncate
     ? template.exercises.slice(0, limit)
@@ -76,7 +76,7 @@ export function TrainingExercisePreviewList({
                 type="button"
                 disabled={!ex || !onSelectExercise}
                 onClick={() => ex && onSelectExercise?.(ex.id)}
-                className="tr-exercise-line group flex min-h-12 w-full cursor-pointer items-center justify-between gap-3 rounded-lg py-3 text-left transition-colors hover:text-[var(--ink)] disabled:cursor-default"
+                className="tr-exercise-line group flex min-h-11 w-full cursor-pointer items-center justify-between gap-3 rounded-lg py-2.5 text-left transition-colors hover:text-[var(--ink)] disabled:cursor-default lg:min-h-10 lg:py-2"
               >
                 <span aria-hidden className="text-xs text-[var(--ink-soft)]">{String(idx + 1).padStart(2, '0')}</span>
                 <div className="min-w-0 flex-1">

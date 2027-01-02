@@ -75,7 +75,7 @@ export function TrainingView({
   );
 
   return (
-    <div className="training-scope mx-auto w-full max-w-5xl">
+    <div className="training-scope mx-auto w-full max-w-6xl">
       {showSectionNav && (
         <TrainingSectionNav
           section={s.section} onSelect={s.setSection} onOpenTimerSetup={() => s.setTimerSetupOpen(true)}

@@ -1,6 +1,5 @@
 import { ChevronDown, Leaf, Play, X } from 'lucide-react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
-import { RoutineReadiness } from './RoutineReadiness';
 import { useId, useMemo } from 'react';
 import {
   TRAINING_EQUIPMENT_LABELS_ES,
@@ -113,10 +112,10 @@ export function TrainingRoutineHeader({
         <div className="flex items-center justify-between gap-3">
           <div className="flex min-w-0 items-center gap-2">
             {isDesktop ? (
-              <h2 className="break-words [overflow-wrap:anywhere] text-2xl font-semibold tracking-[-0.025em] text-[var(--ink)]">{template.name}</h2>
+              <h2 className="break-words [overflow-wrap:anywhere] text-xl font-semibold tracking-[-0.025em] text-[var(--ink)] sm:text-2xl">{template.name}</h2>
             ) : (
               <button type="button" onClick={onOpenMobileSheet} aria-haspopup="dialog" aria-label={template.name + ', cambiar rutina'}
-                className="inline-flex min-h-11 max-w-full cursor-pointer items-center gap-1.5 rounded-xl text-left text-2xl font-semibold tracking-[-0.025em] text-[var(--ink)]">
+                className="inline-flex min-h-11 max-w-full cursor-pointer items-center gap-1.5 rounded-xl text-left text-xl font-semibold tracking-[-0.025em] text-[var(--ink)] sm:text-2xl">
                 <span className="break-words [overflow-wrap:anywhere]">{template.name}</span>
                 <ChevronDown size={22} className="shrink-0 text-[var(--accent)]" />
               </button>
@@ -178,16 +177,6 @@ export function TrainingRoutineHeader({
         </p>
       )}
       {isNext && nextSession.whisperEs && <p className="text-xs leading-relaxed text-[var(--tr-muscle-recovering)]">{nextSession.whisperEs}</p>}
-      {!isMobility && (
-        <RoutineReadiness
-          store={store}
-          template={template}
-          overrides={todayOverrides}
-          equipment={todayEquipment}
-          select={onSelectVariant}
-          adapt={() => onStartWorkout(template, true)}
-        />
-      )}
       {unresolved.length > 0 && (
         <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--ink-soft)]">
           <span>{unresolved.length === 1 ? `1 ejercicio usa ${missingEqLabels} (no disponible hoy)` : `${unresolved.length} ejercicios usan ${missingEqLabels} (no disponible hoy)`}</span>
@@ -200,6 +189,19 @@ export function TrainingRoutineHeader({
           <button type="button" onClick={onOpenSwap} className="min-h-10 cursor-pointer font-medium text-[var(--accent)] hover:underline">Ver cambios</button>
         </div>
       )}
+
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 pt-0.5">
+        <Button type="button" variant="primary" onClick={() => onStartWorkout(template, unresolved.length > 0)}
+          className="tr-press training-start inline-flex h-11 min-h-11 w-full items-center justify-center gap-2 rounded-full px-6 text-sm font-medium sm:w-auto sm:min-w-40">
+          <Play size={16} /> {isMobility ? 'Empezar movilidad' : 'Empezar'}
+        </Button>
+
+        <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1 text-xs font-medium text-[var(--ink-soft)]">
+          <button type="button" onClick={() => (isMobility ? onOpenGentleDay() : onStartWorkout(template, true))} className="!min-h-9 !min-w-0 cursor-pointer transition-colors hover:text-[var(--ink)]">Ajustar hoy</button>
+          {onOpenQuickSession && <button type="button" onClick={onOpenQuickSession} className="!min-h-9 !min-w-0 cursor-pointer transition-colors hover:text-[var(--ink)]">Sesión libre</button>}
+          {onOpenAiVariants && <button type="button" onClick={() => onOpenAiVariants(template)} className="!min-h-9 !min-w-0 cursor-pointer transition-colors hover:text-[var(--accent)]">Variante con IA</button>}
+        </div>
+      </div>
 
       <AnimatePresence mode="wait" initial={false}>
         <motion.div
@@ -215,17 +217,6 @@ export function TrainingRoutineHeader({
           />
         </motion.div>
       </AnimatePresence>
-
-      <Button type="button" variant="primary" onClick={() => onStartWorkout(template, unresolved.length > 0)}
-        className="tr-press training-start inline-flex h-12 min-h-12 w-full items-center justify-center gap-2 px-5 text-base!">
-        <Play size={18} /> {isMobility ? 'Empezar movilidad' : 'Empezar'}
-      </Button>
-
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 pt-0.5 text-xs font-medium text-[var(--ink-soft)]">
-        <button type="button" onClick={() => (isMobility ? onOpenGentleDay() : onStartWorkout(template, true))} className="!min-h-9 !min-w-0 cursor-pointer transition-colors hover:text-[var(--ink)]">Ajustar hoy</button>
-        {onOpenQuickSession && <button type="button" onClick={onOpenQuickSession} className="!min-h-9 !min-w-0 cursor-pointer transition-colors hover:text-[var(--ink)]">Sesión libre</button>}
-        {onOpenAiVariants && <button type="button" onClick={() => onOpenAiVariants(template)} className="!min-h-9 !min-w-0 cursor-pointer transition-colors hover:text-[var(--accent)]">Variante con IA</button>}
-      </div>
     </div>
   );
 }

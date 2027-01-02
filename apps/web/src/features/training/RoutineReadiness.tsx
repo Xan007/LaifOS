@@ -16,7 +16,7 @@ const ticks = Array.from({ length: 41 }, (_, i) => {
     stroke={tone} strokeWidth={i % 5 ? 3 : 3.5} strokeLinecap="round" />;
 });
 
-function ReadinessDial({ score }: { score: number | null }) {
+function ReadinessDial({ score, compact = false }: { score: number | null; compact?: boolean }) {
   const reduced = useReducedMotion();
   const value = useSpring(reduced ? score ?? 0 : 0, SPRING_GENTLE);
   const rotate = useTransform(value, [0, 100], [-90, 90]);
@@ -30,7 +30,7 @@ function ReadinessDial({ score }: { score: number | null }) {
   }, [score, reduced, value]);
 
   return (
-    <div className="relative w-[36%] max-w-40 shrink-0 text-center" aria-hidden="true">
+    <div className={`relative shrink-0 text-center ${compact ? 'w-24' : 'w-[36%] max-w-40'}`} aria-hidden="true">
       <svg viewBox="0 0 160 90" className="block w-full">
         <g opacity={score === null ? 0.35 : 1}>{ticks}</g>
         {score !== null && <motion.g style={{ rotate, originX: '80px', originY: '80px', transformBox: 'view-box' }}>
@@ -39,7 +39,7 @@ function ReadinessDial({ score }: { score: number | null }) {
           <circle cx="80" cy="80" r="2.5" fill="var(--bg-canvas)" />
         </motion.g>}
       </svg>
-      <div className="text-xl font-semibold leading-none tabular-nums text-[var(--ink)]">
+      <div className={`font-semibold leading-none tabular-nums text-[var(--ink)] ${compact ? 'text-base' : 'text-xl'}`}>
         {score === null ? '—' : <><span ref={count}>{Math.round(value.get())}</span>
           <span className="text-xs font-normal text-[var(--ink-soft)]"> / 100</span></>}
       </div>
@@ -47,13 +47,14 @@ function ReadinessDial({ score }: { score: number | null }) {
   );
 }
 
-export function RoutineReadiness({ store, template, overrides, equipment, select, adapt }: {
+export function RoutineReadiness({ store, template, overrides, equipment, select, adapt, compact = false }: {
   store: TrainingStore;
   template: WorkoutTemplate;
   overrides: Readonly<Record<number, string>>;
   equipment: TodayEquipmentSelection;
   select?: (id: string) => void;
   adapt: () => void;
+  compact?: boolean;
 }) {
   const { exercises, muscleMap, sessions, templates } = store;
   const current = buildTodayAdjustedTemplate(template, overrides);
@@ -75,9 +76,9 @@ export function RoutineReadiness({ store, template, overrides, equipment, select
     : fit.primaryTired.length ? 'Con carga reciente' : fit.primaryRecovering.length ? 'En recuperación' : 'Poca carga principal';
 
   return (
-    <div className="flex items-center gap-5 border-y border-[var(--line)] py-4 sm:gap-8">
-      <ReadinessDial score={score} />
-      <div className="min-w-0 space-y-1 text-sm">
+    <div className={compact ? 'flex items-center gap-4 border-b border-[var(--line)] pb-3' : 'flex items-center gap-5 border-y border-[var(--line)] py-4 sm:gap-8'}>
+      <ReadinessDial score={score} compact={compact} />
+      <div className={`min-w-0 ${compact ? 'space-y-0.5 text-xs' : 'space-y-1 text-sm'}`}>
         <p className="text-xs text-[var(--ink-soft)]">Frescura muscular estimada
           {score !== null && <span className="sr-only"> {score} de 100</span>}
         </p>

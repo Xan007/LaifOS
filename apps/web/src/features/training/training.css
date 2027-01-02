@@ -128,8 +128,14 @@ body .training-scope button:not(.pet):not(.dock-item):not(.chat-send) {
   }
 }
 
+@media (min-width: 1024px) {
+  .tr-context-col .training-body-svg svg {
+    max-height: 295px;
+  }
+}
+
 body .training-scope button.training-start:not(.pet):not(.dock-item):not(.chat-send) {
-  min-height: 52px;
+  min-height: 46px;
 }
 
 .tr-motion-seek {
