@@ -138,6 +138,10 @@ describe('Sesión libre UI', () => {
       />,
     );
     expect(html).toContain('Sesión libre');
+    expect(html.match(/<h2>Sesión libre<\/h2>/g)).toHaveLength(1);
+    expect(html).not.toContain('aria-label="Título de la sesión"');
+    expect(html).toContain('aria-label="Cambiar nombre"');
+    expect(html).not.toContain('Árbol vinculado');
     expect(html).toContain('Hoy');
     expect(html).toContain('Ayer');
     expect(html).toContain('Otra fecha');

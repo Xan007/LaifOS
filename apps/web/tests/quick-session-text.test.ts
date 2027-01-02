@@ -64,3 +64,27 @@ it('asks for missing counts and rejects invalid AI responses without partial sav
   await expect(interpret('{"exercises":[{"name":"Plancha","sets":[10],"mode":"reps","pattern":"core"}]}')).rejects.toThrow();
   await expect(interpret('{"exercises":[]}')).rejects.toThrow();
 });
+
+it('passes multi-turn history when resolving a follow-up answer', async () => {
+  const history = [
+    { role: 'user' as const, content: 'Hice flexiones' },
+    { role: 'assistant' as const, content: '¿Cuántas flexiones hiciste?' },
+  ];
+  const runChat = vi.fn(async () => ({
+    provider: 'gemini' as const,
+    model: 'demo',
+    attempts: [],
+    fallbackUsed: false,
+    content: JSON.stringify({
+      exercises: [{ name: 'Flexiones', sets: [40], mode: 'reps', pattern: 'push_h' }],
+    }),
+  }));
+  const ai: TrainingAiContext = { hasConfiguredModel: true, modelSummary: 'demo', runChat };
+  const result = await interpretTraining('40 en total', ai, new AbortController().signal, exercises, [], history);
+  expect(runChat).toHaveBeenCalledWith(expect.objectContaining({
+    messages: [...history, { role: 'user', content: '40 en total' }],
+  }));
+  expect(result).toMatchObject({
+    items: [{ exerciseId: 'ex-pushup', setsCount: 1, repsOrSec: 40 }],
+  });
+});

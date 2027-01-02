@@ -10,7 +10,7 @@ import {
   type QuickSessionPatternId,
   type WorkoutSession,
 } from '@laifos/core';
-import { Button, Input } from '../../components/ui/Controls';
+import { Button, IconButton, Input } from '../../components/ui/Controls';
 import { PastDatePicker } from '../../components/ui/PastDatePicker';
 import { Sheet } from '../../components/ui/Sheet';
 import { triggerHaptic } from '../../lib/sound-haptics';
@@ -20,7 +20,7 @@ import { QuickSessionItemRow } from './QuickSessionItemRow';
 import type { TrainingAiContext } from './types';
 import { QuickAiAction } from './QuickAiAction';
 import { QuickEntry } from './QuickEntry';
-import { findQuickExercise, quickCatalog, quickExercise } from './quickSessionText';
+import { findQuickExercise, parseQuickText, quickCatalog, quickExercise } from './quickSessionText';
 import { QuickSessionPicker } from './QuickSessionPicker';
 
 const DEFAULT_TITLE = 'Sesión libre';
@@ -50,6 +50,8 @@ export function QuickSessionSheet({
 }) {
   const today = useMemo(() => civil(), []);
   const [title, setTitle] = useState(DEFAULT_TITLE);
+  const [editingTitle, setEditingTitle] = useState(false);
+  const [unmatched, setUnmatched] = useState(false);
   const [date, setDate] = useState<string>(today);
   const [busy, setBusy] = useState(false);
   const [drafts, setDrafts] = useState<CalisthenicsExercise[]>([]);
@@ -122,6 +124,14 @@ export function QuickSessionSheet({
     setItems((prev) => prev.map((it, i) => (i === idx ? { ...it, ...patch } : it)));
   const removeItem = (idx: number) => setItems((prev) => prev.filter((_, i) => i !== idx));
 
+  const parseLocal = () => {
+    const result = parseQuickText(text, catalog, items);
+    setItems(result.items);
+    setText(result.pending);
+    setUnmatched(Boolean(result.pending));
+    if (!result.pending) setQuery('');
+  };
+
   const save = (rows = items, pool = catalog, selectedDate = date, feel = bodyFeelAfter) => {
     if (!rows.length) return;
     const additions = rows.filter(it => !exercises.some(ex => ex.id === it.exerciseId))
@@ -134,7 +144,21 @@ export function QuickSessionSheet({
   };
 
   return (
-    <Sheet open label="Sesión libre" onClose={onClose}
+    <Sheet
+      open
+      label="Sesión libre"
+      heading={title}
+      headerAction={(
+        <IconButton
+          type="button"
+          aria-label="Cambiar nombre"
+          onClick={() => setEditingTitle((prev) => !prev)}
+          className="grid size-9 shrink-0 place-items-center rounded-full text-[var(--ink-soft)] hover:bg-[var(--bg-inset)] hover:text-[var(--ink)]"
+        >
+          <Pencil size={15} aria-hidden="true" />
+        </IconButton>
+      )}
+      onClose={onClose}
       footer={(
         <div inert={busy} className="training-scope space-y-2.5">
           <div data-no-swipe="true" role="group" aria-label="Sensación después"
@@ -182,20 +206,33 @@ export function QuickSessionSheet({
     >
       <div className="training-scope space-y-3">
         <div inert={busy} className="space-y-2">
-          <div className="flex min-w-0 items-center gap-1.5">
+          {editingTitle && (
             <Input
-              type="text" value={title} maxLength={80} aria-label="Título de la sesión"
+              autoFocus
+              type="text"
+              value={title}
+              maxLength={80}
+              aria-label="Título de la sesión"
               onChange={(e) => setTitle(e.target.value)}
               onFocus={(e) => { if (e.currentTarget.value === DEFAULT_TITLE) e.currentTarget.select(); }}
-              onBlur={() => { if (!title.trim()) setTitle(DEFAULT_TITLE); }}
-              className="min-w-0 flex-1 truncate rounded-lg bg-transparent px-1 py-0.5 text-lg font-semibold tracking-tight text-[var(--ink)] placeholder:text-[var(--ink-faint)] focus-visible:bg-[var(--bg-inset)]"
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === 'Escape') {
+                  if (!title.trim()) setTitle(DEFAULT_TITLE);
+                  setEditingTitle(false);
+                }
+              }}
+              onBlur={() => {
+                if (!title.trim()) setTitle(DEFAULT_TITLE);
+                setEditingTitle(false);
+              }}
+              className="min-h-10 w-full rounded-xl bg-[var(--bg-inset)] px-3 text-sm font-medium text-[var(--ink)] placeholder:text-[var(--ink-faint)]"
             />
-            <Pencil size={13} className="shrink-0 text-[var(--ink-faint)]" aria-hidden="true" />
-          </div>
+          )}
           <PastDatePicker value={date} onChange={setDate} max={today} ariaLabel="Fecha de la sesión" compact />
         </div>
-        <QuickEntry busy={busy} aiAction={ai?.hasConfiguredModel && (
+        <QuickEntry busy={busy} unmatched={unmatched} onClearUnmatched={() => setUnmatched(false)} onParseLocal={parseLocal} aiAction={ai?.hasConfiguredModel && (
           <QuickAiAction ai={ai} text={text} catalog={catalog} items={items} busy={busy} setBusy={setBusy}
+            onParseLocal={parseLocal}
             apply={({ items: rows, additions, day: aiDay, feel }, direct) => {
               const selectedFeel = bodyFeelAfter ?? feel ?? undefined;
               let selectedDate = date;
