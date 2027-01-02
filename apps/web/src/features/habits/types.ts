@@ -37,6 +37,7 @@ export interface Habit extends Pick<
   paused: boolean;
   log: Record<string, Mark[]>;
   /** Optional branch slotId chosen by the user per calendar dateKey. */
+  pendingReviews?: Record<string, boolean>;
   leafNotes?: Record<string, string>;
   leafSlots?: Record<string, string>;
 }
@@ -48,8 +49,8 @@ export type RecordAction =
   | 'undoNegative'
   | { friction: string }
   | { editLeaf: { date: string; leafType: 'full' | 'minimal'; note: string } | null }
-  | { leaf: 'full' | 'minimal'; slotId?: string; note?: string };
+  | { leaf: 'full' | 'minimal'; slotId?: string; note?: string; pendingReview?: boolean };
 export type HabitDraft = Omit<
   Habit,
-  'id' | 'paused' | 'log' | 'leafSlots' | 'leafNotes' | 'generations' | 'burnedLeaves' | 'lastQuotaCheckWeek' | 'pausedWeekStart'
+  'id' | 'paused' | 'log' | 'leafSlots' | 'pendingReviews' | 'leafNotes' | 'generations' | 'burnedLeaves' | 'lastQuotaCheckWeek' | 'pausedWeekStart'
 >;

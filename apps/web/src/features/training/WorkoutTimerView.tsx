@@ -153,7 +153,7 @@ export function WorkoutTimerView({
   const nextDisplay = resolveTimerNextDisplay(state.timeline, snap.phaseIndex);
 
   return (
-    <div className="training-scope mx-auto flex min-h-[calc(100svh-5rem)] w-full max-w-xl flex-col justify-between gap-6 bg-transparent py-2">
+    <div className="training-scope tr-focus tr-timer mx-auto flex min-h-[calc(100svh-5rem)] w-full max-w-xl flex-col justify-between gap-6 bg-transparent py-2">
       <header className="flex items-center justify-between gap-2">
         <button
           type="button"
@@ -236,9 +236,9 @@ export function WorkoutTimerView({
         }}>Terminar y guardar</Button>
       )}
       {restored && snap.status === 'paused' && (
-        <p className="text-center text-sm text-[var(--ink-soft)]">En pausa. Pulsa reproducir para seguir.</p>
+        <p className="text-center text-sm text-[var(--ink-soft)]">En pausa</p>
       )}
-      <footer className="flex items-center justify-center gap-6 pb-16 md:pb-2">
+      <footer className="flex items-center justify-center gap-6">
         <button
           type="button"
           aria-label="Anterior"

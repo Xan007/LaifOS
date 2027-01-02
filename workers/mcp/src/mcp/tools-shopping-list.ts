@@ -5,6 +5,7 @@ import {
   getEffectivePrice,
   inferShoppingAisle,
   isPackageWeightUnit,
+  planSchema,
   priceBookSchema,
   same,
   shoppingListSchema,
@@ -38,6 +39,7 @@ const shoppingMutateArgs = z.object({
         packageSize: z.number().finite().positive().optional(),
         imageUrl: z.string().url().optional(),
         imageThumbUrl: z.string().url().refine((u) => u.startsWith("https://"), "HTTPS required").optional(),
+        planId: z.string().min(1).max(128).optional(),
         groupId: z.string().min(1).max(128).optional(),
         groupName: z.string().trim().min(1).max(160).optional(),
         note: z.string().trim().min(1).max(160).optional(),
@@ -92,7 +94,7 @@ export const SHOPPING_LIST_TOOLS: readonly McpToolDef[] = [
     name: "laifos_shopping_mutate",
     title: "Editar lista de compras",
     description:
-      "Edita la lista activa en un paso atómico: añadir sin duplicar, confirmar precios en tienda, marcar carrito, quitar o cambiar presupuesto. Para recetas usa laifos_shopping_groups.",
+      "Edita la lista activa en un paso atómico: añadir sin duplicar, confirmar precios en tienda, marcar carrito, quitar o cambiar presupuesto. Para una compra acordada desde Planes incluye planId en addItems. Para recetas usa laifos_shopping_groups.",
     action: "write",
     entityType: "shopping_list",
     inputSchema: {
@@ -126,6 +128,7 @@ export const SHOPPING_LIST_TOOLS: readonly McpToolDef[] = [
               packageSize: { type: "number", description: "Tamaño del empaque en g o ml (ej. 500)." },
               imageUrl: { type: "string" },
               imageThumbUrl: { type: "string" },
+              planId: { type: "string", description: "ID del plan de origen. Confirma el vínculo antes de añadir." },
               groupId: { type: "string" },
               groupName: { type: "string" },
               note: { type: "string" },
@@ -205,6 +208,10 @@ export const SHOPPING_LIST_TOOLS: readonly McpToolDef[] = [
         items = items.filter((i) => !i.inCart);
       }
       if (args.addItems?.length) {
+        const planIds = new Set(args.addItems.map(item => item.planId).filter(Boolean));
+        for (const id of planIds) {
+          if (id && !(await repo.get("plan", planSchema, id))) throw new Error("PLAN_NOT_FOUND");
+        }
         for (const rawItem of args.addItems) {
           const resolvedAisle = rawItem.aisle === "otros" ? inferShoppingAisle(rawItem.name) : rawItem.aisle;
           const item = { ...rawItem, aisle: resolvedAisle };
@@ -228,6 +235,7 @@ export const SHOPPING_LIST_TOOLS: readonly McpToolDef[] = [
           const candidate: ShoppingItem = {
             id: crypto.randomUUID(),
             name: item.name,
+            planId: item.planId,
             quantity: item.quantity,
             unit: item.unit,
             aisle: entry?.aisle && entry.aisle !== "otros" ? entry.aisle : item.aisle,
@@ -250,11 +258,12 @@ export const SHOPPING_LIST_TOOLS: readonly McpToolDef[] = [
             inCart: false,
           };
 
-          const existingIdx = items.findIndex((curr) => same(curr, candidate));
+          const existingIdx = items.findIndex((curr) => (!candidate.planId || !curr.planId || curr.planId === candidate.planId) && same(curr, candidate));
           if (existingIdx >= 0) {
             const prev = items[existingIdx]!;
             items[existingIdx] = {
               ...prev,
+              planId: prev.planId ?? candidate.planId,
               quantity: Number((prev.quantity + candidate.quantity).toFixed(3)),
               inCart: false,
               priceBookId: candidate.priceBookId ?? prev.priceBookId,

@@ -1,3 +1,4 @@
+import { fresherRoutine, routineReadiness } from "./routine-readiness.ts";
 import type {
   CalisthenicsExercise,
   MuscleGroup,
@@ -49,16 +50,8 @@ function templateReadinessPenalty(
   exercises: readonly CalisthenicsExercise[],
   muscleMap: MuscleReadinessMap,
 ): number {
-  const muscles = getTemplatePrimaryMuscles(template, exercises);
-  if (!muscles.length) return 0;
-  let penalty = 0;
-  for (const m of muscles) {
-    const info = muscleMap[m];
-    if (info.state === "pain") penalty += 200;
-    else if (info.state === "fatigued") penalty += 60 + info.score;
-    else if (info.state === "recovering") penalty += 20 + info.score * 0.4;
-  }
-  return penalty / muscles.length;
+  const fit = routineReadiness(template, exercises, muscleMap);
+  return fit ? fit.rank * 101 + (100 - fit.score) : Infinity;
 }
 
 /**
@@ -155,26 +148,21 @@ export function pickNextSession(
     }
   }
 
-  const others = active
-    .filter((t) => t.id !== chosen.id && !completedTodayIds.has(routineFamily(t)))
-    .sort(
-      (a, b) =>
-        templateReadinessPenalty(a, exercises, muscleMap) -
-        templateReadinessPenalty(b, exercises, muscleMap),
-    );
-  const bestAlternative = others[0] ?? null;
+  const bestAlternative = fresherRoutine(
+    chosen, available.filter(t => !completedTodayIds.has(routineFamily(t))), exercises, muscleMap,
+  );
 
   let whisperEs: string | null = null;
   if (painTargetMuscles.length > 0) {
     const names = formatPainMusclesPhrase(painTargetMuscles);
     whisperEs = bestAlternative
-      ? `Tienes molestia en ${names}. Si prefieres, hoy puedes pasar a ${bestAlternative.name} o ir muy suave.`
-      : `Tienes molestia en ${names}. Escucha tu cuerpo y haz solo lo que no moleste.`;
+      ? `Marcaste molestia en ${names}. Otra opción es ${bestAlternative.name}.`
+      : `Marcaste molestia en ${names}. Evita los movimientos que molesten.`;
   } else if (fatiguedTargetMuscles.length > 0) {
     const fatiguedLead = formatFatiguedMusclesSentence(fatiguedTargetMuscles);
     whisperEs = bestAlternative
-      ? `${fatiguedLead}. Si te provoca, puedes pasar a ${bestAlternative.name} hoy o hacer una versión suave.`
-      : `${fatiguedLead}. Puedes hacer menos series o descansar sin problema.`;
+      ? `${fatiguedLead}. Otra opción es ${bestAlternative.name}.`
+      : `${fatiguedLead}. Puedes ajustar las series.`;
   }
 
   return {
@@ -186,7 +174,18 @@ export function pickNextSession(
     fatiguedTargetMuscles,
     painTargetMuscles,
     whisperEs,
-    alternativeTemplate:
-      painTargetMuscles.length > 0 || fatiguedTargetMuscles.length > 0 ? bestAlternative : null,
+    alternativeTemplate: bestAlternative,
   };
+}
+
+/** Keep the rotation intact until a session is actually logged. */
+export function pickDailySession(...args: Parameters<typeof pickNextSession>): NextSessionRecommendation {
+  const scheduled = pickNextSession(...args);
+  if (scheduled.isManualOverride || !scheduled.alternativeTemplate) return scheduled;
+  const [templates, sessions, exercises, map, settings, now] = args;
+  const suggested = pickNextSession(templates, sessions, exercises, map, {
+    schedulingMode: settings?.schedulingMode ?? "rotation",
+    nextTemplateId: scheduled.alternativeTemplate.id,
+  }, now);
+  return { ...suggested, isManualOverride: false };
 }

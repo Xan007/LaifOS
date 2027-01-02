@@ -144,14 +144,14 @@ export function GardenView({ habits, trainingTemplates, select, record, plant, e
     >
       <header className={showCarouselNav ? 'flex min-h-11 items-center justify-end' : 'flex justify-end md:hidden'}>
         {showCarouselNav && (
-          <div className="mr-auto flex items-center text-sm tabular-nums text-[var(--ink-soft)] md:mx-auto">
+          <div className="mr-auto flex min-w-0 items-center text-sm tabular-nums text-[var(--ink-soft)] md:mx-auto">
             <button aria-label="Árbol anterior" className="grid size-11 place-items-center rounded-full hover:bg-[var(--bg-inset)] disabled:opacity-30" disabled={range.first <= 0} onClick={() => step(-1)}>
               <ChevronLeft size={18} />
             </button>
             {habits.length <= 4 ? habits.map((habit, i) => {
               const visible = i >= range.first && i < range.first + range.visible;
               return (
-                <button key={habit.id} type="button" aria-label={`Ir a ${habit.label}`} aria-pressed={visible} onClick={() => jumpTo(i)} className="grid size-11 place-items-center rounded-full hover:bg-[var(--bg-inset)]">
+                <button key={habit.id} type="button" aria-label={`Ir a ${habit.label}`} aria-pressed={visible} onClick={() => jumpTo(i)} className="grid size-11 min-w-0 place-items-center rounded-full hover:bg-[var(--bg-inset)]">
                   <span className={visible ? 'h-1.5 w-4 rounded-full bg-[var(--accent)]' : 'size-1.5 rounded-full bg-[var(--ink-faint)]/60'} />
                 </button>
               );

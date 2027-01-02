@@ -186,7 +186,7 @@ export function ActiveWorkoutView({
   });
 
   return (
-    <div className="training-scope workout-session mx-auto flex min-h-[calc(100svh-5rem)] w-full max-w-xl flex-col justify-between gap-4 py-2 pb-[max(1rem,env(safe-area-inset-bottom))]">
+    <div className="training-scope tr-focus workout-session mx-auto flex min-h-[calc(100svh-5rem)] w-full max-w-4xl flex-col justify-between gap-4 py-2 pb-[max(1rem,env(safe-area-inset-bottom))]">
       {live.notice && <p role="status" className="text-center text-xs text-[var(--ink-soft)]">{live.notice}</p>}
       <ActiveWorkoutHeader
         position={workout.items.length > 1 ? `Ejercicio ${workout.focusIdx + 1} de ${workout.items.length}` : undefined}
@@ -232,27 +232,30 @@ export function ActiveWorkoutView({
             onSelectExercise={workout.goTo}
           />
 
-          <ActiveExerciseHeading
-            name={currentExName} cue={rawCue} tempo={currentItem.tempo}
-            groupLabel={currentGroup ? `${currentGroup.labelEs} ${currentGroup.position + 1}/${currentGroup.indices.length}` : undefined}
-            exercise={currentEx} easierEx={easierEx} harderEx={harderEx} vaultLocked={vaultLocked}
-            showGuide={workout.showGuide} onToggleGuide={() => workout.setShowGuide((v) => !v)}
-            onSwapExercise={(ex) => { workout.updateCurrentItem({ exerciseId: ex.id, nameFallback: ex.name }); workout.setShowGuide(false); timers.clearHold(); }}
-          />
-
-          <ActiveExerciseSets
-            key={currentItem.exerciseId} exerciseId={currentItem.exerciseId} exercise={currentEx}
-            targetRepsOrSec={nextTarget} setDurationSec={setDurationSec} autoFlow={coach.prefs.autoFlow}
-            sets={currentItem.sets} activeSetIdx={workout.roundState.activeSetIdx} sessions={vaultLocked ? [] : sessions}
-            holdState={timers.holdState} loadNote={currentItem.loadNote} exerciseNote={currentItem.exerciseNote}
-            effort={currentItem.effort} lastLoadPlaceholder={currentHistory?.lastLoadNote} hidePrivateNotes={vaultLocked}
-            showAllSets={showAllSets} onToggleShowAllSets={() => setShowAllSets((v) => !v)}
-            onChangeLoadNote={(loadNote) => workout.updateCurrentItem({ loadNote })}
-            onChangeExerciseNote={(exerciseNote) => workout.updateCurrentItem({ exerciseNote })}
-            onChangeEffort={(effort) => workout.updateCurrentItem({ effort })}
-            onToggleHold={timers.toggleHold} onToggleHoldPause={timers.toggleHoldPause} onAdjustHold={timers.adjustHold}
-            onAdjustSet={workout.adjustSet} onToggleSetDone={markSet} onAddSet={workout.addSet}
-          />
+          <div className="tr-stage">
+            <div className="tr-instructions">
+              <ActiveExerciseHeading
+                name={currentExName} cue={rawCue} tempo={currentItem.tempo}
+                groupLabel={currentGroup ? `${currentGroup.labelEs} ${currentGroup.position + 1}/${currentGroup.indices.length}` : undefined}
+                exercise={currentEx} easierEx={easierEx} harderEx={harderEx} vaultLocked={vaultLocked}
+                showGuide={workout.showGuide} onToggleGuide={() => workout.setShowGuide((v) => !v)}
+                onSwapExercise={(ex) => { workout.updateCurrentItem({ exerciseId: ex.id, nameFallback: ex.name }); workout.setShowGuide(false); timers.clearHold(); }}
+              />
+            </div>
+            <ActiveExerciseSets
+              key={currentItem.exerciseId} exerciseId={currentItem.exerciseId} exercise={currentEx}
+              targetRepsOrSec={nextTarget} setDurationSec={setDurationSec} autoFlow={coach.prefs.autoFlow}
+              sets={currentItem.sets} activeSetIdx={workout.roundState.activeSetIdx} sessions={vaultLocked ? [] : sessions}
+              holdState={timers.holdState} loadNote={currentItem.loadNote} exerciseNote={currentItem.exerciseNote}
+              effort={currentItem.effort} lastLoadPlaceholder={currentHistory?.lastLoadNote} hidePrivateNotes={vaultLocked}
+              showAllSets={showAllSets} onToggleShowAllSets={() => setShowAllSets((v) => !v)}
+              onChangeLoadNote={(loadNote) => workout.updateCurrentItem({ loadNote })}
+              onChangeExerciseNote={(exerciseNote) => workout.updateCurrentItem({ exerciseNote })}
+              onChangeEffort={(effort) => workout.updateCurrentItem({ effort })}
+              onToggleHold={timers.toggleHold} onToggleHoldPause={timers.toggleHoldPause} onAdjustHold={timers.adjustHold}
+              onAdjustSet={workout.adjustSet} onToggleSetDone={markSet} onAddSet={workout.addSet}
+            />
+          </div>
         </motion.div>
       ) : null}
 
@@ -284,14 +287,14 @@ export function ActiveWorkoutView({
                 else workout.goTo(next);
               }
             }}
-            className="tr-press flex h-14 min-h-14 w-full items-center justify-center gap-2 rounded-full px-6 text-base! font-medium"
+            className="tr-main-action tr-press flex h-14 min-h-14 w-full items-center justify-center gap-2 rounded-full px-6 text-base! font-medium"
           >
             {primaryAction.isCompleteAction && <Check size={18} strokeWidth={2.5} />}
             <span>{primaryAction.label}</span>
           </Button>
         )}
 
-        <div className="grid grid-cols-[1fr_auto_1fr] items-center pt-1 text-sm">
+        <div className="tr-action-row grid grid-cols-[1fr_auto_1fr] items-center pt-1 text-sm">
           <button type="button" disabled={workout.focusIdx <= 0} onClick={() => workout.goTo(Math.max(0, workout.focusIdx - 1))} className="inline-flex min-h-12 cursor-pointer items-center gap-1 whitespace-nowrap rounded-full px-1 text-[var(--ink-soft)] disabled:invisible">
             <ArrowLeft size={14} /> Anterior
           </button>

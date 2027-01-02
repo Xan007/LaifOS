@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { AUTO_COUNTDOWN_SECONDS, useStepTimers } from './useStepTimers';
 import { motion, useReducedMotion } from 'motion/react';
 import {
@@ -19,6 +19,7 @@ import {
 } from '@laifos/core';
 import { Button } from '../Controls';
 import { playCheckSoft, triggerHaptic } from '../../../lib/sound-haptics';
+import { CookIllustration } from './scene/CookIllustration';
 import { CookStepExtras } from './CookStepExtras';
 import { CookTrackIcon } from './CookTrackIcon';
 
@@ -107,6 +108,8 @@ export function CookStep({
 }) {
   const reduced = useReducedMotion();
 
+  const [pauseDrawing, setPauseDrawing] = useState<boolean>();
+  const toggleDrawing = useCallback(() => setPauseDrawing(value => !(value ?? reduced)), [reduced]);
   const [finishing, finish] = useState<string>();
   useEffect(() => finish(undefined), [step.id]);
   const isLast = index === total - 1;
@@ -197,6 +200,7 @@ export function CookStep({
       ) : (
       <>
       <div className="cook-step-body">
+        <CookIllustration step={step} paused={pauseDrawing ?? Boolean(reduced)} toggle={toggleDrawing}/>
         {(track || heatBadge) && (
           <div className="cook-focus-label">
             {track && (

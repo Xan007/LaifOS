@@ -142,3 +142,14 @@ it("unlocks rebirth at 30 leaves, ripens fruits every 5 extra leaves, and accumu
   });
   expect(parsed?.[0].note).toBe("Primer mes cumplido");
 });
+
+it("verifies a quick note without adding a leaf and clears pending state on removal", () => {
+  const logs = history(1, [0]);
+  logs[0].pendingReview = true;
+  logs[0].note = "Push-ups";
+  const verified = updateHabitLeaf({ ...habit, logs }, "0", { note: "Ten push-ups" });
+  expect(verified).toHaveLength(1);
+  expect(verified[0].pendingReview).toBeUndefined();
+  expect(verified[0]).toMatchObject({ note: "Ten push-ups", leafType: "minimal" });
+  expect(deleteHabitLeaf({ ...habit, logs }, "0")[0].pendingReview).toBeUndefined();
+});

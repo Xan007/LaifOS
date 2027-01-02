@@ -95,7 +95,7 @@ describe('createWorkoutVoiceRuntime', () => {
     runtime.dispose();
   });
 
-  it('keeps exercise instructions local even with a paid provider and dynamic speech enabled', async () => {
+  it('keeps exercise instructions local when allowCloudDynamic is not requested', async () => {
     globalThis.fetch = vi.fn();
     const runtime = createWorkoutVoiceRuntime({
       voiceSettings: { ...fish, fishModel: 's3-pro' }, workerBase: '',
@@ -289,8 +289,9 @@ describe('createWorkoutVoiceRuntime', () => {
 
     expect(startVoicePrep(target, ['Tres', 'Dos'])).toBe(true);
     await vi.waitFor(() => expect(getVoicePrepSnapshot().status).toBe('done'));
-    // First cue hits sk-fish-1 (429) -> rotates to sk-fish-2 (ok); second cue goes straight to sk-fish-2!
-    expect(usedKeys).toEqual(['sk-fish-1', 'sk-fish-2', 'sk-fish-2']);
+    // With 2 healthy keys, parallel prep uses both keys and retries the failed cue on sk-fish-2.
+    expect(usedKeys).toContain('sk-fish-1');
+    expect(usedKeys.filter((k) => k === 'sk-fish-2').length).toBeGreaterThanOrEqual(2);
     resetVoicePrepNotice();
   });
 

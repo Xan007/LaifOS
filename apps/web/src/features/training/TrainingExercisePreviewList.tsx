@@ -76,15 +76,16 @@ export function TrainingExercisePreviewList({
                 type="button"
                 disabled={!ex || !onSelectExercise}
                 onClick={() => ex && onSelectExercise?.(ex.id)}
-                className="group flex min-h-12 w-full cursor-pointer items-baseline justify-between gap-3 rounded-lg py-2 text-left transition-colors hover:text-[var(--ink)] disabled:cursor-default"
+                className="tr-exercise-line group flex min-h-12 w-full cursor-pointer items-center justify-between gap-3 rounded-lg py-3 text-left transition-colors hover:text-[var(--ink)] disabled:cursor-default"
               >
-                <div className="min-w-0">
+                <span aria-hidden className="text-xs text-[var(--ink-soft)]">{String(idx + 1).padStart(2, '0')}</span>
+                <div className="min-w-0 flex-1">
                   {groupInfo?.isFirst && (
                     <span className="mb-0.5 block text-xs font-medium tracking-[0.06em] uppercase text-[var(--accent)]">
                       {groupInfo.labelEs}
                     </span>
                   )}
-                  <span className="block break-words text-base text-[var(--ink)] group-hover:text-[var(--accent)]">
+                  <span className="block break-words text-sm sm:text-base text-[var(--ink)] group-hover:text-[var(--accent)]">
                     {ex?.name ?? 'Ejercicio'}
                   </span>
                 </div>

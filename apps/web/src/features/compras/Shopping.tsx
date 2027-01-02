@@ -18,6 +18,7 @@ import { useWorkspaceHeader } from '../../components/layout/WorkspaceHeaderConte
 import { useSmartWakeLock } from '../training/hooks/useSmartWakeLock';
 import { Switcher } from './Controls';
 import { Groups } from './Groups';
+import { PlanPurchases, type PurchaseLinks } from './PlanPurchases';
 import { ShoppingList } from './ShoppingList';
 import { ShoppingAiNudge } from './ShoppingAiNudge';
 import { ShoppingSheets } from './ShoppingSheets';
@@ -31,7 +32,7 @@ const CookModeView = lazy(() =>
   import('./cook/CookModeView').then((m) => ({ default: m.CookModeView })),
 );
 
-export function Shopping({ vault }: { vault?: Vault }) {
+export function Shopping({ vault, plans, openPlan }: { vault?: Vault } & PurchaseLinks) {
   const {
     data, save, prefs, changeCurrency, error, parcels,
     offers, offersLoading, offline, offersReason, retryOffers, process,
@@ -144,7 +145,6 @@ export function Shopping({ vault }: { vault?: Vault }) {
     !cookingGroup
       ? {
           breadcrumbs: [
-            { id: 'plans-root', label: 'Planes' },
             { id: 'shopping', label: store ? 'Compras (En tienda)' : 'Compras' },
           ],
           actions: data ? (
@@ -220,7 +220,7 @@ export function Shopping({ vault }: { vault?: Vault }) {
               options={['list', 'groups'] as const}
               current={viewTab}
               select={setViewTab}
-              format={(x) => (x === 'list' ? 'Lista' : <><span>Recetas</span><span className="hidden sm:inline"> y grupos</span></>)}
+              format={(x) => (x === 'list' ? 'Lista' : <span>Cocina<span className="hidden sm:inline"> y grupos</span></span>)}
             />
           )}
           <div className="access-mobile md:!hidden">
@@ -248,6 +248,10 @@ export function Shopping({ vault }: { vault?: Vault }) {
             </motion.div>
           )}
         </AnimatePresence>
+
+        {!store && viewTab === 'list' && plans && (
+          <PlanPurchases {...controls} plans={plans} openPlan={openPlan} />
+        )}
 
         {!store && activeCookSession && !cookingGroup && (
           <motion.div

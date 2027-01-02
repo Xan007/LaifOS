@@ -174,8 +174,9 @@ export function useTrainingViewState({
     else if (kind === 'routine') { const tpl = store.templates.find((t) => t.id === id); if (tpl) { store.saveTemplate({ ...tpl, mediaLinks: [...tpl.mediaLinks, link] }); setSelectedTplId(tpl.id); setSection('routines'); } }
     else { const note = store.wikiNotes.find((n) => n.id === id); if (note) { store.saveWikiNote({ ...note, mediaLinks: [...note.mediaLinks, link] }); setSelectedNoteId(note.id); setEditingNote(null); setSection('notes'); setDesktopDetailOpen(true); } }
   };
-  const handleSaveQuickSession = (session: WorkoutSession, options?: { skipLink?: boolean }) => {
-    const prs = computeSessionPrHighlights(session, store.exercises, store.sessions);
+  const handleSaveQuickSession = (session: WorkoutSession, additions: CalisthenicsExercise[] = [], options?: { skipLink?: boolean }) => {
+    additions.forEach(store.saveExercise);
+    const prs = computeSessionPrHighlights(session, [...store.exercises, ...additions], store.sessions);
     store.saveSession(session);
     const autoPlantedLeaf = options?.skipLink ? null : (linkedHabit?.onAutoPlant?.(session, { gentle: session.kind === 'mobility' }) ?? null);
     setQuickSessionOpen(false);

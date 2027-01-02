@@ -13,14 +13,15 @@ import './dock.css';
 export function MobileNav({ view, setView, sidebar }: {
   view: ViewId;
   setView: (value: ViewId) => void;
-  sidebar?: Pick<AppSidebarData, 'habitsSubView' | 'onSelectTraining' | 'onSelectTrees'>;
+  sidebar?: Pick<AppSidebarData, 'plansSubView' | 'onSelectPlans' | 'habitsSubView' | 'onSelectTraining' | 'onSelectTrees'>;
 }) {
   const reduced = useReducedMotion();
   const sections = sidebar ? TRAINING_DOCK : SECTIONS;
-  const current = view === 'habits' && sidebar?.habitsSubView === 'training' ? 'training' : view;
+  const current = view === 'plans' && sidebar?.plansSubView === 'shopping' ? 'shopping' : view === 'habits' && sidebar?.habitsSubView === 'training' ? 'training' : view;
   const dock = useDock(current, next => {
     if (next === 'training') sidebar?.onSelectTraining('routines');
     else if (next === 'habits' && sidebar?.habitsSubView === 'training') sidebar.onSelectTrees();
+    else if (next === 'plans' && sidebar?.plansSubView === 'shopping') sidebar.onSelectPlans('plans');
     else setView(next);
   }, sections);
   const keyboardOpen = useKeyboardVisible();

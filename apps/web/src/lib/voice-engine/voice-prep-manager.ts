@@ -227,29 +227,40 @@ export function startVoicePrep(
     // plenty of headroom before falling back to #2 (errors still fall back immediately).
     const schedule = createVoiceSchedule(10_000);
 
-    for (const line of lines) {
-      if (controller.signal.aborted) break;
-      emit({ currentText: line });
-      let reason = '';
-      const picked = await schedule(chain, controller.signal, async (candidate, signal, claim) => {
-        const keys = candidate.provider === 'fish' ? candidate.fishApiKeys : candidate.geminiApiKeys;
-        const cooling = completed > 0 && isProviderPoolCoolingDown(candidate.provider, keys);
-        emit({ provider: candidate.provider, providerLabel: candidate.providerLabel });
-        const result = await synthesizeCueForTarget(candidate, line, signal, { cacheOnly: cooling, claim });
-        if (result.stopReason) reason = result.stopReason;
-        return result.ok;
-      });
-      if (controller.signal.aborted) break;
-      if (picked && picked !== target) backedUp++;
-      const res = { ok: !!picked, stopReason: picked ? '' : reason };
-      completed += 1;
-      if (!res.ok) failed += 1;
-      emit({ completed, failed, revision: state.revision + 1 });
-      if (res.stopReason) {
-        stopReason = res.stopReason;
-        break;
+    let nextIdx = 0;
+    const primaryKeyCount = target.provider === 'gemini' ? target.geminiApiKeys.length : target.fishApiKeys.length;
+    const concurrency = target.provider === 'gemini'
+      ? Math.min(4, Math.max(1, primaryKeyCount))
+      : Math.min(2, Math.max(1, primaryKeyCount));
+
+    const runWorker = async () => {
+      while (!controller.signal.aborted && !stopReason) {
+        const idx = nextIdx;
+        if (idx >= lines.length) break;
+        nextIdx += 1;
+        const line = lines[idx]!;
+        emit({ currentText: line });
+        let reason = '';
+        const picked = await schedule(chain, controller.signal, async (candidate, signal, claim) => {
+          const keys = candidate.provider === 'fish' ? candidate.fishApiKeys : candidate.geminiApiKeys;
+          const cooling = completed > 0 && isProviderPoolCoolingDown(candidate.provider, keys);
+          emit({ provider: candidate.provider, providerLabel: candidate.providerLabel });
+          const result = await synthesizeCueForTarget(candidate, line, signal, { cacheOnly: cooling, claim });
+          if (result.stopReason) reason = result.stopReason;
+          return result.ok;
+        });
+        if (controller.signal.aborted) break;
+        if (picked && picked !== target) backedUp += 1;
+        completed += 1;
+        if (!picked) {
+          failed += 1;
+          if (reason) stopReason = reason;
+        }
+        emit({ completed, failed, revision: state.revision + 1 });
       }
-    }
+    };
+
+    await Promise.all(Array.from({ length: concurrency }, () => runWorker()));
 
     if (activeAbort !== controller) return;
     activeAbort = null;

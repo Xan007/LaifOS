@@ -1,3 +1,5 @@
+import { SessionBreakdown } from './SessionBreakdown';
+import type { CalisthenicsExercise } from '@laifos/core';
 import { useState } from 'react';
 import { Check, Leaf } from 'lucide-react';
 import type {
@@ -24,7 +26,7 @@ const FEEL_AFTER_OPTIONS: Array<{ id: BodyFeelAfter; label: string }> = [
   { id: 'energized', label: 'Con energía' },
   { id: 'good', label: 'Bien' },
   { id: 'tired', label: 'Cansado' },
-  { id: 'drained', label: 'Exigido' },
+  { id: 'drained', label: 'Sin pila' },
 ];
 
 export function WorkoutSummaryView({
@@ -32,6 +34,8 @@ export function WorkoutSummaryView({
   muscleMap,
   bodyModel = 'male',
   linkedHabitLabel,
+  leafRecorded,
+  exercises,
   autoPlantedLeaf,
   prHighlights = [],
   suggestions = [],
@@ -45,6 +49,8 @@ export function WorkoutSummaryView({
   muscleMap: MuscleReadinessMap;
   bodyModel?: 'male' | 'female';
   linkedHabitLabel?: string;
+  leafRecorded?: boolean;
+  exercises?: readonly CalisthenicsExercise[];
   autoPlantedLeaf?: AutoPlantedLeafInfo | null;
   prHighlights?: readonly SessionPrHighlight[];
   suggestions?: readonly ProgressionSuggestion[];
@@ -80,10 +86,10 @@ export function WorkoutSummaryView({
   };
 
   return (
-    <div className="training-scope mx-auto w-full max-w-lg space-y-4 py-2 pb-24 sm:pb-6">
+    <div className="training-scope tr-summary mx-auto w-full max-w-lg space-y-4 py-2 pb-24 sm:pb-6">
       <div className="space-y-1.5 text-center">
         <h2 className="text-2xl font-semibold tracking-tight text-[var(--ink)]">
-          {isMobility ? `Movilidad completada (${durationMin} min)` : 'Sesión guardada'}
+          {isMobility && hasDuration ? `Movilidad completada (${durationMin} min)` : 'Sesión guardada'}
         </h2>
         <p className="text-sm tabular-nums text-[var(--ink-soft)]">
           {timerOnly
@@ -102,6 +108,10 @@ export function WorkoutSummaryView({
 
       {autoPlantedLeaf && (
         <AutoPlantedLeafStrip info={autoPlantedLeaf} onAdjust={onAdjustPlantedLeaf} />
+      )}
+
+      {!session.templateId && !timerOnly && (
+        <SessionBreakdown session={session} exercises={exercises} />
       )}
 
       {timerOnly && (
@@ -202,26 +212,32 @@ export function WorkoutSummaryView({
 
       <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
         {!autoPlantedLeaf && linkedHabitLabel && onPlantHabitLeaf && (
-          <Button
-            type="button"
-            disabled={leafPlanted}
-            onClick={() => {
-              onPlantHabitLeaf();
-              setLeafPlanted(true);
-              void playWorkoutSound('confirm');
-              triggerHaptic('medium');
-            }}
-            className="inline-flex min-h-14 items-center justify-center gap-2 rounded-full bg-[var(--bg-inset)] px-4 text-sm text-[var(--ink)] hover:bg-[var(--bg-elevated)]"
-          >
-            <Leaf size={15} className="text-[var(--accent)]" />
-            {leafPlanted ? `Hoja plantada en ${linkedHabitLabel}` : `Plantar hoja en ${linkedHabitLabel}`}
-          </Button>
+          leafPlanted || leafRecorded ? (
+            <p className="flex min-w-0 items-center gap-2 text-sm text-[var(--ink-soft)]">
+              <Leaf size={16} className="shrink-0 text-[var(--accent)]" />
+              <span className="break-words">Hoja plantada en {linkedHabitLabel}</span>
+            </p>
+          ) : (
+            <Button
+              type="button"
+              onClick={() => {
+                onPlantHabitLeaf();
+                setLeafPlanted(true);
+                void playWorkoutSound('confirm');
+                triggerHaptic('medium');
+              }}
+              className="inline-flex min-h-14 items-center justify-center gap-2 rounded-full bg-[var(--bg-inset)] px-4 text-sm text-[var(--ink)] hover:bg-[var(--bg-elevated)]"
+            >
+              <Leaf size={15} className="text-[var(--accent)]" />
+              {`Plantar hoja en ${linkedHabitLabel}`}
+            </Button>
+          )
         )}
         <Button
           type="button"
           variant="primary"
           onClick={handleFinish}
-          className="min-h-14 rounded-full px-6 text-sm font-medium sm:ml-auto"
+          className="tr-main-action min-h-14 rounded-full px-6 text-sm font-medium sm:ml-auto"
         >
           Volver a Entreno
         </Button>

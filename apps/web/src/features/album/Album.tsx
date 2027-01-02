@@ -1,9 +1,8 @@
+import { AlbumContext, useOpenAlbum } from './AlbumContext';
 import { Skeleton } from '../../components/ui/Skeleton';
 import {
-  createContext,
   lazy,
   Suspense,
-  useContext,
   useState,
   useRef,
   useLayoutEffect,
@@ -37,11 +36,6 @@ export type AlbumData = {
   visit: (where: 'trees' | 'moves' | 'journal' | 'plans', id?: string) => void;
   leaves: number;
 };
-const Open = createContext<((page: Page, planId?: string) => void) | null>(null);
-export function useOpenAlbum() {
-  return useContext(Open);
-}
-
 export function AlbumLink({ page, planId, children }: { page: Page; planId?: string; children?: ReactNode }) {
   const open = useOpenAlbum();
   const Icon = page === 'room' ? Images : BookOpen;
@@ -77,7 +71,7 @@ export function Album({ children, data, initial }: { children: ReactNode; data: 
   }, [page]);
   const content = page ? data() : null;
   return (
-    <Open.Provider value={open}>
+    <AlbumContext.Provider value={open}>
       {children}
       {page &&
         content &&
@@ -127,6 +121,6 @@ export function Album({ children, data, initial }: { children: ReactNode; data: 
           </ModalLayerBoundary>,
           document.body,
         )}
-    </Open.Provider>
+    </AlbumContext.Provider>
   );
 }

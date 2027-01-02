@@ -117,7 +117,7 @@ export function ExerciseDetailView({
 
   return (
     <>
-      <article className="mx-auto w-full max-w-[640px] space-y-6 pb-10">
+      <article className="tr-reader mx-auto w-full max-w-2xl space-y-6 pb-10">
         {onBack && (
           <Button
             type="button"
@@ -132,7 +132,7 @@ export function ExerciseDetailView({
 
         <header className="flex items-start justify-between gap-4 border-b border-[var(--line)] pb-4">
           <div className="min-w-0 space-y-1">
-            <h2 className="text-2xl font-semibold tracking-[-0.025em] text-[var(--ink)]">
+            <h2 className="break-words text-2xl font-semibold tracking-[-0.025em] text-[var(--ink)]">
               {exercise.name}
             </h2>
             <p className="text-xs text-[var(--ink-faint)]">

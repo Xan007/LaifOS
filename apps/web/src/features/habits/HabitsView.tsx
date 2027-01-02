@@ -6,7 +6,8 @@ import { LoadSurface } from '../../components/ui/LoadSurface';
 import { SwipeableSubTabs } from '../../components/ui/SwipeableSubTabs';
 import { useWorkspaceShell } from '../../components/layout/WorkspaceHeaderContext';
 import { buildLinkedTrainingHabitBridge } from './linkedTrainingBridge';
-import { MAX_PINNED_IN_HOY, type Habit, type HabitDraft, type RecordAction } from './habits';
+import { dayKey, MAX_PINNED_IN_HOY, type Habit, type HabitDraft, type RecordAction } from './habits';
+import { TrainingTree } from './TrainingTree';
 import { GardenView } from './GardenView';
 import { SegmentedSubTabs } from '../../components/ui/SegmentedSubTabs';
 import { HabitEditor } from './HabitEditor';
@@ -104,6 +105,17 @@ export function HabitsView(p: HabitsViewProps) {
     () => buildLinkedTrainingHabitBridge({ activeHabits: active, trainingStore, onRecord }),
     [active, onRecord, trainingStore],
   );
+  const linkedTree = linkedHabit ? active.find((h) => h.id === linkedHabit.id) : undefined;
+  const linkedHabitWithNav = linkedHabit && linkedTree
+    ? {
+        ...linkedHabit,
+        onOpen: () => {
+          select(linkedTree.id);
+          setSubView('trees');
+        },
+        pending: Object.keys(linkedTree.pendingReviews ?? {}).length,
+      }
+    : linkedHabit;
 
   useEffect(() => { if (route.habitId) select(route.habitId); }, [route]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
@@ -141,7 +153,7 @@ export function HabitsView(p: HabitsViewProps) {
     setEditor(null);
   }
 
-  const tabs = habitTabs(Boolean(tree), false);
+  const tabs = habitTabs(Boolean(tree), Boolean(trainingStore));
   const tab = trainingStore && activeSubView === 'training' ? 'training' : garden ? 'garden' : 'tree';
   const changeTab = (next: HabitTab) => {
     if (next === 'training') return setSubView('training');
@@ -172,22 +184,27 @@ export function HabitsView(p: HabitsViewProps) {
         >
           {trainingStore && activeSubView === 'training' ? (
             <LoadSurface key="habits-training" kind="training" defer>
-              <LazyTrainingView
-                store={trainingStore}
-                ai={trainingAi}
-                section={trainingSection}
-                onSectionChange={onTrainingSectionChange}
-                linkedHabit={linkedHabit}
-                incomingShare={incomingShare}
-                onClearIncomingShare={onClearIncomingShare}
-                onFocusSessionChange={setFocusWorkout}
-                onSimulateShare={onSimulateShare}
-              />
+              <TrainingTree.Provider value={linkedTree && {
+                habit: linkedTree,
+                record: (action, date = dayKey()) => onRecord(linkedTree.id, date, action),
+              }}>
+                <LazyTrainingView
+                  store={trainingStore}
+                  ai={trainingAi}
+                  section={trainingSection}
+                  onSectionChange={onTrainingSectionChange}
+                  linkedHabit={linkedHabitWithNav}
+                  incomingShare={incomingShare}
+                  onClearIncomingShare={onClearIncomingShare}
+                  onFocusSessionChange={setFocusWorkout}
+                  onSimulateShare={onSimulateShare}
+                />
+              </TrainingTree.Provider>
             </LoadSurface>
           ) : (
             <div className={garden ? 'mx-auto w-full max-w-5xl' : 'mx-auto w-full max-w-2xl'}>
-              {tree && <div className="mx-auto mb-4 hidden max-w-64 md:flex" data-no-swipe="true">
-                <SegmentedSubTabs items={[{ id: 'garden', label: 'Jardín' }, { id: 'tree', label: 'Árbol' }] as const}
+              {tree && <div className="mx-auto mb-4 hidden max-w-sm md:flex" data-no-swipe="true">
+                <SegmentedSubTabs items={tabs}
                   layoutId="garden-mode" ariaLabel="Vista de árboles" active={garden ? 'garden' : 'tree'}
                   onChange={changeTab}/>
               </div>}
@@ -209,6 +226,13 @@ export function HabitsView(p: HabitsViewProps) {
                   trainingTemplates={trainingStore?.templates}
                   onGoToTraining={trainingStore ? () => setSubView('training') : undefined}
                   onEdit={() => setEditor(tree)}
+                  trainingLink={trainingStore && {
+                    linked: linkedHabit?.id === tree.id,
+                    previous: linkedHabit?.label,
+                    toggle: () => trainingStore.updateSettings({
+                      linkedHabitId: linkedHabit?.id === tree.id ? undefined : tree.id,
+                    }),
+                  }}
                   onPin={() => togglePin(tree)}
                   onOpenMobileList={() => setMobileSheetOpen(true)}
                   record={(day, action) => onRecord(tree.id, day, action)}

@@ -247,6 +247,7 @@ export function writeCookScratchpad(params: {
       ingredients: s.ingredients,
       ingredientRefs: s.ingredientRefs,
       troubleshooting: s.troubleshooting,
+      scene: s.scene,
       visualCue: s.visualCue,
       tip: s.tip,
       durationMinutes: s.durationMinutes,

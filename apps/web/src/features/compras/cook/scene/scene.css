@@ -1,0 +1,37 @@
+.cook-overlay .cook-illustration {
+  position: relative;
+  display: grid;
+  place-items: center;
+  margin: 0 auto clamp(8px, 2dvh, 20px);
+  width: 100%;
+  max-width: 424px;
+  color: var(--ink);
+  isolation: isolate;
+}
+.cook-overlay .cook-illustration > svg {
+  display: block;
+  width: 100%;
+  height: clamp(116px, 25dvh, 228px);
+  max-height: 54vw;
+  pointer-events: none;
+}
+.cook-overlay .cook-illustration > button {
+  position: absolute;
+  bottom: 0;
+  right: 0;
+  display: grid;
+  place-items: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  background: transparent;
+  color: var(--ink-soft);
+  border-radius: 50%;
+}
+@media (hover: hover) {
+  .cook-overlay .cook-illustration > button:hover { background: var(--bg-inset); color: var(--ink); }
+}
+@media (max-height: 690px) {
+  .cook-overlay .cook-step-card .cook-step-body { padding-block: 8px; }
+  .cook-overlay .cook-illustration > svg { height: clamp(96px, 20dvh, 136px); }
+}

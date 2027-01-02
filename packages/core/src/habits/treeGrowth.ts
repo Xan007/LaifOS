@@ -9,7 +9,7 @@ export function validLeafDate(date: string, today: string) {
 }
 
 function clearLeaf(log: HabitLog): HabitLog {
-  const { leafType, note, slotId, ...rest } = log;
+  const { leafType, note, pendingReview, slotId, ...rest } = log;
   return { ...rest, positiveCount: 0 };
 }
 
@@ -29,7 +29,7 @@ function editLeaf(history: History, logId: string, patch?: Patch) {
   const next = history.logs.map(log => {
     if (log.habitId !== history.id) return log;
     if (patch && log === target) return {
-      ...log, date, slotId: source.slotId, positiveCount: source.positiveCount,
+      ...log, date, pendingReview: undefined, slotId: source.slotId, positiveCount: source.positiveCount,
       leafType: patch.leafType ?? dailyLeaf(source), note: (patch.note ?? source.note)?.trim() || undefined,
     };
     return log.date === source.date && dailyLeaf(log) ? clearLeaf(log) : log;
@@ -38,7 +38,7 @@ function editLeaf(history: History, logId: string, patch?: Patch) {
     let id = "leaf-" + date + "-" + history.id.slice(0, 96);
     let suffix = 0;
     while (history.logs.some(l => l.id === id)) id = id.slice(0, 112) + "-" + (++suffix);
-    next.push({ ...source, id, date, negativeCount: 0, frictionNote: undefined,
+    next.push({ ...source, id, date, pendingReview: undefined, negativeCount: 0, frictionNote: undefined,
       note: (patch.note ?? source.note)?.trim() || undefined, leafType: patch.leafType ?? dailyLeaf(source) });
   }
   return next.sort((a, b) => a.date.localeCompare(b.date));

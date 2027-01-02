@@ -105,7 +105,7 @@ export function WikiWriteView({
   };
 
   return (
-    <div className="mx-auto w-full max-w-[640px] space-y-5 pb-12">
+    <div className="tr-reader mx-auto w-full max-w-2xl space-y-5 pb-12">
       <header className="flex items-center justify-between gap-2">
         <Button type="button" variant="quiet" onClick={() => void handleFinish()} className="inline-flex items-center gap-1.5 px-2.5 py-2 text-[13px]">
           <ArrowLeft size={15} /> Listo
@@ -123,7 +123,7 @@ export function WikiWriteView({
           schedule({ title: e.target.value });
         }}
         placeholder="Título del apunte"
-        className="w-full border-0 bg-transparent px-0 text-2xl font-semibold tracking-[-0.025em] text-[var(--ink)] placeholder:text-[var(--ink-faint)] focus-visible:outline-none sm:text-[26px]"
+        className="w-full border-0 bg-transparent px-0 break-words text-2xl font-semibold tracking-[-0.025em] text-[var(--ink)] placeholder:text-[var(--ink-faint)] focus-visible:outline-none sm:text-[26px]"
       />
 
       <div className="flex flex-wrap gap-1.5">

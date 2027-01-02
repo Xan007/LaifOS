@@ -40,7 +40,7 @@ export function PinnedHabits({
           const count = leaves(habit).length;
           const slips = marks.filter(mark => mark === 'neg').length;
           const label = leaf === 'full' ? 'hoja completa' : 'hoja mínima';
-          const status = leaf ? `Hoy, ${label}` : count ? `${count} ${count === 1 ? 'hoja' : 'hojas'}` : 'Sin hojas aún';
+          const status = habit.pendingReviews?.[today] ? 'Por verificar' : leaf ? `Hoy, ${label}` : count ? `${count} ${count === 1 ? 'hoja' : 'hojas'}` : 'Sin hojas aún';
           return (
             <li key={habit.id} className="flex flex-col gap-2 py-3 @min-[30rem]:flex-row @min-[30rem]:items-center">
               <Button type="button" onClick={() => onInspectHabit(habit)}

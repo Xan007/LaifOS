@@ -1,3 +1,4 @@
+import { QuickLeafNote } from './QuickLeafNote';
 import { AnimatePresence } from 'motion/react';
 import { lazy, Suspense, useMemo, useState } from 'react';
 import { canSowNextGeneration, describeTrainingLinkEs, type WorkoutTemplate } from '@laifos/core';
@@ -31,6 +32,7 @@ export interface HabitRowProps {
   ai?: HabitRootAiContext;
   onEdit: () => void;
   onPin: () => void;
+  trainingLink?: { linked: boolean; previous?: string; toggle: () => void };
   onOpenMobileList?: () => void;
   onGoToTraining?: () => void;
   trainingTemplates?: readonly WorkoutTemplate[];
@@ -145,6 +147,14 @@ export function HabitRow({
           </button>
         </div>
 
+        {!sownToday && (
+          <QuickLeafNote
+            key={today + String(habit.pendingReviews?.[today])}
+            habit={habit}
+            record={(action) => record(today, action)}
+          />
+        )}
+
         {!todayLeaf && (success || habit.minimalDefinition) && (
           <p className="text-center text-xs text-[var(--ink-soft)]">
             {success && <span>Completa: {success}</span>}
@@ -215,7 +225,6 @@ export function HabitRow({
           />
         )}
       </AnimatePresence>
-
       {bridgeOpen && (
         <Suspense fallback={null}>
           <StartBridgeSheet

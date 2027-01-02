@@ -119,6 +119,7 @@ export const habitLogSchema = z.object({
   leafType: z.enum(["full", "minimal"]).optional(),
   note: z.string().trim().max(240).regex(/^[^\r\n]*$/).optional(),
   slotId: z.string().min(1).max(64).optional(),
+  pendingReview: z.boolean().optional(),
   frictionNote: z.string().max(1000).optional(),
   date: civilDateSchema,
   positiveCount: z.number().int().min(0),

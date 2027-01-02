@@ -35,9 +35,16 @@ function CompactStepper({
       >
         <Minus size={13} />
       </button>
-      <span className="min-w-[1.6rem] text-center text-sm font-semibold tabular-nums text-[var(--ink)]">
-        {value}
-      </span>
+      <input aria-label={ariaLabel} inputMode="numeric" key={value}
+        defaultValue={value} onFocus={event => event.currentTarget.select()}
+        onBlur={event => {
+          const raw = event.currentTarget.value.trim();
+          const next = /^\d+$/.test(raw) ? Math.min(max, Math.max(min, Number(raw))) : value;
+          event.currentTarget.value = String(next);
+          onChange(next);
+        }}
+        onKeyDown={event => { if (event.key === 'Enter') event.currentTarget.blur(); }}
+        className="h-9 w-11 rounded-lg bg-[var(--bg-inset)] text-center font-semibold tabular-nums" />
       <button
         type="button"
         aria-label={`Sumar ${ariaLabel}`}
@@ -119,6 +126,10 @@ export function QuickSessionItemRow({
       <div className="flex items-center justify-between gap-2">
         <div className="flex min-w-0 items-baseline gap-2">
           <span className="truncate text-sm font-medium text-[var(--ink)]">{item.name}</span>
+          {item.isAdHoc && <button type="button" className="text-xs text-[var(--accent)]"
+            onClick={() => onUpdate({ mode: isHold ? 'reps' : 'hold' })}>
+            {isHold ? 'Usar reps' : 'Usar segundos'}
+          </button>}
           {patternLabel && (
             <span className="shrink-0 text-[11px] text-[var(--ink-faint)]">{patternLabel}</span>
           )}
@@ -156,7 +167,7 @@ export function QuickSessionItemRow({
               unit={repUnit}
               step={repStep}
               min={1}
-              max={600}
+              max={3600}
               ariaLabel={`${repUnit} de ${item.name}`}
               onChange={(repsOrSec) => onUpdate({ repsOrSec })}
             />
@@ -180,7 +191,7 @@ export function QuickSessionItemRow({
                   unit={repUnit}
                   step={repStep}
                   min={1}
-                  max={600}
+                  max={3600}
                   ariaLabel={`${repUnit} serie ${idx + 1} de ${item.name}`}
                   onChange={(next) => updateDetailedSet(idx, next)}
                 />

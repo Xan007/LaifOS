@@ -33,7 +33,7 @@ export function QuickSessionPicker({
       <div className="relative">
         <Search size={14} className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-[var(--ink-faint)]" />
         <Input
-          type="search"
+          type="search" maxLength={120} aria-label="Buscar ejercicio"
           value={query}
           onChange={(e) => onQueryChange(e.target.value)}
           placeholder="Buscar o escribir ejercicio..."

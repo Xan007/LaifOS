@@ -1,6 +1,6 @@
 import { useRoutineSearch } from './hooks/useRoutineSearch';
 import { useMemo, useState } from 'react';
-import { motion } from 'motion/react';
+import { SegmentedSubTabs } from '../../components/ui/SegmentedSubTabs';
 import { Plus, Search } from 'lucide-react';
 import {
   createMobilityPresetData, getSupersetGroups, isLinkedWithNext,
@@ -9,7 +9,6 @@ import {
   type WorkoutKind, type WorkoutTemplate, type WorkoutTemplateExercise,
 } from '@laifos/core';
 import { Button, Input } from '../../components/ui/Controls';
-import { SPRING_TACTILE } from '../../lib/motion';
 import { triggerHaptic } from '../../lib/sound-haptics';
 import { MediaLinksField } from './MediaLinksField';
 import { MobilityPresetPicker } from './MobilityPresetPicker';
@@ -145,23 +144,8 @@ export function RoutineBuilderSheet({
           />
 
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="relative flex w-fit rounded-full bg-[var(--bg-inset)] p-0.5 text-xs">
-              {([['strength', 'Fuerza'], ['mobility', 'Movilidad']] as const).map(([id, label]) => (
-                <button
-                  key={id}
-                  type="button"
-                  onClick={() => { triggerHaptic('selection'); setKind(id); }}
-                  className={`relative z-10 cursor-pointer rounded-full px-3.5 py-1.5 font-medium transition-colors ${
-                    kind === id ? 'text-[var(--ink)]' : 'text-[var(--ink-faint)]'
-                  }`}
-                >
-                  {kind === id && (
-                    <motion.span layoutId="routine-kind-pill" transition={SPRING_TACTILE} className="absolute inset-0 -z-10 rounded-full bg-[var(--bg-elevated)]" />
-                  )}
-                  {label}
-                </button>
-              ))}
-            </div>
+            <SegmentedSubTabs<WorkoutKind> active={kind} onChange={setKind} ariaLabel="Tipo de rutina"
+              layoutId="routine-kind-pill" items={[{ id: 'strength', label: 'Fuerza' }, { id: 'mobility', label: 'Movilidad' }]} />
 
             {template && !isVariantDraft && !isMobility && onOpenWarmup && (
               <button

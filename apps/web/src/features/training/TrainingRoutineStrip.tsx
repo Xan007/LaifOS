@@ -26,10 +26,10 @@ export function TrainingRoutineStrip({
 
   return (
     <div
-      className="flex min-w-0 items-center gap-1.5 overflow-x-auto pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+      className="tr-routine-list" aria-orientation="vertical"
       role="tablist"
       onKeyDown={(event) => {
-        const step = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0;
+        const step = ['ArrowDown', 'ArrowRight'].includes(event.key) ? 1 : ['ArrowUp', 'ArrowLeft'].includes(event.key) ? -1 : 0;
         if (!step) return;
         event.preventDefault();
         const tabs = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]'));
@@ -62,7 +62,7 @@ export function TrainingRoutineStrip({
               onHover?.(null);
               if (!active) onSelect(tpl.id);
             }}
-            className={`relative inline-flex min-h-12 shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 text-sm font-medium transition-colors ${
+            className={`relative isolate flex w-full cursor-pointer items-center gap-2 rounded-2xl px-3 py-3 text-left text-sm font-medium transition-colors ${
               active
                 ? 'text-[var(--ink)]'
                 : 'text-[var(--ink-soft)] hover:bg-[var(--bg-elevated)] hover:text-[var(--ink)]'
@@ -72,7 +72,7 @@ export function TrainingRoutineStrip({
               <motion.span
                 layoutId={id}
                 transition={reduced ? { duration: 0 } : SPRING_TACTILE}
-                className="absolute inset-0 -z-10 rounded-full bg-[var(--bg-inset)]"
+                className="absolute inset-0 -z-10 rounded-2xl bg-[var(--bg-inset)]"
               />
             )}
             {isNext && (
@@ -81,7 +81,8 @@ export function TrainingRoutineStrip({
                 className="size-1.5 shrink-0 rounded-full bg-[var(--accent)]"
               />
             )}
-            <span>{tpl.name}</span>
+            <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{tpl.name}</span>
+            <span className="text-xs text-[var(--ink-soft)]" aria-label={tpl.exercises.length + ' ejercicios'}>{tpl.exercises.length}</span>
           </button>
         );
       })}

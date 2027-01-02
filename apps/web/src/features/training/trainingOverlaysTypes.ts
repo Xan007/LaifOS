@@ -29,7 +29,7 @@ export interface TrainingOverlaysProps {
   setHistoryOpen: (open: boolean) => void;
   quickSessionOpen: boolean;
   setQuickSessionOpen: (open: boolean) => void;
-  onSaveQuickSession: (session: WorkoutSession, options?: { skipLink?: boolean }) => void;
+  onSaveQuickSession: (session: WorkoutSession, additions?: CalisthenicsExercise[], options?: { skipLink?: boolean }) => void;
   timerSetupOpen: boolean;
   setTimerSetupOpen: (open: boolean) => void;
   equipmentOpen: boolean;

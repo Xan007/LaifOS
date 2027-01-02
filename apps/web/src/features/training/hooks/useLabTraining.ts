@@ -1,9 +1,8 @@
+import { useTrainingReadiness } from './useTrainingReadiness';
 import { useCallback, useMemo, useState } from 'react';
 import {
-  computeMuscleReadiness,
   createOptionalStarterLibrary,
   normalizeSupersetGroups,
-  pickNextSession,
   type CalisthenicsExercise,
   type MuscleFeelLog,
   type MuscleFeelStatus,
@@ -30,8 +29,7 @@ export function useLabTraining(): TrainingStore {
   const [timers, setTimers] = useState<SavedWorkoutTimer[]>(initial.timers);
   const [settings, setSettings] = useState<TrainingSettings>(initial.settings);
 
-  const muscleMap = useMemo(() => computeMuscleReadiness(sessions, exercises, feelLogs), [sessions, exercises, feelLogs]);
-  const nextSession = useMemo(() => pickNextSession(templates, sessions, exercises, muscleMap, settings), [templates, sessions, exercises, muscleMap, settings]);
+  const { muscleMap, nextSession } = useTrainingReadiness({ templates, sessions, exercises, feelLogs, settings });
 
   const saveExercise = useCallback((ex: CalisthenicsExercise) => {
     setExercises((prev) => [...prev.filter((e) => e.id !== ex.id), { ...ex, updatedAt: new Date().toISOString() }].sort((a, b) => a.name.localeCompare(b.name, 'es')));

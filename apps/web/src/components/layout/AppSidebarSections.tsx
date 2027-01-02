@@ -143,43 +143,23 @@ export function AppSidebarSections({
       </SidebarBranchRow>
 
       <SidebarBranchRow rowId="habits" label="Hábitos" icon={<Leaf size={16} />}
-        active={inHabits && habitsSubView === 'trees' && !sectionsOpen.habits}
+        active={inHabits && habitsSubView === 'trees' && (!sectionsOpen.habits || !data.selectedTreeId)}
+        addLabel="Plantar árbol" onAdd={() => { onNavigate(); data.onNewTree(); }}
         expanded={sectionsOpen.habits} hasChildren
         expandLabel="Mostrar opciones de Hábitos" collapseLabel="Ocultar opciones de Hábitos"
         onPrepare={() => prepareView('habits')} onToggleExpand={() => onToggleSection('habits')}
         onSelect={() => { onNavigate(); data.onSelectTrees(); }}>
-        <div className="sidebar-children">
-          <SidebarStaggerItem index={0}>
-            <SidebarBranchRow
-              rowId="habits:trees"
-              label="Árboles"
-              icon={<Leaf size={15} className="shrink-0" />}
-              active={inHabits && habitsSubView === 'trees' && (!expanded.trees || !data.trees.some(tree => tree.id === data.selectedTreeId))}
-              expanded={expanded.trees}
-              hasChildren={data.trees.length > 0}
-              expandLabel="Mostrar árboles"
-              collapseLabel="Ocultar árboles"
-              addLabel="Plantar árbol"
-              onPrepare={() => prepareView('habits')}
-              onSelect={() => { onNavigate(); data.onSelectTrees(); }}
-              onAdd={() => { onNavigate(); data.onNewTree(); }}
-              onToggleExpand={() => onToggleExpanded('trees')}
-            >
-              <SidebarInlineItemList
-                prefix="tree"
-                items={data.trees}
-                activeId={data.selectedTreeId}
-                sectionActive={inHabits && habitsSubView === 'trees'}
-                onSelect={(id) => { onNavigate(); data.onSelectTrees(id); }}
-              />
-            </SidebarBranchRow>
-          </SidebarStaggerItem>
-
-        </div>
+        <SidebarInlineItemList
+          prefix="tree"
+          items={data.trees}
+          activeId={data.selectedTreeId}
+          sectionActive={inHabits && habitsSubView === 'trees'}
+          onSelect={(id) => { onNavigate(); data.onSelectTrees(id); }}
+        />
       </SidebarBranchRow>
 
       <SidebarBranchRow rowId="plans" label="Planes" icon={<StickyNote size={16} />}
-        active={inPlans && !sectionsOpen.plans}
+        active={inPlans && plansSubView !== 'shopping' && !sectionsOpen.plans}
         expanded={sectionsOpen.plans} hasChildren
         expandLabel="Mostrar opciones de Planes" collapseLabel="Ocultar opciones de Planes"
         onPrepare={() => prepareView('plans')} onToggleExpand={() => onToggleSection('plans')}
@@ -224,19 +204,14 @@ export function AppSidebarSections({
             </SidebarRow>
           </SidebarStaggerItem>
 
-          <SidebarStaggerItem index={2}>
-            <SidebarRow
-              rowId="plans:shopping"
-              active={inPlans && plansSubView === 'shopping'}
-              onPointerEnter={() => prepareView('plans')}
-              onClick={() => { onNavigate(); data.onSelectPlans('shopping'); }}
-              icon={<ShoppingBasket size={15} className="shrink-0" />}
-            >
-              <span className="min-w-0 flex-1 truncate">Compras</span>
-            </SidebarRow>
-          </SidebarStaggerItem>
         </div>
       </SidebarBranchRow>
+      <SidebarRow rowId="shopping" active={inPlans && plansSubView === 'shopping'}
+        className="sidebar-row--primary" icon={<ShoppingBasket size={16} />}
+        onPointerEnter={() => prepareView('plans')}
+        onClick={() => { onNavigate(); data.onSelectPlans('shopping'); }}>
+        Compras
+      </SidebarRow>
     </div>
   );
 }

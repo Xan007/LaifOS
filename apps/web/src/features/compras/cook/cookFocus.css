@@ -169,6 +169,25 @@
   border-radius: 11px;
 }
 
+/* Keep the timer usable with one hand without clipping the last action. */
+@media (pointer: coarse), (max-width: 600px) {
+  .cook-overlay.cook-overlay .cook-timer-chip :is(.cook-clock-name, .cook-timer-chip-main, .cook-timer-mini),
+  .cook-overlay.cook-overlay .cook-timers-tray .cook-timer-add-chip {
+    height: 44px;
+    min-height: 44px;
+  }
+  .cook-overlay.cook-overlay .cook-timer-chip .cook-timer-mini,
+  .cook-overlay.cook-overlay .cook-timers-tray .cook-timer-add-chip {
+    min-width: 44px;
+  }
+  .cook-overlay .cook-timer-chip:has([aria-expanded="true"]) {
+    max-width: calc(100vw - 90px);
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+  .cook-overlay .cook-timer-chip-actions { margin-left: 0; }
+}
+
 /* Main step stage */
 .cook-overlay .cook-main {
   max-width: 520px;

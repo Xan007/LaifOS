@@ -1,3 +1,4 @@
+import { CollectionButton } from './CollectionButton';
 import { QuickSyncButton } from '../../features/sync/QuickSyncButton';
 import { MessageCircle } from 'lucide-react';
 import { PanelLeft, Search } from 'lucide-react';
@@ -10,7 +11,7 @@ function resolveMobileTitle(data: AppSidebarData): string {
   if (data.view === 'today') return 'Hoy';
   if (data.view === 'journal') return 'Diario';
   if (data.view === 'habits') return data.habitsSubView === 'training' ? 'Entreno' : 'Hábitos';
-  if (data.view === 'plans') return 'Planes';
+  if (data.view === 'plans') return data.plansSubView === 'shopping' ? 'Compras' : 'Planes';
   if (data.view === 'university') return 'Universidad';
   if (data.view === 'settings') return 'Ajustes';
   if (data.view === 'chat') return 'Chat';
@@ -57,7 +58,7 @@ export function MobileWorkspaceHeader({
       </div>
 
       <div className="flex shrink-0 items-center gap-1">
-        {!data.simpleView && <QuickSyncButton/>}
+        {!data.simpleView && <><CollectionButton /><QuickSyncButton/></>}
         {data.simpleView && (
           <button
             type="button"

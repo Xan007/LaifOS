@@ -38,6 +38,8 @@ export interface LinkedTrainingHabitBridge {
   id: string;
   label: string;
   onPlantLeaf: () => void;
+  onOpen?: () => void;
+  pending?: number;
   quotaLabel?: string;
   atRisk?: boolean;
   warningEs?: string;

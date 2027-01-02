@@ -16,7 +16,17 @@ export async function verifyTools(callMcp:Call) {
     expect(toolsList.find(t => t.name === "laifos_todo_create")).toMatchObject({ annotations: { readOnlyHint: false } });
     const invalid = await callMcp("tools/call", { name: "laifos_university_get", arguments: { day: 7 } });
     expect(invalid.json.result).toMatchObject({ isError: true, content: [{ text: expect.stringContaining("day") }] });
-    expect(toolsList.length).toBe(39);
+    expect(toolsList.length).toBe(40);
+    expect(toolsList.find(t => t.name === "laifos_cook_animation")).toMatchObject({ annotations: { readOnlyHint: true } });
+    const animate = async (args: Record<string, unknown>) => (await callMcp("tools/call", {
+      name: "laifos_cook_animation", arguments: args,
+    })).json.result;
+    const guide = (await animate({}))?.structuredContent as { examples: unknown[] };
+    expect(guide.examples.length).toBeGreaterThan(1);
+    for (const scene of guide.examples) {
+      expect(await animate({ scene })).toMatchObject({ structuredContent: { valid: true, scene } });
+    }
+    expect(await animate({ scene: { action: "custom" } })).toMatchObject({ isError: true });
     const date = "2026-02-12";
     const morning = async (args?: Record<string, unknown>) => (await callMcp("tools/call", {
       name: args ? "laifos_morning_update" : "laifos_morning_get", arguments: { date, ...args },
@@ -120,6 +130,7 @@ export async function verifyTools(callMcp:Call) {
         addItems: [
           {
             name: "Leche deslactosada",
+            planId: createdPlan.id,
             quantity: 2,
             unit: "l",
             aisle: "lacteos",
@@ -137,6 +148,7 @@ export async function verifyTools(callMcp:Call) {
       items: Array<{ id: string; priceSource: string; plu?: string }>;
     };
     expect(mutatedContent.totalItems).toBe(1);
+    expect(mutatedContent.items[0]).toMatchObject({ planId: createdPlan.id });
     expect(mutatedContent.items[0]?.priceSource).toBe("web");
     expect(mutatedContent.items[0]?.plu).toBe("102030");
 
@@ -220,6 +232,7 @@ export async function verifyTools(callMcp:Call) {
           {
             title: "Cocer pasta",
             text: "Cocina la pasta al dente.",
+            scene: { action: "boil", food: "pasta", pace: "gentle" },
             visualCue: "Blanda por fuera y firme al centro",
             ingredients: ["1 paq Pasta fettuccine"],
             durationMinutes: 10,
@@ -229,11 +242,27 @@ export async function verifyTools(callMcp:Call) {
     });
     const recipeGroup = (
       upsertedRecipe.json.result?.structuredContent as {
-        group: { id: string; steps: Array<{ visualCue?: string; title?: string }> };
+        group: { id: string; steps: Array<{ id: string; visualCue?: string; title?: string }> };
       }
     ).group;
     expect(recipeGroup.steps).toHaveLength(1);
+    expect(recipeGroup.steps[0]).toMatchObject({ scene: { action: "boil", food: "pasta", pace: "gentle" } });
     expect(recipeGroup.steps[0]?.visualCue).toBe("Blanda por fuera y firme al centro");
+    const changeDrawing = async (action: string, args: Record<string, unknown>) =>
+      (await callMcp("tools/call", { name: "laifos_shopping_groups",
+        arguments: { action, groupId: recipeGroup.id, ...args } })).json.result;
+    const recipeStepId = recipeGroup.steps[0]!.id;
+    const scene = guide.examples[0];
+    expect(await changeDrawing("clear_scene", {})).toMatchObject({ isError: true });
+    expect(await changeDrawing("set_scene", { stepId: recipeStepId, scene })).toMatchObject({
+      structuredContent: { group: { steps: [{ scene, durationMinutes: 10 }] } },
+    });
+    const clean = await changeDrawing("clear_scene", { stepId: recipeStepId });
+    expect(clean).toMatchObject({ structuredContent: { group: { steps: [{ text: "Cocina la pasta al dente." }] } } });
+    expect(clean?.structuredContent).not.toHaveProperty("group.steps.0.scene");
+    expect(await changeDrawing("clear_scene", { allSteps: true })).toMatchObject({
+      structuredContent: { group: { steps: [{ durationMinutes: 10 }] } },
+    });
 
     const appliedRecipe = await callMcp("tools/call", {
       name: "laifos_shopping_groups",
@@ -411,7 +440,8 @@ export async function verifyTools(callMcp:Call) {
         completeStepIds: ["sauce-1"],
         extendTimers: [{ label: "Agua pasta", deltaSeconds: 60 }],
         pushMessages: [{ text: "Baja el fuego a medio", tone: "warning", speak: true }],
-        patchSteps: [{ id: "cook-p", tip: "Guarda media taza del agua de cocción" }],
+        patchSteps: [{ id: "cook-p", scene: { action: "mix", food: "pasta", hand: "left",
+          then: [{ action: "custom", seconds: 3, layers: [{ object: "spoon", frames: [{ x: 20, y: 50 }, { x: 80, y: 50 }] }] }] }, tip: "Guarda media taza del agua de cocción" }],
       },
     });
     const updatedCook = cookUpdate.json.result?.structuredContent as {
@@ -421,10 +451,19 @@ export async function verifyTools(callMcp:Call) {
       unreadMessages: Array<{ text: string }>;
     };
     expect(updatedCook.updated).toBe(true);
+    expect(updatedCook.steps.find(s => s.id === "cook-p")).toMatchObject({ scene: { action: "mix", food: "pasta", hand: "left",
+          then: [{ action: "custom", seconds: 3, layers: [{ object: "spoon", frames: [{ x: 20, y: 50 }, { x: 80, y: 50 }] }] }] } });
     expect(updatedCook.steps.find((s) => s.id === "sauce-1")?.completed).toBe(true);
     expect(updatedCook.timers[0]?.remainingSeconds).toBeGreaterThan(400);
     expect(updatedCook.unreadMessages).toHaveLength(2);
 
+    const cleared = await callMcp("tools/call", { name: "laifos_cook_live", arguments: {
+      action: "update", patchSteps: [{ id: "cook-p", clearScene: true }],
+    } });
+    const result = cleared.json.result?.structuredContent as { steps: { id: string; scene?: unknown }[]; timers: unknown[] };
+    expect(result.steps.find(s => s.id === "cook-p")).toMatchObject({ tip: "Guarda media taza del agua de cocción" });
+    expect(result.steps.find(s => s.id === "cook-p")?.scene).toBeUndefined();
+    expect(result.timers.length).toBeGreaterThan(0);
     const cookGet = await callMcp("tools/call", { name: "laifos_cook_live", arguments: { action: "get" } });
     expect((cookGet.json.result?.structuredContent as { active: boolean }).active).toBe(true);
 

@@ -89,7 +89,7 @@ function loadProgress(groupId: string): {
 }
 
 export function CookModeView({
-  group: original,
+  group: source,
   book = [],
   scale: requestedScale,
   vault,
@@ -117,6 +117,10 @@ export function CookModeView({
   onSessionEnded?: () => void;
   onExit: () => void;
 }) {
+  const [liveSteps, setLiveSteps] = useState<CookSession['adHocSteps']>();
+  const adHoc = source.id === ACTIVE_COOK_SESSION_ID;
+  const original = useMemo(() => adHoc && liveSteps ? { ...source, steps: liveSteps } : source,
+    [source, adHoc, liveSteps]);
   const [scale, setScale] = useState(() => requestedScale ?? savedScale(original.id));
   const [activeSwaps, setActiveSwaps] = useState<CookActiveSwap[]>([]);
   const group = useMemo(() => scaledRecipe(original, scale, activeSwaps), [original, scale, activeSwaps]);
@@ -250,11 +254,12 @@ export function CookModeView({
   // 1:1 live bidirectional sync with Gemini Live / MCP
   const handleRemoteSession = useCallback(
     (remote: CookSession) => {
-      if (remote.groupId && remote.groupId !== group.id) return;
+      if ((remote.groupId ?? ACTIVE_COOK_SESSION_ID) !== group.id) return;
+      if (!remote.groupId && remote.adHocSteps) setLiveSteps(remote.adHocSteps);
       timerState.replaceTimers(remote.timers);
       setCompletedStepIds(remote.completedStepIds);
       if (remote.activeStepId) {
-        const idx = steps.findIndex((s) => s.id === remote.activeStepId);
+        const idx = (remote.adHocSteps ?? steps).findIndex((s) => s.id === remote.activeStepId);
         if (idx >= 0) setStage(idx);
       }
       if (remote.autoStartTimers !== undefined) setAutoStartTimers(remote.autoStartTimers);
@@ -332,7 +337,7 @@ export function CookModeView({
       clearActiveShoppingScratchpad();
       onSessionEndedRef.current?.();
       void liveSync.finishSession({
-        groupId: group.id,
+        ...(adHoc ? { adHocSteps: original.steps, adHocItems: original.items } : { groupId: group.id }),
         recipeName: group.name,
         scale,
         completedStepIds,
@@ -354,7 +359,7 @@ export function CookModeView({
     }
 
     writeCookScratchpad({
-      group: original,
+      group: source,
       book,
       scale,
       stage,
@@ -371,7 +376,7 @@ export function CookModeView({
 
     liveSync.publishSession({
       id: ACTIVE_COOK_SESSION_ID,
-      groupId: group.id,
+      ...(adHoc ? { adHocSteps: original.steps, adHocItems: original.items } : { groupId: group.id }),
       recipeName: group.name,
       scale,
       status: 'active',
@@ -644,7 +649,7 @@ export function CookModeView({
       }
       onSessionEndedRef.current?.();
       void liveSync.finishSession({
-        groupId: group.id,
+        ...(adHoc ? { adHocSteps: original.steps, adHocItems: original.items } : { groupId: group.id }),
         recipeName: group.name,
         scale,
         completedStepIds,

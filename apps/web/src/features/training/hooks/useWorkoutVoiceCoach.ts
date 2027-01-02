@@ -158,16 +158,23 @@ export function useWorkoutVoiceCoach(locked = false) {
     fallbackTone.current = tone;
     if (p.mode === 'beeps' || p.countdownBeeps) tone();
     if (p.mode !== 'voice') return;
+    const rt = runtime.current;
+    const useFullCloudSentence = Boolean(
+      p.announceExerciseNames && opts?.full && rt && rt.getPrimaryProvider() !== 'device',
+    );
+    const spokenLine = useFullCloudSentence ? opts!.full! : line;
     const speakOpts = {
       priority: opts?.priority ?? 'normal',
       volume: p.volume,
+      allowCloudDynamic: useFullCloudSentence,
       deviceText: p.announceExerciseNames ? opts?.full : undefined,
-      detailText: p.announceExerciseNames ? opts?.detail : undefined,
+      // Only split onto the local detail channel when cloud dynamic speech isn't active.
+      detailText: useFullCloudSentence ? undefined : (p.announceExerciseNames ? opts?.detail : undefined),
       interruptDetail: opts?.interruptDetail ?? true,
     } as const;
     // Only informative cues are worth repeating, not countdown digits.
-    if (opts?.full || line === cues.rest || line === cues.start) lastSpoken.current = { line, opts: speakOpts };
-    void runtime.current?.speak(line, speakOpts);
+    if (opts?.full || line === cues.rest || line === cues.start) lastSpoken.current = { line: spokenLine, opts: speakOpts };
+    void rt?.speak(spokenLine, speakOpts);
   }
 
   function announceExerciseChange(name?: string, target?: number, mode?: 'reps' | 'hold') {

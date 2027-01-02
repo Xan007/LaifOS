@@ -66,10 +66,11 @@ export function useActiveWorkoutTimers({
         firedHoldCuesRef.current.clear();
         const prepSec = coach.prefs.prepSeconds;
         if (prepSec > 0) {
-          if (prepSec > (Number(coach.prefs.countdown) || 0)) coach.announcePrep(currentExName, targetRepsOrSec, currentMode);
+          // Next exercise was already announced during rest; keep transition cue short.
+          if (prepSec > (Number(coach.prefs.countdown) || 0)) coach.announcePrep();
           setHoldInfo({ phase: 'prep', startedAtMs: Date.now(), durationSec: prepSec });
         } else {
-          coach.announceWorkStart(currentExName, targetRepsOrSec, currentMode);
+          coach.announceWorkStart();
           setHoldInfo({ phase: 'hold', startedAtMs: Date.now(), durationSec: workDurationSec });
         }
       } else {
@@ -208,8 +209,7 @@ export function useActiveWorkoutTimers({
     if (holdState.remainingMs <= 0) {
       if (holdState.phase === 'prep') {
         firedHoldCuesRef.current.clear();
-        if (holdInfo.durationSec <= Number(coach.prefs.countdown)) coach.announceWorkStart(currentExName, targetRepsOrSec, currentMode);
-        else coach.announceWorkStart();
+        coach.announceWorkStart();
         setHoldInfo({ phase: 'hold', startedAtMs: Date.now(), durationSec: workDurationSec });
       } else {
         setHoldInfo(null);

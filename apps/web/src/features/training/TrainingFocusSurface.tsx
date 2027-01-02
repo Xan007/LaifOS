@@ -1,3 +1,6 @@
+import { useContext } from 'react';
+import { TrainingTree } from '../habits/TrainingTree';
+import { leafFor } from '../habits/leaves';
 import { Skeleton } from '../../components/ui/Skeleton';
 import { lazy, Suspense } from 'react';
 import {
@@ -72,7 +75,9 @@ export function TrainingFocusSurface({
   onFinishSession: (state: FinishedWorkoutState) => void;
   onQuickCreateExercise: (name: string, kind?: WorkoutKind) => CalisthenicsExercise;
 }) {
+  const tree = useContext(TrainingTree);
   if (finishedState) {
+    const date = new Date(finishedState.session.finishedAt).toDateString();
     const finishedTpl = finishedState.session.templateId
       ? store.templates.find((t) => t.id === finishedState.session.templateId)
       : undefined;
@@ -89,7 +94,7 @@ export function TrainingFocusSurface({
     return (
       <Suspense fallback={<Skeleton kind="training" />}>
         <WorkoutSummaryView
-          session={finishedState.session}
+          session={finishedState.session} exercises={store.exercises}
           muscleMap={store.muscleMap}
           bodyModel={store.settings.bodyModel}
           linkedHabitLabel={linkedHabit?.label}
@@ -100,7 +105,8 @@ export function TrainingFocusSurface({
           onSaveFeel={(feel, note, templateName = finishedState.session.templateName) =>
             store.saveSession({ ...finishedState.session, templateName, bodyFeelAfter: feel, note })
           }
-          onPlantHabitLeaf={linkedHabit?.onPlantLeaf}
+          leafRecorded={Boolean(tree && leafFor(tree.habit.log[date]))}
+          onPlantHabitLeaf={linkedHabit?.onPlantLeaf ?? (tree ? () => tree.record('pos', date) : undefined)}
           onAdjustPlantedLeaf={linkedHabit?.onAdjustPlantedLeaf}
           onDone={onClearFinished}
         />

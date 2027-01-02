@@ -172,6 +172,89 @@ export const stepTroubleshootingSchema = z.object({
   fix: z.string().trim().min(1).max(220),
 });
 
+const cookFoodSchema = z.enum([
+    'water', 'milk', 'sauce', 'oil', 'greens', 'tomato', 'carrot', 'onion', 'potato', 'mushroom',
+    'chicken', 'fish', 'meat', 'egg', 'beans', 'rice', 'pasta', 'dough', 'bread', 'cheese',
+    'fruit', 'chocolate', 'batter',
+  ]);
+
+// Only absolute vector commands inside a small local drawing area.
+function isCookPath(value: string) {
+  if (!/^[MLQCZ0-9. ,\-]+$/.test(value) || /,\s*(?:,|[MLQCZ]|$)|[MLQCZ]\s*,/.test(value)) return false;
+  const tokens = value.match(/[MLQCZ]|-?\d+(?:\.\d+)?/g);
+  if (!tokens || tokens[0] !== 'M' || tokens.join('') !== value.replace(/[ ,]/g, '')) return false;
+  const arity: Record<string, number> = { M: 2, L: 2, Q: 4, C: 6, Z: 0 };
+  let index = 0;
+  while (index < tokens.length) {
+    const count = arity[tokens[index++]];
+    if (count === undefined) return false;
+    for (let i = 0; i < count; i++) {
+      const n = Number(tokens[index++]);
+      if (!Number.isFinite(n) || Math.abs(n) > 25) return false;
+    }
+  }
+  return true;
+}
+
+const cookPaint = z.string().regex(/^#[0-9a-fA-F]{6}$/);
+const cookShape = z.object({
+  path: z.string().max(384).refine(isCookPath, 'Use absolute M L Q C Z with coordinates from -25 to 25'),
+  fill: z.union([cookPaint, z.literal('none')]),
+  stroke: cookPaint.optional(),
+  width: z.number().min(.2).max(5).optional(),
+}).strict();
+
+export const cookLayerSchema = z.object({
+  object: z.enum([...cookFoodSchema.options, 'hand', 'spoon', 'knife', 'salt', 'bubble', 'steam', 'drawing']),
+  shapes: z.array(cookShape).min(1).max(12).optional(),
+  easing: z.enum(['linear', 'smooth', 'snap']).optional(),
+  frames: z.array(z.object({
+    x: z.number().min(0).max(100),
+    y: z.number().min(0).max(100),
+    turn: z.number().min(-360).max(360).optional(),
+    size: z.number().min(0.2).max(1.5).optional(),
+    opacity: z.number().min(0).max(1).optional(),
+  }).strict()).min(1).max(8),
+}).strict();
+
+export const cookShotSchema = z.object({
+  action: z.enum([
+    'rinse', 'slice', 'grate', 'peel', 'knead', 'roll', 'pour', 'season', 'whisk', 'mix',
+    'blend', 'boil', 'simmer', 'steam', 'saute', 'sear', 'flip', 'bake', 'airFry',
+    'drain', 'chill', 'rest', 'plate', 'serve', 'custom',
+  ]),
+  food: cookFoodSchema.optional(),
+  seconds: z.number().min(2).max(12).optional(),
+  surface: z.enum(['board', 'clear']).optional(),
+  layers: z.array(cookLayerSchema).max(8).optional(),
+  covered: z.boolean().optional(),
+  vessel: z.enum(['bowl', 'pot', 'pan']).optional(),
+  pace: z.enum(['gentle', 'regular', 'brisk']).optional(),
+  hand: z.enum(['left', 'right', 'hidden']).optional(),
+  finish: z.enum(['plain', 'golden', 'melted', 'foamy', 'bubbling']).optional(),
+}).strict();
+
+export const cookSceneSchema = cookShotSchema.extend({
+  then: z.array(cookShotSchema).max(3).optional(),
+}).superRefine((scene, ctx) => {
+  [scene, ...(scene.then ?? [])].forEach((shot, index) => {
+    shot.layers?.forEach((layer, i) => {
+      if ((layer.object === 'drawing') !== Boolean(layer.shapes)) {
+        ctx.addIssue({ code: 'custom', message: 'Only drawing requires shapes',
+          path: [...(index ? ['then', index - 1] : []), 'layers', i, 'shapes'] });
+      }
+    });
+    if (shot.action === 'custom' && !shot.layers?.length) {
+      ctx.addIssue({ code: 'custom', message: 'Custom animations need at least one layer',
+        path: index ? ['then', index - 1, 'layers'] : ['layers'] });
+    }
+  });
+});
+
+export type CookShot = z.infer<typeof cookShotSchema>;
+export type CookLayer = z.infer<typeof cookLayerSchema>;
+export type CookScene = z.infer<typeof cookSceneSchema>;
+
 export const recipeStepSchema = z.object({
   id,
   title: z.string().trim().min(1).max(120).optional(),
@@ -179,6 +262,7 @@ export const recipeStepSchema = z.object({
   ingredients: z.array(z.string().trim().min(1).max(160)).max(20).optional(),
   ingredientRefs: z.array(stepIngredientRefSchema).max(20).optional(),
   troubleshooting: z.array(stepTroubleshootingSchema).max(5).optional(),
+  scene: cookSceneSchema.optional(),
   visualCue: z.string().trim().min(1).max(300).optional(),
   tip: z.string().trim().min(1).max(240).optional(),
   durationMinutes: z.number().int().min(1).max(1440).optional(),
@@ -329,6 +413,7 @@ export const cookSessionSchema = z.object({
   updatedBy: z.enum(['app', 'mcp']).optional(),
 });
 export const shoppingItemSchema = linked.extend({
+  planId: id.optional(),
   id,
   store: stores.default('exito'),
   confirmedPriceCop: cop.optional(),

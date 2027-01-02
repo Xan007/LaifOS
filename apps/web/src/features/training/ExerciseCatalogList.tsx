@@ -96,7 +96,7 @@ export function ExerciseCatalogList({
               ) : (
                 <div className="pt-2"><ExerciseHeading title={group.label}>{group.items.length}</ExerciseHeading></div>
               )}
-              <ul id={listId} className={`${open ? 'grid' : 'hidden'} grid-cols-1 gap-x-5 sm:grid-cols-2 lg:grid-cols-3`} hidden={!open}>
+              <ul id={listId} className={`${open ? 'grid' : 'hidden'} tr-exercise-grid grid-cols-1 gap-x-5 sm:grid-cols-2 lg:grid-cols-3`} hidden={!open}>
                 {group.items.map((ex) => (
                   <ExerciseRow key={ex.id} exercise={ex} onOpen={onSelectExercise} />
                 ))}

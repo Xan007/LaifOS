@@ -72,6 +72,7 @@ export const demo: {
         steps: [
           {
             id: 's1',
+            scene: { action: 'boil', food: 'water', pace: 'brisk' },
             title: 'Pon agua a hervir',
             text: 'Calienta 2 litros de agua tapada hasta que hierva.',
             track: 'olla',
@@ -88,6 +89,7 @@ export const demo: {
           },
           {
             id: 's2',
+            scene: { action: 'sear', food: 'chicken', finish: 'golden' },
             title: 'Dora la pechuga',
             text: 'Dora los cubos de pechuga 4 min por lado con ajo y pimienta.',
             track: 'sarten',
@@ -103,6 +105,7 @@ export const demo: {
           },
           {
             id: 's3',
+            scene: { action: 'mix', vessel: 'pot', food: 'pasta', finish: 'bubbling' },
             title: 'Cocina la pasta al dente',
             text: 'Echa la pasta y revuelve el primer minuto.',
             track: 'olla',
@@ -121,6 +124,16 @@ export const demo: {
           },
           {
             id: 's4',
+            scene: {
+              action: 'pour', food: 'milk', vessel: 'pan', hand: 'left', seconds: 2.8,
+              then: [
+                { action: 'mix', vessel: 'pan', food: 'milk', pace: 'gentle', hand: 'left', seconds: 4,
+                  layers: [{ object: 'cheese', frames: [
+                    { x: 39, y: 0, size: .7 }, { x: 45, y: 12, turn: 25, size: .65 },
+                    { x: 49, y: 58, turn: 65, size: .48 }, { x: 50, y: 58, size: .25, opacity: 0 },
+                  ] }] },
+              ],
+            },
             title: 'Salsa cremosa y unión',
             text: 'Mezcla la crema con el queso y un chorrito de agua de cocción.',
             track: 'sarten',

@@ -1,11 +1,10 @@
+import { useTrainingReadiness } from '../../training/hooks/useTrainingReadiness';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   calisthenicsExerciseSchema,
-  computeMuscleReadiness,
   createOptionalStarterLibrary,
   createStarterWikiNotes,
   muscleFeelLogSchema,
-  pickNextSession,
   savedWorkoutTimerSchema,
   trainingSettingsSchema,
   trainingWikiNoteSchema,
@@ -122,15 +121,7 @@ export function useVaultTraining(): TrainingStore {
     };
   }, [repo, revKey, failures]);
 
-  const muscleMap = useMemo(
-    () => computeMuscleReadiness(sessions, exercises, feelLogs),
-    [sessions, exercises, feelLogs],
-  );
-
-  const nextSession = useMemo(
-    () => pickNextSession(templates, sessions, exercises, muscleMap, settings),
-    [templates, sessions, exercises, muscleMap, settings],
-  );
+  const { muscleMap, nextSession } = useTrainingReadiness({ templates, sessions, exercises, feelLogs, settings });
 
   const saveExercise = useCallback((exercise: CalisthenicsExercise) => {
     if (!repo) return;

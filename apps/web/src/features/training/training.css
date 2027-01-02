@@ -1,3 +1,4 @@
+@import './trainingLayout.css';
 .training-scope {
   --tr-silhouette-base: oklch(0.315 calc(0.01 * var(--chroma-a, 0.52)) var(--hue-a, 255));
   --tr-body-outline: color-mix(in oklab, var(--ink) 30%, var(--bg-canvas));

@@ -59,7 +59,7 @@ export function HabitHistoryPanel({ habit, onOpenLeaf }: Props) {
       <span className="shrink-0 text-[var(--ink)]">{formatShort(date)}</span>
       <span className="grow truncate text-[var(--ink-soft)]">{habit.leafNotes?.[date]}</span>
       <span className="shrink-0 text-[var(--ink-faint)]">
-        {matureDates.has(date) ? 'Mínima madura' : type === 'full' ? 'Completa' : 'Mínima'}
+        {habit.pendingReviews?.[date] ? 'Por verificar' : matureDates.has(date) ? 'Mínima madura' : type === 'full' ? 'Completa' : 'Mínima'}
       </span>
     </button>
   );

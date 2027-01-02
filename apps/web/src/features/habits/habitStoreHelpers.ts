@@ -13,6 +13,7 @@ export function buildLogId(habitId: string, date: string): string {
 
 export function toUiHabit(core: CoreHabit, logs: readonly CoreHabitLog[]): Habit {
   const logMap: Record<string, Mark[]> = {};
+  const pendingReviews: Record<string, boolean> = {};
   const leafNotes: Record<string, string> = {};
   const leafSlots: Record<string, string> = {};
   for (const entry of logs) {
@@ -24,6 +25,7 @@ export function toUiHabit(core: CoreHabit, logs: readonly CoreHabitLog[]): Habit
     for (let i = 0; i < entry.negativeCount; i += 1) marks.push('neg');
     const key = local(entry.date).toDateString();
     if (marks.length) logMap[key] = [...(logMap[key] ?? []), ...marks];
+    if (entry.pendingReview && dailyLeaf(entry)) pendingReviews[key] = true;
     if (entry.note && dailyLeaf(entry)) leafNotes[key] = entry.note;
     if (entry.slotId && entry.positiveCount > 0) leafSlots[key] = entry.slotId;
   }
@@ -55,6 +57,7 @@ export function toUiHabit(core: CoreHabit, logs: readonly CoreHabitLog[]): Habit
     pinnedInHoy: core.pinnedToToday,
     paused: core.paused,
     log: logMap,
+    pendingReviews,
     leafNotes,
     leafSlots: Object.keys(leafSlots).length ? leafSlots : undefined,
   };

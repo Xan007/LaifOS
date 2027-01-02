@@ -4,6 +4,7 @@ import {
   calculateGroupTotalCop,
   computeRecipeCostSummary,
   cookHeatSchema,
+  cookSceneSchema,
   cookTrackColorSchema,
   createGroupFromItems,
   estimateRecipeNutritionPerServing,
@@ -26,6 +27,7 @@ import {
   type ShoppingGroup,
   type ShoppingListState,
 } from "@laifos/core";
+import { sceneInput } from "./cook-scene.ts";
 import { z } from "zod";
 import type { McpToolDef } from "./tools.ts";
 import { copInt, eanCode, persistBookChanges, pluCode } from "./tools-shopping-helpers.ts";
@@ -78,6 +80,7 @@ const recipeStepInput = z.object({
   ingredients: z.array(z.string().trim().min(1).max(160)).max(20).optional(),
   ingredientRefs: z.array(stepIngredientRefSchema).max(20).optional(),
   troubleshooting: z.array(stepTroubleshootingSchema).max(5).optional(),
+  scene: cookSceneSchema.optional(),
   visualCue: z.string().trim().min(1).max(300).optional(),
   tip: z.string().trim().min(1).max(240).optional(),
   durationMinutes: z.number().int().min(1).max(1440).optional(),
@@ -97,7 +100,10 @@ const recipeStepInput = z.object({
 });
 
 const shoppingGroupsArgs = z.object({
-  action: z.enum(["list", "upsert", "apply_to_list", "save_from_current_list", "delete"]).default("list"),
+  action: z.enum(["list", "upsert", "apply_to_list", "save_from_current_list", "delete", "set_scene", "clear_scene"]).default("list"),
+  stepId: z.string().min(1).optional(),
+  allSteps: z.boolean().optional(),
+  scene: cookSceneSchema.optional(),
   groupId: z.string().min(1).max(128).optional(),
   id: z.string().min(1).max(128).optional(),
   name: z.string().trim().min(1).max(160).optional(),
@@ -131,7 +137,7 @@ export const SHOPPING_GROUPS_TOOLS: readonly McpToolDef[] = [
     name: "laifos_shopping_groups",
     title: "Recetas y grupos de compras",
     description:
-      "Gestiona recetas permanentes y combos guardados (list, upsert, apply_to_list, save_from_current_list, delete). Para controlar temporizadores, pasos o avisos mientras cocinas usa laifos_cook_live.",
+      "Gestiona recetas permanentes y combos guardados (list, upsert, apply_to_list, save_from_current_list, delete, set_scene, clear_scene). Consulta laifos_cook_animation para ejemplos y validación. Para recetas crea steps[].scene con acciones, then y layers animadas por fotogramas. Para controlar temporizadores, pasos o avisos mientras cocinas usa laifos_cook_live.",
     action: "write",
     entityType: "shopping_group",
     inputSchema: {
@@ -140,9 +146,13 @@ export const SHOPPING_GROUPS_TOOLS: readonly McpToolDef[] = [
       properties: {
         action: {
           type: "string",
-          enum: ["list", "upsert", "apply_to_list", "save_from_current_list", "delete"],
-          description: "Acción a ejecutar sobre recetas o grupos guardados.",
+          enum: ["list", "upsert", "apply_to_list", "save_from_current_list", "delete", "set_scene", "clear_scene"],
+          description: "set_scene guarda solo la animación de groupId y stepId. clear_scene elimina la personalización de ese paso o de toda la receta con allSteps true.",
+
         },
+        stepId: { type: "string" },
+        allSteps: { type: "boolean" },
+        scene: sceneInput,
         groupId: { type: "string", description: "ID del grupo o receta (opcional si coincide name)." },
         name: { type: "string", description: "Nombre de la receta o grupo." },
         kind: { type: "string", enum: ["group", "recipe"] },
@@ -255,6 +265,7 @@ export const SHOPPING_GROUPS_TOOLS: readonly McpToolDef[] = [
                   properties: { issue: { type: "string" }, fix: { type: "string" } },
                 },
               },
+              scene: sceneInput,
               visualCue: { type: "string", description: "Señal visual de punto listo." },
               tip: { type: "string", description: "Guardrail corto para evitar errores." },
               durationMinutes: { type: "integer", minimum: 1, maximum: 1440 },
@@ -299,6 +310,25 @@ export const SHOPPING_GROUPS_TOOLS: readonly McpToolDef[] = [
     },
     execute: async (repo, rawArgs) => {
       const args = shoppingGroupsArgs.parse(rawArgs ?? {});
+      if (args.action === "set_scene" || args.action === "clear_scene") {
+        const clear = args.action === "clear_scene";
+        if (!args.groupId || (args.allSteps ? !clear || args.stepId : !args.stepId)
+          || clear === Boolean(args.scene)) throw new Error("Specify groupId and stepId. Supply scene only for set_scene. Use allSteps only to clear the entire recipe.");
+        const record = await repo.get("shopping_group", shoppingGroupSchema, args.groupId);
+        if (!record || record.data.deletedAt || record.data.kind !== "recipe") throw new Error("Recipe not found");
+        const steps = record.data.steps ?? [];
+        if (!args.allSteps && !steps.some(s => s.id === args.stepId)) throw new Error("Step not found");
+        const updatedAt = new Date().toISOString();
+        const group = { ...record.data, updatedAt, steps: steps.map(step => {
+          if (!args.allSteps && step.id !== args.stepId) return step;
+          const next = { ...step };
+          if (clear) delete next.scene;
+          else next.scene = args.scene;
+          return next;
+        }) };
+        await repo.put("shopping_group", shoppingGroupSchema, group, { baseVersion: record.version, updatedAt });
+        return { group };
+      }
       const [groupRecords, bookRecords] = await Promise.all([
         repo.list("shopping_group", shoppingGroupSchema),
         repo.list("price_book", priceBookSchema),
@@ -394,6 +424,7 @@ export const SHOPPING_GROUPS_TOOLS: readonly McpToolDef[] = [
                 ...(s.ingredients?.length ? { ingredients: s.ingredients } : {}),
                 ...(s.ingredientRefs?.length ? { ingredientRefs: s.ingredientRefs } : {}),
                 ...(s.troubleshooting?.length ? { troubleshooting: s.troubleshooting } : {}),
+                ...(s.scene ? { scene: s.scene } : {}),
                 ...(s.visualCue ? { visualCue: s.visualCue } : {}),
                 ...(s.tip ? { tip: s.tip } : {}),
                 ...(s.durationMinutes !== undefined ? { durationMinutes: s.durationMinutes } : {}),
@@ -459,6 +490,7 @@ export const SHOPPING_GROUPS_TOOLS: readonly McpToolDef[] = [
             ...(s.title ? { title: s.title } : {}),
             text: s.text,
             ...(s.ingredients?.length ? { ingredients: s.ingredients } : {}),
+            ...(s.scene ? { scene: s.scene } : {}),
             ...(s.visualCue ? { visualCue: s.visualCue } : {}),
             ...(s.tip ? { tip: s.tip } : {}),
             ...(s.durationMinutes !== undefined ? { durationMinutes: s.durationMinutes } : {}),

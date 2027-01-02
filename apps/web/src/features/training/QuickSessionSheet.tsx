@@ -17,6 +17,10 @@ import { triggerHaptic } from '../../lib/sound-haptics';
 import { civil } from '../schedule/calendar';
 import { matchesExercise, normalizeExerciseText } from './discoveryCatalog';
 import { QuickSessionItemRow } from './QuickSessionItemRow';
+import type { TrainingAiContext } from './types';
+import { QuickAiAction } from './QuickAiAction';
+import { QuickEntry } from './QuickEntry';
+import { findQuickExercise, quickCatalog, quickExercise } from './quickSessionText';
 import { QuickSessionPicker } from './QuickSessionPicker';
 
 const DEFAULT_TITLE = 'Sesión libre';
@@ -29,23 +33,28 @@ const FEEL_CHIPS: Array<{ id: BodyFeelAfter; label: string }> = [
 ];
 
 export function QuickSessionSheet({
-  exercises,
+  exercises, ai,
   sessions,
   linkedHabitSummary,
   onSave,
   onAutoLinkSession,
   onClose,
 }: {
+  ai?: TrainingAiContext;
   exercises: readonly CalisthenicsExercise[];
   sessions: readonly WorkoutSession[];
   linkedHabitSummary?: { label: string; quotaLabel?: string };
-  onSave: (session: WorkoutSession, options?: { skipLink?: boolean }) => void;
+  onSave: (session: WorkoutSession, additions?: CalisthenicsExercise[], options?: { skipLink?: boolean }) => void;
   onAutoLinkSession?: (session: WorkoutSession, options?: { gentle?: boolean; skipLink?: boolean }) => void;
   onClose: () => void;
 }) {
   const today = useMemo(() => civil(), []);
   const [title, setTitle] = useState(DEFAULT_TITLE);
   const [date, setDate] = useState<string>(today);
+  const [busy, setBusy] = useState(false);
+  const [drafts, setDrafts] = useState<CalisthenicsExercise[]>([]);
+  const catalog = useMemo(() => quickCatalog([...exercises, ...drafts]), [exercises, drafts]);
+  const [text, setText] = useState('');
   const [query, setQuery] = useState('');
   const [items, setItems] = useState<QuickSessionDraftItem[]>([]);
   const [adHocPattern, setAdHocPattern] = useState<QuickSessionPatternId>('push');
@@ -66,7 +75,7 @@ export function QuickSessionSheet({
 
   const addedIds = useMemo(() => new Set(items.map((it) => it.exerciseId)), [items]);
   const suggestions = useMemo(() => {
-    const pool = exercises
+    const pool = catalog
       .filter((ex) => !ex.deletedAt && !addedIds.has(ex.id))
       .sort((a, b) => {
         const ra = recentExerciseOrder.get(a.id) ?? Number.MAX_SAFE_INTEGER;
@@ -74,14 +83,16 @@ export function QuickSessionSheet({
         return ra !== rb ? ra - rb : a.name.localeCompare(b.name, 'es');
       });
     const clean = query.trim();
-    return clean ? pool.filter((ex) => matchesExercise(ex, clean)).slice(0, 12) : pool.slice(0, 14);
-  }, [exercises, addedIds, recentExerciseOrder, query]);
+    if (!clean) return pool.slice(0, 14);
+    const match = findQuickExercise(clean, pool);
+    return [...(match ? [match] : []), ...pool.filter(ex => ex !== match && matchesExercise(ex, clean))].slice(0, 12);
+  }, [catalog, addedIds, recentExerciseOrder, query]);
 
   const trimmedQuery = query.trim();
   const normalizedQuery = normalizeExerciseText(trimmedQuery);
   const exactExists =
     !normalizedQuery ||
-    exercises.some((ex) => !ex.deletedAt && normalizeExerciseText(ex.name) === normalizedQuery) ||
+    !!findQuickExercise(trimmedQuery, catalog) ||
     items.some((it) => normalizeExerciseText(it.name) === normalizedQuery);
   const activeAdHocPattern: QuickSessionPatternId = adHocPatternTouched ? adHocPattern : inferQuickPattern(trimmedQuery);
 
@@ -111,22 +122,21 @@ export function QuickSessionSheet({
     setItems((prev) => prev.map((it, i) => (i === idx ? { ...it, ...patch } : it)));
   const removeItem = (idx: number) => setItems((prev) => prev.filter((_, i) => i !== idx));
 
-  const handleSave = () => {
-    if (items.length === 0) return;
+  const save = (rows = items, pool = catalog, selectedDate = date, feel = bodyFeelAfter) => {
+    if (!rows.length) return;
+    const additions = rows.filter(it => !exercises.some(ex => ex.id === it.exerciseId))
+      .map(it => it.isAdHoc ? quickExercise(it) : pool.find(ex => ex.id === it.exerciseId)!);
     triggerHaptic('medium');
-    const session = buildQuickSession({ title, date, items, exercises, bodyFeelAfter });
+    const session = buildQuickSession({ title, date: selectedDate, items: rows, exercises: [...exercises, ...additions], bodyFeelAfter: feel });
     const skipLink = !linkToHabit;
     onAutoLinkSession?.(session, { skipLink });
-    onSave(session, { skipLink });
+    onSave(session, additions, { skipLink });
   };
 
   return (
-    <Sheet
-      open
-      label="Sesión libre"
-      onClose={onClose}
+    <Sheet open label="Sesión libre" onClose={onClose}
       footer={(
-        <div className="training-scope space-y-2.5">
+        <div inert={busy} className="training-scope space-y-2.5">
           <div data-no-swipe="true" role="group" aria-label="Sensación después"
             className="flex items-center gap-1.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             {FEEL_CHIPS.map((chip) => {
@@ -142,7 +152,6 @@ export function QuickSessionSheet({
               );
             })}
           </div>
-
           {linkedHabitSummary && (
             <button type="button" role="checkbox" aria-checked={linkToHabit}
               onClick={() => { triggerHaptic('selection'); setLinkToHabit((prev) => !prev); }}
@@ -162,15 +171,17 @@ export function QuickSessionSheet({
             </button>
           )}
 
-          <Button type="button" variant="primary" disabled={items.length === 0} onClick={handleSave}
-            className="min-h-12 w-full rounded-full text-sm font-medium disabled:opacity-45">
-            Guardar sesión
-          </Button>
+          {!text.trim() && (
+            <Button type="button" variant="primary" disabled={items.length === 0} onClick={() => save()}
+              className="min-h-12 w-full rounded-full text-sm font-medium disabled:opacity-45">
+              Guardar sesión
+            </Button>
+          )}
         </div>
       )}
     >
       <div className="training-scope space-y-3">
-        <div className="space-y-2">
+        <div inert={busy} className="space-y-2">
           <div className="flex min-w-0 items-center gap-1.5">
             <Input
               type="text" value={title} maxLength={80} aria-label="Título de la sesión"
@@ -183,7 +194,26 @@ export function QuickSessionSheet({
           </div>
           <PastDatePicker value={date} onChange={setDate} max={today} ariaLabel="Fecha de la sesión" compact />
         </div>
-
+        <QuickEntry busy={busy} aiAction={ai?.hasConfiguredModel && (
+          <QuickAiAction ai={ai} text={text} catalog={catalog} items={items} busy={busy} setBusy={setBusy}
+            apply={({ items: rows, additions, day: aiDay, feel }, direct) => {
+              const selectedFeel = bodyFeelAfter ?? feel ?? undefined;
+              let selectedDate = date;
+              if (aiDay === 'today') selectedDate = today;
+              else if (aiDay === 'yesterday') {
+                const y = new Date(`${today}T12:00:00`);
+                y.setDate(y.getDate() - 1);
+                selectedDate = civil(y);
+              }
+              if (direct) return save(rows, [...catalog, ...additions], selectedDate, selectedFeel);
+              setDrafts([...drafts, ...additions]);
+              setItems(rows);
+              setDate(selectedDate);
+              setBodyFeelAfter(selectedFeel);
+              setText('');
+            }} />
+        )} text={text} setText={setText} day={date === today ? 'today' : 'yesterday'} catalog={catalog}
+          items={items} setItems={setItems} query={query} setQuery={setQuery}>
         <QuickSessionPicker
           query={query} suggestions={suggestions} trimmedQuery={trimmedQuery} exactExists={exactExists}
           activeAdHocPattern={activeAdHocPattern}
@@ -191,9 +221,10 @@ export function QuickSessionSheet({
           onAddCatalog={addCatalogExercise} onAddAdHoc={addAdHocExercise}
           onChangeAdHocPattern={(pattern) => { setAdHocPattern(pattern); setAdHocPatternTouched(true); }}
         />
+        </QuickEntry>
 
-        {items.length > 0 ? (
-          <ul className="divide-y divide-[var(--line)] border-t border-[var(--line)]">
+        {items.length > 0 && (
+          <ul inert={busy} className="divide-y divide-[var(--line)] border-t border-[var(--line)]">
             {items.map((item, idx) => (
               <QuickSessionItemRow
                 key={item.exerciseId} item={item}
@@ -201,10 +232,6 @@ export function QuickSessionSheet({
               />
             ))}
           </ul>
-        ) : (
-          <p className="border-t border-[var(--line)] py-6 text-center text-xs text-[var(--ink-faint)]">
-            Toca un ejercicio arriba para añadirlo.
-          </p>
         )}
       </div>
     </Sheet>

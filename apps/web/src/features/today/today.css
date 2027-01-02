@@ -38,7 +38,10 @@
   color: var(--accent);
 }
 .day-limits { display: grid; gap: 13px; }
-.day-anchor + div:not(.day-columns) section[aria-label="Hábitos fijados"] { border-top: none; }
+.day-anchor + div:not(.day-columns) [data-today-list] > section:first-child {
+  border-top: 0;
+  padding-top: 0;
+}
 .day-columns { padding-top: 12px; }
 .day-agenda { border-bottom: 1px solid var(--line); padding-bottom: 16px; }
 @container (min-width: 650px) {

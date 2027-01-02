@@ -1,3 +1,4 @@
+import { QuickLeafNote } from '../habits/QuickLeafNote';
 import { useState } from 'react';
 import { ArrowUpRight, Undo2 } from 'lucide-react';
 import { Button } from '../../components/ui/Controls';
@@ -40,6 +41,7 @@ export function HabitTreeQuickModal({ habit, initialKind, onClose, onLog, onGoTo
               Te funciona: {workingTip}
             </p>
           )}
+      <QuickLeafNote habit={habit} kind={request?.kind} record={onLog} done={onClose} />
       <Canopy
         habit={habit}
         showRoots={false}

@@ -97,7 +97,7 @@ export function TrainingOverlays({
       )}
 
       {quickSessionOpen && (
-        <QuickSessionSheet
+        <QuickSessionSheet ai={ai}
           exercises={store.exercises}
           sessions={store.sessions}
           linkedHabitSummary={

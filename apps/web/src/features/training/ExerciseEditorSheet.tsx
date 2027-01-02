@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { motion } from 'motion/react';
+import { SegmentedSubTabs } from '../../components/ui/SegmentedSubTabs';
 import {
   MOVEMENT_PATTERNS,
   MOVEMENT_PATTERN_LABELS_ES,
@@ -14,7 +14,6 @@ import {
 } from '@laifos/core';
 import { TrainingSheet } from './TrainingSheet';
 import { Button, Input } from '../../components/ui/Controls';
-import { SPRING_TACTILE } from '../../lib/motion';
 import { ExerciseAiAutofillRow } from './ExerciseAiAutofillRow';
 import { MusclePickerMap } from './MusclePickerMap';
 import { MediaLinksField } from './MediaLinksField';
@@ -141,35 +140,8 @@ export function ExerciseEditorSheet({
           />
         )}
 
-        {/* Matte Repeticiones | Tiempo segmented toggle */}
-        <div className="relative flex w-fit rounded-full bg-[var(--bg-inset)] p-0.5 text-xs">
-          {([
-            { id: 'reps', label: 'Repeticiones' },
-            { id: 'hold', label: 'Tiempo' },
-          ] as const).map((opt) => {
-            const active = mode === opt.id;
-            return (
-              <button
-                key={opt.id}
-                type="button"
-                onClick={() => setMode(opt.id)}
-                aria-pressed={active}
-                className={`relative z-10 cursor-pointer rounded-full px-4 py-1.5 font-medium transition-colors ${
-                  active ? 'text-[var(--ink)]' : 'text-[var(--ink-faint)]'
-                }`}
-              >
-                {active && (
-                  <motion.span
-                    layoutId="exercise-mode-pill"
-                    transition={SPRING_TACTILE}
-                    className="absolute inset-0 -z-10 rounded-full bg-[var(--bg-elevated)]"
-                  />
-                )}
-                {opt.label}
-              </button>
-            );
-          })}
-        </div>
+        <SegmentedSubTabs<ExerciseMode> active={mode} onChange={setMode} ariaLabel="Medida del ejercicio"
+          layoutId="exercise-mode-pill" items={[{ id: 'reps', label: 'Repeticiones' }, { id: 'hold', label: 'Tiempo' }]} />
 
         <MusclePickerMap
           primaryMuscles={primaryMuscles}

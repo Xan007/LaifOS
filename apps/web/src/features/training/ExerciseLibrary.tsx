@@ -47,15 +47,15 @@ export function ExerciseLibrary({ exercises, onSelect, save, bodyModel }: {
   };
 
   return (
-    <div className={explore ? 'space-y-3' : 'mx-auto max-w-3xl space-y-3'}>
+    <div className="tr-library">
       {save && (
-        <div role="group" aria-label="Biblioteca" className="inline-flex rounded-full bg-[var(--bg-inset)] p-1">
+        <div role="group" aria-label="Biblioteca" className="tr-library-switch">
           {['Mis ejercicios', 'Progresiones'].map((label, index) => (
             <button
               type="button"
               key={label}
               aria-pressed={explore === Boolean(index)}
-              className="relative isolate !min-h-9 !min-w-0 cursor-pointer rounded-full px-3.5 text-xs font-medium text-[var(--ink-soft)] aria-pressed:text-[var(--ink)] sm:text-sm"
+              className="relative isolate !min-h-9 !min-w-0 cursor-pointer rounded-xl px-3.5 text-xs font-medium text-[var(--ink-soft)] aria-pressed:text-[var(--ink)] sm:text-sm"
               onClick={() => { setExplore(Boolean(index)); setNotice(''); }}
             >
               {explore === Boolean(index) && (
@@ -63,7 +63,7 @@ export function ExerciseLibrary({ exercises, onSelect, save, bodyModel }: {
                   layoutId={pill}
                   aria-hidden
                   transition={reduced ? { duration: 0 } : SPRING_TACTILE}
-                  className="absolute inset-0 -z-10 rounded-full bg-[var(--bg-elevated)]"
+                  className="absolute inset-0 -z-10 rounded-xl bg-[var(--bg-inset)]"
                 />
               )}
               {label}
@@ -75,7 +75,7 @@ export function ExerciseLibrary({ exercises, onSelect, save, bodyModel }: {
       <span role="status" className="sr-only">{notice}</span>
 
       <motion.div
-        key={String(explore)}
+        className="min-w-0" key={String(explore)}
         initial={reduced ? false : { opacity: 0, y: 5 }}
         animate={{ opacity: 1, y: 0 }}
         transition={timing.quick}

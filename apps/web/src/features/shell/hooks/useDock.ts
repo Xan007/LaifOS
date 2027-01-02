@@ -13,7 +13,7 @@ type Gesture = {
   dragging: boolean;
 };
 
-export function useDock(view: ViewId | 'training', navigate: (next: DockId) => void,
+export function useDock(view: ViewId | 'training' | 'shopping', navigate: (next: DockId) => void,
   sections: readonly { id: DockId }[]) {
   const clamp = (n: number) => Math.max(0, Math.min(sections.length - 1, n));
   const active = sections.findIndex((item) => item.id === view);

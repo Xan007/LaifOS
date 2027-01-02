@@ -155,18 +155,18 @@ export function PlansView({
               onCleanDone={() => pending.ask(true)}
             />
             <SwipeableSubTabs
-              tabs={['plans', 'pending', 'shopping'] as const}
+              tabs={['plans', 'pending'] as const}
               active={activeTab}
               onChange={selectTab}
-              disabled={Boolean(focused || editing || creating || settings || painting || confirm)}
+              disabled={Boolean(shopping || focused || editing || creating || settings || painting || confirm)}
             >
               {activeTab === 'shopping' ? (
                 <LoadSurface kind="shopping" defer showDelayMs={loadingMotion.delayMs}>
-                  {vault ? (
-                    <LazyShopping vault={vault} />
-                  ) : (
-                    <LazyShopping />
-                  )}
+                  <LazyShopping vault={vault} plans={list} openPlan={id => {
+                    select(id);
+                    selectTab('plans');
+                    setDetailOpen(true);
+                  }} />
                 </LoadSurface>
               ) : activeTab === 'pending' ? (
                 <div className="pl-desk"><Pending state={pending} /></div>

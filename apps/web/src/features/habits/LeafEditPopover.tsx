@@ -154,7 +154,7 @@ export function LeafEditPopover({ habit, target, onClose, record }: LeafEditPopo
             onClose();
           }}
         >
-          Guardar
+          {original && habit.pendingReviews?.[original] ? 'Verificar y guardar' : 'Guardar'}
         </Button>
       )}
     </div>

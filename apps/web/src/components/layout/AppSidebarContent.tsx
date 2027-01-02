@@ -1,7 +1,6 @@
 import { TrainingShortcut } from './TrainingShortcut';
 import { QuickSyncButton } from '../../features/sync/QuickSyncButton';
-import { useOpenAlbum } from '../../features/album/Album';
-import { Images, MessageCircle } from 'lucide-react';
+import { MessageCircle } from 'lucide-react';
 import { GraduationCap, Home, PanelLeftClose, Search, X } from 'lucide-react';
 import { prepareView } from '../../features/shell/viewModules';
 import { IconButton } from '../ui/Controls';
@@ -34,7 +33,6 @@ export function AppSidebarContent({
   onNavigate: () => void;
   mode?: 'desktop' | 'peek' | 'mobile';
 }) {
-  const openAlbum = useOpenAlbum();
   const todayActive = data.simpleView || data.view === 'today';
   const isMobile = mode === 'mobile';
 
@@ -126,20 +124,6 @@ export function AppSidebarContent({
         <div className="mx-2.5 mt-2 space-y-0.5 border-t border-[var(--line)] py-2">
           <TrainingShortcut data={data} expanded={expanded.training}
             toggle={() => onToggleExpanded('training')} onNavigate={onNavigate} />
-          {openAlbum && (
-            <SidebarRow
-              rowId="collection"
-              active={false}
-              icon={<Images size={16} className="shrink-0" />}
-              className="sidebar-row--primary"
-              onClick={() => {
-                onNavigate();
-                openAlbum('room');
-              }}
-            >
-              <span className="truncate">Mi colección</span>
-            </SidebarRow>
-          )}
           {data.onSelectUniversity && (
             <SidebarRow
               rowId="university"

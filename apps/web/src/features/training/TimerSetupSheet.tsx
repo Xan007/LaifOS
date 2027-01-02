@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import NumberFlow, { NumberFlowGroup } from '@number-flow/react';
-import { motion } from 'motion/react';
+import { SegmentedSubTabs } from '../../components/ui/SegmentedSubTabs';
 import { recent, remember } from '../../lib/recentActivity';
 import { Pencil, Play, Trash2 } from 'lucide-react';
 import {
@@ -13,8 +13,6 @@ import {
   type TimerPresetConfig,
 } from '@laifos/core';
 import { Button, Input } from '../../components/ui/Controls';
-import { SPRING_TACTILE } from '../../lib/motion';
-import { triggerHaptic } from '../../lib/sound-haptics';
 import { TimerStepperRow as StepperRow } from './TimerStepperRow';
 import { TrainingSheet } from './TrainingSheet';
 
@@ -50,7 +48,6 @@ export function TimerSetupSheet({
   const totalRemSec = totalSec % 60;
 
   const setMode = (mode: TimerMode) => {
-    triggerHaptic('selection');
     if (mode === config.mode) return;
     if (!editing && name === TIMER_MODE_LABELS_ES[config.mode]) setName('');
     setConfig(defaultPresetForMode(mode));
@@ -164,31 +161,9 @@ export function TimerSetupSheet({
           </details>
         )}
 
-        {/* 1-tap mode presets (5-column grid, zero text overflow on 360px+) */}
-        <div className="relative grid grid-cols-5 rounded-full bg-[var(--bg-inset)] p-1 text-[11px] sm:text-xs">
-          {TIMER_MODES.map((mode) => {
-            const active = config.mode === mode;
-            return (
-              <button
-                key={mode}
-                type="button"
-                onClick={() => setMode(mode)}
-                aria-pressed={active}
-                className={`relative z-10 cursor-pointer truncate rounded-full px-1 py-1.5 text-center font-medium transition-colors ${
-                  active ? 'text-[var(--ink)]' : 'text-[var(--ink-faint)] hover:text-[var(--ink-soft)]'
-                }`}
-              >
-                {active && (
-                  <motion.span
-                    layoutId="timer-mode-preset"
-                    transition={SPRING_TACTILE}
-                    className="absolute inset-0 -z-10 rounded-full bg-[var(--bg-elevated)]"
-                  />
-                )}
-                {TIMER_MODE_LABELS_ES[mode]}
-              </button>
-            );
-          })}
+        <div className="tr-timer-modes">
+          <SegmentedSubTabs<TimerMode> active={config.mode} onChange={setMode} ariaLabel="Modo de temporizador"
+            layoutId="timer-mode-preset" items={TIMER_MODES.map(id => ({ id, label: TIMER_MODE_LABELS_ES[id] }))} />
         </div>
 
         <p className="text-center text-xs leading-relaxed text-[var(--ink-soft)]">

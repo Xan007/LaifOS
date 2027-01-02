@@ -56,7 +56,7 @@ export function UnifiedAppFrame({
     return () => setTempAutoCollapsed(false);
   }, [autoCollapseSidebar, setTempAutoCollapsed]);
 
-  const collapsed = state.effectiveCollapsed || !!docked || hideChrome;
+  const collapsed = state.effectiveCollapsed || hideChrome;
   const shellValue = useCreateWorkspaceShellValue({
     isDesktop,
     assistantDocked: docked,
@@ -72,7 +72,7 @@ export function UnifiedAppFrame({
       <div className="relative isolate min-h-svh overflow-x-clip workspace-shell">
         <PremiumAtmosphere paused={immersive} />
 
-        <div className={'relative z-10 flex min-h-svh w-full' + (docked ? ' md:pr-[400px]' : '')}>
+        <div className={'relative z-10 flex min-h-svh w-full' + (docked ? ' min-[1200px]:pr-[400px]' : '')}>
           {!minimalChrome && <AppSidebar
             data={sidebar}
             collapsed={collapsed}

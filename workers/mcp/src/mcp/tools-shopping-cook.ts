@@ -4,6 +4,7 @@ import {
   applyCookCompletion,
   cookActiveSwapSchema,
   cookHeatSchema,
+  cookSceneSchema,
   cookSessionSchema,
   cookTrackColorSchema,
   createTimerSeconds,
@@ -26,6 +27,7 @@ import {
   type ShoppingGroup,
   type StepTimeDelta,
 } from "@laifos/core";
+import { sceneInput } from "./cook-scene.ts";
 import { z } from "zod";
 import type { McpToolDef } from "./tools.ts";
 
@@ -54,6 +56,7 @@ const liveStepInput = z.object({
   ingredients: z.array(z.string().trim().min(1).max(160)).max(20).optional(),
   ingredientRefs: z.array(stepIngredientRefSchema).max(20).optional(),
   troubleshooting: z.array(stepTroubleshootingSchema).max(5).optional(),
+  scene: cookSceneSchema.optional(),
   visualCue: z.string().trim().min(1).max(300).optional(),
   tip: z.string().trim().min(1).max(240).optional(),
   durationMinutes: z.number().int().min(1).max(1440).optional(),
@@ -73,8 +76,9 @@ const liveStepInput = z.object({
 });
 
 const patchStepInput = liveStepInput.partial().extend({
+  clearScene: z.boolean().optional(),
   id: z.string().min(1).max(128),
-});
+}).refine(patch => !(patch.scene && patch.clearScene), "Choose scene or clearScene");
 
 const startTimerInput = z.object({
   id: z.string().min(1).max(128).optional(),
@@ -155,6 +159,7 @@ function toRecipeStep(s: z.infer<typeof liveStepInput>): RecipeStep {
     ...(s.ingredients?.length ? { ingredients: s.ingredients } : {}),
     ...(s.ingredientRefs?.length ? { ingredientRefs: s.ingredientRefs } : {}),
     ...(s.troubleshooting?.length ? { troubleshooting: s.troubleshooting } : {}),
+    ...(s.scene ? { scene: s.scene } : {}),
     ...(s.visualCue ? { visualCue: s.visualCue } : {}),
     ...(s.tip ? { tip: s.tip } : {}),
     ...(s.durationMinutes !== undefined ? { durationMinutes: s.durationMinutes } : {}),
@@ -213,6 +218,8 @@ function formatSessionSummary(session: CookSession, group: ShoppingGroup | null,
         id: s.id,
         title: s.title,
         text: s.text,
+        scene: s.scene,
+        tip: s.tip,
         track: s.track,
         kind: s.kind ?? "active",
         completed: doneSet.has(s.id),
@@ -255,7 +262,7 @@ export const SHOPPING_COOK_TOOLS: readonly McpToolDef[] = [
     name: "laifos_cook_live",
     title: "Modo Cocina en vivo",
     description:
-      "Controla en vivo el Modo Cocina 1:1 (get, start, update, finish): hilos paralelos, temporizadores con avisos intermedios, pasos y mensajes hablados. Para guardar recetas permanentes usa laifos_shopping_groups.",
+      "Controla en vivo el Modo Cocina 1:1 (get, start, update, finish): hilos paralelos, temporizadores con avisos intermedios, pasos y mensajes hablados. Consulta laifos_cook_animation para diseñar los dibujos. Crea animaciones JSON en steps[].scene o reemplázalas con patchSteps[].scene y el id de paso. Para guardar recetas permanentes usa laifos_shopping_groups.",
     action: "write",
     entityType: "cook_session",
     inputSchema: {
@@ -315,6 +322,7 @@ export const SHOPPING_COOK_TOOLS: readonly McpToolDef[] = [
               title: { type: "string" },
               text: { type: "string" },
               ingredients: { type: "array", items: { type: "string" } },
+              scene: sceneInput,
               visualCue: { type: "string" },
               tip: { type: "string" },
               durationMinutes: { type: "integer", minimum: 1, maximum: 1440 },
@@ -439,6 +447,8 @@ export const SHOPPING_COOK_TOOLS: readonly McpToolDef[] = [
               title: { type: "string" },
               text: { type: "string" },
               ingredients: { type: "array", items: { type: "string" } },
+              clearScene: { type: "boolean", description: "Quita la animación personalizada y recupera la automática." },
+              scene: sceneInput,
               visualCue: { type: "string" },
               tip: { type: "string" },
               durationMinutes: { type: "integer", minimum: 1, maximum: 1440 },
@@ -463,6 +473,7 @@ export const SHOPPING_COOK_TOOLS: readonly McpToolDef[] = [
               title: { type: "string" },
               text: { type: "string" },
               ingredients: { type: "array", items: { type: "string" } },
+              scene: sceneInput,
               visualCue: { type: "string" },
               tip: { type: "string" },
               durationMinutes: { type: "integer", minimum: 1, maximum: 1440 },
@@ -736,6 +747,7 @@ export const SHOPPING_COOK_TOOLS: readonly McpToolDef[] = [
                     ...(patch.title !== undefined ? { title: patch.title } : {}),
                     ...(patch.text !== undefined ? { text: patch.text } : {}),
                     ...(patch.ingredients !== undefined ? { ingredients: patch.ingredients } : {}),
+                    ...(patch.clearScene ? { scene: undefined } : patch.scene ? { scene: patch.scene } : {}),
                     ...(patch.visualCue !== undefined ? { visualCue: patch.visualCue } : {}),
                     ...(patch.tip !== undefined ? { tip: patch.tip } : {}),
                     ...(patch.durationMinutes !== undefined ? { durationMinutes: patch.durationMinutes } : {}),

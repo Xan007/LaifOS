@@ -1,5 +1,5 @@
 import { createContext, useEffect, useState } from 'react';
-import { useOpenAlbum } from '../album/Album';
+import { useOpenAlbum } from '../album/AlbumContext';
 import { Search, MessageCircle } from 'lucide-react';
 import { shoppingListSchema, type Thought, type JournalEntry, type TodoItem } from '@laifos/core';
 import type { AppSidebarData } from '../../components/layout/AppSidebarTypes';

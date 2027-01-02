@@ -30,7 +30,7 @@ export function WikiReadView({
       initial={reduced ? { opacity: 0 } : { opacity: 0, y: 6 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: reduced ? 0 : 0.22, ease: EASE_EDITORIAL }}
-      className="mx-auto w-full max-w-[640px] space-y-6 pb-12"
+      className="tr-reader mx-auto w-full max-w-2xl space-y-6 pb-12"
     >
       {onBack && (
         <Button
@@ -48,7 +48,7 @@ export function WikiReadView({
           <p className="text-xs text-[var(--ink-faint)]">
             {TRAINING_WIKI_CATEGORY_LABELS_ES[note.category]}
           </p>
-          <h2 className="text-2xl font-semibold tracking-[-0.025em] text-[var(--ink)] sm:text-[26px]">
+          <h2 className="break-words text-2xl font-semibold tracking-[-0.025em] text-[var(--ink)] sm:text-[26px]">
             {note.title}
           </h2>
         </div>

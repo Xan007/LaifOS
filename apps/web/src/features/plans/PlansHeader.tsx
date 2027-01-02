@@ -7,7 +7,6 @@ export type PlansTabId = 'plans' | 'pending' | 'shopping';
 const TABS: readonly { id: PlansTabId; label: string }[] = [
   { id: 'plans', label: 'Planes' },
   { id: 'pending', label: 'Pendientes' },
-  { id: 'shopping', label: 'Compras' },
 ];
 
 export function PlansHeader({
@@ -27,6 +26,7 @@ export function PlansHeader({
   canCleanDone: boolean;
   onCleanDone: () => void;
 }) {
+  if (activeTab === 'shopping') return null;
   return (
     <header className="mb-4 flex items-center gap-2 md:hidden">
       {activeTab === 'plans' && onBack && (

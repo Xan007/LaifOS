@@ -1,3 +1,4 @@
+import { CollectionButton } from './CollectionButton';
 import { Fragment, useState } from 'react';
 import { Menu } from '@base-ui/react/menu';
 import { Check, ChevronDown, PanelLeftOpen } from 'lucide-react';
@@ -133,7 +134,7 @@ export function WorkspaceTopHeader() {
         </nav>
       </div>
 
-      {actions && <div className="flex shrink-0 items-center gap-2">{actions}</div>}
+      <div className="flex shrink-0 items-center gap-2">{actions}<CollectionButton /></div>
     </header>
   );
 }

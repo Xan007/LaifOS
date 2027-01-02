@@ -122,6 +122,7 @@ export function useHabitStore(getRepo?: () => EncryptedRepo, revision: Record<st
         positive &&
         existingLeaf &&
         dailyLeaf(existingLeaf) === targetLeaf &&
+        (!isLeafObject || action.note === undefined || action.note === existingLeaf.note) &&
         (!targetSlotId || existingLeaf.slotId === targetSlotId)
       ) {
         return;
@@ -139,6 +140,7 @@ export function useHabitStore(getRepo?: () => EncryptedRepo, revision: Record<st
         nextLog.positiveCount = Math.max(1, nextLog.positiveCount);
         nextLog.leafType = targetLeaf;
         if (isLeafObject && action.note !== undefined) nextLog.note = action.note;
+        if (isLeafObject && action.pendingReview !== undefined) nextLog.pendingReview = action.pendingReview;
         if (targetSlotId) nextLog.slotId = targetSlotId;
       } else if (action === 'neg') nextLog.negativeCount++;
       else if (action === 'undoNegative') nextLog.negativeCount = Math.max(0, nextLog.negativeCount - 1);
@@ -148,6 +150,7 @@ export function useHabitStore(getRepo?: () => EncryptedRepo, revision: Record<st
           delete nextLog.leafType;
           delete nextLog.slotId;
           delete nextLog.note;
+          delete nextLog.pendingReview;
         }
       } else if (typeof action === 'object' && 'friction' in action) {
         nextLog.frictionNote = action.friction;

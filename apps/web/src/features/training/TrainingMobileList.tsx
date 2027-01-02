@@ -1,11 +1,11 @@
-import { useLayoutEffect, useRef } from 'react';
-import { ArrowLeft, ChevronRight, Plus } from 'lucide-react';
+import { useLayoutEffect, useRef, useState } from 'react';
+import { ArrowLeft, BookOpen, ChevronRight, Plus, Search } from 'lucide-react';
 import {
-  TRAINING_WIKI_CATEGORY_LABELS_ES,
+  normalizeExerciseText, TRAINING_WIKI_CATEGORY_LABELS_ES,
   type CalisthenicsExercise,
   type TrainingWikiNote,
 } from '@laifos/core';
-import { Button } from '../../components/ui/Controls';
+import { Button, SearchInput } from '../../components/ui/Controls';
 import { ExerciseLibrary } from './ExerciseLibrary';
 import { TrainingLessons } from './TrainingLessons';
 import type { TrainingAiContext } from './types';
@@ -36,6 +36,10 @@ export function TrainingMobileList({
   onNewNote: () => void;
   onBackToHome: () => void;
 }) {
+  const [query, setQuery] = useState('');
+  const filtered = notes.filter(note => normalizeExerciseText(
+    note.title + ' ' + TRAINING_WIKI_CATEGORY_LABELS_ES[note.category],
+  ).includes(normalizeExerciseText(query)));
   const returnTarget = useRef<HTMLButtonElement | null>(null);
   // Activity reconnects layout effects when the list becomes visible again.
   useLayoutEffect(() => {
@@ -83,9 +87,20 @@ export function TrainingMobileList({
         </>
       )}
 
-      {kind === 'notes' && (openGuide ? <TrainingLessons ai={ai} bodyModel={bodyModel} defaultOpenFirst /> :
-        <details>
-          <summary className="min-h-11 cursor-pointer py-2 text-sm font-medium">¿Por dónde empiezo?</summary>
+      {kind === 'notes' && notes.length > 0 && (
+        <div className="relative">
+          <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[var(--ink-soft)]" />
+          <SearchInput type="search" aria-label="Buscar apunte" placeholder="Buscar por título o tema"
+            value={query} onValueChange={setQuery}
+            className="min-h-11 w-full rounded-full bg-[var(--bg-inset)] pl-10 pr-3 text-sm" />
+        </div>
+      )}
+      {kind === 'notes' && !query && (openGuide ? <TrainingLessons ai={ai} bodyModel={bodyModel} defaultOpenFirst /> :
+        <details className="tr-disclosure group">
+          <summary className="flex min-h-11 cursor-pointer items-center gap-3 text-sm font-medium">
+            <BookOpen size={18} className="text-[var(--accent)]" /> ¿Por dónde empiezo?
+            <ChevronRight size={16} className="ml-auto text-[var(--ink-soft)] group-open:rotate-90" />
+          </summary>
           <TrainingLessons ai={ai} bodyModel={bodyModel} />
         </details>)}
       {kind === 'exercises' ? (
@@ -96,16 +111,17 @@ export function TrainingMobileList({
         </p>
       ) : (
         <ul className="divide-y divide-[var(--line)] border-t border-[var(--line)]">
-          {notes.map((note) => (
+          {!filtered.length && <li className="py-6 text-sm text-[var(--ink-soft)]">No encontré ese apunte.</li>}
+          {filtered.map((note) => (
             <li key={note.id}>
               <button
                 type="button"
-                onClick={() => onSelectNote(note.id)}
-                className="flex min-h-14 w-full cursor-pointer items-center justify-between gap-3 py-2.5 text-left"
+                onClick={() => { returnTarget.current = document.activeElement as HTMLButtonElement; onSelectNote(note.id); }}
+                className="flex min-h-14 w-full cursor-pointer items-center justify-between gap-3 rounded-xl py-3 text-left hover:text-[var(--accent)]"
               >
                 <div className="min-w-0">
-                  <p className="truncate text-sm font-medium text-[var(--ink)]">{note.title}</p>
-                  <p className="truncate text-xs text-[var(--ink-faint)]">
+                  <p className="break-words text-base font-medium text-[var(--ink)]">{note.title}</p>
+                  <p className="mt-1 text-xs text-[var(--ink-soft)]">
                     {TRAINING_WIKI_CATEGORY_LABELS_ES[note.category]}
                   </p>
                 </div>

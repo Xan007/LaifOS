@@ -1,5 +1,6 @@
 import { ChevronDown, Leaf, Play, X } from 'lucide-react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
+import { RoutineReadiness } from './RoutineReadiness';
 import { useId, useMemo } from 'react';
 import {
   TRAINING_EQUIPMENT_LABELS_ES,
@@ -177,6 +178,16 @@ export function TrainingRoutineHeader({
         </p>
       )}
       {isNext && nextSession.whisperEs && <p className="text-xs leading-relaxed text-[var(--tr-muscle-recovering)]">{nextSession.whisperEs}</p>}
+      {!isMobility && (
+        <RoutineReadiness
+          store={store}
+          template={template}
+          overrides={todayOverrides}
+          equipment={todayEquipment}
+          select={onSelectVariant}
+          adapt={() => onStartWorkout(template, true)}
+        />
+      )}
       {unresolved.length > 0 && (
         <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--ink-soft)]">
           <span>{unresolved.length === 1 ? `1 ejercicio usa ${missingEqLabels} (no disponible hoy)` : `${unresolved.length} ejercicios usan ${missingEqLabels} (no disponible hoy)`}</span>
