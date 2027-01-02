@@ -45,6 +45,7 @@ export interface LivingTreeSvgProps {
   highlightDate?: string;
   highlightDelay: number;
   trembleDate: string | null;
+  burningLeafDate?: string | null;
   selectedRootId?: string;
   onSelectRoot?: (id: string) => void;
   rootPulseKey?: number;
@@ -80,6 +81,7 @@ export function LivingTreeSvg(props: LivingTreeSvgProps) {
     highlightDate,
     highlightDelay,
     trembleDate,
+    burningLeafDate,
     selectedRootId,
     onSelectRoot,
     rootPulseKey,
@@ -214,6 +216,7 @@ export function LivingTreeSvg(props: LivingTreeSvgProps) {
                   highlightDate={highlightDate}
                   highlightDelay={highlightDelay}
                   trembleDate={trembleDate}
+                  burningLeafDate={burningLeafDate}
                   reduce={reduce}
                   registerBranch={registerBranch}
                   registerLeaf={registerLeaf}
@@ -250,6 +253,7 @@ export function LivingTreeSvg(props: LivingTreeSvgProps) {
                   highlightDate={highlightDate}
                   highlightDelay={highlightDelay}
                   trembleDate={trembleDate}
+                  burningLeafDate={burningLeafDate}
                   reduce={reduce}
                   registerBranch={registerBranch}
                   registerLeaf={registerLeaf}

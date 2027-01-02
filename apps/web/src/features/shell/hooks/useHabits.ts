@@ -20,7 +20,11 @@ async function openLab() {
       positiveLabel: h.positiveLabel, negativeLabel: h.negativeLabel, reminderTime: h.reminder,
       successDefinition: h.successDefinition, minimalDefinition: h.minimalDefinition,
       contextNote: h.contextNote, whyWant: h.whyWant, whyAvoid: h.whyAvoid,
-      species: h.species, fullLeafHue: h.fullLeafHue, minimalLeafHue: h.minimalLeafHue, generations: h.generations, roots: h.roots,
+      species: h.species, fullLeafHue: h.fullLeafHue, minimalLeafHue: h.minimalLeafHue,
+      generations: h.generations, roots: h.roots,
+      weeklyTarget: h.weeklyTarget, pausedWeekStart: h.pausedWeekStart,
+      linkedTraining: h.linkedTraining, burnedLeaves: h.burnedLeaves,
+      lastQuotaCheckWeek: h.lastQuotaCheckWeek,
       pinnedToToday: h.pinnedInHoy, paused: h.paused, order, createdAt: updatedAt, updatedAt,
     });
     for (const [day, marks] of Object.entries(h.log)) {

@@ -3,6 +3,7 @@ import { Blossom, Fruit } from './Botany';
 import { AnimatePresence, motion } from 'motion/react';
 import { SPRING_GENTLE, SPRING_TACTILE, timing } from '../../lib/motion';
 import { LeafArt } from './BotanicalArt';
+import { TreeBurnEffect } from './TreeBurnEffect';
 import type { useTreePaint } from './TreeFinish';
 import { type PlacedLeaf, type TreeBlossom, type TreeBranchNode } from './treeGeometry';
 import type { Habit } from './types';
@@ -19,6 +20,7 @@ export interface ArticulatedBranchProps {
   highlightDate?: string;
   highlightDelay: number;
   trembleDate: string | null;
+  burningLeafDate?: string | null;
   reduce: boolean;
   registerBranch: (id: string, el: SVGGElement | null) => void;
   registerLeaf: (date: string, el: SVGGElement | null) => void;
@@ -37,6 +39,7 @@ export function ArticulatedBranch({
   highlightDate,
   highlightDelay,
   trembleDate,
+  burningLeafDate,
   reduce,
   registerBranch,
   registerLeaf,
@@ -95,6 +98,7 @@ export function ArticulatedBranch({
               highlightDate={highlightDate}
               highlightDelay={highlightDelay}
               trembleDate={trembleDate}
+              burningLeafDate={burningLeafDate}
               reduce={reduce}
               registerBranch={registerBranch}
               registerLeaf={registerLeaf}
@@ -129,6 +133,16 @@ export function ArticulatedBranch({
 
         <AnimatePresence initial={false}>
           {branchLeaves.map((leaf) => {
+            const isBurning = burningLeafDate === leaf.date;
+            if (isBurning) {
+              return (
+                <g key={leaf.date} transform={leaf.transform} data-burning-leaf={leaf.date}>
+                  <g transform={`scale(${leafScale})`}>
+                    <TreeBurnEffect paint={paint} leaf={leaf} reduce={reduce} />
+                  </g>
+                </g>
+              );
+            }
             const description = `Hoja ${leaf.ordinal}, ${leaf.type === 'full' ? 'completa' : 'mínima'}, ${new Date(leaf.date).toLocaleDateString('es', { day: 'numeric', month: 'short', year: 'numeric' })}${leaf.latest ? ', la más reciente' : ''}`;
             const isSelected = selectedDate === leaf.date;
             const isHighlighted = highlightDate === leaf.date;

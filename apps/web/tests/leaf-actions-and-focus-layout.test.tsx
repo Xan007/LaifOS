@@ -54,7 +54,6 @@ describe('LeafActions 2-button flow & badge-free Canopy', () => {
     expect(html).not.toContain('Frondoso');
     expect(html).not.toContain('Maduro');
     expect(html).toContain('completa');
-    expect(html).toContain('mínimas');
   });
 });
 

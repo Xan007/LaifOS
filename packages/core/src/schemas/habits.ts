@@ -53,6 +53,26 @@ export function normalizeHabitAnchors(
   return out.length > 0 ? out : undefined;
 }
 
+export const habitBurnedLeafSchema = z.object({
+  id: idSchema,
+  /** Monday YYYY-MM-DD of the closed week that missed its quota. */
+  weekStart: civilDateSchema,
+  /** Civil date YYYY-MM-DD of the oldest leaf burned from the canopy. */
+  burnedDate: civilDateSchema,
+  burnedAt: isoTimestampSchema,
+  completed: z.number().int().min(0).max(7),
+  target: z.number().int().min(1).max(7),
+  reason: z.string().trim().max(240),
+});
+export type HabitBurnedLeaf = z.infer<typeof habitBurnedLeafSchema>;
+
+export const habitTrainingLinkSchema = z.object({
+  mode: z.enum(["any", "routine", "cardio"]),
+  templateId: idSchema.optional(),
+  familyId: idSchema.optional(),
+});
+export type HabitTrainingLink = z.infer<typeof habitTrainingLinkSchema>;
+
 export const habitSchema = z.object({
   id: idSchema,
   name: z.string().min(1).max(160),
@@ -71,6 +91,16 @@ export const habitSchema = z.object({
   negativeLabel: z.string().max(100).optional(),
   schedule: habitScheduleSchema,
   timing: timingSchema.optional(),
+  /** Flexible minimum days per week (1..7, where 7 = daily). Null/undefined = free rhythm. */
+  weeklyTarget: z.number().int().min(1).max(7).nullable().optional(),
+  /** Monday YYYY-MM-DD of a week explicitly paused to protect the tree without guilt. */
+  pausedWeekStart: civilDateSchema.nullable().optional(),
+  /** Explicit automatic bridge with Entreno sessions. */
+  linkedTraining: habitTrainingLinkSchema.nullable().optional(),
+  /** Auditable burned-leaf events when a weekly quota closed unmet (never harms trunk/stages). */
+  burnedLeaves: z.array(habitBurnedLeafSchema).max(60).optional(),
+  /** Last closed week Monday YYYY-MM-DD already checked for burn consequence. */
+  lastQuotaCheckWeek: civilDateSchema.nullable().optional(),
   /** Weekday indices (0 = Monday .. 6 = Sunday) when schedule === "weekly". */
   daysOfWeek: z.array(z.number().int().min(0).max(6)).max(7).optional(),
   /** Optional gentle reminder time in HH:mm format. */

@@ -17,8 +17,12 @@ export function TrainingRoutineMenu({
   strengthCount,
   settings,
   todayEquipment,
-  onEditTemplate, onOpenGentleDay,
+  onEditTemplate,
+  onOpenGentleDay,
   onOpenEquipment,
+  onOpenAiVariants,
+  onOpenAiCreate,
+  onOpenGuide,
   onUpdateSettings,
   onRequestDeleteTemplate,
 }: {
@@ -29,6 +33,9 @@ export function TrainingRoutineMenu({
   onOpenGentleDay: () => void;
   onEditTemplate: (tpl: WorkoutTemplate) => void;
   onOpenEquipment: () => void;
+  onOpenAiVariants?: (tpl: WorkoutTemplate) => void;
+  onOpenAiCreate?: () => void;
+  onOpenGuide?: () => void;
   onUpdateSettings: (patch: Partial<Omit<TrainingSettings, 'id'>>) => void;
   onRequestDeleteTemplate: (tpl: WorkoutTemplate) => void;
 }) {
@@ -56,15 +63,55 @@ export function TrainingRoutineMenu({
 
       <Popover open={menuOpen} onClose={() => setMenuOpen(false)} label="Opciones de entreno">
         <div className="flex min-w-52 flex-col gap-0.5 text-sm">
-          <button type="button" className="min-h-11 rounded-xl px-3 text-left hover:bg-[var(--bg-inset)]"
-            onClick={() => run(() => onEditTemplate(template))}>Editar rutina</button>
-          <button type="button" className="min-h-11 rounded-xl px-3 text-left hover:bg-[var(--bg-inset)]"
-            onClick={() => run(() => onEditTemplate({
-              ...template, familyId: template.familyId ?? template.id, id: crypto.randomUUID(),
-              name: template.name.slice(0, 106) + ' (variante)', createdAt: '',
-            }))}>Crear variante</button>
-          <button type="button" className="min-h-11 rounded-xl px-3 text-left hover:bg-[var(--bg-inset)]"
-            onClick={() => run(onOpenGentleDay)}>Día suave o descanso</button>
+          <button
+            type="button"
+            className="min-h-11 rounded-xl px-3 text-left hover:bg-[var(--bg-inset)]"
+            onClick={() => run(() => onEditTemplate(template))}
+          >
+            Editar rutina
+          </button>
+          <button
+            type="button"
+            className="min-h-11 rounded-xl px-3 text-left hover:bg-[var(--bg-inset)]"
+            onClick={() =>
+              run(() =>
+                onEditTemplate({
+                  ...template,
+                  familyId: template.familyId ?? template.id,
+                  id: crypto.randomUUID(),
+                  name: template.name.slice(0, 106) + ' (variante)',
+                  createdAt: '',
+                }),
+              )
+            }
+          >
+            Crear variante manual
+          </button>
+          {onOpenAiVariants && (
+            <button
+              type="button"
+              className="min-h-11 rounded-xl px-3 text-left hover:bg-[var(--bg-inset)]"
+              onClick={() => run(() => onOpenAiVariants(template))}
+            >
+              Variante con IA
+            </button>
+          )}
+          {onOpenAiCreate && (
+            <button
+              type="button"
+              className="min-h-11 rounded-xl px-3 text-left hover:bg-[var(--bg-inset)]"
+              onClick={() => run(onOpenAiCreate)}
+            >
+              Nueva rutina con IA
+            </button>
+          )}
+          <button
+            type="button"
+            className="min-h-11 rounded-xl px-3 text-left hover:bg-[var(--bg-inset)]"
+            onClick={() => run(onOpenGentleDay)}
+          >
+            Día suave o descanso
+          </button>
           <button
             type="button"
             onClick={() => run(onOpenEquipment)}
@@ -77,6 +124,15 @@ export function TrainingRoutineMenu({
               </span>
             )}
           </button>
+          {onOpenGuide && (
+            <button
+              type="button"
+              className="min-h-11 rounded-xl px-3 text-left text-[var(--ink-soft)] hover:bg-[var(--bg-inset)] hover:text-[var(--ink)]"
+              onClick={() => run(onOpenGuide)}
+            >
+              ¿Por dónde empiezo?
+            </button>
+          )}
 
           {strengthCount > 1 && (
             <button

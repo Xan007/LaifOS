@@ -15,6 +15,7 @@ export * from "./voice-preferences.ts";
 export * from "./muscle-grammar.ts";
 export * from "./voice-profiles.ts";
 export * from "./quick-session.ts";
+export * from "./linked-habit.ts";
 export * from "./builtin-motions.ts";
 export * from "./motion/index.ts";
 

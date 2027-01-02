@@ -16,7 +16,7 @@ import {
   computeSessionPrHighlights,
 } from './trainingSessionHelpers';
 import type { SessionPrHighlight } from './WorkoutSummaryView';
-import type { TrainingStore } from './types';
+import type { AutoPlantedLeafInfo, LinkedTrainingHabitBridge, TrainingStore } from './types';
 
 const ActiveWorkoutView = lazy(() => import('./ActiveWorkoutView').then((m) => ({ default: m.ActiveWorkoutView })));
 const WorkoutSummaryView = lazy(() => import('./WorkoutSummaryView').then((m) => ({ default: m.WorkoutSummaryView })));
@@ -30,17 +30,20 @@ export interface ActiveTimerSession {
   templateId?: string;
   variant: 'timer' | 'warmup' | 'mobility';
   nextTemplate?: WorkoutTemplate;
+  nextGentle?: boolean;
 }
 
 export interface FinishedWorkoutState {
   session: WorkoutSession;
   prs: SessionPrHighlight[];
   suggestions: ProgressionSuggestion[];
+  autoPlantedLeaf?: AutoPlantedLeafInfo | null;
 }
 
 export interface ActiveWorkoutState {
   template: WorkoutTemplate;
   warmedUp: boolean;
+  gentle?: boolean;
   scratchpad?: ActiveWorkoutScratchpad | null;
 }
 
@@ -58,14 +61,14 @@ export function TrainingFocusSurface({
   onQuickCreateExercise,
 }: {
   store: TrainingStore;
-  linkedHabit?: { id: string; label: string; onPlantLeaf: () => void };
+  linkedHabit?: LinkedTrainingHabitBridge;
   activeWorkout: ActiveWorkoutState | null;
   activeTimer: ActiveTimerSession | null;
   finishedState: FinishedWorkoutState | null;
   onClearWorkout: () => void;
   onClearTimer: () => void;
   onClearFinished: () => void;
-  onLaunchTemplate: (tpl: WorkoutTemplate, warmedUp: boolean) => void;
+  onLaunchTemplate: (tpl: WorkoutTemplate, warmedUp: boolean, gentle?: boolean) => void;
   onFinishSession: (state: FinishedWorkoutState) => void;
   onQuickCreateExercise: (name: string, kind?: WorkoutKind) => CalisthenicsExercise;
 }) {
@@ -90,11 +93,15 @@ export function TrainingFocusSurface({
           muscleMap={store.muscleMap}
           bodyModel={store.settings.bodyModel}
           linkedHabitLabel={linkedHabit?.label}
+          autoPlantedLeaf={finishedState.autoPlantedLeaf}
           prHighlights={finishedState.prs}
           suggestions={summarySuggestions}
           onApplySuggestion={finishedTpl ? (s) => store.saveTemplate(applyProgressionToTemplate(finishedTpl, s)) : undefined}
-          onSaveFeel={(feel, note, templateName = finishedState.session.templateName) => store.saveSession({ ...finishedState.session, templateName, bodyFeelAfter: feel, note })}
+          onSaveFeel={(feel, note, templateName = finishedState.session.templateName) =>
+            store.saveSession({ ...finishedState.session, templateName, bodyFeelAfter: feel, note })
+          }
           onPlantHabitLeaf={linkedHabit?.onPlantLeaf}
+          onAdjustPlantedLeaf={linkedHabit?.onAdjustPlantedLeaf}
           onDone={onClearFinished}
         />
       </Suspense>
@@ -106,16 +113,19 @@ export function TrainingFocusSurface({
       <Suspense fallback={<Skeleton kind="training" />}>
         <WorkoutTimerView
           title={activeTimer.title}
-          templateId={activeTimer.templateId} nextTemplate={activeTimer.nextTemplate}
-          restored={activeTimer.restored} startedAt={activeTimer.startedAt}
+          templateId={activeTimer.templateId}
+          nextTemplate={activeTimer.nextTemplate}
+          restored={activeTimer.restored}
+          startedAt={activeTimer.startedAt}
           config={activeTimer.config}
           variant={activeTimer.variant}
           onSkipToAction={
             activeTimer.variant === 'warmup' && activeTimer.nextTemplate
               ? () => {
                   const next = activeTimer.nextTemplate!;
+                  const nextGentle = activeTimer.nextGentle;
                   onClearTimer();
-                  onLaunchTemplate(next, false);
+                  onLaunchTemplate(next, false, nextGentle);
                 }
               : undefined
           }
@@ -123,8 +133,9 @@ export function TrainingFocusSurface({
           onFinish={({ startedAt, finishedAt, roundsDone }) => {
             if (activeTimer.variant === 'warmup' && activeTimer.nextTemplate) {
               const next = activeTimer.nextTemplate;
+              const nextGentle = activeTimer.nextGentle;
               onClearTimer();
-              onLaunchTemplate(next, true);
+              onLaunchTemplate(next, true, nextGentle);
               return;
             }
             const session = buildTimerCompletionSession({
@@ -137,8 +148,11 @@ export function TrainingFocusSurface({
               roundsDone,
             });
             store.saveSession(session);
+            const autoPlantedLeaf = linkedHabit?.onAutoPlant?.(session, {
+              gentle: session.kind === 'mobility',
+            }) ?? null;
             onClearTimer();
-            onFinishSession({ session, prs: [], suggestions: [] });
+            onFinishSession({ session, prs: [], suggestions: [], autoPlantedLeaf });
           }}
         />
       </Suspense>
@@ -166,8 +180,11 @@ export function TrainingFocusSurface({
               priorSessions: store.sessions,
             });
             store.saveSession(session);
+            const autoPlantedLeaf = linkedHabit?.onAutoPlant?.(session, {
+              gentle: Boolean(activeWorkout.gentle),
+            }) ?? null;
             onClearWorkout();
-            onFinishSession({ session, prs, suggestions });
+            onFinishSession({ session, prs, suggestions, autoPlantedLeaf });
           }}
         />
       </Suspense>

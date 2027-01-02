@@ -1,19 +1,25 @@
 import {
+  buildLocalSessionTimestamp,
   calisthenicsExerciseSchema,
   defaultMusclesForPattern,
   normalizeSupersetGroups,
   trainingSettingsSchema,
+  updateSessionDate,
   validateMotionSpec,
+  validLeafDate,
+  workoutSessionSchema,
   workoutTemplateSchema,
   type ExerciseMotionSpec,
   type MotionDiagnostic,
   type TrainingSettings,
   type WarmupStep,
   type WorkoutEntryLog,
+  type WorkoutSession,
   type WorkoutTemplateExercise,
 } from "@laifos/core";
 import type { McpVaultRepo } from "../vault/mcp-repo.ts";
-import type { SessionEntryInput, WarmupStepInput } from "./tools-training-schema.ts";
+import type { SessionEntryInput, TrainingMutateArgs, WarmupStepInput } from "./tools-training-schema.ts";
+import { syncSessionToLinkedHabits } from "./tools-training-sync.ts";
 
 export function normalizeSessionEntries(entries: readonly SessionEntryInput[]): WorkoutEntryLog[] {
   return entries.map((entry) => {
@@ -116,3 +122,68 @@ export function normalizeRoutineExercises(
   return { exercises: normalized, motionWarnings };
 }
 
+export async function mutateSession(repo: McpVaultRepo, args: TrainingMutateArgs, nowDate: Date): Promise<unknown> {
+  const now = nowDate.toISOString();
+  const id = args.id ?? args.sessionId;
+  const shouldDelete = args.action === "delete_session" || Boolean(args.delete);
+
+  if (args.date && !validLeafDate(args.date, args.date)) {
+    throw new Error("INVALID_DATE");
+  }
+
+  if (shouldDelete || args.action === "update_session") {
+    if (!id) throw new Error("SESSION_ID_REQUIRED");
+    const existing = await repo.get("training_session", workoutSessionSchema, id);
+    if (!existing) throw new Error("SESSION_NOT_FOUND");
+    const deletedAt = shouldDelete ? now : null;
+    let updated: WorkoutSession = {
+      ...existing.data,
+      templateId: args.templateId ?? existing.data.templateId,
+      templateName: args.templateName ?? existing.data.templateName,
+      kind: args.kind ?? existing.data.kind,
+      warmedUp: args.warmedUp ?? existing.data.warmedUp,
+      entries: args.entries ? normalizeSessionEntries(args.entries) : existing.data.entries,
+      bodyFeelAfter: args.bodyFeelAfter ?? existing.data.bodyFeelAfter,
+      note: args.note ?? existing.data.note,
+      updatedAt: now,
+      deletedAt,
+    };
+    if (args.date) updated = { ...updateSessionDate(updated, args.date, nowDate), deletedAt };
+    if (args.startedAt) updated = { ...updated, startedAt: args.startedAt };
+    if (args.finishedAt) updated = { ...updated, finishedAt: args.finishedAt };
+    await repo.put("training_session", workoutSessionSchema, updated, { baseVersion: existing.version, updatedAt: now, deletedAt });
+    if (!shouldDelete && args.syncLinkedHabit === true) {
+      const linkedHabitUpdates = await syncSessionToLinkedHabits(repo, updated, { gentle: args.gentle, now: nowDate });
+      return { updated, linkedHabitUpdates };
+    }
+    return shouldDelete ? { deleted: updated } : { updated };
+  }
+
+  const entries = normalizeSessionEntries(args.entries ?? []);
+  const linkedTemplate = args.templateId ? await repo.get("training_template", workoutTemplateSchema, args.templateId) : null;
+  const templateName = args.templateName?.trim() || linkedTemplate?.data.name || "Sesión libre";
+  const kind =
+    args.kind ??
+    (entries.length > 0 && entries.every((entry) => entry.pattern === "mobility") ? "mobility" : "strength");
+  const dateTs = args.date ? buildLocalSessionTimestamp(args.date, nowDate) : undefined;
+  const created: WorkoutSession = {
+    id: id ?? crypto.randomUUID(),
+    templateId: args.templateId || undefined,
+    templateName,
+    kind,
+    warmedUp: args.warmedUp,
+    startedAt: args.startedAt ?? dateTs ?? now,
+    finishedAt: args.finishedAt ?? dateTs ?? now,
+    entries,
+    bodyFeelAfter: args.bodyFeelAfter,
+    note: args.note,
+    updatedAt: now,
+    deletedAt: null,
+  };
+  await repo.put("training_session", workoutSessionSchema, created, { baseVersion: 0, updatedAt: now });
+  const linkedHabitUpdates =
+    args.syncLinkedHabit === false
+      ? []
+      : await syncSessionToLinkedHabits(repo, created, { gentle: args.gentle, now: nowDate });
+  return { created, linkedHabitUpdates };
+}

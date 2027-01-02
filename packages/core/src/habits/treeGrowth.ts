@@ -100,13 +100,21 @@ export function growthPhase(total: number) {
 
 type Day = Pick<HabitLog, "date" | "leafType" | "positiveCount">;
 
-export function treeGrowth(habit: Pick<Habit, "schedule" | "daysOfWeek" | "generations">, logs: readonly Day[]) {
+export function treeGrowth(
+  habit: Pick<Habit, "schedule" | "daysOfWeek" | "generations" | "burnedLeaves">,
+  logs: readonly Day[],
+) {
   const cutoff = habit.generations?.at(-1)?.completedDate;
-  const days = new Map<string, "minimal" | "full">();
+  const burned = new Set((habit.burnedLeaves ?? []).map((b) => b.burnedDate));
+  const allDays = new Map<string, "minimal" | "full">();
   for (const log of logs) {
     if (cutoff && log.date <= cutoff) continue;
     const type = dailyLeaf(log);
-    if (type && days.get(log.date) !== "full") days.set(log.date, type);
+    if (type && allDays.get(log.date) !== "full") allDays.set(log.date, type);
+  }
+  const days = new Map<string, "minimal" | "full">();
+  for (const [date, type] of allDays) {
+    if (!burned.has(date)) days.set(date, type);
   }
   const pending: string[] = [];
   const matured: string[] = [];
@@ -125,10 +133,19 @@ export function treeGrowth(habit: Pick<Habit, "schedule" | "daysOfWeek" | "gener
     }
   }
   const total = days.size;
+  const structuralTotal = allDays.size;
   return {
-    stage: growthStage(total), phase: growthPhase(total), total, full, minimal: total - full, matured, maturedCount: matured.length,
+    stage: growthStage(structuralTotal),
+    phase: growthPhase(structuralTotal),
+    structuralTotal,
+    burnedCount: Math.max(0, structuralTotal - total),
+    total,
+    full,
+    minimal: total - full,
+    matured,
+    maturedCount: matured.length,
     flowers: total >= 10 ? Math.min(7, Math.floor(full / 4)) : 0,
-    fruits: matureFruitCount(total),
+    fruits: matureFruitCount(structuralTotal),
   };
 }
 

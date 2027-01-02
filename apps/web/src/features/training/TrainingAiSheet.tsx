@@ -21,9 +21,10 @@ import { TrainingSheet } from './TrainingSheet';
 import { Button } from '../../components/ui/Controls';
 import { Skeleton } from '../../components/ui/Skeleton';
 import { AdaptedResult, RotationResult, WikiDraftResult } from './TrainingAiResults';
+import { TrainingAiVariantsPanel } from './TrainingAiVariantsPanel';
 import type { TrainingAiContext } from './types';
 
-export type TrainingAiMode = 'adapt' | 'rotation' | 'wiki';
+export type TrainingAiMode = 'adapt' | 'rotation' | 'wiki' | 'variants';
 
 export function TrainingAiSheet({
   mode,
@@ -33,8 +34,11 @@ export function TrainingAiSheet({
   muscleMap,
   settings,
   todayEquipment,
+  linkedHabitSummary,
+  orderIndexStart = 0,
   onStartAdapted,
   onApplyRotation,
+  onApplyTemplates,
   onSaveWikiDraft,
   onClose,
 }: {
@@ -45,8 +49,11 @@ export function TrainingAiSheet({
   muscleMap: MuscleReadinessMap;
   settings: TrainingSettings;
   todayEquipment?: TodayEquipmentSelection;
+  linkedHabitSummary?: string | null;
+  orderIndexStart?: number;
   onStartAdapted: (tpl: WorkoutTemplate) => void;
   onApplyRotation: (templates: WorkoutTemplate[]) => void;
+  onApplyTemplates?: (templates: WorkoutTemplate[]) => void;
   onSaveWikiDraft: (note: TrainingWikiNote) => void;
   onClose: () => void;
 }) {
@@ -61,6 +68,29 @@ export function TrainingAiSheet({
   const abortRef = useRef<AbortController | null>(null);
 
   useEffect(() => () => abortRef.current?.abort(), []);
+
+  if (mode === 'variants') {
+    return (
+      <TrainingSheet
+        title={template ? 'Variante con IA' : 'Crear rutina con IA'}
+        close={onClose}
+        size="md"
+      >
+        <TrainingAiVariantsPanel
+          ai={ai}
+          targetTemplate={template}
+          exercises={exercises}
+          muscleMap={muscleMap}
+          settings={settings}
+          linkedHabitSummary={linkedHabitSummary}
+          orderIndexStart={orderIndexStart}
+          onApplyTemplates={onApplyTemplates ?? onApplyRotation}
+          onClose={onClose}
+        />
+      </TrainingSheet>
+    );
+  }
+
   const previewText = buildTrainingAiContextPreview({
     muscleMap,
     exercises,
@@ -140,9 +170,7 @@ export function TrainingAiSheet({
       close={onClose}
       footer={!adapted && !rotProposal && !wikiDraft && ai.hasConfiguredModel ? (
         <div className="app-sheet-actions">
-          <Button type="button" variant="quiet" onClick={onClose}>
-            Cerrar
-          </Button>
+          <Button type="button" variant="quiet" onClick={onClose}>Cerrar</Button>
           <Button
             type="button"
             variant="primary"
@@ -157,7 +185,7 @@ export function TrainingAiSheet({
       <div className="space-y-4">
         {!ai.hasConfiguredModel && (
           <p className="text-sm text-[var(--ink-soft)]">
-            Configura un proveedor de IA en Ajustes para usar este asistente, o edita todo libremente desde aquí o por MCP.
+            Configura un proveedor de IA en Ajustes para usar este asistente, o edita tus rutinas libremente desde aquí.
           </p>
         )}
 

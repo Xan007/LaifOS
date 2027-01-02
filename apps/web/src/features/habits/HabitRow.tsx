@@ -1,290 +1,235 @@
 import { AnimatePresence } from 'motion/react';
-import { lazy, Suspense, useState } from 'react';
-import { canSowNextGeneration, type HabitGeneration } from '@laifos/core';
-import { ChevronDown, ChevronLeft, ChevronRight, Clock, Pencil, Pin, X } from 'lucide-react';
+import { lazy, Suspense, useMemo, useState } from 'react';
+import { canSowNextGeneration, describeTrainingLinkEs, type WorkoutTemplate } from '@laifos/core';
+import { ArrowUpRight, CalendarDays, ChevronDown, Dumbbell, Pencil, Pin } from 'lucide-react';
 import { Button, IconButton } from '../../components/ui/Controls';
+import { SegmentedSubTabs } from '../../components/ui/SegmentedSubTabs';
 import { useWorkspaceShell } from '../../components/layout/WorkspaceHeaderContext';
 import { playLeafPlant, triggerHaptic } from '../../lib/sound-haptics';
-import { civil, describe } from '../schedule/calendar';
-import { habitDates, habitTiming } from './habitDates';
-import { dayKey, type Habit, type RecordAction } from './habits';
-import { LeafRegister, type LeafTarget } from './LeafEditPopover';
+import { civil } from '../schedule/calendar';
 import { Canopy } from './Canopy';
-import { Roots } from './Roots';
+import { dayKey, type Habit, type RecordAction } from './habits';
+import { HabitHistoryPanel } from './HabitHistoryPanel';
+import { buildNextGenerationPatch } from './habitStoreHelpers';
 import { LeafActions } from './LeafActions';
+import { LeafEditPopover, type LeafTarget } from './LeafEditPopover';
+import { color, currentGenerationLeaves, growthFor, lastCompletedDate, leafFor, leaves, weeklyQuotaFor } from './leaves';
 import { RebirthSheet, type RebirthChoice } from './RebirthSheet';
 import { createRoot } from './rootHelpers';
-import { color, currentGenerationLeaves, lastCompletedDate, leafFor, leaves } from './leaves';
-import { leafHues, speciesFor } from './species';
 import type { HabitRootAiContext } from './rootIdeas';
+import { Roots } from './Roots';
+import { leafHues, speciesFor } from './species';
+import { usePendingBurn } from './usePendingBurn';
+import { WeeklyQuotaStrip } from './WeeklyQuotaStrip';
 
 const StartBridgeSheet = lazy(() =>
   import('./StartBridgeSheet').then((m) => ({ default: m.StartBridgeSheet })),
 );
 
-interface Props {
+export interface HabitRowProps {
   habit: Habit;
   ai?: HabitRootAiContext;
   onEdit: () => void;
   onPin: () => void;
   onOpenMobileList?: () => void;
+  onGoToTraining?: () => void;
+  trainingTemplates?: readonly WorkoutTemplate[];
   record: (date: string, action: RecordAction) => void;
   update: (patch: Partial<Habit>) => void;
 }
 
-const icon = 'grid size-11 shrink-0 place-items-center rounded-full text-[var(--ink-soft)] hover:bg-[var(--bg-inset)]';
+const iconBtn = 'grid size-11 shrink-0 place-items-center rounded-full text-[var(--ink-soft)] hover:bg-[var(--bg-inset)]';
 
-export function HabitRow({ habit, ai, onEdit, onPin, onOpenMobileList, record, update }: Props) {
+export function HabitRow({
+  habit, ai, onEdit, onPin, onOpenMobileList, onGoToTraining, trainingTemplates = [], record, update,
+}: HabitRowProps) {
   const { isDesktop } = useWorkspaceShell();
-  const [target, open] = useState<LeafTarget>();
-  const [picked, setPicked] = useState<string>();
+  const [target, setTarget] = useState<LeafTarget>();
   const [selectedRootId, setSelectedRootId] = useState<string>();
-  const [weekOffset, setWeekOffset] = useState(0);
+  const [sectionTab, setSectionTab] = useState<'roots' | 'history'>('roots');
   const [bridgeOpen, setBridgeOpen] = useState(false);
   const [rebirthOpen, setRebirthOpen] = useState(false);
-  const [plantingRequest, setPlantingRequest] = useState<{
-    date: string;
-    kind: 'full' | 'minimal';
-    token: number;
-  } | null>(null);
+  const [plantingRequest, setPlantingRequest] = useState<{ date: string; kind: 'full' | 'minimal'; token: number } | null>(null);
   const [rootPulseKey, setRootPulseKey] = useState(0);
+
   const today = dayKey();
-  const timing = habitTiming(habit);
+  const todayLeaf = leafFor(habit.log[today]);
   const success = habit.successDefinition || habit.positiveLabel;
-  const activeLeaves = currentGenerationLeaves(habit);
+  const currentLeaves = currentGenerationLeaves(habit);
+  const growth = useMemo(() => growthFor(habit), [habit]);
+  const quota = useMemo(() => weeklyQuotaFor(habit), [habit]);
   const totalLeaves = leaves(habit).length;
   const sownToday = Boolean(lastCompletedDate(habit) && lastCompletedDate(habit)! >= civil());
+  const trainingLinkLabel = describeTrainingLinkEs(habit.linkedTraining, trainingTemplates);
+  const { burningLeafDate, recentBurn, dismissBurn } = usePendingBurn(habit, update);
 
   const handleSowNextGeneration = (choice: RebirthChoice) => {
-    if (!canSowNextGeneration(activeLeaves.length)) return;
+    if (!canSowNextGeneration(growth.structuralTotal) || !currentLeaves.length) return;
     const currentSpecies = speciesFor(habit);
-    const [currentFullHue, currentMinimalHue] = leafHues(habit, currentSpecies);
-    const fullCount = activeLeaves.filter((l) => l.type === 'full').length;
-    const lastLeafDate = civil(new Date(activeLeaves[activeLeaves.length - 1].date));
-    const nextGen: HabitGeneration = {
-      id: typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : `gen-${Date.now()}`,
-      species: currentSpecies,
-      fullLeafHue: currentFullHue,
-      minimalLeafHue: currentMinimalHue,
-      completedDate: lastLeafDate,
-      completedAt: new Date().toISOString(),
-      leafCount: activeLeaves.length,
-      fullCount,
-      minimalCount: activeLeaves.length - fullCount,
-      note: choice.note,
-    };
-    update({
-      generations: [...(habit.generations ?? []), nextGen],
-      species: choice.species,
-      fullLeafHue: choice.fullLeafHue,
-      minimalLeafHue: choice.minimalLeafHue,
-    });
+    const lastLeafCivil = civil(new Date(currentLeaves[currentLeaves.length - 1].date));
+    update(buildNextGenerationPatch(habit, currentLeaves, choice, currentSpecies, leafHues(habit, currentSpecies), lastLeafCivil));
     triggerHaptic('medium');
     playLeafPlant('full');
     setRebirthOpen(false);
   };
 
   const handleLeafAction = (date: string, action: RecordAction) => {
-    const existingLeaf = leafFor(habit.log[date]);
-    if (!existingLeaf && (action === 'pos' || action === 'minimal')) {
-      setPlantingRequest({
-        date,
-        kind: action === 'minimal' ? 'minimal' : 'full',
-        token: Date.now(),
-      });
+    if (!leafFor(habit.log[date]) && (action === 'pos' || action === 'minimal')) {
+      setPlantingRequest({ date, kind: action === 'minimal' ? 'minimal' : 'full', token: Date.now() });
       return;
     }
     record(date, action);
   };
 
-  const weekStartOffset = weekOffset * 7 - 6;
-  const visibleDays = Array.from({ length: 7 }, (_, i) => dayKey(weekStartOffset + i));
-  const rangeLabel =
-    weekOffset === 0
-      ? 'Últimos 7 días'
-      : `${new Date(visibleDays[0]).toLocaleDateString('es', { day: 'numeric', month: 'short' })} al ${new Date(visibleDays[6]).toLocaleDateString('es', { day: 'numeric', month: 'short' })}`;
-
   return (
     <article className="min-w-0 wrap-anywhere">
       {!isDesktop && (
         <header className="mb-3 flex min-h-11 items-center gap-4">
-          <button
-            type="button"
-            onClick={onOpenMobileList}
-            aria-haspopup="dialog"
-            className="inline-flex min-h-11 min-w-0 flex-1 cursor-pointer items-center gap-1.5 text-left text-xl font-semibold tracking-tight text-[var(--ink)]"
-          >
+          <button type="button" onClick={onOpenMobileList} aria-haspopup="dialog" className="inline-flex min-h-11 min-w-0 flex-1 cursor-pointer items-center gap-1.5 text-left text-xl font-semibold tracking-tight text-[var(--ink)]">
             <span className="truncate">{habit.label}</span>
             <ChevronDown size={18} className="shrink-0 text-[var(--ink-soft)]" />
           </button>
           <div className="flex gap-2">
-            <IconButton className={icon} aria-pressed={habit.pinnedInHoy} onClick={onPin}
-              aria-label={habit.pinnedInHoy ? 'Quitar de Hoy' : 'Mostrar en Hoy'}>
-              <Pin size={17} className={habit.pinnedInHoy ? 'fill-current text-[var(--accent)]' : ''}/>
+            <IconButton className={iconBtn} aria-pressed={habit.pinnedInHoy} onClick={onPin} aria-label={habit.pinnedInHoy ? 'Quitar de Hoy' : 'Mostrar en Hoy'}>
+              <Pin size={17} className={habit.pinnedInHoy ? 'fill-current text-[var(--accent)]' : ''} />
             </IconButton>
-            <IconButton className={icon} onClick={onEdit} aria-label="Editar árbol"><Pencil size={16}/></IconButton>
+            <IconButton className={iconBtn} onClick={onEdit} aria-label="Editar árbol"><Pencil size={16} /></IconButton>
           </div>
         </header>
       )}
+
       <Canopy
         habit={habit}
-        selectedDate={picked}
-        onSelectLeaf={(date, anchor) => open({ date, anchor })}
+        burningLeafDate={burningLeafDate}
+        onSelectLeaf={(date, anchor) => setTarget({ date, anchor })}
         selectedRootId={selectedRootId}
         onSelectRoot={(id) => {
+          setSectionTab('roots');
           setSelectedRootId((prev) => (prev === id ? undefined : id));
           document.getElementById(`root-${id}`)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
         }}
         rootPulseKey={rootPulseKey}
         plantingRequest={plantingRequest}
-        onPlantCommit={(date, kind, slotId) => {
-          setPlantingRequest(null);
-          record(date, { leaf: kind, slotId });
-        }}
+        onPlantCommit={(date, kind, slotId) => { setPlantingRequest(null); record(date, { leaf: kind, slotId }); }}
         onPlantCancel={() => setPlantingRequest(null)}
         onRequestRebirth={() => setRebirthOpen(true)}
       />
+
+      <WeeklyQuotaStrip
+        quota={quota}
+        accentColor={color(habit, 'full')}
+        habitPaused={habit.paused}
+        recentBurn={recentBurn}
+        onDismissBurn={dismissBurn}
+        onOpenHistory={() => setSectionTab('history')}
+        onChangeTarget={(weeklyTarget) => update({ weeklyTarget })}
+        onTogglePauseWeek={() => update({ pausedWeekStart: quota.isWeekPaused ? null : quota.weekStart })}
+      />
+
+      <section aria-label="Registrar hoja" className="mt-4 space-y-2.5">
+        <div className="flex flex-wrap items-center justify-center gap-2">
+          {sownToday ? (
+            <p className="text-center text-xs text-[var(--ink-soft)]">
+              Tu nuevo brote ya está listo. Mañana podrás plantar su primera hoja.
+            </p>
+          ) : (
+            <LeafActions habit={habit} record={(action) => handleLeafAction(today, action)} />
+          )}
+          <button
+            type="button"
+            onClick={(e) => setTarget({ anchor: e.currentTarget })}
+            className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-full px-3 text-xs font-medium text-[var(--ink-soft)] transition-colors hover:bg-[var(--bg-inset)] hover:text-[var(--ink)]"
+          >
+            <CalendarDays size={14} aria-hidden="true" />
+            <span>Otro día</span>
+          </button>
+        </div>
+
+        {!todayLeaf && (success || habit.minimalDefinition) && (
+          <p className="text-center text-xs text-[var(--ink-soft)]">
+            {success && <span>Completa: {success}</span>}
+            {success && habit.minimalDefinition && <span className="mx-2 text-[var(--line)]">|</span>}
+            {habit.minimalDefinition && <span>Mínima: {habit.minimalDefinition}</span>}
+          </p>
+        )}
+
+        {!todayLeaf && !sownToday && (
+          <div className="flex justify-center">
+            <Button type="button" onClick={() => setBridgeOpen(true)} className="inline-flex min-h-9 items-center justify-center rounded-full px-3.5 text-xs font-medium text-[var(--ink-soft)] transition-colors hover:bg-[var(--bg-inset)] hover:text-[var(--ink)]">
+              Me cuesta empezar
+            </Button>
+          </div>
+        )}
+      </section>
+
+      {trainingLinkLabel && (
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--line)] py-3 text-xs">
+          <div className="flex min-w-0 items-center gap-2">
+            <Dumbbell size={14} className="shrink-0 text-[var(--ink-soft)]" aria-hidden="true" />
+            <span className="font-medium text-[var(--ink)]">Conectado con Entreno</span>
+            <span className="truncate text-[var(--ink-soft)]">{trainingLinkLabel}</span>
+          </div>
+          {onGoToTraining && (
+            <button type="button" onClick={onGoToTraining} className="inline-flex min-h-9 shrink-0 cursor-pointer items-center gap-1 rounded-full bg-[var(--bg-inset)] px-3 text-xs font-medium text-[var(--ink)] transition-colors hover:bg-[var(--bg-elevated)]">
+              <span>Entrenar hoy</span>
+              <ArrowUpRight size={13} aria-hidden="true" />
+            </button>
+          )}
+        </div>
+      )}
+
+      <section aria-label="Raíces e historial" className="mt-4 border-t border-[var(--line)] pt-4">
+        <div className="mx-auto max-w-64" data-no-swipe="true">
+          <SegmentedSubTabs
+            items={[{ id: 'roots', label: 'Raíces' }, { id: 'history', label: 'Historial' }] as const}
+            active={sectionTab}
+            onChange={setSectionTab}
+            layoutId={`habit-detail-tab-${habit.id}`}
+            ariaLabel="Detalle del árbol"
+          />
+        </div>
+        {sectionTab === 'roots' ? (
+          <Roots
+            habit={habit} ai={ai} roots={habit.roots ?? []}
+            selectedRootId={selectedRootId} onSelectRoot={setSelectedRootId}
+            onSaveContextNote={(contextNote) => update({ contextNote })}
+            save={(roots, friction) => {
+              const prevWorking = new Set((habit.roots ?? []).filter((r) => r.status === 'working').map((r) => r.id));
+              if (roots.length > (habit.roots?.length ?? 0) || roots.some((r) => r.status === 'working' && !prevWorking.has(r.id))) setRootPulseKey((n) => n + 1);
+              update({ roots });
+              if (friction) record(today, { friction });
+            }}
+          />
+        ) : (
+          <HabitHistoryPanel habit={habit} onOpenLeaf={setTarget} />
+        )}
+      </section>
+
+      {target && <LeafEditPopover key={target.date ?? target.defaultCivilDate ?? 'new'} habit={habit} target={target} onClose={() => setTarget(undefined)} record={record} />}
+
       <AnimatePresence>
         {rebirthOpen && (
           <RebirthSheet
-            habit={habit}
-            leafCount={activeLeaves.length}
-            generationNumber={(habit.generations?.length ?? 0) + 1}
-            totalHistoricalLeaves={totalLeaves}
-            close={() => setRebirthOpen(false)}
-            sow={handleSowNextGeneration}
+            habit={habit} leafCount={growth.structuralTotal} generationNumber={growth.generationNumber}
+            totalHistoricalLeaves={totalLeaves} close={() => setRebirthOpen(false)} sow={handleSowNextGeneration}
           />
         )}
       </AnimatePresence>
-      {picked && picked !== today && (
-        <div className="mt-4 flex flex-wrap items-center justify-center gap-2 py-3 text-xs">
-          <span className="font-medium text-[var(--ink)]">
-            {new Date(picked).toLocaleDateString('es', { weekday: 'short', day: 'numeric', month: 'long' })}
-          </span>
-          <LeafActions habit={habit} date={picked} record={action => handleLeafAction(picked, action)}/>
-          <IconButton
-            aria-label="Cerrar día seleccionado"
-            onClick={() => setPicked(undefined)}
-            className="grid size-9 place-items-center rounded-full text-[var(--ink-soft)] hover:bg-[var(--bg-inset)]"
-          >
-            <X size={14} />
-          </IconButton>
-        </div>
-      )}
-      <div className="mt-5 flex flex-wrap justify-center gap-2">
-        {sownToday ? (
-          <p className="text-center text-xs text-[var(--ink-soft)]">
-            Tu nuevo brote ya está listo. Mañana podrás plantar su primera hoja.
-          </p>
-        ) : (
-          <LeafActions habit={habit} record={action => handleLeafAction(today, action)}/>
-        )}
-      </div>
-      <LeafRegister habit={habit} open={open} target={target} record={record}/>
-      {!leafFor(habit.log[today]) && (success || habit.minimalDefinition) &&
-        <details className="text-center text-xs text-[var(--ink-soft)]">
-          <summary className="inline-flex min-h-10 cursor-pointer items-center gap-1 rounded-xl px-2">
-            ¿Qué cuenta como hoja?<ChevronDown size={13}/>
-          </summary>
-          <div className="flex flex-wrap justify-center gap-x-5 gap-y-1">
-          {success && <span><strong>Completa</strong> {success}</span>}
-          {habit.minimalDefinition && <span><strong>Mínima</strong> {habit.minimalDefinition}</span>}
-          </div>
-        </details>}
-      <div className="flex justify-center">
-        <Button
-          type="button"
-          onClick={() => setBridgeOpen(true)}
-          className="inline-flex min-h-10 items-center justify-center rounded-full px-4 text-xs font-medium text-[var(--ink-soft)] transition-colors hover:bg-[var(--bg-inset)] hover:text-[var(--ink)]"
-        >
-          Me cuesta empezar
-        </Button>
-      </div>
+
       {bridgeOpen && (
         <Suspense fallback={null}>
           <StartBridgeSheet
-            open={bridgeOpen}
-            habit={habit}
-            ai={ai}
-            onClose={() => setBridgeOpen(false)}
-            onUpdateAnchors={(anchors) => update(anchors)}
-            onRecordLeaf={(leaf) => record(today, leaf)}
+            open={bridgeOpen} habit={habit} ai={ai} onClose={() => setBridgeOpen(false)}
+            onUpdateAnchors={(anchors) => update(anchors)} onRecordLeaf={(leaf) => record(today, leaf)}
             onSaveFrictionRoot={(text) => {
               const nextRoot = createRoot('friction', text);
-              setRootPulseKey(n => n + 1);
+              setRootPulseKey((n) => n + 1);
               update({ roots: [...(habit.roots ?? []), nextRoot] });
               record(today, { friction: nextRoot.text });
             }}
           />
         </Suspense>
       )}
-      <Roots
-        habit={habit}
-        ai={ai}
-        roots={habit.roots ?? []}
-        selectedRootId={selectedRootId}
-        onSelectRoot={setSelectedRootId}
-        onSaveContextNote={(contextNote) => update({ contextNote })}
-        save={(roots, friction) => {
-          const prevWorking = new Set((habit.roots ?? []).filter((r) => r.status === 'working').map((r) => r.id));
-          if (roots.length > (habit.roots?.length ?? 0) || roots.some((r) => r.status === 'working' && !prevWorking.has(r.id))) {
-            setRootPulseKey((n) => n + 1);
-          }
-          update({ roots });
-          if (friction) record(today, { friction });
-        }}
-      />
-      <details className="mt-4 text-xs text-[var(--ink-soft)]">
-        <summary className="group flex min-h-11 w-fit cursor-pointer list-none items-center gap-2 rounded-lg">
-          <ChevronDown size={14} className="group-open:rotate-180"/> Vista semanal
-        </summary>
-        {(timing || habit.reminder) && (
-          <div className="mb-3 flex flex-wrap items-center gap-3">
-            {timing && <span>{describe(timing, habitDates(habit))}</span>}
-            {habit.reminder && <span className="inline-flex items-center gap-1"><Clock size={13}/>{habit.reminder}</span>}
-          </div>
-        )}
-        <div className="mb-2 flex items-center justify-between gap-2">
-          <span className="font-medium text-[var(--ink)]">{rangeLabel}</span>
-          <div className="flex items-center gap-1">
-            <IconButton
-              aria-label="Semana anterior"
-              onClick={() => setWeekOffset((w) => w - 1)}
-              className="grid size-9 place-items-center rounded-full text-[var(--ink-soft)] hover:bg-[var(--bg-inset)]"
-            >
-              <ChevronLeft size={16} />
-            </IconButton>
-            <IconButton
-              aria-label="Semana siguiente"
-              disabled={weekOffset >= 0}
-              onClick={() => setWeekOffset((w) => Math.min(0, w + 1))}
-              className="grid size-9 place-items-center rounded-full text-[var(--ink-soft)] hover:bg-[var(--bg-inset)] disabled:opacity-35"
-            >
-              <ChevronRight size={16} />
-            </IconButton>
-          </div>
-        </div>
-        <div className="grid grid-cols-7 gap-1">
-          {visibleDays.map((day) => {
-            const leaf = leafFor(habit.log[day]);
-            const negative = habit.log[day]?.filter(mark => mark === 'neg').length;
-            return (
-              <Button
-                key={day}
-                className="min-h-11 rounded-xl px-1 text-[11px] aria-pressed:bg-[var(--bg-inset)] sm:text-xs"
-                aria-pressed={picked === day}
-                onClick={() => setPicked((prev) => (prev === day ? undefined : day))}
-              >
-                {new Date(day).toLocaleDateString('es', { weekday: 'short', day: 'numeric' })}
-                <span className="mt-1 flex items-center justify-center gap-1">
-                  <span className="size-2 rounded-full" style={{ background: leaf ? color(habit, leaf) : 'var(--line)' }}/>
-                  {negative ? <span>−{negative}</span> : null}
-                </span>
-              </Button>
-            );
-          })}
-        </div>
-      </details>
     </article>
   );
 }

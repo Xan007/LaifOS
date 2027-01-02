@@ -1,11 +1,4 @@
-import type {
-  BodyFeelAfter,
-  CalisthenicsExercise,
-  MuscleFeelLog,
-  MuscleGroup,
-  WorkoutSession,
-} from "../schemas/training.ts";
-import { MUSCLE_GROUPS } from "../schemas/training.ts";
+import { MUSCLE_GROUPS, type BodyFeelAfter, type CalisthenicsExercise, type MuscleFeelLog, type MuscleGroup, type WorkoutSession } from "../schemas/training.ts";
 import { resolveEntryMuscles } from "./quick-session.ts";
 
 export type MuscleReadinessState = "fresh" | "recovering" | "fatigued" | "pain";
@@ -133,8 +126,9 @@ function extractSessionExposures(
   for (const session of sessions) {
     if (session.deletedAt || session.kind === "mobility") continue;
     const finishedMs = Date.parse(session.finishedAt);
+    if (!Number.isFinite(finishedMs) || finishedMs > nowMs) continue;
     const elapsed = hoursBetween(finishedMs, nowMs);
-    if (!Number.isFinite(elapsed) || elapsed > SESSION_LOOKBACK_HOURS + RBE_LOOKBACK_HOURS) continue;
+    if (elapsed > SESSION_LOOKBACK_HOURS + RBE_LOOKBACK_HOURS) continue;
 
     const effectiveSets: Partial<Record<MuscleGroup, number>> = {};
     for (const entry of session.entries) {

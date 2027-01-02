@@ -1,4 +1,4 @@
-import { civil, local } from '../../schedule/calendar';
+import { civil } from '../../schedule/calendar';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   dailyLeaf, updateHabitLeaf, deleteHabitLeaf, validLeafDate, type EncryptedRepo,
@@ -8,53 +8,15 @@ import {
   type HabitLog as CoreHabitLog,
 } from '@laifos/core';
 import { dayKey } from '../../habits/dates';
-import type { Habit, HabitDraft, Mark, RecordAction } from '../../habits/types';
+import {
+  buildLogId,
+  buildNewCoreHabit,
+  mergeHabitPatch,
+  reconcileHabitAfterLogChange,
+  toUiHabit,
+} from '../../habits/habitStoreHelpers';
+import type { Habit, HabitDraft, RecordAction } from '../../habits/types';
 import { useVault } from '../VaultContext';
-
-function buildLogId(habitId: string, date: string): string {
-  return `hlog-${habitId}-${date}`;
-}
-
-function toUiHabit(core: CoreHabit, logs: readonly CoreHabitLog[]): Habit {
-  const logMap: Record<string, Mark[]> = {};
-  const leafNotes: Record<string, string> = {};
-  const leafSlots: Record<string, string> = {};
-  for (const entry of logs) {
-    if (entry.habitId !== core.id) continue;
-    const marks: Mark[] = [];
-    for (let i = 0; i < entry.positiveCount; i += 1) marks.push(dailyLeaf(entry) === 'minimal' ? 'minimal' : 'pos');
-    for (let i = 0; i < entry.negativeCount; i += 1) marks.push('neg');
-    const key = local(entry.date).toDateString();
-    if (marks.length) logMap[key] = [...(logMap[key] ?? []), ...marks];
-    if (entry.note && dailyLeaf(entry)) leafNotes[key] = entry.note;
-    if (entry.slotId && entry.positiveCount > 0) leafSlots[key] = entry.slotId;
-  }
-  return {
-    id: core.id,
-    successDefinition: core.successDefinition,
-    minimalDefinition: core.minimalDefinition,
-    contextNote: core.contextNote,
-    whyWant: core.whyWant,
-    whyAvoid: core.whyAvoid,
-    species: core.species,
-    fullLeafHue: core.fullLeafHue,
-    minimalLeafHue: core.minimalLeafHue,
-    generations: core.generations,
-    roots: core.roots,
-    label: core.name,
-    kind: core.type,
-    positiveLabel: core.positiveLabel,
-    negativeLabel: core.negativeLabel,
-    rhythm: core.schedule,
-    timing: core.timing,
-    days: core.daysOfWeek ?? [],
-    reminder: core.reminderTime ?? undefined,
-    pinnedInHoy: core.pinnedToToday,
-    paused: core.paused,
-    log: logMap, leafNotes,
-    leafSlots: Object.keys(leafSlots).length ? leafSlots : undefined,
-  };
-}
 
 export function useVaultHabits() {
   const { agentRevision, status, getRepo } = useVault();
@@ -118,6 +80,7 @@ export function useHabitStore(getRepo?: () => EncryptedRepo, revision: Record<st
       const now = new Date().toISOString();
       const localDate = civil(new Date(date));
       if (!repo) return;
+      const targetHabit = coreHabits.find(h => h.id === id);
       const entries = coreLogs.filter(l => l.habitId === id && l.date === localDate);
       if (typeof action === 'object' && 'editLeaf' in action) {
         const source = entries.find(l => dailyLeaf(l) === 'full') ?? entries.find(dailyLeaf);
@@ -130,10 +93,22 @@ export function useHabitStore(getRepo?: () => EncryptedRepo, revision: Record<st
         const before = new Set(coreLogs);
         const changed = result.filter(l => !before.has(l)).map(l => ({ ...l, updatedAt: now }));
         const ids = new Set(changed.map(l => l.id));
-        setCoreLogs(prev => [...prev.filter(l => !ids.has(l.id)), ...changed]);
+        const nextAllLogs = [...coreLogs.filter(l => !ids.has(l.id)), ...changed];
+        const reconciled = reconcileHabitAfterLogChange(
+          targetHabit,
+          nextAllLogs.filter(l => l.habitId === id),
+          now,
+        );
+        setCoreLogs(nextAllLogs);
+        if (reconciled) {
+          setCoreHabits(prev => prev.map(h => h.id === id ? reconciled : h));
+        }
         enqueue(async () => {
-          for (const log of changed.sort((a,b) => b.positiveCount - a.positiveCount)) {
+          for (const log of changed.sort((a, b) => b.positiveCount - a.positiveCount)) {
             await repo.put('habit_log', habitLogSchema, log, { updatedAt: now });
+          }
+          if (reconciled) {
+            await repo.put('habit', habitSchema, reconciled, { updatedAt: now });
           }
         });
         return;
@@ -177,10 +152,26 @@ export function useHabitStore(getRepo?: () => EncryptedRepo, revision: Record<st
       } else if (typeof action === 'object' && 'friction' in action) {
         nextLog.frictionNote = action.friction;
       }
-      setCoreLogs(prev => [...prev.filter(l => l.id !== nextLog.id), nextLog]);
-      enqueue(() => repo.put('habit_log', habitLogSchema, nextLog, { updatedAt: now }));
+      const nextAllLogs = [...coreLogs.filter(l => l.id !== nextLog.id), nextLog];
+      const reconciled = positive
+        ? reconcileHabitAfterLogChange(
+          targetHabit,
+          nextAllLogs.filter(l => l.habitId === id),
+          now,
+        )
+        : null;
+      setCoreLogs(nextAllLogs);
+      if (reconciled) {
+        setCoreHabits(prev => prev.map(h => h.id === id ? reconciled : h));
+      }
+      enqueue(async () => {
+        await repo.put('habit_log', habitLogSchema, nextLog, { updatedAt: now });
+        if (reconciled) {
+          await repo.put('habit', habitSchema, reconciled, { updatedAt: now });
+        }
+      });
     },
-    [repo, enqueue, coreLogs],
+    [repo, enqueue, coreLogs, coreHabits],
   );
 
   const handleLogPositive = useCallback(
@@ -196,30 +187,7 @@ export function useHabitStore(getRepo?: () => EncryptedRepo, revision: Record<st
     (data: HabitDraft) => {
       const now = new Date().toISOString();
       if (!repo) return;
-      const next: CoreHabit = {
-        successDefinition: data.successDefinition,
-        minimalDefinition: data.minimalDefinition,
-        contextNote: data.contextNote,
-        whyWant: data.whyWant,
-        whyAvoid: data.whyAvoid,
-        species: data.species,
-        fullLeafHue: data.fullLeafHue,
-        minimalLeafHue: data.minimalLeafHue,
-        id: crypto.randomUUID(),
-        name: data.label.trim(),
-        type: data.kind,
-        positiveLabel: data.positiveLabel,
-        negativeLabel: data.negativeLabel,
-        schedule: data.rhythm,
-        timing: data.timing,
-        daysOfWeek: data.days,
-        reminderTime: data.reminder ?? null,
-        pinnedToToday: data.pinnedInHoy,
-        paused: false,
-        order: coreHabits.length,
-        createdAt: now,
-        updatedAt: now,
-      };
+      const next = buildNewCoreHabit(data, coreHabits.length, now);
       setCoreHabits((prev) => [...prev, next]);
       enqueue(() => repo.put('habit', habitSchema, next, { updatedAt: now }));
       return next.id;
@@ -232,33 +200,7 @@ export function useHabitStore(getRepo?: () => EncryptedRepo, revision: Record<st
       const now = new Date().toISOString();
       const item = coreHabits.find(h => h.id === id);
       if (!item || !repo) return;
-      const next: CoreHabit = {
-        ...item,
-        successDefinition: patch.successDefinition ?? item.successDefinition,
-        minimalDefinition: patch.minimalDefinition ?? item.minimalDefinition,
-        contextNote: 'contextNote' in patch ? patch.contextNote : item.contextNote,
-        whyWant: 'whyWant' in patch ? patch.whyWant : item.whyWant,
-        whyAvoid: 'whyAvoid' in patch ? patch.whyAvoid : item.whyAvoid,
-        species: patch.species ?? item.species,
-        fullLeafHue: patch.fullLeafHue ?? item.fullLeafHue,
-        minimalLeafHue: patch.minimalLeafHue ?? item.minimalLeafHue,
-        generations: 'generations' in patch ? patch.generations : item.generations,
-        roots: patch.roots ?? item.roots,
-        name: patch.label !== undefined ? patch.label : item.name,
-        type: patch.kind ?? item.type,
-        positiveLabel:
-          patch.positiveLabel !== undefined ? patch.positiveLabel : item.positiveLabel,
-        negativeLabel:
-          patch.negativeLabel !== undefined ? patch.negativeLabel : item.negativeLabel,
-        timing: 'timing' in patch ? patch.timing : item.timing,
-        schedule: patch.rhythm ?? item.schedule,
-        daysOfWeek: patch.days ?? item.daysOfWeek,
-        reminderTime:
-          'reminder' in patch ? (patch.reminder ?? null) : item.reminderTime,
-        pinnedToToday: patch.pinnedInHoy ?? item.pinnedToToday,
-        paused: patch.paused ?? item.paused,
-        updatedAt: now,
-      };
+      const next = mergeHabitPatch(item, patch, now);
       setCoreHabits(prev => prev.map(h => h.id === id ? next : h));
       enqueue(() => repo.put('habit', habitSchema, next, { updatedAt: now }));
     },

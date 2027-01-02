@@ -10,14 +10,15 @@ import {
 import type { McpVaultRepo } from "../vault/mcp-repo.ts";
 import {
   loadOrDefaultSettings,
-  normalizeSessionEntries,
+  mutateSession,
   normalizeWarmupSteps,
 } from "./tools-training-helpers.ts";
 import { executeExerciseMutate, executeRoutineMutate } from "./tools-training-mutate-core.ts";
 import type { TrainingMutateArgs } from "./tools-training-schema.ts";
 
 export async function executeTrainingMutate(repo: McpVaultRepo, args: TrainingMutateArgs): Promise<unknown> {
-  const now = new Date().toISOString();
+  const nowDate = new Date();
+  const now = nowDate.toISOString();
   const action = args.action;
 
   const warmupTargetIsRoutine = args.target === "warmup" && (args.scope === "routine" || Boolean(args.routineId || args.id));
@@ -75,41 +76,7 @@ export async function executeTrainingMutate(repo: McpVaultRepo, args: TrainingMu
 
   const isSession = args.target === "session" || action === "log_session" || action === "update_session" || action === "delete_session";
   if (isSession) {
-    const id = args.id ?? args.sessionId;
-    const shouldDelete = action === "delete_session" || Boolean(args.delete);
-    if (shouldDelete || action === "update_session") {
-      if (!id) throw new Error("SESSION_ID_REQUIRED");
-      const existing = await repo.get("training_session", workoutSessionSchema, id);
-      if (!existing) throw new Error("SESSION_NOT_FOUND");
-      const deletedAt = shouldDelete ? now : null;
-      const updated = {
-        ...existing.data,
-        templateId: args.templateId ?? existing.data.templateId,
-        templateName: args.templateName ?? existing.data.templateName,
-        kind: args.kind ?? existing.data.kind,
-        warmedUp: args.warmedUp ?? existing.data.warmedUp,
-        startedAt: args.startedAt ?? existing.data.startedAt,
-        finishedAt: args.finishedAt ?? existing.data.finishedAt,
-        entries: args.entries ? normalizeSessionEntries(args.entries) : existing.data.entries,
-        bodyFeelAfter: args.bodyFeelAfter ?? existing.data.bodyFeelAfter,
-        note: args.note ?? existing.data.note,
-        updatedAt: now,
-        deletedAt,
-      };
-      await repo.put("training_session", workoutSessionSchema, updated, { baseVersion: existing.version, updatedAt: now, deletedAt });
-      return shouldDelete ? { deleted: updated } : { updated };
-    }
-    const entries = normalizeSessionEntries(args.entries ?? []);
-    const linkedTemplate = args.templateId ? await repo.get("training_template", workoutTemplateSchema, args.templateId) : null;
-    const templateName = args.templateName?.trim() || linkedTemplate?.data.name || "Sesión libre";
-    const kind = args.kind ?? (entries.length > 0 && entries.every((entry) => entry.pattern === "mobility") ? "mobility" : "strength");
-    const created = {
-      id: id ?? crypto.randomUUID(), templateId: args.templateId || undefined, templateName,
-      kind, warmedUp: args.warmedUp, startedAt: args.startedAt ?? now, finishedAt: args.finishedAt ?? now,
-      entries, bodyFeelAfter: args.bodyFeelAfter, note: args.note, updatedAt: now, deletedAt: null,
-    };
-    await repo.put("training_session", workoutSessionSchema, created, { baseVersion: 0, updatedAt: now });
-    return { created };
+    return mutateSession(repo, args, nowDate);
   }
 
   if (args.target === "muscle_feel" || action === "log_muscle_feel") {

@@ -20,7 +20,7 @@ export function WorkoutCheck({ template, exercises, equipment, close, start }: {
   exercises: readonly CalisthenicsExercise[];
   equipment: TodayEquipmentSelection;
   close: () => void;
-  start: (routine: WorkoutTemplate) => void;
+  start: (routine: WorkoutTemplate, gentle?: boolean) => void;
 }) {
   const reduced = useReducedMotion();
   const [place, select] = useState(0);
@@ -63,7 +63,7 @@ export function WorkoutCheck({ template, exercises, equipment, close, start }: {
   return (
     <TrainingSheet size="sm" title="Adaptar hoy" close={close}
       footer={<Button variant="primary" className="tr-press flex w-full items-center justify-center gap-2 disabled:opacity-50"
-        disabled={!items.length} onClick={() => start({ ...routine, exercises: items })}>
+        disabled={!items.length} onClick={() => start({ ...routine, exercises: items }, soft)}>
         <Play size={15} />{soft ? 'Empezar suave' : 'Empezar'}
       </Button>}>
       <div className="space-y-4">

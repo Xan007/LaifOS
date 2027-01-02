@@ -238,8 +238,10 @@ export function AnatomicalBodyMap({
 
       <BodyMapLegend mode={effectiveMode} />
       {!compact && onSelectMuscle && (
-        <p className="text-center text-xs text-[var(--ink-faint)]">
-          Toca cualquier músculo si lo sientes cansado o con molestia.
+        <p className="text-center text-xs text-[var(--ink-soft)]">
+          {effectiveMode === 'routine'
+            ? 'Músculos trabajados en esta rutina — toca uno para registrar cómo se siente'
+            : 'Toca cualquier músculo para marcar fatiga o molestia'}
         </p>
       )}
     </div>

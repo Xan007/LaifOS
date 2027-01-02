@@ -93,7 +93,7 @@ describe('Sesión libre UI', () => {
     );
     expect(html).toContain('Empezar');
     expect(html).toContain('Sesión libre');
-    expect(html).toContain('¿Por dónde empiezo?');
+    expect(html).toContain('Ajustar hoy');
   });
 
   it('renders + Registrar button in TrainingHistorySheet header and lists free sessions', () => {
@@ -128,7 +128,7 @@ describe('Sesión libre UI', () => {
     expect(html).toContain('3 series');
   });
 
-  it('renders QuickSessionSheet with editable title, Hoy/Ayer, suggestions strip, feel chips, and disabled empty CTA', () => {
+  it('renders QuickSessionSheet with editable title, Hoy/Ayer/Otra fecha, suggestions strip, feel chips, and disabled empty CTA', () => {
     const html = renderToStaticMarkup(
       <QuickSessionSheet
         exercises={exercises}
@@ -140,11 +140,12 @@ describe('Sesión libre UI', () => {
     expect(html).toContain('Sesión libre');
     expect(html).toContain('Hoy');
     expect(html).toContain('Ayer');
+    expect(html).toContain('Otra fecha');
     expect(html).toContain('data-no-swipe="true"');
-    expect(html).toContain('Energía');
+    expect(html).toContain('Con energía');
     expect(html).toContain('Bien');
     expect(html).toContain('Cansado');
-    expect(html).toContain('Sin pila');
+    expect(html).toContain('Exigido');
     expect(html).toContain('Guardar sesión');
     expect(html).toContain('disabled=""');
   });

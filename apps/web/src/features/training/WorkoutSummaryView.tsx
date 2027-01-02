@@ -8,9 +8,11 @@ import type {
 } from '@laifos/core';
 import { TrainingDisclosure } from '../../components/ui/TrainingDisclosure';
 import { Button, Input } from '../../components/ui/Controls';
-import { AnatomicalBodyMap } from './AnatomicalBodyMap';
 import { playWorkoutSound } from '../../lib/workout-audio';
 import { triggerHaptic } from '../../lib/sound-haptics';
+import { AnatomicalBodyMap } from './AnatomicalBodyMap';
+import { AutoPlantedLeafStrip } from './AutoPlantedLeafStrip';
+import type { AutoPlantedLeafInfo } from './types';
 
 export interface SessionPrHighlight {
   exerciseName: string;
@@ -30,22 +32,26 @@ export function WorkoutSummaryView({
   muscleMap,
   bodyModel = 'male',
   linkedHabitLabel,
+  autoPlantedLeaf,
   prHighlights = [],
   suggestions = [],
   onApplySuggestion,
   onSaveFeel,
   onPlantHabitLeaf,
+  onAdjustPlantedLeaf,
   onDone,
 }: {
   session: WorkoutSession;
   muscleMap: MuscleReadinessMap;
   bodyModel?: 'male' | 'female';
   linkedHabitLabel?: string;
+  autoPlantedLeaf?: AutoPlantedLeafInfo | null;
   prHighlights?: readonly SessionPrHighlight[];
   suggestions?: readonly ProgressionSuggestion[];
   onApplySuggestion?: (suggestion: ProgressionSuggestion) => void;
   onSaveFeel: (feel: BodyFeelAfter | undefined, note?: string, title?: string) => void;
   onPlantHabitLeaf?: () => void;
+  onAdjustPlantedLeaf?: (habitId: string, date: string, action: 'minimal' | 'full' | 'undo') => void;
   onDone: () => void;
 }) {
   const [activity, setActivity] = useState(session.templateName);
@@ -74,39 +80,42 @@ export function WorkoutSummaryView({
   };
 
   return (
-    <div className="training-scope mx-auto w-full max-w-lg space-y-3 py-2 pb-24 sm:pb-6">
+    <div className="training-scope mx-auto w-full max-w-lg space-y-4 py-2 pb-24 sm:pb-6">
       <div className="space-y-1.5 text-center">
         <h2 className="text-2xl font-semibold tracking-tight text-[var(--ink)]">
           {isMobility ? `Movilidad completada (${durationMin} min)` : 'Sesión guardada'}
         </h2>
         <p className="text-sm tabular-nums text-[var(--ink-soft)]">
-          {timerOnly ? (hasDuration ? durationMin + ' min' : Math.max(0, Math.round(elapsedMs / 1000)) + ' s') : isMobility
-            ? `${session.templateName}: sin carga extra en tus músculos ni cambios en tu rotación`
-            : `${session.templateName}, ${completedSets} ${completedSets === 1 ? 'serie' : 'series'}${hasDuration ? `, ${durationMin} min` : ''}${session.warmedUp ? ', con calentamiento' : ''}`}
+          {timerOnly
+            ? (hasDuration ? `${durationMin} min` : `${Math.max(0, Math.round(elapsedMs / 1000))} s`)
+            : isMobility
+              ? `${session.templateName}: sin carga extra en tus músculos ni cambios en tu rotación`
+              : `${session.templateName}, ${completedSets} ${completedSets === 1 ? 'serie' : 'series'}${hasDuration ? `, ${durationMin} min` : ''}${session.warmedUp ? ', con calentamiento' : ''}`}
         </p>
         {!isMobility && prHighlights.length > 0 && (
           <p className="pt-1 text-sm font-medium text-[var(--accent)]">
             Nueva marca en{' '}
-            {prHighlights
-              .map((pr) => `${pr.exerciseName} (${pr.value}${pr.isHold ? ' s' : ''})`)
-              .join(', ')}
+            {prHighlights.map((pr) => `${pr.exerciseName} (${pr.value}${pr.isHold ? ' s' : ''})`).join(', ')}
           </p>
         )}
       </div>
 
-      {timerOnly && (
-        <label className="block space-y-2 text-sm">¿Qué hiciste?
-          <Input className="w-full" maxLength={120} value={activity} onChange={e => setActivity(e.target.value)} />
-        </label>
+      {autoPlantedLeaf && (
+        <AutoPlantedLeafStrip info={autoPlantedLeaf} onAdjust={onAdjustPlantedLeaf} />
       )}
-      {!isMobility && !timerOnly && (
-        <TrainingDisclosure label="Mapa muscular">
-          <AnatomicalBodyMap muscleMap={muscleMap} bodyModel={bodyModel} compact />
-        </TrainingDisclosure>
+
+      {timerOnly && (
+        <label className="block space-y-2 text-sm">
+          ¿Qué hiciste?
+          <Input className="w-full" maxLength={120} value={activity} onChange={(e) => setActivity(e.target.value)} />
+        </label>
       )}
 
       {!isMobility && suggestions.length > 0 && (
-        <TrainingDisclosure label="Para la próxima">
+        <section aria-label="Para la próxima" className="space-y-1 border-t border-[var(--line)] pt-3">
+          <h3 className="text-xs font-medium tracking-wide uppercase text-[var(--ink-soft)]">
+            Para la próxima
+          </h3>
           <ul className="divide-y divide-[var(--line)]">
             {suggestions.slice(0, 2).map((s) => {
               const key = `${s.exerciseId}:${s.kind}`;
@@ -115,7 +124,7 @@ export function WorkoutSummaryView({
                 <li key={key} className="flex items-center justify-between gap-3 py-2.5">
                   <div className="min-w-0 space-y-0.5">
                     <p className="text-sm font-medium text-[var(--ink)]">{s.summaryEs}</p>
-                    <p className="text-sm text-[var(--ink-soft)]">{s.detailEs}</p>
+                    <p className="text-xs text-[var(--ink-soft)]">{s.detailEs}</p>
                   </div>
                   {onApplySuggestion && (
                     <button
@@ -126,25 +135,25 @@ export function WorkoutSummaryView({
                         onApplySuggestion(s);
                         setAppliedIds((prev) => [...prev, key]);
                       }}
-                      className={`tr-press inline-flex min-h-8 shrink-0 cursor-pointer items-center gap-1 rounded-full px-3 text-sm font-medium transition-colors ${
+                      className={`tr-press inline-flex !min-h-8 !min-w-0 shrink-0 cursor-pointer items-center gap-1 rounded-full px-3 text-xs font-medium transition-colors ${
                         applied
                           ? 'bg-[var(--bg-inset)] text-[var(--ink-faint)]'
                           : 'bg-[var(--bg-inset)] text-[var(--ink)] hover:bg-[var(--bg-elevated)]'
                       }`}
                     >
-                      {applied ? (
-                        <>
-                          <Check size={12} /> Aplicado
-                        </>
-                      ) : (
-                        'Aplicar'
-                      )}
+                      {applied ? <><Check size={12} /> Aplicado</> : 'Aplicar'}
                     </button>
                   )}
                 </li>
               );
             })}
           </ul>
+        </section>
+      )}
+
+      {!isMobility && !timerOnly && (
+        <TrainingDisclosure label="Mapa muscular">
+          <AnatomicalBodyMap muscleMap={muscleMap} bodyModel={bodyModel} compact />
         </TrainingDisclosure>
       )}
 
@@ -153,9 +162,7 @@ export function WorkoutSummaryView({
           <>
             <div className="space-y-0.5">
               <p className="text-sm font-medium text-[var(--ink)]">¿Cómo te dejó la sesión?</p>
-              <p className="text-sm text-[var(--ink-soft)]">
-                Ajusta tu estimación de recuperación.
-              </p>
+              <p className="text-xs text-[var(--ink-soft)]">Ajusta tu estimación de recuperación.</p>
             </div>
             <div className="grid grid-cols-2 gap-2 min-[480px]:grid-cols-4">
               {FEEL_AFTER_OPTIONS.map((opt) => {
@@ -183,7 +190,8 @@ export function WorkoutSummaryView({
           </>
         )}
         <input
-          aria-label="Nota breve" maxLength={1000}
+          aria-label="Nota breve"
+          maxLength={1000}
           type="text"
           value={note}
           onChange={(e) => setNote(e.target.value)}
@@ -193,7 +201,7 @@ export function WorkoutSummaryView({
       </div>
 
       <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
-        {linkedHabitLabel && onPlantHabitLeaf && (
+        {!autoPlantedLeaf && linkedHabitLabel && onPlantHabitLeaf && (
           <Button
             type="button"
             disabled={leafPlanted}

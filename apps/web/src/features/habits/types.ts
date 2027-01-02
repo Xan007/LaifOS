@@ -2,8 +2,24 @@ import type { Timing, Habit as CoreHabit } from '@laifos/core';
 export type HabitKind = 'positive' | 'negative' | 'dual';
 export type HabitRhythm = 'free' | 'weekly';
 
-export interface Habit extends Pick<CoreHabit,
-  'successDefinition' | 'minimalDefinition' | 'contextNote' | 'whyWant' | 'whyAvoid' | 'species' | 'fullLeafHue' | 'minimalLeafHue' | 'generations' | 'roots'> {
+export interface Habit extends Pick<
+  CoreHabit,
+  | 'successDefinition'
+  | 'minimalDefinition'
+  | 'contextNote'
+  | 'whyWant'
+  | 'whyAvoid'
+  | 'species'
+  | 'fullLeafHue'
+  | 'minimalLeafHue'
+  | 'generations'
+  | 'roots'
+  | 'weeklyTarget'
+  | 'pausedWeekStart'
+  | 'linkedTraining'
+  | 'burnedLeaves'
+  | 'lastQuotaCheckWeek'
+> {
   id: string;
   label: string;
   kind: HabitKind;
@@ -33,4 +49,7 @@ export type RecordAction =
   | { friction: string }
   | { editLeaf: { date: string; leafType: 'full' | 'minimal'; note: string } | null }
   | { leaf: 'full' | 'minimal'; slotId?: string; note?: string };
-export type HabitDraft = Omit<Habit, 'id' | 'paused' | 'log' | 'leafSlots' | 'leafNotes' | 'generations'>;
+export type HabitDraft = Omit<
+  Habit,
+  'id' | 'paused' | 'log' | 'leafSlots' | 'leafNotes' | 'generations' | 'burnedLeaves' | 'lastQuotaCheckWeek' | 'pausedWeekStart'
+>;

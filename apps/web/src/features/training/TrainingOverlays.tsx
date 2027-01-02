@@ -17,6 +17,7 @@ import type { TrainingOverlaysProps } from './trainingOverlaysTypes';
 export function TrainingOverlays({
   store,
   ai,
+  linkedHabit,
   muscleSheet,
   setMuscleSheet,
   historyOpen,
@@ -66,6 +67,12 @@ export function TrainingOverlays({
   attachSharedLink,
   onStartAdapted,
 }: TrainingOverlaysProps) {
+  const linkedHabitSummaryText = linkedHabit
+    ? linkedHabit.quotaLabel
+      ? `${linkedHabit.label} (${linkedHabit.quotaLabel})`
+      : linkedHabit.label
+    : null;
+
   return (
     <AnimatePresence>
       {muscleSheet && (
@@ -80,6 +87,9 @@ export function TrainingOverlays({
       {historyOpen && (
         <TrainingHistorySheet
           sessions={store.sessions}
+          exercises={store.exercises}
+          linkedHabitLabel={linkedHabit?.label}
+          onUpdateSession={store.saveSession}
           onDeleteSession={store.deleteSession}
           onOpenQuickSession={() => setQuickSessionOpen(true)}
           onClose={() => setHistoryOpen(false)}
@@ -90,6 +100,9 @@ export function TrainingOverlays({
         <QuickSessionSheet
           exercises={store.exercises}
           sessions={store.sessions}
+          linkedHabitSummary={
+            linkedHabit ? { label: linkedHabit.label, quotaLabel: linkedHabit.quotaLabel } : undefined
+          }
           onSave={onSaveQuickSession}
           onClose={() => setQuickSessionOpen(false)}
         />
@@ -190,7 +203,7 @@ export function TrainingOverlays({
             ai
               ? () => {
                   setEditingTemplate(null);
-                  setAiSheet({ mode: 'rotation' });
+                  setAiSheet({ mode: 'variants', tpl: null });
                 }
               : undefined
           }
@@ -231,10 +244,16 @@ export function TrainingOverlays({
           muscleMap={store.muscleMap}
           settings={store.settings}
           todayEquipment={todayEquipment}
+          linkedHabitSummary={linkedHabitSummaryText}
+          orderIndexStart={store.templates.length}
           onStartAdapted={onStartAdapted}
           onApplyRotation={(tpls) => {
             const offset = store.templates.length;
             tpls.forEach((tpl, i) => store.saveTemplate({ ...tpl, orderIndex: offset + i }));
+          }}
+          onApplyTemplates={(tpls) => {
+            tpls.forEach((tpl) => store.saveTemplate(tpl));
+            if (tpls[0]) setSelectedTplId(tpls[0].id);
           }}
           onSaveWikiDraft={(note) => {
             store.saveWikiNote(note);

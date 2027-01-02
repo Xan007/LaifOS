@@ -1,10 +1,14 @@
 import {
+  burnedDatesSet,
   canSowNextGeneration,
-  matureFruitCount,
+  evaluateWeeklyQuota,
+  findPendingBurn,
   soilRichnessLevel,
   treeGrowth,
   treeSeason,
   type HabitGeneration,
+  type PendingBurnEvent,
+  type WeeklyQuotaStatus,
 } from '@laifos/core';
 import { civil, local } from '../schedule/calendar';
 import { leafHues, speciesFor } from './species';
@@ -36,6 +40,17 @@ export function currentGenerationLeaves(habit: Habit): LeafRecord[] {
   const all = leaves(habit);
   if (!cutoff) return all;
   return all.filter((entry) => civil(new Date(entry.date)) > cutoff);
+}
+
+export function activeCanopyLeaves(habit: Habit, keepDate?: string | null): LeafRecord[] {
+  const burned = burnedDatesSet(habit);
+  const current = currentGenerationLeaves(habit);
+  if (!burned.size) return current;
+  return current.filter((entry) => {
+    const dayCivil = civil(new Date(entry.date));
+    if (keepDate && (entry.date === keepDate || dayCivil === keepDate)) return true;
+    return !burned.has(dayCivil);
+  });
 }
 
 export function partitionLeavesByGeneration(habit: Habit): {
@@ -76,7 +91,7 @@ export interface VitalityInfo {
 }
 
 export function treeVitality(habit: Habit, today = new Date()): VitalityInfo {
-  const dates = currentGenerationLeaves(habit).map(l => civil(new Date(l.date)));
+  const dates = activeCanopyLeaves(habit).map(l => civil(new Date(l.date)));
   const result = treeSeason({ schedule: habit.rhythm, daysOfWeek: habit.days, roots: habit.roots }, dates, civil(today));
   const labels = {
     vibrant: result.reawakening ? 'Despertó, volvió el color a la copa' : 'Vivo',
@@ -102,16 +117,53 @@ export function leafTone(hue: number, minimal = false) {
 }
 
 export function growthFor(habit: Habit) {
-  const active = currentGenerationLeaves(habit);
+  const current = currentGenerationLeaves(habit);
   const completedCount = habit.generations?.length ?? 0;
-  const growth = treeGrowth({ schedule: habit.rhythm, daysOfWeek: habit.days },
-    active.map(l => ({ date: civil(new Date(l.date)), leafType: l.type, positiveCount: 1 })));
+  const growth = treeGrowth(
+    {
+      schedule: habit.rhythm,
+      daysOfWeek: habit.days,
+      generations: habit.generations,
+      burnedLeaves: habit.burnedLeaves,
+    },
+    current.map(l => ({ date: civil(new Date(l.date)), leafType: l.type, positiveCount: 1 })),
+  );
   return {
     ...growth,
     matureDates: new Set(growth.matured.map(day => local(day).toDateString())),
-    fruitCount: matureFruitCount(growth.total),
-    soilLevel: soilRichnessLevel(growth.total, completedCount),
-    canRebirth: canSowNextGeneration(growth.total),
+    fruitCount: growth.fruits,
+    soilLevel: soilRichnessLevel(growth.structuralTotal, completedCount),
+    canRebirth: canSowNextGeneration(growth.structuralTotal),
     generationNumber: completedCount + 1,
   };
+}
+
+function toQuotaInputs(habit: Habit) {
+  const logs = leaves(habit).map((l) => ({
+    date: civil(new Date(l.date)),
+    leafType: l.type,
+    positiveCount: 1,
+  }));
+  const input = {
+    schedule: habit.rhythm,
+    daysOfWeek: habit.days,
+    timing: habit.timing,
+    weeklyTarget: habit.weeklyTarget,
+    paused: habit.paused,
+    pausedWeekStart: habit.pausedWeekStart,
+    burnedLeaves: habit.burnedLeaves,
+    lastQuotaCheckWeek: habit.lastQuotaCheckWeek,
+    generations: habit.generations,
+  };
+  return { input, logs };
+}
+
+export function weeklyQuotaFor(habit: Habit, today = new Date()): WeeklyQuotaStatus {
+  const { input, logs } = toQuotaInputs(habit);
+  return evaluateWeeklyQuota(input, logs, civil(today));
+}
+
+export function pendingBurnFor(habit: Habit, today = new Date()): PendingBurnEvent | null {
+  const { input, logs } = toQuotaInputs(habit);
+  return findPendingBurn(input, logs, civil(today));
 }

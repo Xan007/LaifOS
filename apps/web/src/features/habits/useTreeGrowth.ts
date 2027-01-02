@@ -2,24 +2,28 @@ import { MAX_VISIBLE_CANOPY_LEAVES } from '@laifos/core';
 import { useMemo } from 'react';
 import { civil } from '../schedule/calendar';
 import { speciesFor } from './species';
-import { currentGenerationLeaves, growthFor, lastCompletedDate, leaves, treeVitality } from './leaves';
+import { activeCanopyLeaves, growthFor, lastCompletedDate, leaves, treeVitality } from './leaves';
 import { buildTreeSkeleton, getTreeStage, resolveLeafPlacements } from './treeGeometry';
 import type { Habit } from './types';
 
-export function useTreeGrowth(habit: Habit) {
+export function useTreeGrowth(habit: Habit, burningLeafDate?: string | null) {
   const growth = useMemo(() => growthFor(habit), [habit]);
   const vitality = useMemo(() => treeVitality(habit), [habit]);
   const kind = speciesFor(habit);
   const rooted = Boolean(habit.roots?.length);
   const generations = habit.generations ?? [];
-  const stage = useMemo(() => getTreeStage(growth.total, growth.full), [growth]);
+  // Structural stage and branch skeleton use structuralTotal so burning 1 leaf never downgrades the tree.
+  const stage = useMemo(() => getTreeStage(growth.structuralTotal, growth.full), [growth]);
   const skeletonSeed = growth.generationNumber === 1 ? habit.id : `${habit.id}-g${growth.generationNumber}`;
   const skeleton = useMemo(
-    () => buildTreeSkeleton(skeletonSeed, growth.total, rooted, kind),
-    [skeletonSeed, growth.total, rooted, kind],
+    () => buildTreeSkeleton(skeletonSeed, growth.structuralTotal, rooted, kind),
+    [skeletonSeed, growth.structuralTotal, rooted, kind],
   );
   const allHistoricalCount = useMemo(() => leaves(habit).length, [habit]);
-  const activeLeaves = useMemo(() => currentGenerationLeaves(habit), [habit]);
+  const activeLeaves = useMemo(
+    () => activeCanopyLeaves(habit, burningLeafDate),
+    [habit, burningLeafDate],
+  );
   const sownToday = useMemo(() => {
     const cutoff = lastCompletedDate(habit);
     return Boolean(cutoff && cutoff >= civil());
@@ -57,7 +61,8 @@ export function useTreeGrowth(habit: Habit) {
     growth,
     vitality,
     generations,
-    activeLeafCount: activeLeaves.length,
+    activeLeafCount: growth.total,
+    structuralLeafCount: growth.structuralTotal,
     totalHistoricalLeaves: allHistoricalCount,
     sownToday,
   };

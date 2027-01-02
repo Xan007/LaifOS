@@ -5,7 +5,7 @@ import { defaults, arrive } from '../../lib/motion';
 import { LoadSurface } from '../../components/ui/LoadSurface';
 import { SwipeableSubTabs } from '../../components/ui/SwipeableSubTabs';
 import { useWorkspaceShell } from '../../components/layout/WorkspaceHeaderContext';
-import { dayKey } from './dates';
+import { buildLinkedTrainingHabitBridge } from './linkedTrainingBridge';
 import { MAX_PINNED_IN_HOY, type Habit, type HabitDraft, type RecordAction } from './habits';
 import { GardenView } from './GardenView';
 import { SegmentedSubTabs } from '../../components/ui/SegmentedSubTabs';
@@ -100,13 +100,10 @@ export function HabitsView(p: HabitsViewProps) {
   const active = habits.filter((h) => !h.paused);
   const tree = active.find((h) => h.id === selected) ?? active[0];
   const garden = !tree || selected === 'garden' || (!selected && active.length >= 2);
-  const linkedHabit = useMemo(() => {
-    const preferredId = trainingStore?.settings.linkedHabitId;
-    const match =
-      (preferredId ? active.find((h) => h.id === preferredId) : undefined) ??
-      active.find((h) => /calisten|entren|ejercicio|gym|fuerza/i.test(h.label));
-    return match ? { id: match.id, label: match.label, onPlantLeaf: () => onRecord(match.id, dayKey(), 'pos') } : undefined;
-  }, [active, onRecord, trainingStore?.settings.linkedHabitId]);
+  const linkedHabit = useMemo(
+    () => buildLinkedTrainingHabitBridge({ activeHabits: active, trainingStore, onRecord }),
+    [active, onRecord, trainingStore],
+  );
 
   useEffect(() => { if (route.habitId) select(route.habitId); }, [route]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
@@ -197,6 +194,7 @@ export function HabitsView(p: HabitsViewProps) {
               {garden && (
                 <GardenView
                   habits={active}
+                  trainingTemplates={trainingStore?.templates}
                   select={select}
                   record={onRecord}
                   plant={() => setEditor('new')}
@@ -208,6 +206,8 @@ export function HabitsView(p: HabitsViewProps) {
                   key={tree.id}
                   habit={tree}
                   ai={ai}
+                  trainingTemplates={trainingStore?.templates}
+                  onGoToTraining={trainingStore ? () => setSubView('training') : undefined}
                   onEdit={() => setEditor(tree)}
                   onPin={() => togglePin(tree)}
                   onOpenMobileList={() => setMobileSheetOpen(true)}
@@ -261,6 +261,7 @@ export function HabitsView(p: HabitsViewProps) {
               index={habits.length}
               habit={editing}
               initialKind="positive"
+              trainingTemplates={trainingStore?.templates}
               full={full && (!editing?.pinnedInHoy || editing.paused)}
               hint={limitHint}
               close={() => setEditor(null)}

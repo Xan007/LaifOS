@@ -141,21 +141,67 @@ export interface QuickSessionDraftItem {
   quickPattern?: QuickSessionPatternId;
 }
 
+function toLocalCivilDate(d: Date): string {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
+}
+
+export function buildLocalSessionTimestamp(civilDate: string, now: Date = new Date()): string {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(civilDate);
+  if (!match) return now.toISOString();
+  const year = Number(match[1]);
+  const month = Number(match[2]) - 1;
+  const day = Number(match[3]);
+  const todayCivil = toLocalCivilDate(now);
+  const candidate =
+    civilDate === todayCivil
+      ? new Date(year, month, day, now.getHours(), now.getMinutes(), now.getSeconds(), now.getMilliseconds())
+      : new Date(year, month, day, 12, 0, 0, 0);
+  if (Number.isNaN(candidate.getTime())) return now.toISOString();
+  return candidate.getTime() > now.getTime() ? now.toISOString() : candidate.toISOString();
+}
+
+export function updateSessionDate(
+  session: WorkoutSession,
+  civilDate: string,
+  now: Date = new Date(),
+): WorkoutSession {
+  const durationMs = Math.max(0, Date.parse(session.finishedAt) - Date.parse(session.startedAt));
+  const finishedIso = buildLocalSessionTimestamp(civilDate, now);
+  const finishedMs = Date.parse(finishedIso);
+  const startedIso = new Date(Math.max(0, finishedMs - durationMs)).toISOString();
+  return {
+    ...session,
+    startedAt: startedIso,
+    finishedAt: finishedIso,
+    updatedAt: now.toISOString(),
+  };
+}
+
 export function buildQuickSession(params: {
   id?: string;
   title?: string;
-  day: "today" | "yesterday";
+  day?: "today" | "yesterday";
+  /** Arbitrary past civil date YYYY-MM-DD (takes precedence over day when provided). */
+  date?: string;
   items: readonly QuickSessionDraftItem[];
   exercises?: readonly CalisthenicsExercise[];
   bodyFeelAfter?: BodyFeelAfter;
   now?: Date;
 }): WorkoutSession {
   const now = params.now ?? new Date();
-  const sessionDate = new Date(now);
-  if (params.day === "yesterday") {
-    sessionDate.setDate(sessionDate.getDate() - 1);
+  let timestamp: string;
+  if (params.date && /^\d{4}-\d{2}-\d{2}$/.test(params.date)) {
+    timestamp = buildLocalSessionTimestamp(params.date, now);
+  } else {
+    const sessionDate = new Date(now);
+    if (params.day === "yesterday") {
+      sessionDate.setDate(sessionDate.getDate() - 1);
+    }
+    timestamp = sessionDate.toISOString();
   }
-  const timestamp = sessionDate.toISOString();
   const exById = new Map((params.exercises ?? []).map((ex) => [ex.id, ex]));
 
   const entries: WorkoutEntryLog[] = params.items.map((item) => {

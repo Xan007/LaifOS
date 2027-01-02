@@ -7,6 +7,7 @@ import type {
   MuscleGroup,
   MuscleReadinessMap,
   NextSessionRecommendation,
+  RoutineWithVariantsProposal,
   SavedWorkoutTimer,
   TrainingMediaPlatform,
   TrainingSettings,
@@ -24,10 +25,48 @@ export interface SharedTrainingLink {
   rawText: string;
 }
 
+export interface AutoPlantedLeafInfo {
+  habitId: string;
+  habitLabel: string;
+  leafKind: 'full' | 'minimal';
+  date: string;
+  alreadyHadLeaf: boolean;
+  quotaLabel?: string;
+}
+
+export interface LinkedTrainingHabitBridge {
+  id: string;
+  label: string;
+  onPlantLeaf: () => void;
+  quotaLabel?: string;
+  atRisk?: boolean;
+  warningEs?: string;
+  onAutoPlant?: (
+    session: WorkoutSession,
+    options?: { gentle?: boolean },
+  ) => AutoPlantedLeafInfo | null;
+  onAdjustPlantedLeaf?: (
+    habitId: string,
+    date: string,
+    action: 'minimal' | 'full' | 'undo',
+  ) => void;
+}
+
+export interface TrainingAiVariantsParams {
+  prompt: string;
+  exercises: readonly CalisthenicsExercise[];
+  muscleMap: MuscleReadinessMap;
+  settings?: Partial<TrainingSettings>;
+  existingTemplate?: WorkoutTemplate | null;
+  linkedHabitSummary?: string | null;
+  abortSignal?: AbortSignal;
+}
+
 export interface TrainingAiContext {
   hasConfiguredModel: boolean;
   modelSummary: string;
   runChat: (request: AiChatRequest) => Promise<AiChatResponse>;
+  generateVariants?: (params: TrainingAiVariantsParams) => Promise<RoutineWithVariantsProposal>;
 }
 
 export interface TrainingStore {

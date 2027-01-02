@@ -1,0 +1,181 @@
+import { EXERCISE_MOTION_SPEC_JSON_SCHEMA } from "./tools-training-motion-schema.ts";
+
+export const TRAINING_MUTATE_ACTIONS = [
+  "set_global_warmup", "clear_global_warmup", "set_routine_warmup", "clear_routine_warmup",
+  "create_routine", "update_routine", "delete_routine",
+  "create_exercise", "update_exercise", "delete_exercise",
+  "log_session", "update_session", "delete_session", "clear_training_history",
+  "log_muscle_feel", "update_settings", "save_timer", "delete_timer",
+  "create_note", "update_note", "delete_note",
+] as const;
+
+const WARMUP_STEPS_JSON_SCHEMA = {
+  type: "array",
+  items: {
+    type: "object",
+    required: ["name", "durationSeconds"],
+    properties: {
+      id: { type: "string", description: "Opcional: se genera automáticamente si se omite." },
+      name: { type: "string" },
+      durationSeconds: { type: "integer", minimum: 5, maximum: 600 },
+      cue: { type: "string" },
+      transitionSeconds: { type: "integer", minimum: 0, maximum: 60 },
+    },
+  },
+};
+
+const TEMPLATE_EXERCISES_JSON_SCHEMA = {
+  type: "array",
+  items: {
+    type: "object",
+    required: ["exerciseId"],
+    properties: {
+      exerciseId: { type: "string" },
+      targetSets: { type: "integer", minimum: 1 },
+      targetRepsOrSec: { type: "integer", minimum: 1 },
+      restSeconds: { type: "integer", minimum: 0 },
+      repRangeMin: { type: "integer", minimum: 1 },
+      repRangeMax: { type: "integer", minimum: 1 },
+      tempo: { type: "string" },
+      note: { type: "string" },
+      groupId: { type: "string" },
+      motionSpec: EXERCISE_MOTION_SPEC_JSON_SCHEMA,
+    },
+  },
+};
+
+export const TRAINING_WARMUP_INPUT_SCHEMA = {
+  type: "object",
+  required: ["scope", "operation"],
+  properties: {
+    scope: { type: "string", enum: ["global", "routine"], description: "global (todas las rutinas) o routine (rutina específica)." },
+    operation: { type: "string", enum: ["set", "clear"], description: "set para guardar pasos o clear para borrar y volver al respaldo." },
+    routineId: { type: "string", description: "Requerido cuando scope='routine'." },
+    warmupMode: { type: "string", enum: ["auto", "global", "custom"] },
+    steps: WARMUP_STEPS_JSON_SCHEMA,
+  },
+};
+
+export const TRAINING_MUTATE_INPUT_SCHEMA = {
+  type: "object",
+  properties: {
+    action: {
+      type: "string",
+      enum: [...TRAINING_MUTATE_ACTIONS],
+      description:
+        "Acción CRUD explícita: set/clear_global_warmup, set/clear_routine_warmup, create/update/delete_routine, create/update/delete_exercise, log/update/delete_session, clear_training_history (confirm:true), log_muscle_feel, update_settings, save/delete_timer, create/update/delete_note.",
+    },
+    target: {
+      type: "string",
+      enum: ["exercise", "template", "session", "muscle_feel", "wiki_note", "settings", "timer", "warmup", "history"],
+      description: "Entidad objetivo (alternativa compatible cuando no se pasa action).",
+    },
+    scope: { type: "string", enum: ["global", "routine"] },
+    operation: { type: "string", enum: ["set", "clear"] },
+    id: { type: "string" },
+    routineId: { type: "string" },
+    exerciseId: { type: "string" },
+    sessionId: { type: "string" },
+    name: { type: "string" },
+    alias: { type: "string" },
+    pattern: { type: "string" },
+    mode: { type: "string" },
+    equipment: { type: "string", description: "Equipo del ejercicio." },
+    availableEquipment: { type: "array", items: { type: "string" }, description: "Equipos permanentes disponibles en settings." },
+    todayEquipment: { type: "array", items: { type: "string" }, description: "Filtro temporal de equipo disponible hoy." },
+    primaryMuscles: { type: "array", items: { type: "string" } },
+    secondaryMuscles: { type: "array", items: { type: "string" } },
+    cue: { type: "string" },
+    notes: { type: "string" },
+    easierId: { type: "string" },
+    harderId: { type: "string" },
+    motionSpec: EXERCISE_MOTION_SPEC_JSON_SCHEMA,
+    clearMotionSpec: {
+      type: "boolean",
+      description: "Envía true en update_exercise para quitar la animación personalizada y volver a la de fábrica si existe.",
+    },
+    kind: { type: "string", enum: ["strength", "mobility"] },
+    executionStyle: { type: "string", enum: ["sets", "circuit"], description: "sets (Uno a uno) o circuit (Rotando en vueltas)." },
+    rounds: { type: "integer", minimum: 1, maximum: 20, description: "Ajusta de una vez el número de vueltas/series (1-20) de todos los ejercicios de la rutina." },
+    familyId: { type: "string", description: "ID de familia compartido por variantes de una rutina (cadena vacía \"\" limpia en update_routine)." },
+    variants: {
+      type: "array",
+      description: "Variantes hermanas opcionales creadas junto a la rutina base en create_routine compartiendo familyId.",
+      items: {
+        type: "object",
+        required: ["label"],
+        properties: {
+          label: { type: "string", description: "Etiqueta corta de la variante (ej. Casa, Parque, Exprés)." },
+          name: { type: "string", description: "Nombre opcional de la variante (si se omite, se compone con el nombre base y label)." },
+          notes: { type: "string" },
+          executionStyle: { type: "string", enum: ["sets", "circuit"] },
+          exercises: TEMPLATE_EXERCISES_JSON_SCHEMA,
+        },
+      },
+    },
+    orderIndex: { type: "integer", minimum: 0 },
+    exercises: TEMPLATE_EXERCISES_JSON_SCHEMA,
+    steps: WARMUP_STEPS_JSON_SCHEMA,
+    warmupSteps: WARMUP_STEPS_JSON_SCHEMA,
+    customWarmup: WARMUP_STEPS_JSON_SCHEMA,
+    globalWarmup: WARMUP_STEPS_JSON_SCHEMA,
+    warmupMode: { type: "string", enum: ["auto", "global", "custom"] },
+    archived: { type: "boolean" },
+    templateId: { type: "string" },
+    templateName: { type: "string", description: "Opcional en sesiones libres (por defecto 'Sesión libre')." },
+    warmedUp: { type: "boolean" },
+    date: { type: "string", format: "date", description: "Fecha civil YYYY-MM-DD (incluye fechas pasadas) para log_session o mover fecha en update_session." },
+    gentle: { type: "boolean", description: "Si true en log_session, planta hoja mínima (día suave) en hábitos vinculados." },
+    syncLinkedHabit: { type: "boolean", description: "Si true (defecto en log_session), sincroniza hoja automática en hábitos vinculados sin duplicar." },
+    startedAt: { type: "string" },
+    finishedAt: { type: "string" },
+    entries: {
+      type: "array",
+      items: {
+        type: "object",
+        required: ["sets"],
+        properties: {
+          exerciseId: { type: "string" },
+          exerciseName: { type: "string" },
+          pattern: { type: "string" },
+          primaryMuscles: { type: "array", items: { type: "string" } },
+          secondaryMuscles: { type: "array", items: { type: "string" } },
+          loadNote: { type: "string" },
+          exerciseNote: { type: "string" },
+          effort: { type: "string", enum: ["easy", "target", "failure"] },
+          sets: {
+            type: "array",
+            items: {
+              type: "object",
+              required: ["repsOrSec", "completed"],
+              properties: {
+                repsOrSec: { type: "number" },
+                completed: { type: "boolean" },
+                effort: { type: "string", enum: ["easy", "good", "hard"] },
+                loadNote: { type: "string" },
+              },
+            },
+          },
+        },
+      },
+    },
+    bodyFeelAfter: { type: "string", enum: ["energized", "good", "tired", "drained"] },
+    note: { type: "string" },
+    muscle: { type: "string" },
+    status: { type: "string", enum: ["fresh", "sore", "tired", "pain"] },
+    title: { type: "string" },
+    category: { type: "string", enum: ["routines", "muscles", "progression", "recovery", "personal"] },
+    content: { type: "string" },
+    pinned: { type: "boolean" },
+    schedulingMode: { type: "string", enum: ["rotation", "free"] },
+    rotationMode: { type: "string", enum: ["rotation", "free"] },
+    nextTemplateId: { type: "string" },
+    bodyModel: { type: "string", enum: ["male", "female"] },
+    contextNote: { type: "string" },
+    dailyWellbeing: { type: "object", required: ["date", "status"], properties: { date: { type: "string" }, status: { type: "string", enum: ["normal", "light", "rest"] } } },
+    config: { type: "object", properties: { mode: { type: "string" }, workSeconds: { type: "number" }, restSeconds: { type: "number" }, rounds: { type: "number" }, prepSeconds: { type: "number" } } },
+    mediaLinks: { type: "array", items: { type: "object", required: ["id", "url", "platform"], properties: { id: { type: "string" }, url: { type: "string" }, platform: { type: "string", enum: ["youtube", "instagram", "tiktok", "other"] }, title: { type: "string" } } } },
+    delete: { type: "boolean" },
+    confirm: { type: "boolean", description: "Requerido en true para clear_training_history." },
+  },
+};

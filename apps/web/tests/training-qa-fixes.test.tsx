@@ -134,12 +134,12 @@ describe('Live QA fixes across Entreno', () => {
     expect(html).toBeDefined();
   });
 
-  it('renders body map discoverability hint and ¿Por dónde empiezo? link on home', () => {
+  it('renders mode-aware body map discoverability hint and streamlined actions on home', () => {
     const muscleMap = computeMuscleReadiness([], exercises, [], new Date(NOW));
     const mapHtml = renderToStaticMarkup(
       <AnatomicalBodyMap muscleMap={muscleMap} onSelectMuscle={() => {}} />,
     );
-    expect(mapHtml).toContain('Toca cualquier músculo si lo sientes cansado o con molestia.');
+    expect(mapHtml).toContain('Toca cualquier músculo para marcar fatiga o molestia');
 
     const tpl = templates[0]!;
     const headerHtml = renderToStaticMarkup(
@@ -165,7 +165,7 @@ describe('Live QA fixes across Entreno', () => {
         onOpenGuide={() => {}}
       />,
     );
-    expect(headerHtml).toContain('¿Por dónde empiezo?');
+    expect(headerHtml).toContain('Ajustar hoy');
   });
 
   it('offers direct search and collapsed exercise categories without horizontal scrolling', () => {

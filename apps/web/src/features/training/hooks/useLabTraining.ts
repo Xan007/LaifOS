@@ -22,7 +22,9 @@ export function useLabTraining(): TrainingStore {
   const initial = useMemo(() => buildTrainingLabSeed(), []);
   const [exercises, setExercises] = useState<CalisthenicsExercise[]>(initial.exercises);
   const [templates, setTemplates] = useState<WorkoutTemplate[]>(initial.templates);
-  const [sessions, setSessions] = useState<WorkoutSession[]>(initial.sessions);
+  const [sessions, setSessions] = useState<WorkoutSession[]>(() =>
+    [...initial.sessions].sort((a, b) => Date.parse(b.finishedAt) - Date.parse(a.finishedAt)),
+  );
   const [feelLogs, setFeelLogs] = useState<MuscleFeelLog[]>(initial.feelLogs);
   const [wikiNotes, setWikiNotes] = useState<TrainingWikiNote[]>(initial.wikiNotes);
   const [timers, setTimers] = useState<SavedWorkoutTimer[]>(initial.timers);
@@ -65,7 +67,11 @@ export function useLabTraining(): TrainingStore {
     setSettings((prev) => ({ ...prev, ...patch, id: 'training-settings', updatedAt: new Date().toISOString() }));
   }, []);
   const saveSession = useCallback((ses: WorkoutSession) => {
-    setSessions((prev) => [ses, ...prev.filter((s) => s.id !== ses.id)]);
+    setSessions((prev) =>
+      [ses, ...prev.filter((s) => s.id !== ses.id)].sort(
+        (a, b) => Date.parse(b.finishedAt) - Date.parse(a.finishedAt),
+      ),
+    );
     setSettings((prev) => (prev.nextTemplateId && ses.templateId === prev.nextTemplateId ? { ...prev, nextTemplateId: null } : prev));
   }, []);
   const deleteSession = useCallback((id: string) => setSessions((prev) => prev.filter((s) => s.id !== id)), []);

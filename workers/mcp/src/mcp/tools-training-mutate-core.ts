@@ -97,12 +97,18 @@ export async function executeRoutineMutate(repo: McpVaultRepo, args: TrainingMut
     const norm = args.exercises ? normalizeRoutineExercises(args.exercises) : undefined;
     const baseExercises = norm ? norm.exercises : existing.data.exercises;
     const nextExercises = args.rounds !== undefined ? syncRoutineRounds(baseExercises, args.rounds) : baseExercises;
+    const nextFamilyId =
+      args.familyId === null
+        ? undefined
+        : args.familyId !== undefined
+          ? (args.familyId.trim() || undefined)
+          : existing.data.familyId;
     const updated = {
       ...existing.data,
       name: args.name ?? existing.data.name,
       kind: args.kind ?? existing.data.kind,
       executionStyle: args.executionStyle ?? existing.data.executionStyle,
-      familyId: args.familyId === null ? undefined : (args.familyId ?? existing.data.familyId),
+      familyId: nextFamilyId,
       orderIndex: args.orderIndex ?? existing.data.orderIndex,
       exercises: nextExercises,
       notes: args.notes ?? existing.data.notes,
@@ -120,16 +126,56 @@ export async function executeRoutineMutate(repo: McpVaultRepo, args: TrainingMut
   }
   if (!args.name) throw new Error("NAME_REQUIRED");
   const all = await repo.list("training_template", workoutTemplateSchema);
+  const rootId = crypto.randomUUID();
+  const explicitFamilyId = args.familyId?.trim() || undefined;
+  const hasVariants = Boolean(args.variants && args.variants.length > 0);
+  const sharedFamilyId = hasVariants ? (explicitFamilyId ?? rootId) : explicitFamilyId;
+  const baseOrder = args.orderIndex ?? all.length;
+  const rootKind = args.kind ?? "strength";
+  const rootExecutionStyle = args.executionStyle ?? (args.kind === "mobility" ? "circuit" : "sets");
   const norm = normalizeRoutineExercises(args.exercises ?? []);
   const initialExercises = args.rounds !== undefined ? syncRoutineRounds(norm.exercises, args.rounds) : norm.exercises;
   const created = {
-    id: crypto.randomUUID(), name: args.name, kind: args.kind ?? "strength",
-    executionStyle: args.executionStyle ?? (args.kind === "mobility" ? "circuit" : "sets"),
-    familyId: args.familyId ?? undefined, orderIndex: args.orderIndex ?? all.length, exercises: initialExercises,
+    id: rootId, name: args.name, kind: rootKind,
+    executionStyle: rootExecutionStyle,
+    familyId: sharedFamilyId, orderIndex: baseOrder, exercises: initialExercises,
     notes: args.notes, mediaLinks: args.mediaLinks ?? [],
     customWarmup: normalizeWarmupSteps(args.customWarmup ?? args.warmupSteps), warmupMode: args.warmupMode ?? undefined,
     archived: args.archived ?? false, createdAt: now, updatedAt: now, deletedAt: null,
   };
   await repo.put("training_template", workoutTemplateSchema, created, { baseVersion: 0, updatedAt: now });
-  return { created, ...(norm.motionWarnings.length ? { motionWarnings: norm.motionWarnings } : {}) };
+  if (!hasVariants) {
+    return { created, ...(norm.motionWarnings.length ? { motionWarnings: norm.motionWarnings } : {}) };
+  }
+  const allWarnings = [...norm.motionWarnings];
+  const createdVariants = [];
+  for (let i = 0; i < args.variants!.length; i += 1) {
+    const variant = args.variants![i]!;
+    const variantNorm = normalizeRoutineExercises(variant.exercises);
+    allWarnings.push(...variantNorm.motionWarnings);
+    const variantExercises = args.rounds !== undefined ? syncRoutineRounds(variantNorm.exercises, args.rounds) : variantNorm.exercises;
+    const sibling = {
+      id: crypto.randomUUID(),
+      name: variant.name?.trim() || `${args.name} (${variant.label.trim()})`,
+      kind: rootKind,
+      executionStyle: variant.executionStyle ?? rootExecutionStyle,
+      familyId: sharedFamilyId,
+      orderIndex: baseOrder + 1 + i,
+      exercises: variantExercises,
+      notes: variant.notes,
+      mediaLinks: [],
+      archived: false,
+      createdAt: now,
+      updatedAt: now,
+      deletedAt: null,
+    };
+    await repo.put("training_template", workoutTemplateSchema, sibling, { baseVersion: 0, updatedAt: now });
+    createdVariants.push(sibling);
+  }
+  return {
+    created,
+    variants: createdVariants,
+    familyId: sharedFamilyId,
+    ...(allWarnings.length ? { motionWarnings: allWarnings } : {}),
+  };
 }

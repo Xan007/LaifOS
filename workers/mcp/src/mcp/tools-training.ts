@@ -155,7 +155,7 @@ export const TRAINING_TOOLS: readonly McpToolDef[] = [
   {
     name: "laifos_training_mutate",
     description:
-      "Gestiona Entreno: calentamientos global y por rutina, rutinas (create/update/delete_routine con familyId para variantes Casa vs Universidad y exercises[i].motionSpec opcional por variante), ejercicios (create/update/delete_exercise con motionSpec opcional validado y normalizado), sesiones, sensaciones musculares, ajustes, timers y apuntes. Flujo recomendado para animaciones: 1) reutiliza builtInMotionCatalog si ya existe (omite motionSpec); 2) para ejercicios nuevos o variantes con otro equipo, consulta y valida primero con laifos_training_animation usando props nativos (rings, jumpRope, weightedStick, abWheel, dumbbell, kettlebell, barbell, mat, box, etc.).",
+      "Gestiona Entreno: calentamientos global y por rutina, rutinas (create/update/delete_routine con familyId, variants[] para crear variantes hermanas y exercises[i].motionSpec opcional por variante), ejercicios (create/update/delete_exercise con motionSpec opcional validado y normalizado), sesiones e historial (log_session y update_session aceptan fecha civil pasada en date, gentle:true para hoja mínima y syncLinkedHabit para sincronizar automáticamente con hábitos vinculados), sensaciones musculares, ajustes, timers y apuntes. Flujo recomendado para animaciones: 1) reutiliza builtInMotionCatalog si ya existe (omite motionSpec); 2) para ejercicios nuevos o variantes con otro equipo, consulta y valida primero con laifos_training_animation usando props nativos.",
     action: "write",
     entityType: "training_exercise",
     inputSchema: TRAINING_MUTATE_INPUT_SCHEMA,

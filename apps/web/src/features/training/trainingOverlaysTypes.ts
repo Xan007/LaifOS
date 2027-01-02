@@ -12,18 +12,24 @@ import type {
 import type { TrainingAiMode } from './TrainingAiSheet';
 import type { ConfirmDeleteSpec } from './TrainingConfirmDeleteSheet';
 import type { TrainingSidebarSection } from './TrainingSidebar';
-import type { SharedTrainingLink, TrainingAiContext, TrainingStore } from './types';
+import type {
+  LinkedTrainingHabitBridge,
+  SharedTrainingLink,
+  TrainingAiContext,
+  TrainingStore,
+} from './types';
 
 export interface TrainingOverlaysProps {
   store: TrainingStore;
   ai?: TrainingAiContext;
+  linkedHabit?: LinkedTrainingHabitBridge;
   muscleSheet: MuscleGroup | null;
   setMuscleSheet: (m: MuscleGroup | null) => void;
   historyOpen: boolean;
   setHistoryOpen: (open: boolean) => void;
   quickSessionOpen: boolean;
   setQuickSessionOpen: (open: boolean) => void;
-  onSaveQuickSession: (session: WorkoutSession) => void;
+  onSaveQuickSession: (session: WorkoutSession, options?: { skipLink?: boolean }) => void;
   timerSetupOpen: boolean;
   setTimerSetupOpen: (open: boolean) => void;
   equipmentOpen: boolean;

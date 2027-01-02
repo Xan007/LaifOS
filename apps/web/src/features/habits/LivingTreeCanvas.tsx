@@ -1,21 +1,14 @@
-import { fruitMilestoneLeaves } from '@laifos/core';
-import { Sprout } from 'lucide-react';
 import { useTreeGrowth } from './useTreeGrowth';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
-import { Button } from '../../components/ui/Controls';
 import { timing } from '../../lib/motion';
 import { triggerHaptic } from '../../lib/sound-haptics';
 import { blade, speciesFor } from './species';
-import { color, generationOrderLabel } from './leaves';
-import { LivingTreeCaption, LivingTreePlantingDock, TreePhaseInfo } from './LivingTreeDock';
+import { color } from './leaves';
+import { LivingTreeCaptionBar } from './LivingTreeCaptionBar';
+import { LivingTreePlantingDock } from './LivingTreeDock';
 import { LivingTreeSvg } from './LivingTreeSvg';
-import { TreeProgressBar } from './TreeProgressBar';
-import {
-  buildRootGeometry,
-  getAvailableBuds,
-  type PlacedLeaf,
-} from './treeGeometry';
+import { buildRootGeometry, getAvailableBuds, type PlacedLeaf } from './treeGeometry';
 import { useLeafPlanting } from './useLeafPlanting';
 import type { Habit } from './types';
 import './living-tree.css';
@@ -23,6 +16,7 @@ import './living-tree.css';
 export interface LivingTreeCanvasProps {
   habit: Habit;
   selectedDate?: string;
+  burningLeafDate?: string | null;
   onSelectLeaf?: (date: string, anchor: Element) => void;
   onRemoveLeaf?: (date: string) => void;
   selectedRootId?: string;
@@ -38,9 +32,12 @@ export interface LivingTreeCanvasProps {
   onRequestRebirth?: () => void;
 }
 
+const STAGE_ORDER = ['sprout', 'sapling', 'young', 'lush', 'mature'] as const;
+
 export function LivingTreeCanvas({
   habit,
   selectedDate,
+  burningLeafDate,
   onSelectLeaf,
   onRemoveLeaf,
   selectedRootId,
@@ -73,46 +70,34 @@ export function LivingTreeCanvas({
     };
   }, []);
 
-  const { skeleton, stage, foliage, growth, vitality, generations, activeLeafCount } = useTreeGrowth(habit);
+  const { skeleton, stage, foliage, growth, vitality, generations, activeLeafCount } = useTreeGrowth(
+    habit,
+    burningLeafDate,
+  );
   const [inspectedFruit, setInspectedFruit] = useState<number | null>(null);
   const [growthPulseKey, setGrowthPulseKey] = useState(0);
-  const prevHabitIdRef = useRef(habit.id);
-  const prevStageRef = useRef(stage.id);
-  const prevVitalityRef = useRef(vitality.state);
+  const prevRef = useRef({ id: habit.id, stage: stage.id, vitality: vitality.state });
+
   useEffect(() => {
-    if (prevHabitIdRef.current !== habit.id) {
-      prevHabitIdRef.current = habit.id;
-      prevStageRef.current = stage.id;
-      prevVitalityRef.current = vitality.state;
-      return;
-    }
-    const stageOrder = ['sprout', 'sapling', 'young', 'lush', 'mature'] as const;
-    const leveledUp = stageOrder.indexOf(stage.id) > stageOrder.indexOf(prevStageRef.current);
-    const revived = prevVitalityRef.current !== 'vibrant' && vitality.state === 'vibrant';
-    prevStageRef.current = stage.id;
-    prevVitalityRef.current = vitality.state;
+    const prev = prevRef.current;
+    prevRef.current = { id: habit.id, stage: stage.id, vitality: vitality.state };
+    if (prev.id !== habit.id) return;
+    const leveledUp = STAGE_ORDER.indexOf(stage.id) > STAGE_ORDER.indexOf(prev.stage);
+    const revived = prev.vitality !== 'vibrant' && vitality.state === 'vibrant';
     if (leveledUp || revived) {
       setGrowthPulseKey((n) => n + 1);
       setFlexTrigger({ branchId: skeleton.trunk.id, dir: 1, token: Date.now() });
     }
   }, [habit.id, stage.id, vitality.state, skeleton.trunk.id]);
+
   const occupiedSlots = useMemo(() => new Set(foliage.map((f) => f.slot.id)), [foliage]);
-  const availableBuds = useMemo(
-    () => getAvailableBuds(occupiedSlots, 7, skeleton),
-    [occupiedSlots, skeleton],
-  );
-
-
+  const availableBuds = useMemo(() => getAvailableBuds(occupiedSlots, 7, skeleton), [occupiedSlots, skeleton]);
   const roots = useMemo(() => (showRoots ? (habit.roots ?? []) : []), [showRoots, habit.roots]);
   const drawnRoots = useMemo(
     () => (showRoots ? buildRootGeometry(roots, habit.id || 'default') : []),
     [showRoots, roots, habit.id],
   );
   const hasRoots = showRoots && drawnRoots.length > 0;
-  const negativeTotal = useMemo(
-    () => Object.values(habit.log).reduce((sum, marks) => sum + marks.filter((m) => m === 'neg').length, 0),
-    [habit.log],
-  );
 
   const [inspected, inspect] = useState<string>();
   const [unfolding, unfold] = useState<string>();
@@ -134,11 +119,7 @@ export function LivingTreeCanvas({
   useEffect(() => {
     if (!plantingApi.flexBranchId) return;
     const branch = skeleton.branchMap.get(plantingApi.flexBranchId);
-    setFlexTrigger({
-      branchId: plantingApi.flexBranchId,
-      dir: branch?.flexDir ?? 1,
-      token: Date.now(),
-    });
+    setFlexTrigger({ branchId: plantingApi.flexBranchId, dir: branch?.flexDir ?? 1, token: Date.now() });
   }, [plantingApi.flexBranchId, skeleton.branchMap]);
 
   useEffect(() => {
@@ -156,12 +137,8 @@ export function LivingTreeCanvas({
   const viewBox = hasRoots ? '0 -12 360 344' : '0 -12 360 266';
   const vbHeight = hasRoots ? 344 : 266;
   const kind = speciesFor(habit);
-  const fullCount = growth.full;
-  const minimalCount = growth.minimal;
   const leafPath = blade(kind, 0);
   const fullColor = color(habit, 'full');
-  const minimalColor = color(habit, 'minimal');
-  const fruitColor = `oklch(var(--tree-fruit-l, 0.62) var(--tree-fruit-c, 0.12) ${kind === 'cherry' ? 18 : 38})`;
 
   const handleLeafTap = (leaf: PlacedLeaf, anchor: Element) => {
     setTrembleDate(leaf.date);
@@ -177,7 +154,7 @@ export function LivingTreeCanvas({
   };
 
   const previewDate = inspected ?? unfolding ?? selectedDate;
-  const preview = previewDate && foliage.find(leaf => leaf.date === previewDate);
+  const preview = previewDate && foliage.find((leaf) => leaf.date === previewDate);
   const inspectTarget = (target: EventTarget | null) => {
     const item = target instanceof Element ? target.closest('[data-leaf-date]') : null;
     inspect(item?.getAttribute('data-leaf-date') ?? undefined);
@@ -190,44 +167,26 @@ export function LivingTreeCanvas({
       data-paused={hidden ? 'true' : 'false'}
       data-vitality={vitality.state}
     >
-      <div className="relative mx-auto w-full"
-        onPointerOver={event => { if (event.pointerType === 'mouse') inspectTarget(event.target); }}
+      <div
+        className="relative mx-auto w-full"
+        onPointerOver={(event) => { if (event.pointerType === 'mouse') inspectTarget(event.target); }}
         onPointerLeave={() => inspect(undefined)}
-        onFocus={event => inspectTarget(event.target)}
+        onFocus={(event) => inspectTarget(event.target)}
         onBlur={() => inspect(undefined)}
       >
         <LivingTreeSvg
-          svgRef={plantingApi.svgRef}
-          habit={habit}
-          skeleton={skeleton}
-          foliage={foliage}
-          activeLeafCount={activeLeafCount}
-          generations={generations}
-          generationNumber={growth.generationNumber}
-          soilLevel={growth.soilLevel}
-          stage={stage}
-          vitality={vitality.state}
-          drawnRoots={drawnRoots}
-          hasRoots={hasRoots}
-          viewBox={viewBox}
-          selectedDate={selectedDate}
-          highlightDate={highlightDate ?? unfolding}
-          highlightDelay={unfolding ? .24 : highlightDelay}
-          trembleDate={trembleDate}
-          selectedRootId={selectedRootId}
-          onSelectRoot={onSelectRoot}
-          rootPulseKey={rootPulseKey}
-          growthPulseKey={growthPulseKey}
-          planting={plantingApi.planting}
-          availableBuds={availableBuds}
-          magnetBudId={plantingApi.magnetBudId}
-          flying={plantingApi.flying}
-          flexTrigger={flexTrigger}
-          reduce={reduce}
-          paused={hidden}
-          onLeafTap={handleLeafTap}
-          onFruitInspect={setInspectedFruit}
-          onSelectBud={plantingApi.plantAtBud}
+          svgRef={plantingApi.svgRef} habit={habit} skeleton={skeleton} foliage={foliage}
+          activeLeafCount={activeLeafCount} generations={generations} generationNumber={growth.generationNumber}
+          soilLevel={growth.soilLevel} stage={stage} vitality={vitality.state}
+          drawnRoots={drawnRoots} hasRoots={hasRoots} viewBox={viewBox}
+          selectedDate={selectedDate} highlightDate={highlightDate ?? unfolding}
+          highlightDelay={unfolding ? 0.24 : highlightDelay} trembleDate={trembleDate}
+          burningLeafDate={burningLeafDate} selectedRootId={selectedRootId} onSelectRoot={onSelectRoot}
+          rootPulseKey={rootPulseKey} growthPulseKey={growthPulseKey}
+          planting={plantingApi.planting} availableBuds={availableBuds}
+          magnetBudId={plantingApi.magnetBudId} flying={plantingApi.flying} flexTrigger={flexTrigger}
+          reduce={reduce} paused={hidden} onLeafTap={handleLeafTap}
+          onFruitInspect={setInspectedFruit} onSelectBud={plantingApi.plantAtBud}
         />
 
         <AnimatePresence>
@@ -253,11 +212,7 @@ export function LivingTreeCanvas({
               {onRemoveLeaf && (
                 <button
                   type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onRemoveLeaf(tooltipLeaf.date);
-                    setTooltipLeaf(null);
-                  }}
+                  onClick={(e) => { e.stopPropagation(); onRemoveLeaf(tooltipLeaf.date); setTooltipLeaf(null); }}
                   className="cursor-pointer rounded-full px-1.5 py-0.5 text-[11px] font-medium text-[var(--ink-soft)] hover:bg-[var(--bg-inset)] hover:text-[var(--ink)]"
                 >
                   Quitar
@@ -277,67 +232,20 @@ export function LivingTreeCanvas({
       />
 
       {showCaption && (
-        <div className="mt-2 flex flex-col items-center gap-0.5">
-          <div className="flex items-center justify-center gap-1">
-            <AnimatePresence mode="popLayout" initial={false}>
-              <motion.p
-                key={stage.label}
-                className="text-center text-xs text-[var(--ink-soft)]"
-                initial={reduce ? { opacity: 0 } : { opacity: 0, y: 6 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={reduce ? { opacity: 0 } : { opacity: 0, y: -6 }}
-                transition={timing.quick}
-              >
-                {inspectedFruit !== null ? (
-                  <>Fruto {inspectedFruit + 1}, hito de {fruitMilestoneLeaves(inspectedFruit)} hojas</>
-                ) : preview ? <>
-                  Hoja {preview.ordinal}, {preview.type === 'full' ? 'completa' : 'mínima'} del{' '}
-                  {new Date(preview.date).toLocaleDateString('es', { day: 'numeric', month: 'short', year: 'numeric' })}
-                </> : <>
-                  {generations.length > 0 && `${generationOrderLabel(growth.generationNumber)}, `}
-                  {stage.label} con {activeLeafCount} {activeLeafCount === 1 ? 'hoja' : 'hojas'}
-                </>}
-              </motion.p>
-            </AnimatePresence>
-            <TreePhaseInfo stageId={stage.id} />
-          </div>
-          {preview && habit.leafNotes?.[preview.date] && (
-            <p className="max-w-full truncate text-sm text-[var(--ink)]">{habit.leafNotes[preview.date]}</p>
-          )}
-          <TreeProgressBar
-            count={activeLeafCount}
-            vitality={vitality}
-            color={fullColor}
-            reduce={reduce}
-          />
-        </div>
-      )}
-      {showCaption && (
-        <LivingTreeCaption
-          kind={kind}
-          fullCount={fullCount}
-          minimalCount={minimalCount}
-          fullColor={fullColor}
-          minimalColor={minimalColor}
-          fruitsCount={growth.fruitCount}
-          fruitColor={fruitColor}
-          showRoots={showRoots}
-          rootsCount={roots.length}
-          showNegatives={habit.kind !== 'positive'}
-          negativeTotal={negativeTotal}
+        <LivingTreeCaptionBar
+          stage={stage}
+          activeLeafCount={activeLeafCount}
+          generationNumber={growth.generationNumber}
+          hasGenerations={generations.length > 0}
+          vitality={vitality}
+          preview={preview || undefined}
+          previewNote={preview ? habit.leafNotes?.[preview.date] : undefined}
+          inspectedFruit={inspectedFruit}
+          canRebirth={growth.canRebirth}
+          plantingActive={Boolean(plantingApi.planting)}
+          reduce={reduce}
+          onRequestRebirth={onRequestRebirth}
         />
-      )}
-      {showCaption && growth.canRebirth && onRequestRebirth && !plantingApi.planting && (
-        <div className="mt-3 flex justify-center">
-          <Button
-            type="button"
-            onClick={onRequestRebirth}
-            className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-[var(--line)] bg-[var(--bg-inset)] px-4 text-xs font-medium text-[var(--ink)] transition-colors hover:bg-[var(--bg-elevated)]"
-          >
-            <Sprout size={14} className="text-[var(--accent)]" />
-            Sembrar siguiente árbol
-          </Button>
-        </div>
       )}
     </figure>
   );
