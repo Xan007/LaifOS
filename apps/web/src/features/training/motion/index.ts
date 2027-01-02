@@ -18,11 +18,13 @@ export function getExerciseMotion(
   exercise: Pick<CalisthenicsExercise, 'id' | 'name' | 'alias'> & {
     motionSpec?: CalisthenicsExercise['motionSpec'];
   },
+  overrideMotionSpec?: CalisthenicsExercise['motionSpec'],
 ): ExerciseMotionSpec | undefined {
-  if (exercise.motionSpec) {
+  const custom = overrideMotionSpec ?? exercise.motionSpec;
+  if (custom) {
     return {
-      ...exercise.motionSpec,
-      id: exercise.motionSpec.id ?? exercise.id,
+      ...custom,
+      id: custom.id ?? exercise.id,
     };
   }
   const knowledgeId = resolveKnowledgeExerciseId(exercise);

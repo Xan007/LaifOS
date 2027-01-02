@@ -25,6 +25,7 @@ export function ActiveExerciseHeading({
   tempo,
   groupLabel,
   exercise,
+  motionSpecOverride,
   easierEx,
   harderEx,
   vaultLocked,
@@ -37,6 +38,7 @@ export function ActiveExerciseHeading({
   tempo?: string;
   groupLabel?: string;
   exercise?: CalisthenicsExercise;
+  motionSpecOverride?: CalisthenicsExercise['motionSpec'];
   easierEx?: CalisthenicsExercise;
   harderEx?: CalisthenicsExercise;
   vaultLocked: boolean;
@@ -50,8 +52,8 @@ export function ActiveExerciseHeading({
   const hasVariants = Boolean(easierEx || harderEx);
 
   const motionSpec = useMemo(
-    () => getExerciseMotion(exercise ?? { id: '', name }),
-    [exercise, name],
+    () => getExerciseMotion(exercise ?? { id: '', name }, motionSpecOverride),
+    [exercise, motionSpecOverride, name],
   );
   const techniqueGuide = useMemo(
     () => (!vaultLocked ? getExerciseTechnique(exercise ?? { id: '', name }) : undefined),

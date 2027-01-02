@@ -1,22 +1,19 @@
 import {
-  calisthenicsExerciseSchema,
   muscleFeelLogSchema,
   savedWorkoutTimerSchema,
-  syncRoutineRounds,
   trainingSettingsSchema,
   trainingWikiNoteSchema,
   workoutSessionSchema,
   workoutTemplateSchema,
-  type TrainingEquipment,
   type TrainingSettings,
 } from "@laifos/core";
 import type { McpVaultRepo } from "../vault/mcp-repo.ts";
 import {
-  cleanupDeletedExerciseRefs,
   loadOrDefaultSettings,
   normalizeSessionEntries,
   normalizeWarmupSteps,
 } from "./tools-training-helpers.ts";
+import { executeExerciseMutate, executeRoutineMutate } from "./tools-training-mutate-core.ts";
 import type { TrainingMutateArgs } from "./tools-training-schema.ts";
 
 export async function executeTrainingMutate(repo: McpVaultRepo, args: TrainingMutateArgs): Promise<unknown> {
@@ -31,9 +28,7 @@ export async function executeTrainingMutate(repo: McpVaultRepo, args: TrainingMu
     const cur = await loadOrDefaultSettings(repo, now);
     const clearing = action === "clear_global_warmup" || (warmupTargetIsGlobal && isClearWarmup);
     const nextSteps = clearing ? undefined : normalizeWarmupSteps(args.steps ?? args.warmupSteps ?? args.globalWarmup);
-    if (!clearing && (!nextSteps || nextSteps.length === 0)) {
-      throw new Error("WARMUP_STEPS_REQUIRED");
-    }
+    if (!clearing && (!nextSteps || nextSteps.length === 0)) throw new Error("WARMUP_STEPS_REQUIRED");
     const updated: TrainingSettings = { ...cur.data, globalWarmup: nextSteps, id: "training-settings", updatedAt: now };
     await repo.put("training_settings", trainingSettingsSchema, updated, { baseVersion: cur.version, updatedAt: now });
     return { updated, globalWarmup: updated.globalWarmup ?? [] };
@@ -64,109 +59,18 @@ export async function executeTrainingMutate(repo: McpVaultRepo, args: TrainingMu
     const sessions = await repo.list("training_session", workoutSessionSchema);
     for (const s of sessions) {
       await repo.put("training_session", workoutSessionSchema, { ...s.data, updatedAt: now, deletedAt: now }, {
-        baseVersion: s.version,
-        updatedAt: now,
-        deletedAt: now,
+        baseVersion: s.version, updatedAt: now, deletedAt: now,
       });
     }
     return { clearedCount: sessions.length };
   }
 
-  const isExercise = args.target === "exercise" || action === "create_exercise" || action === "update_exercise" || action === "delete_exercise";
-  if (isExercise) {
-    const id = args.id ?? args.exerciseId;
-    const shouldDelete = action === "delete_exercise" || Boolean(args.delete);
-    if (id || action === "update_exercise" || shouldDelete) {
-      if (!id) throw new Error("EXERCISE_ID_REQUIRED");
-      const existing = await repo.get("training_exercise", calisthenicsExerciseSchema, id);
-      if (!existing) throw new Error("EXERCISE_NOT_FOUND");
-      const deletedAt = shouldDelete ? now : null;
-      const singleEq = typeof args.equipment === "string" ? args.equipment : undefined;
-      const updated = {
-        ...existing.data,
-        name: args.name ?? existing.data.name,
-        alias: args.alias ?? existing.data.alias,
-        pattern: args.pattern ?? existing.data.pattern,
-        mode: args.mode ?? existing.data.mode,
-        equipment: singleEq ?? existing.data.equipment,
-        primaryMuscles: args.primaryMuscles ?? existing.data.primaryMuscles,
-        secondaryMuscles: args.secondaryMuscles ?? existing.data.secondaryMuscles,
-        cue: args.cue ?? existing.data.cue,
-        notes: args.notes ?? existing.data.notes,
-        mediaLinks: args.mediaLinks ?? existing.data.mediaLinks,
-        easierId: args.easierId === null ? undefined : (args.easierId ?? existing.data.easierId),
-        harderId: args.harderId === null ? undefined : (args.harderId ?? existing.data.harderId),
-        motionSpec:
-          args.clearMotionSpec === true || args.motionSpec === null
-            ? undefined
-            : args.motionSpec !== undefined
-              ? { ...args.motionSpec, id: args.motionSpec.id ?? existing.data.id }
-              : existing.data.motionSpec,
-        updatedAt: now,
-        deletedAt,
-      };
-      await repo.put("training_exercise", calisthenicsExerciseSchema, updated, { baseVersion: existing.version, updatedAt: now, deletedAt });
-      if (shouldDelete) await cleanupDeletedExerciseRefs(repo, id, now);
-      return shouldDelete ? { deleted: updated } : { updated };
-    }
-    if (!args.name) throw new Error("NAME_REQUIRED");
-    const singleEq: TrainingEquipment = typeof args.equipment === "string" ? args.equipment : "none";
-    const createdId = crypto.randomUUID();
-    const created = {
-      id: createdId, name: args.name, alias: args.alias, pattern: args.pattern ?? "other",
-      mode: args.mode ?? "reps", equipment: singleEq, primaryMuscles: args.primaryMuscles ?? [],
-      secondaryMuscles: args.secondaryMuscles ?? [], cue: args.cue, notes: args.notes,
-      mediaLinks: args.mediaLinks ?? [], easierId: args.easierId ?? undefined, harderId: args.harderId ?? undefined,
-      ...(args.motionSpec ? { motionSpec: { ...args.motionSpec, id: args.motionSpec.id ?? createdId } } : {}),
-      createdAt: now, updatedAt: now, deletedAt: null,
-    };
-    await repo.put("training_exercise", calisthenicsExerciseSchema, created, { baseVersion: 0, updatedAt: now });
-    return { created };
+  if (args.target === "exercise" || action === "create_exercise" || action === "update_exercise" || action === "delete_exercise") {
+    return executeExerciseMutate(repo, args, now);
   }
 
-  const isRoutine = args.target === "template" || action === "create_routine" || action === "update_routine" || action === "delete_routine";
-  if (isRoutine) {
-    const id = args.id ?? args.routineId;
-    const shouldDelete = action === "delete_routine" || Boolean(args.delete);
-    if (id || action === "update_routine" || shouldDelete) {
-      if (!id) throw new Error("ROUTINE_ID_REQUIRED");
-      const existing = await repo.get("training_template", workoutTemplateSchema, id);
-      if (!existing) throw new Error("TEMPLATE_NOT_FOUND");
-      const deletedAt = shouldDelete ? now : null;
-      const baseExercises = args.exercises ?? existing.data.exercises;
-      const nextExercises = args.rounds !== undefined ? syncRoutineRounds(baseExercises, args.rounds) : baseExercises;
-      const updated = {
-        ...existing.data,
-        name: args.name ?? existing.data.name,
-        kind: args.kind ?? existing.data.kind,
-        executionStyle: args.executionStyle ?? existing.data.executionStyle,
-        familyId: args.familyId ?? existing.data.familyId,
-        orderIndex: args.orderIndex ?? existing.data.orderIndex,
-        exercises: nextExercises,
-        notes: args.notes ?? existing.data.notes,
-        mediaLinks: args.mediaLinks ?? existing.data.mediaLinks,
-        customWarmup: args.customWarmup === null ? undefined : (normalizeWarmupSteps(args.customWarmup ?? args.warmupSteps) ?? existing.data.customWarmup),
-        warmupMode: args.warmupMode === null ? undefined : (args.warmupMode ?? existing.data.warmupMode),
-        archived: args.archived ?? existing.data.archived,
-        updatedAt: now,
-        deletedAt,
-      };
-      await repo.put("training_template", workoutTemplateSchema, updated, { baseVersion: existing.version, updatedAt: now, deletedAt });
-      return shouldDelete ? { deleted: updated } : { updated };
-    }
-    if (!args.name) throw new Error("NAME_REQUIRED");
-    const all = await repo.list("training_template", workoutTemplateSchema);
-    const initialExercises = args.rounds !== undefined ? syncRoutineRounds(args.exercises ?? [], args.rounds) : (args.exercises ?? []);
-    const created = {
-      id: crypto.randomUUID(), name: args.name, kind: args.kind ?? "strength",
-      executionStyle: args.executionStyle ?? (args.kind === "mobility" ? "circuit" : "sets"),
-      familyId: args.familyId, orderIndex: args.orderIndex ?? all.length, exercises: initialExercises,
-      notes: args.notes, mediaLinks: args.mediaLinks ?? [],
-      customWarmup: normalizeWarmupSteps(args.customWarmup ?? args.warmupSteps), warmupMode: args.warmupMode ?? undefined,
-      archived: args.archived ?? false, createdAt: now, updatedAt: now, deletedAt: null,
-    };
-    await repo.put("training_template", workoutTemplateSchema, created, { baseVersion: 0, updatedAt: now });
-    return { created };
+  if (args.target === "template" || action === "create_routine" || action === "update_routine" || action === "delete_routine") {
+    return executeRoutineMutate(repo, args, now);
   }
 
   const isSession = args.target === "session" || action === "log_session" || action === "update_session" || action === "delete_session";
@@ -196,13 +100,9 @@ export async function executeTrainingMutate(repo: McpVaultRepo, args: TrainingMu
       return shouldDelete ? { deleted: updated } : { updated };
     }
     const entries = normalizeSessionEntries(args.entries ?? []);
-    const linkedTemplate = args.templateId
-      ? await repo.get("training_template", workoutTemplateSchema, args.templateId)
-      : null;
+    const linkedTemplate = args.templateId ? await repo.get("training_template", workoutTemplateSchema, args.templateId) : null;
     const templateName = args.templateName?.trim() || linkedTemplate?.data.name || "Sesión libre";
-    const kind =
-      args.kind ??
-      (entries.length > 0 && entries.every((entry) => entry.pattern === "mobility") ? "mobility" : "strength");
+    const kind = args.kind ?? (entries.length > 0 && entries.every((entry) => entry.pattern === "mobility") ? "mobility" : "strength");
     const created = {
       id: id ?? crypto.randomUUID(), templateId: args.templateId || undefined, templateName,
       kind, warmedUp: args.warmedUp, startedAt: args.startedAt ?? now, finishedAt: args.finishedAt ?? now,

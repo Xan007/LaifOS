@@ -12,7 +12,11 @@ import {
   workoutTemplateExerciseSchema,
   workoutTemplateSchema,
 } from '../../../schemas/index.ts';
-import { resolveExerciseMotionStatus } from '../../../training/index.ts';
+import {
+  normalizeMotionSpec,
+  resolveExerciseMotionStatus,
+  validateMotionSpec,
+} from '../../../training/index.ts';
 import { empty, id, now, store, text, tool } from '../base.ts';
 
 const exercisesStore = store('training_exercise', calisthenicsExerciseSchema);
@@ -25,8 +29,12 @@ const routineExerciseInputSchema = z.object({
   targetSets: z.number().int().min(1).max(20).optional(),
   targetRepsOrSec: z.number().int().min(1).max(600).optional(),
   restSeconds: z.number().int().min(0).max(600).optional(),
+  repRangeMin: z.number().int().min(1).max(600).optional(),
+  repRangeMax: z.number().int().min(1).max(600).optional(),
+  tempo: z.string().trim().max(24).optional(),
   note: z.string().trim().max(300).optional(),
   groupId: z.string().trim().min(1).max(64).optional(),
+  motionSpec: exerciseMotionSpecSchema.optional(),
 });
 
 export const trainingTools = [
@@ -145,6 +153,7 @@ export const trainingTools = [
     async (input, c) => {
       const stamp = now();
       const createdId = crypto.randomUUID();
+      const norm = input.motionSpec ? normalizeMotionSpec(input.motionSpec) : undefined;
       const item = calisthenicsExerciseSchema.parse({
         id: createdId,
         name: input.name,
@@ -155,7 +164,7 @@ export const trainingTools = [
         secondaryMuscles: input.secondaryMuscles ?? [],
         ...(input.cue ? { cue: input.cue } : {}),
         ...(input.notes ? { notes: input.notes } : {}),
-        ...(input.motionSpec ? { motionSpec: { ...input.motionSpec, id: input.motionSpec.id ?? createdId } } : {}),
+        ...(norm ? { motionSpec: { ...norm.spec, id: norm.spec.id ?? createdId } } : {}),
         mediaLinks: [],
         createdAt: stamp,
         updatedAt: stamp,
@@ -166,7 +175,7 @@ export const trainingTools = [
   tool(
     'training',
     'update_training_exercise',
-    'Actualizar nombre, técnica, equipo o músculos de un ejercicio existente',
+    'Actualizar nombre, técnica, equipo, músculos o animación de un ejercicio existente',
     'write',
     z.object({
       id,
@@ -182,14 +191,15 @@ export const trainingTools = [
     }),
     async ({ id: exerciseId, motionSpec, ...patch }, c) => {
       const prev = await exercisesStore.get(c, exerciseId);
+      const norm = motionSpec ? normalizeMotionSpec(motionSpec) : undefined;
       const next = calisthenicsExerciseSchema.parse({
         ...prev,
         ...patch,
         motionSpec:
           motionSpec === null
             ? undefined
-            : motionSpec !== undefined
-              ? { ...motionSpec, id: motionSpec.id ?? prev.id }
+            : norm
+              ? { ...norm.spec, id: norm.spec.id ?? prev.id }
               : prev.motionSpec,
         updatedAt: now(),
       });
@@ -199,12 +209,13 @@ export const trainingTools = [
   tool(
     'training',
     'create_training_routine',
-    'Crear una rutina de entrenamiento con ejercicios, series, repeticiones/segundos y descanso',
+    'Crear una rutina de entrenamiento (o variante Casa/Universidad con familyId y animaciones opcionales por ejercicio)',
     'write',
     z.object({
       name: text,
       kind: workoutKindSchema.optional(),
       executionStyle: z.enum(['sets', 'circuit']).optional(),
+      familyId: id.optional(),
       notes: z.string().trim().max(4000).optional(),
       exercises: z.array(routineExerciseInputSchema).max(40),
     }),
@@ -216,8 +227,12 @@ export const trainingTools = [
         name: input.name,
         kind: input.kind ?? 'strength',
         executionStyle: input.executionStyle ?? 'sets',
+        ...(input.familyId ? { familyId: input.familyId } : {}),
         orderIndex: existing.length,
-        exercises: input.exercises.map((ex) => workoutTemplateExerciseSchema.parse(ex)),
+        exercises: input.exercises.map((ex) => {
+          const ms = ex.motionSpec ? validateMotionSpec(ex.motionSpec).normalizedSpec ?? ex.motionSpec : undefined;
+          return workoutTemplateExerciseSchema.parse({ ...ex, ...(ms ? { motionSpec: ms } : {}) });
+        }),
         ...(input.notes ? { notes: input.notes } : {}),
         mediaLinks: [],
         archived: false,
@@ -230,24 +245,31 @@ export const trainingTools = [
   tool(
     'training',
     'update_training_routine',
-    'Editar una rutina de entrenamiento existente (nombre, ejercicios, series, repeticiones, descanso o notas)',
+    'Editar una rutina de entrenamiento existente (nombre, variante familyId, ejercicios, series, repeticiones, descanso o notas)',
     'write',
     z.object({
       id,
       name: text.optional(),
       kind: workoutKindSchema.optional(),
       executionStyle: z.enum(['sets', 'circuit']).optional(),
+      familyId: id.nullable().optional(),
       notes: z.string().trim().max(4000).optional(),
       archived: z.boolean().optional(),
       exercises: z.array(routineExerciseInputSchema).max(40).optional(),
     }),
-    async ({ id: routineId, exercises, ...patch }, c) => {
+    async ({ id: routineId, exercises, familyId, ...patch }, c) => {
       const prev = await templatesStore.get(c, routineId);
       const next = workoutTemplateSchema.parse({
         ...prev,
         ...patch,
+        familyId: familyId === null ? undefined : (familyId ?? prev.familyId),
         ...(exercises !== undefined
-          ? { exercises: exercises.map((ex) => workoutTemplateExerciseSchema.parse(ex)) }
+          ? {
+              exercises: exercises.map((ex) => {
+                const ms = ex.motionSpec ? validateMotionSpec(ex.motionSpec).normalizedSpec ?? ex.motionSpec : undefined;
+                return workoutTemplateExerciseSchema.parse({ ...ex, ...(ms ? { motionSpec: ms } : {}) });
+              }),
+            }
           : {}),
         updatedAt: now(),
       });

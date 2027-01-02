@@ -25,10 +25,10 @@ export function ExerciseMotionDemo({
   const backProps = useRef<DynamicPropsHandle>(null);
   const frontProps = useRef<DynamicPropsHandle>(null);
 
-  const applyPose = (pose: SolvedPose) => {
+  const applyPose = (pose: SolvedPose, progress: number) => {
     character.current?.draw(pose);
-    backProps.current?.draw(pose);
-    frontProps.current?.draw(pose);
+    backProps.current?.draw(pose, progress);
+    frontProps.current?.draw(pose, progress);
   };
 
   const { stage, timeline, playing, slow, initial, toggle, toggleSpeed, seek } =
@@ -44,10 +44,10 @@ export function ExerciseMotionDemo({
       className={`mx-auto block w-full ${frameless ? 'max-h-[112px]' : compact ? 'max-h-[156px]' : 'max-h-[184px]'}`}
     >
       <MotionPropsLayer props={spec.props} />
-      <MotionDynamicLayer ref={backProps} props={spec.props} pose={initialPose} layer="back" />
+      <MotionDynamicLayer ref={backProps} props={spec.props} pose={initialPose} phase={initial} layer="back" />
       <MotionGuidesLayer guides={spec.guides} />
       <ExerciseCharacter ref={character} spec={spec} pose={initialPose} />
-      <MotionDynamicLayer ref={frontProps} props={spec.props} pose={initialPose} layer="front" />
+      <MotionDynamicLayer ref={frontProps} props={spec.props} pose={initialPose} phase={initial} layer="front" />
     </svg>
   );
 

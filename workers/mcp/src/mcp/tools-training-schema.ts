@@ -60,15 +60,7 @@ export const trainingMutateActionSchema = z.enum(TRAINING_MUTATE_ACTIONS);
 export type TrainingMutateAction = z.infer<typeof trainingMutateActionSchema>;
 
 export const trainingMutateTargetSchema = z.enum([
-  "exercise",
-  "template",
-  "session",
-  "muscle_feel",
-  "wiki_note",
-  "settings",
-  "timer",
-  "warmup",
-  "history",
+  "exercise", "template", "session", "muscle_feel", "wiki_note", "settings", "timer", "warmup", "history",
 ]);
 
 export const trainingWarmupArgsSchema = z.object({
@@ -109,7 +101,7 @@ export const trainingMutateArgsSchema = z
     kind: workoutKindSchema.optional(),
     executionStyle: z.enum(["sets", "circuit"]).optional(),
     rounds: z.number().int().min(1).max(20).optional(),
-    familyId: z.string().min(1).max(128).optional(),
+    familyId: z.string().min(1).max(128).nullable().optional(),
     orderIndex: z.number().int().min(0).optional(),
     exercises: z.array(workoutTemplateExerciseSchema).max(40).optional(),
     customWarmup: z.array(warmupStepInputSchema).max(20).nullable().optional(),
@@ -214,7 +206,10 @@ export const TRAINING_MUTATE_INPUT_SCHEMA = {
     kind: { type: "string", enum: ["strength", "mobility"] },
     executionStyle: { type: "string", enum: ["sets", "circuit"], description: "sets (Uno a uno) o circuit (Rotando en vueltas)." },
     rounds: { type: "integer", minimum: 1, maximum: 20, description: "Ajusta de una vez el número de vueltas/series (1-20) de todos los ejercicios de la rutina." },
-    familyId: { type: "string", description: "Para una variante usa familyId o, si falta, el id de la rutina original." },
+    familyId: {
+      type: "string",
+      description: "Para crear una variante (ej. 'Empuje (Casa)' vs 'Empuje (Universidad)'), usa el familyId o id de la rutina original.",
+    },
     orderIndex: { type: "integer", minimum: 0 },
     exercises: {
       type: "array",
@@ -231,6 +226,7 @@ export const TRAINING_MUTATE_INPUT_SCHEMA = {
           tempo: { type: "string" },
           note: { type: "string" },
           groupId: { type: "string" },
+          motionSpec: EXERCISE_MOTION_SPEC_JSON_SCHEMA,
         },
       },
     },

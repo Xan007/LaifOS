@@ -16,7 +16,7 @@ export async function verifyTools(callMcp:Call) {
     expect(toolsList.find(t => t.name === "laifos_todo_create")).toMatchObject({ annotations: { readOnlyHint: false } });
     const invalid = await callMcp("tools/call", { name: "laifos_university_get", arguments: { day: 7 } });
     expect(invalid.json.result).toMatchObject({ isError: true, content: [{ text: expect.stringContaining("day") }] });
-    expect(toolsList.length).toBe(38);
+    expect(toolsList.length).toBe(39);
     const date = "2026-02-12";
     const morning = async (args?: Record<string, unknown>) => (await callMcp("tools/call", {
       name: args ? "laifos_morning_update" : "laifos_morning_get", arguments: { date, ...args },

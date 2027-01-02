@@ -106,6 +106,7 @@ export const workoutTemplateExerciseSchema = z.object({
   tempo: z.string().trim().max(24).optional(),
   note: z.string().trim().max(300).optional(),
   groupId: z.string().trim().min(1).max(64).optional(),
+  motionSpec: exerciseMotionSpecSchema.optional(),
 });
 export type WorkoutTemplateExercise = z.infer<typeof workoutTemplateExerciseSchema>;
 

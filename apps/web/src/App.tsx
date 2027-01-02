@@ -10,6 +10,9 @@ import { VaultGate } from './features/vault/screens/VaultGate';
 
 const AccessPreview=lazy(()=>import('./features/vault/screens/AccessPreview').then(m=>({default:m.AccessPreview})));
 const DevUI = lazy(() => import('./features/shell/DevUI').then(m => ({ default: m.DevUI })));
+const MotionLabGallery = lazy(() =>
+  import('./features/training/motion/MotionLabGallery').then(m => ({ default: m.MotionLabGallery })),
+);
 const McpConsentScreen = lazy(() =>
   import('./features/settings/McpConsentScreen').then(m => ({ default: m.McpConsentScreen })),
 );
@@ -39,10 +42,16 @@ function isDesktopPetRoute(): boolean {
 
 function AppRoutes() {
   if (isDevUiRoute()) {
+    const params = new URLSearchParams(location.search);
+    const devView = params.has('access')
+      ? <AccessPreview />
+      : params.has('motion-lab')
+        ? <MotionLabGallery />
+        : <DevUI />;
     return (
       <MotionConfig reducedMotion="user">
         <PlatformProvider>
-          <Suspense fallback={loading}>{new URLSearchParams(location.search).has('access')?<AccessPreview/>:<DevUI />}</Suspense>
+          <Suspense fallback={loading}>{devView}</Suspense>
         </PlatformProvider>
       </MotionConfig>
     );

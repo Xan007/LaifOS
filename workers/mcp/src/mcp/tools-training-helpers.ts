@@ -3,10 +3,14 @@ import {
   defaultMusclesForPattern,
   normalizeSupersetGroups,
   trainingSettingsSchema,
+  validateMotionSpec,
   workoutTemplateSchema,
+  type ExerciseMotionSpec,
+  type MotionDiagnostic,
   type TrainingSettings,
   type WarmupStep,
   type WorkoutEntryLog,
+  type WorkoutTemplateExercise,
 } from "@laifos/core";
 import type { McpVaultRepo } from "../vault/mcp-repo.ts";
 import type { SessionEntryInput, WarmupStepInput } from "./tools-training-schema.ts";
@@ -85,3 +89,30 @@ export async function cleanupDeletedExerciseRefs(repo: McpVaultRepo, exerciseId:
     await repo.put("training_template", workoutTemplateSchema, cleaned, { baseVersion: tpl.version, updatedAt: now });
   }
 }
+
+export function prepareMotionSpecForSave(
+  spec: ExerciseMotionSpec,
+  fallbackId: string,
+): { motionSpec: ExerciseMotionSpec; issues: MotionDiagnostic[]; fixes: string[] } {
+  const report = validateMotionSpec(spec);
+  const normalized = report.normalizedSpec ?? spec;
+  return {
+    motionSpec: { ...normalized, id: normalized.id ?? fallbackId },
+    issues: report.issues,
+    fixes: report.fixes,
+  };
+}
+
+export function normalizeRoutineExercises(
+  exercises: readonly WorkoutTemplateExercise[],
+): { exercises: WorkoutTemplateExercise[]; motionWarnings: MotionDiagnostic[] } {
+  const motionWarnings: MotionDiagnostic[] = [];
+  const normalized = exercises.map((item) => {
+    if (!item.motionSpec) return item;
+    const prepared = prepareMotionSpecForSave(item.motionSpec, `${item.exerciseId}-variant`);
+    motionWarnings.push(...prepared.issues);
+    return { ...item, motionSpec: prepared.motionSpec };
+  });
+  return { exercises: normalized, motionWarnings };
+}
+

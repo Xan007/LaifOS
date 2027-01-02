@@ -5,7 +5,7 @@ import type { ExerciseMotionSpec, SolvedPose } from './types';
 export function useMotionPlayback(
   spec: ExerciseMotionSpec,
   reduced: boolean,
-  applyPose: (pose: SolvedPose) => void,
+  applyPose: (pose: SolvedPose, progress: number) => void,
 ) {
   const stage = useRef<SVGSVGElement>(null);
   const timeline = useRef<HTMLInputElement>(null);
@@ -16,7 +16,7 @@ export function useMotionPlayback(
 
   function draw(progress: number) {
     position.current = progress;
-    applyPose(evaluateMotionFrame(spec, progress));
+    applyPose(evaluateMotionFrame(spec, progress), progress);
     if (timeline.current) timeline.current.value = String(Math.round(progress * 1000));
   }
   const frame = useEffectEvent(draw);

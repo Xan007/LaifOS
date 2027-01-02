@@ -20,6 +20,7 @@ import {
 } from "@laifos/core";
 import { z } from "zod";
 import type { McpToolDef } from "./tools.ts";
+import { TRAINING_ANIMATION_TOOL } from "./tools-training-animation.ts";
 import { executeTrainingMutate } from "./tools-training-mutate.ts";
 import {
   TRAINING_MUTATE_INPUT_SCHEMA,
@@ -32,10 +33,11 @@ export { trainingMutateArgsSchema, type TrainingMutateArgs } from "./tools-train
 
 export const TRAINING_TOOLS: readonly McpToolDef[] = [
   ...liveTools,
+  TRAINING_ANIMATION_TOOL,
   {
     name: "laifos_training_get",
     description:
-      "Obtiene el estado completo de Entreno: mapa de fatiga muscular, balance semanal, siguiente rutina, calentamiento global, ejercicios (con motionStatus: builtin|custom|none y builtInMotionId), builtInMotionCatalog (los 44 ejercicios ya animados de fábrica), rutinas con su effectiveWarmup, últimas sesiones, sugerencias de progresión, timers, apuntes y ajustes.",
+      "Obtiene el estado completo de Entreno: mapa de fatiga muscular, balance semanal, siguiente rutina, calentamiento global, ejercicios (con motionStatus: builtin|custom|none y builtInMotionId), builtInMotionCatalog (los 44 ejercicios ya animados de fábrica), rutinas con su effectiveWarmup y variantes por familyId, últimas sesiones, sugerencias de progresión, timers, apuntes y ajustes.",
     action: "read",
     entityType: "training_session",
     inputSchema: {
@@ -153,7 +155,7 @@ export const TRAINING_TOOLS: readonly McpToolDef[] = [
   {
     name: "laifos_training_mutate",
     description:
-      "Gestiona Entreno: calentamientos global y por rutina (set/clear_global_warmup, set/clear_routine_warmup), rutinas (create/update/delete_routine con kind, groupId, repRangeMin/Max, tempo), ejercicios (create/update/delete_exercise con motionSpec opcional para animar cualquier ejercicio no cubierto por builtInMotionCatalog, limpiando referencias huérfanas al borrar), sesiones e historial, sensaciones musculares, ajustes, timers y apuntes. Antes de animar, revisa builtInMotionCatalog; si no existe ahí o motionStatus='none', envía motionSpec (puedes añadir props libres custom y tether anclados a articulaciones).",
+      "Gestiona Entreno: calentamientos global y por rutina, rutinas (create/update/delete_routine con familyId para variantes Casa vs Universidad y exercises[i].motionSpec opcional por variante), ejercicios (create/update/delete_exercise con motionSpec opcional validado y normalizado), sesiones, sensaciones musculares, ajustes, timers y apuntes. Flujo recomendado para animaciones: 1) reutiliza builtInMotionCatalog si ya existe (omite motionSpec); 2) para ejercicios nuevos o variantes con otro equipo, consulta y valida primero con laifos_training_animation usando props nativos (rings, jumpRope, weightedStick, abWheel, dumbbell, kettlebell, barbell, mat, box, etc.).",
     action: "write",
     entityType: "training_exercise",
     inputSchema: TRAINING_MUTATE_INPUT_SCHEMA,
