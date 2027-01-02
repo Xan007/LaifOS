@@ -11,6 +11,8 @@ const palette = {
   china: ['#ffffeb', '#fff0cb', '#e9b399'],
   fire: ['#fff399', '#ffb839', '#f56646'],
   oven: ['#ffcf77', '#be5641', '#48273b'],
+  glass: ['#eef8fa', '#cde5ea', '#9fc1cb'],
+  tray: ['#e8ecee', '#c5d1d8', '#8a9ba8'],
 };
 type Paint = keyof typeof palette;
 const PaintId = createContext('');
@@ -42,7 +44,7 @@ export function Table({ action, vessel }: Pick<Scene, 'action' | 'vessel'>) {
   const id = useContext(PaintId);
   const paint = usePaint();
   const pan = ['sear', 'saute', 'flip'].includes(action);
-  const stovetop = vessel !== 'bowl' && ['pour', 'mix', 'season', 'whisk'].includes(action);
+  const stovetop = (vessel === 'pan' || vessel === 'pot') && ['pour', 'mix', 'season', 'whisk'].includes(action);
   if (pan || stovetop || ['boil', 'simmer', 'steam'].includes(action)) {
     return <g transform={pan ? 'translate(-29 0)' : undefined}>
       <ellipse cx="200" cy="198" rx="151" ry="11" fill="#632f36" opacity=".22" stroke="none"/>
@@ -53,7 +55,13 @@ export function Table({ action, vessel }: Pick<Scene, 'action' | 'vessel'>) {
       <path d="M311 192l3 -4" strokeWidth="2"/>
     </g>;
   }
-  if (['airFry', 'bake', 'chill', 'blend'].includes(action)) return <g stroke="none">
+  const applianceShadow =
+    action === 'preheat' ||
+    action === 'airFry' ||
+    action === 'blend' ||
+    (action === 'bake' && vessel !== 'tray') ||
+    (action === 'chill' && vessel !== 'jar');
+  if (applianceShadow) return <g stroke="none">
     <ellipse cx="200" cy="182" rx="143" ry="15" fill="#ad7b68" opacity=".27"/>
     <ellipse cx="200" cy="184" rx="111" ry="8" fill="#65374f" opacity=".25"/>
   </g>;

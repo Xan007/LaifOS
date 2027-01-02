@@ -1,4 +1,4 @@
-import type { ExerciseMotionSpec, MotionPoseInput, MotionPt } from "../../schemas/training-motion.ts";
+import type { ExerciseMotionSpec, MotionPoseInput, MotionPt, MotionView } from "../../schemas/training-motion.ts";
 import { DEFAULT_ARM, DEFAULT_LEG } from "./kinematics.ts";
 import { HEAD_RADIUS, MAX_NECK_LENGTH, MIN_NECK_LENGTH, measureAuthoredNeck } from "./neck.ts";
 
@@ -11,6 +11,9 @@ export interface MotionDiagnostic {
     | "LIMB_UNREACHABLE"
     | "TORSO_LENGTH_DRIFT"
     | "FLOOR_PENETRATION"
+    | "IK_JOINT_FLIP"
+    | "FRONT_LIMB_INVERTED"
+    | "HEAD_PROP_COLLISION"
     | "MISSING_ALT_POSE"
     | "PROP_DISCONNECTED"
     | "OUT_OF_STAGE_BOUNDS";
@@ -26,19 +29,20 @@ export function distPt(a: MotionPt, b: MotionPt): number {
 export function checkPoseReach(
   pose: MotionPoseInput,
   label: string,
-  view: "side" | "front",
+  view: MotionView,
   issues: MotionDiagnostic[],
 ): { armRatio: number; legRatio: number } {
+  const frontal = view === "front" || view === "back";
   const [a1, a2] = pose.armLen ?? DEFAULT_ARM;
   const [l1, l2] = pose.legLen ?? DEFAULT_LEG;
   const armMax = a1 + a2;
   const legMax = l1 + l2;
-  const shW = pose.shoulderHalfW ?? (view === "front" ? 9.5 : 0);
-  const hpW = pose.hipHalfW ?? (view === "front" ? 5.5 : 0);
-  const shN: MotionPt = pose.shoulderN ?? (view === "front" ? [pose.shoulder[0] - shW, pose.shoulder[1]] : pose.shoulder);
-  const shF: MotionPt = pose.shoulderF ?? (view === "front" ? [pose.shoulder[0] + shW, pose.shoulder[1]] : [pose.shoulder[0] + 2, pose.shoulder[1] - 1.5]);
-  const hpN: MotionPt = pose.hipN ?? (view === "front" ? [pose.hip[0] - hpW, pose.hip[1]] : pose.hip);
-  const hpF: MotionPt = pose.hipF ?? (view === "front" ? [pose.hip[0] + hpW, pose.hip[1]] : [pose.hip[0] + 2, pose.hip[1] - 1]);
+  const shW = pose.shoulderHalfW ?? (frontal ? 9.5 : 0);
+  const hpW = pose.hipHalfW ?? (frontal ? 5.5 : 0);
+  const shN: MotionPt = pose.shoulderN ?? (frontal ? [pose.shoulder[0] - shW, pose.shoulder[1]] : pose.shoulder);
+  const shF: MotionPt = pose.shoulderF ?? (frontal ? [pose.shoulder[0] + shW, pose.shoulder[1]] : [pose.shoulder[0] + 2, pose.shoulder[1] - 1.5]);
+  const hpN: MotionPt = pose.hipN ?? (frontal ? [pose.hip[0] - hpW, pose.hip[1]] : pose.hip);
+  const hpF: MotionPt = pose.hipF ?? (frontal ? [pose.hip[0] + hpW, pose.hip[1]] : [pose.hip[0] + 2, pose.hip[1] - 1]);
   const handF: MotionPt = pose.handF ?? (view === "side" ? [pose.handN[0] + 4, pose.handN[1] - 2] : pose.handN);
   const footF: MotionPt = pose.footF ?? (view === "side" ? [pose.footN[0] + 4, pose.footN[1] - 2] : pose.footN);
 
@@ -72,7 +76,7 @@ export function checkPoseReach(
 export function checkAuthoredNeck(
   pose: MotionPoseInput,
   label: string,
-  view: "side" | "front",
+  view: MotionView,
   facing: 1 | -1,
   dimFrontLegs: boolean,
   issues: MotionDiagnostic[],

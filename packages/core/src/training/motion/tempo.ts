@@ -24,6 +24,10 @@ export function easeEccentric(t: number): number {
 export function evaluateTempoWeight(tempo: MotionTempo, u: number): number {
   const p = ((u % 1) + 1) % 1;
 
+  if (tempo === "cycle") {
+    return p;
+  }
+
   if (tempo === "hold") {
     const base = 0.5 - 0.5 * Math.cos(p * Math.PI * 2);
     const breath = 0.04 * Math.sin(p * Math.PI * 4);

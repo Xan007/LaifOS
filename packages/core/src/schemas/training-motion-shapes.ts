@@ -26,6 +26,7 @@ export const MOTION_JOINT_ANCHORS = [
   "torsoMid",
   "shoulderCenter",
   "hipCenter",
+  "handsMid",
 ] as const;
 
 const normalizeJointAlias = (val: unknown) =>

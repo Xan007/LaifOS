@@ -2,11 +2,11 @@ import { useMemo, useRef } from 'react';
 import { Pause, Play } from 'lucide-react';
 import { useReducedMotion } from 'motion/react';
 import { ExerciseCharacter, type CharacterHandle } from './ExerciseCharacter';
-import { evaluateMotionFrame } from './kinematics';
+import { evaluateMotionFrame, evaluateMotionMeta } from './kinematics';
 import { MotionDynamicLayer, type DynamicPropsHandle } from './MotionCustomLayer';
 import { motionViewBox } from './motionFrame';
 import { MotionGuidesLayer, MotionPropsLayer } from './MotionPropsLayer';
-import type { ExerciseMotionSpec, SolvedPose } from './types';
+import type { ExerciseMotionSpec, MotionFrameMeta, SolvedPose } from './types';
 import { useMotionPlayback } from './useMotionPlayback';
 
 export function ExerciseMotionDemo({
@@ -25,8 +25,8 @@ export function ExerciseMotionDemo({
   const backProps = useRef<DynamicPropsHandle>(null);
   const frontProps = useRef<DynamicPropsHandle>(null);
 
-  const applyPose = (pose: SolvedPose, progress: number) => {
-    character.current?.draw(pose);
+  const applyPose = (pose: SolvedPose, progress: number, meta: MotionFrameMeta) => {
+    character.current?.draw(pose, meta);
     backProps.current?.draw(pose, progress);
     frontProps.current?.draw(pose, progress);
   };
@@ -35,6 +35,7 @@ export function ExerciseMotionDemo({
     useMotionPlayback(spec, reduced, applyPose);
   const viewBox = useMemo(() => motionViewBox(spec), [spec]);
   const initialPose = useMemo(() => evaluateMotionFrame(spec, initial), [spec, initial]);
+  const initialMeta = useMemo(() => evaluateMotionMeta(spec, initial), [spec, initial]);
   const svg = (
     <svg
       ref={stage}
@@ -46,7 +47,7 @@ export function ExerciseMotionDemo({
       <MotionPropsLayer props={spec.props} />
       <MotionDynamicLayer ref={backProps} props={spec.props} pose={initialPose} phase={initial} layer="back" />
       <MotionGuidesLayer guides={spec.guides} />
-      <ExerciseCharacter ref={character} spec={spec} pose={initialPose} />
+      <ExerciseCharacter ref={character} spec={spec} pose={initialPose} meta={initialMeta} />
       <MotionDynamicLayer ref={frontProps} props={spec.props} pose={initialPose} phase={initial} layer="front" />
     </svg>
   );

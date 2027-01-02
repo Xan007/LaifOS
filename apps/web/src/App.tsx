@@ -13,6 +13,9 @@ const DevUI = lazy(() => import('./features/shell/DevUI').then(m => ({ default: 
 const MotionLabGallery = lazy(() =>
   import('./features/training/motion/MotionLabGallery').then(m => ({ default: m.MotionLabGallery })),
 );
+const CookLabGallery = lazy(() =>
+  import('./features/compras/cook/scene/CookLabGallery').then(m => ({ default: m.CookLabGallery })),
+);
 const McpConsentScreen = lazy(() =>
   import('./features/settings/McpConsentScreen').then(m => ({ default: m.McpConsentScreen })),
 );
@@ -47,7 +50,9 @@ function AppRoutes() {
       ? <AccessPreview />
       : params.has('motion-lab')
         ? <MotionLabGallery />
-        : <DevUI />;
+        : params.has('cook-lab')
+          ? <CookLabGallery />
+          : <DevUI />;
     return (
       <MotionConfig reducedMotion="user">
         <PlatformProvider>

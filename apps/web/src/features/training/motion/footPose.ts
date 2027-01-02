@@ -140,8 +140,8 @@ export function footPose(spec: ExerciseMotionSpec, pose: SolvedPose, side: Side)
     if (nearFloor) return floor(-48, -1.8);
     if (elevated) return pivot([elevated.x, elevated.y], -64, -1.8, facing);
   }
-  if (spec.footMode === 'free' || spec.view === 'front') {
-    if (spec.view === 'front') return free(0);
+  if (spec.footMode === 'free' || spec.view === 'front' || spec.view === 'back') {
+    if (spec.view === 'front' || spec.view === 'back') return free(0);
     const tilt = (Math.atan2(knee[0] - x, y - knee[1]) * 180) / Math.PI;
     return free(tilt + 14 * facing);
   }

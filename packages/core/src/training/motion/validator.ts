@@ -14,8 +14,16 @@ import {
   distPt,
   type MotionDiagnostic,
 } from "./validator-checks.ts";
+import {
+  buildResolvedKeyframes,
+  checkFrontLimbInversion,
+  checkHeadPropCollisions,
+  checkIkContinuity,
+  type ResolvedJointSummary,
+  type ResolvedKeyframeSummary,
+} from "./validator-geometry.ts";
 
-export type { MotionDiagnostic } from "./validator-checks.ts";
+export type { MotionDiagnostic, ResolvedJointSummary, ResolvedKeyframeSummary };
 
 export interface MotionValidationMetrics {
   frameCount: number;
@@ -31,6 +39,7 @@ export interface MotionValidationResult {
   issues: MotionDiagnostic[];
   fixes: string[];
   metrics?: MotionValidationMetrics;
+  resolvedKeyframes?: ResolvedKeyframeSummary[];
   normalizedSpec?: ExerciseMotionSpec;
 }
 
@@ -62,6 +71,7 @@ export function normalizeMotionSpec(
       ...parsed,
       props,
       start: sanitizePose(parsed.start, "start"),
+      ...(parsed.mid ? { mid: sanitizePose(parsed.mid, "mid") } : {}),
       peak: sanitizePose(parsed.peak, "peak"),
       ...(parsed.alt ? { alt: sanitizePose(parsed.alt, "alt") } : {}),
     },
@@ -71,7 +81,7 @@ export function normalizeMotionSpec(
 
 /**
  * Validates a raw motionSpec structurally AND biomechanically across 11 sampled cycle frames (t = 0..1).
- * Returns concrete Spanish diagnostics with actionable suggestions plus a safely normalized spec.
+ * Returns concrete Spanish diagnostics, compact resolvedKeyframes, and a safely normalized spec.
  */
 export function validateMotionSpec(rawSpec: unknown): MotionValidationResult {
   const parsed = exerciseMotionSpecSchema.safeParse(rawSpec);
@@ -104,6 +114,7 @@ export function validateMotionSpec(rawSpec: unknown): MotionValidationResult {
 
   const poses: Array<readonly [string, MotionPoseInput]> = [
     ["start", spec.start],
+    ...(spec.mid ? ([["mid", spec.mid]] as Array<readonly [string, MotionPoseInput]>) : []),
     ["peak", spec.peak],
     ...(spec.alt ? ([["alt", spec.alt]] as Array<readonly [string, MotionPoseInput]>) : []),
   ];
@@ -127,18 +138,22 @@ export function validateMotionSpec(rawSpec: unknown): MotionValidationResult {
       severity: "error",
       code: "TORSO_LENGTH_DRIFT",
       message: `La longitud del torso cambia de ${torsoMinAuth.toFixed(1)}px a ${torsoMaxAuth.toFixed(1)}px entre poses.`,
-      suggestion: "Mantén dist(hip, shoulder) constante (~29–31px) en start, peak y alt.",
+      suggestion: "Mantén dist(hip, shoulder) constante (~29–31px) en start, mid, peak y alt.",
     });
   }
 
   checkAuthoredFloorAndProps(spec, poses, floorY, issues);
+  checkIkContinuity(spec, floorY, issues);
 
   let minTorso = Infinity;
   let maxTorso = 0;
   let minNeck = Infinity;
   let maxNeck = 0;
   let minFloorClearance = Infinity;
+  let worstFloor: { joint: string; y: number; clearance: number; frame: number } | null = null;
   let outOfBoundsReported = false;
+  const frontReported = new Set<string>();
+  const headPropReported = new Set<string>();
 
   for (let i = 0; i <= 10; i++) {
     const u = i / 10;
@@ -152,7 +167,11 @@ export function validateMotionSpec(rawSpec: unknown): MotionValidationResult {
 
     for (const [key, pt] of Object.entries(solved) as Array<[string, MotionPt]>) {
       const margin = key === "head" ? HEAD_RADIUS : 0;
-      minFloorClearance = Math.min(minFloorClearance, floorY - (pt[1] + margin));
+      const clearance = floorY - (pt[1] + margin);
+      minFloorClearance = Math.min(minFloorClearance, clearance);
+      if (!worstFloor || clearance < worstFloor.clearance) {
+        worstFloor = { joint: key, y: pt[1], clearance, frame: u };
+      }
       if (!outOfBoundsReported && (pt[0] < 4 || pt[0] > 256 || pt[1] < 4 || pt[1] > 152)) {
         outOfBoundsReported = true;
         issues.push({
@@ -164,9 +183,29 @@ export function validateMotionSpec(rawSpec: unknown): MotionValidationResult {
         });
       }
     }
+
+    checkFrontLimbInversion(spec, solved, u, frontReported, issues);
+    checkHeadPropCollisions(spec, solved, u, headPropReported, issues);
+  }
+
+  if (worstFloor && worstFloor.clearance < -1) {
+    const alreadySameJoint = issues.some(
+      (issue) => issue.code === "FLOOR_PENETRATION" && issue.message.includes(`.${worstFloor!.joint} `),
+    );
+    if (!alreadySameJoint) {
+      issues.push({
+        severity: "error",
+        code: "FLOOR_PENETRATION",
+        frame: worstFloor.frame,
+        message: `La articulación resuelta ${worstFloor.joint} baja del suelo en t=${worstFloor.frame.toFixed(1)} (y=${worstFloor.y.toFixed(1)}, floorY=${floorY}, clearance=${worstFloor.clearance.toFixed(2)}).`,
+        suggestion: `Eleva la pose o cambia la dirección de doblez para mantener ${worstFloor.joint} en y <= ${floorY}.`,
+      });
+    }
   }
 
   const normalized = normalizeMotionSpec(spec);
+  const resolvedKeyframes = buildResolvedKeyframes(spec, floorY);
+
   return {
     valid: !issues.some((issue) => issue.severity === "error"),
     issues,
@@ -179,6 +218,7 @@ export function validateMotionSpec(rawSpec: unknown): MotionValidationResult {
       maxLegReachRatio: Number(maxLegReachRatio.toFixed(3)),
       minFloorClearance: Number(minFloorClearance.toFixed(2)),
     },
+    resolvedKeyframes,
     normalizedSpec: normalized.spec,
   };
 }

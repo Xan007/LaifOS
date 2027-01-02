@@ -1,11 +1,11 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
-import { evaluateMotionFrame } from './kinematics';
-import type { ExerciseMotionSpec, SolvedPose } from './types';
+import { evaluateMotionFrame, evaluateMotionMeta } from './kinematics';
+import type { ExerciseMotionSpec, MotionFrameMeta, SolvedPose } from './types';
 
 export function useMotionPlayback(
   spec: ExerciseMotionSpec,
   reduced: boolean,
-  applyPose: (pose: SolvedPose, progress: number) => void,
+  applyPose: (pose: SolvedPose, progress: number, meta: MotionFrameMeta) => void,
 ) {
   const stage = useRef<SVGSVGElement>(null);
   const timeline = useRef<HTMLInputElement>(null);
@@ -16,7 +16,7 @@ export function useMotionPlayback(
 
   function draw(progress: number) {
     position.current = progress;
-    applyPose(evaluateMotionFrame(spec, progress), progress);
+    applyPose(evaluateMotionFrame(spec, progress), progress, evaluateMotionMeta(spec, progress));
     if (timeline.current) timeline.current.value = String(Math.round(progress * 1000));
   }
   const frame = useEffectEvent(draw);

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   evaluateMotionFrame,
+  evaluateMotionMeta,
   evaluateTempoWeight,
   exerciseMotionSpecSchema,
   getMotionAnimationGuide,
@@ -134,5 +135,177 @@ describe("core motion biomechanics solver", () => {
       const report = validateMotionSpec(example);
       expect(report.valid, `guide example ${name}: ${JSON.stringify(report.issues)}`).toBe(true);
     }
+  });
+
+  it("keeps front shoulder press elbow outward across shoulder height with semantic elbowDirN='out' and prevents 180° flips", () => {
+    const press = exerciseMotionSpecSchema.parse({
+      view: "front",
+      tempo: "rep",
+      phaseLabel: "Press frontal",
+      props: [
+        { kind: "floor", y: 136 },
+        { kind: "kettlebell", attachTo: "handN", swing: false, size: 0.9 },
+      ],
+      start: {
+        hip: [130, 94], shoulder: [130, 64],
+        handN: [104, 64], handF: [148, 92],
+        footN: [122, 134], footF: [138, 134],
+        elbowDirN: "down", elbowDirF: "out", kneeDirN: "out", kneeDirF: "out",
+      },
+      peak: {
+        hip: [130, 94], shoulder: [130, 64],
+        handN: [112, 34], handF: [148, 92],
+        footN: [122, 134], footF: [138, 134],
+        elbowDirN: "out", elbowDirF: "out", kneeDirN: "out", kneeDirF: "out",
+      },
+    });
+    const report = validateMotionSpec(press);
+    expect(report.valid, JSON.stringify(report.issues)).toBe(true);
+    for (let i = 0; i <= 10; i++) {
+      const p = evaluateMotionFrame(press, i / 10);
+      expect(p.elbowN[0]).toBeLessThan(p.shoulderN[0]);
+    }
+
+    // Legacy numeric -1/-1 crossing shoulder height is protected by temporal continuity guard.
+    const numericPress = {
+      ...press,
+      start: { ...press.start, elbowDirN: undefined, elbowBendN: -1 as const },
+      peak: { ...press.peak, elbowDirN: undefined, elbowBendN: -1 as const },
+    };
+    const numReport = validateMotionSpec(numericPress);
+    const flips = numReport.issues.filter((i) => i.code === "IK_JOINT_FLIP");
+    expect(flips).toHaveLength(0);
+  });
+
+  it("blocks resolved IK FLOOR_PENETRATION, FRONT_LIMB_INVERTED, HEAD_PROP_COLLISION, and IK_JOINT_FLIP", () => {
+    // 1. Authored joints above floor, but solved knee drops underground.
+    const kneeSink = validateMotionSpec({
+      view: "side",
+      tempo: "rep",
+      phaseLabel: "Rodilla hundida",
+      props: [{ kind: "floor", y: 136 }],
+      start: {
+        hip: [130, 126], shoulder: [130, 96],
+        handN: [140, 110], footN: [160, 134],
+        kneeBendN: 1,
+      },
+      peak: {
+        hip: [130, 126], shoulder: [130, 96],
+        handN: [140, 110], footN: [160, 134],
+        kneeBendN: 1,
+      },
+    });
+    expect(kneeSink.valid).toBe(false);
+    expect(kneeSink.issues.some((i) => i.code === "FLOOR_PENETRATION")).toBe(true);
+
+    // 2. Inverted front elbows (crossed inward toward chest).
+    const invertedTwist = validateMotionSpec({
+      view: "front",
+      tempo: "rep",
+      phaseLabel: "Codos cruzados",
+      props: [{ kind: "floor", y: 136 }],
+      start: {
+        hip: [130, 96], shoulder: [130, 66],
+        handN: [118, 86], handF: [142, 86],
+        footN: [122, 134], footF: [138, 134],
+        elbowBendN: -1, elbowBendF: 1,
+      },
+      peak: {
+        hip: [130, 96], shoulder: [130, 66],
+        handN: [118, 86], handF: [142, 86],
+        footN: [122, 134], footF: [138, 134],
+        elbowBendN: -1, elbowBendF: 1,
+      },
+    });
+    expect(invertedTwist.valid).toBe(false);
+    expect(invertedTwist.issues.some((i) => i.code === "FRONT_LIMB_INVERTED")).toBe(true);
+    expect(invertedTwist.resolvedKeyframes?.[0]?.elbowN.tag).toBe("crossed-in");
+
+    // 3. Head-prop collision with kettlebell overlapping head.
+    const kbHit = validateMotionSpec({
+      view: "front",
+      tempo: "rep",
+      phaseLabel: "Choque cabeza",
+      props: [{ kind: "floor", y: 136 }, { kind: "kettlebell", attachTo: "handN", swing: false, size: 1 }],
+      start: {
+        hip: [130, 94], shoulder: [130, 64],
+        handN: [130, 48], handF: [148, 88],
+        footN: [122, 134], footF: [138, 134],
+        elbowDirN: "out", elbowDirF: "out",
+      },
+      peak: {
+        hip: [130, 94], shoulder: [130, 64],
+        handN: [130, 48], handF: [148, 88],
+        footN: [122, 134], footF: [138, 134],
+        elbowDirN: "out", elbowDirF: "out",
+      },
+    });
+    expect(kbHit.valid).toBe(false);
+    expect(kbHit.issues.some((i) => i.code === "HEAD_PROP_COLLISION")).toBe(true);
+
+    // 4. Continuity guard prevents sudden IK flips even with conflicting numeric bend signs.
+    const conflictingBend = validateMotionSpec({
+      view: "front",
+      tempo: "rep",
+      phaseLabel: "Cambio brusco",
+      props: [{ kind: "floor", y: 136 }],
+      start: {
+        hip: [130, 94], shoulder: [130, 64],
+        handN: [104, 64], handF: [148, 92],
+        footN: [122, 134], footF: [138, 134],
+        elbowBendN: -1, elbowDirF: "out",
+      },
+      peak: {
+        hip: [130, 94], shoulder: [130, 64],
+        handN: [112, 34], handF: [148, 92],
+        footN: [122, 134], footF: [138, 134],
+        elbowBendN: 1, elbowDirF: "out",
+      },
+    });
+    expect(conflictingBend.issues.filter((i) => i.code === "IK_JOINT_FLIP")).toHaveLength(0);
+  });
+
+  it("supports view:'back', mid waypoints, tempo:'cycle', handsMid, headYaw, torsoTwist, and resolvedKeyframes", () => {
+    const spec = exerciseMotionSpecSchema.parse({
+      view: "back",
+      tempo: "cycle",
+      cycleMs: 2800,
+      phaseLabel: "Halo espalda",
+      limbLayers: { armN: "back", armF: "back" },
+      props: [
+        { kind: "floor", y: 136 },
+        { kind: "kettlebell", attachTo: "handsMid", swing: false, size: 0.85 },
+      ],
+      start: {
+        hip: [130, 94], shoulder: [130, 64],
+        headYaw: 0, torsoTwist: 0,
+        handN: [124, 82], handF: [136, 82],
+        footN: [122, 134], footF: [138, 134],
+        elbowDirN: "out", elbowDirF: "out", kneeDirN: "out", kneeDirF: "out",
+      },
+      mid: {
+        hip: [130, 94], shoulder: [130, 64],
+        headYaw: -0.5, torsoTwist: -0.4,
+        handN: [112, 82], handF: [122, 82],
+        footN: [122, 134], footF: [138, 134],
+        elbowDirN: "out", elbowDirF: "out", kneeDirN: "out", kneeDirF: "out",
+      },
+      peak: {
+        hip: [130, 94], shoulder: [130, 64],
+        headYaw: 0.5, torsoTwist: 0.4,
+        handN: [138, 82], handF: [148, 82],
+        footN: [122, 134], footF: [138, 134],
+        elbowDirN: "out", elbowDirF: "out", kneeDirN: "out", kneeDirF: "out",
+      },
+    });
+    const report = validateMotionSpec(spec);
+    expect(report.valid, JSON.stringify(report.issues)).toBe(true);
+    expect(report.resolvedKeyframes?.map((k) => k.label)).toEqual(["start", "mid", "peak"]);
+
+    const frameStart = evaluateMotionFrame(spec, 0);
+    expect(frameStart.handsMid[0]).toBeCloseTo(130, 1);
+    const metaMid = evaluateMotionMeta(spec, 1 / 3);
+    expect(metaMid.headYaw).toBeCloseTo(-0.5, 2);
+    expect(metaMid.torsoTwist).toBeCloseTo(-0.4, 2);
   });
 });

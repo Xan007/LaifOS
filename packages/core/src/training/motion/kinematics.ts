@@ -1,15 +1,16 @@
 import type {
   ExerciseMotionSpec,
+  MotionBendHint,
   MotionPoseInput,
   MotionPt,
   MotionView,
   SwingLimb,
 } from "../../schemas/training-motion.ts";
-import { lerp, lerpPolar, lerpPt, solveLimbWithOptionalPin } from "./ik.ts";
+import { lerp, lerpPolar, lerpPt, solveLimbContinuous } from "./ik.ts";
 import { solveHead, wrapAngle } from "./neck.ts";
 import { evaluateHoldBreath, evaluateTempoWeight } from "./tempo.ts";
 
-export { lerp, lerpPolar, lerpPt, softClampReach, solve2Bone } from "./ik.ts";
+export { lerp, lerpPolar, lerpPt, pickTwoBoneSolution, resolveSemanticVector, softClampReach, solve2Bone } from "./ik.ts";
 
 export const DEFAULT_ARM: readonly [number, number] = [16.5, 16];
 export const DEFAULT_LEG: readonly [number, number] = [21.5, 21];
@@ -32,6 +33,12 @@ export interface SolvedPose {
   torsoMid: MotionPt;
   shoulderCenter: MotionPt;
   hipCenter: MotionPt;
+  handsMid: MotionPt;
+}
+
+export interface MotionFrameMeta {
+  headYaw: number;
+  torsoTwist: number;
 }
 
 function isPinned(a: MotionPt, b: MotionPt): boolean {
@@ -43,9 +50,14 @@ export function resolveSpecFloorY(spec: Pick<ExerciseMotionSpec, "props">): numb
   return floorProp ? (floorProp.y ?? DEFAULT_FLOOR_Y) : undefined;
 }
 
+function isFrontalView(view: MotionView): boolean {
+  return view === "front" || view === "back";
+}
+
 function resolveDefaults(pose: MotionPoseInput, view: MotionView) {
-  const depthDx = view === "side" ? 4 : 0;
-  const depthDy = view === "side" ? -2 : 0;
+  const frontal = isFrontalView(view);
+  const depthDx = frontal ? 0 : 4;
+  const depthDy = frontal ? 0 : -2;
   return {
     hip: pose.hip,
     shoulder: pose.shoulder,
@@ -63,8 +75,9 @@ function resolveDefaults(pose: MotionPoseInput, view: MotionView) {
     hipF: pose.hipF,
     armLen: pose.armLen ?? DEFAULT_ARM,
     legLen: pose.legLen ?? DEFAULT_LEG,
-    shoulderHalfW: pose.shoulderHalfW ?? (view === "front" ? 9.5 : 0),
-    hipHalfW: pose.hipHalfW ?? (view === "front" ? 5.5 : 0),
+    shoulderHalfW: pose.shoulderHalfW ?? (frontal ? 9.5 : 0),
+    hipHalfW: pose.hipHalfW ?? (frontal ? 5.5 : 0),
+    torsoTwist: pose.torsoTwist ?? 0,
   };
 }
 
@@ -73,12 +86,29 @@ function clampFloorPt(pt: MotionPt, floorY: number | undefined, pinned: boolean)
   return pt[1] > floorY ? [pt[0], floorY] : pt;
 }
 
+function resolveHintPair(
+  poseA: MotionPoseInput,
+  poseB: MotionPoseInput,
+  dirKey: "elbowDirN" | "elbowDirF" | "kneeDirN" | "kneeDirF",
+  bendKey: "elbowBendN" | "elbowBendF" | "kneeBendN" | "kneeBendF",
+  mirrorDirKey: "elbowDirN" | "kneeDirN" | undefined,
+  mirrorBendKey: "elbowBendN" | "kneeBendN" | undefined,
+  fallback: 1 | -1,
+): readonly [MotionBendHint, MotionBendHint] {
+  const rawA = poseA[dirKey] ?? poseA[bendKey] ?? (mirrorDirKey ? poseA[mirrorDirKey] : undefined) ?? (mirrorBendKey ? poseA[mirrorBendKey] : undefined);
+  const rawB = poseB[dirKey] ?? poseB[bendKey] ?? (mirrorDirKey ? poseB[mirrorDirKey] : undefined) ?? (mirrorBendKey ? poseB[mirrorBendKey] : undefined);
+  const a: MotionBendHint = rawA ?? rawB ?? fallback;
+  const b: MotionBendHint = rawB ?? rawA ?? fallback;
+  return [a, b];
+}
+
 export interface SolvePoseOptions {
   swingLimbs?: readonly SwingLimb[];
   straightLegs?: boolean;
   facing?: 1 | -1;
   floorY?: number;
   dimFrontLegs?: boolean;
+  seedPose?: SolvedPose;
 }
 
 function isSwingLimbArray(value: unknown): value is readonly SwingLimb[] {
@@ -96,6 +126,7 @@ export function solvePose(
   const opts: SolvePoseOptions = isSwingLimbArray(options)
     ? { swingLimbs: options, straightLegs: legacyStraightLegs }
     : (options ?? {});
+  const frontal = isFrontalView(view);
   const a = resolveDefaults(poseA, view);
   const b = resolveDefaults(poseB, view);
   const swings = new Set(opts.swingLimbs ?? []);
@@ -127,20 +158,25 @@ export function solvePose(
     dimFrontLegs: opts.dimFrontLegs,
   });
 
-  const shW = lerp(a.shoulderHalfW, b.shoulderHalfW, t);
+  const twistA = a.torsoTwist;
+  const twistB = b.torsoTwist;
+  const twist = lerp(twistA, twistB, t);
+  const shWA = a.shoulderHalfW * (frontal ? 1 - 0.22 * Math.abs(twistA) : 1);
+  const shWB = b.shoulderHalfW * (frontal ? 1 - 0.22 * Math.abs(twistB) : 1);
+  const shW = lerp(a.shoulderHalfW, b.shoulderHalfW, t) * (frontal ? 1 - 0.22 * Math.abs(twist) : 1);
   const hpW = lerp(a.hipHalfW, b.hipHalfW, t);
 
-  const shNA: MotionPt = a.shoulderN ?? (view === "front" ? [a.shoulder[0] - a.shoulderHalfW, a.shoulder[1]] : a.shoulder);
-  const shNB: MotionPt = b.shoulderN ?? (view === "front" ? [b.shoulder[0] - b.shoulderHalfW, b.shoulder[1]] : b.shoulder);
-  const shFA: MotionPt = a.shoulderF ?? (view === "front" ? [a.shoulder[0] + a.shoulderHalfW, a.shoulder[1]] : [a.shoulder[0] + 2, a.shoulder[1] - 1.5]);
-  const shFB: MotionPt = b.shoulderF ?? (view === "front" ? [b.shoulder[0] + b.shoulderHalfW, b.shoulder[1]] : [b.shoulder[0] + 2, b.shoulder[1] - 1.5]);
+  const shNA: MotionPt = a.shoulderN ?? (frontal ? [a.shoulder[0] - shWA, a.shoulder[1]] : a.shoulder);
+  const shNB: MotionPt = b.shoulderN ?? (frontal ? [b.shoulder[0] - shWB, b.shoulder[1]] : b.shoulder);
+  const shFA: MotionPt = a.shoulderF ?? (frontal ? [a.shoulder[0] + shWA, a.shoulder[1]] : [a.shoulder[0] + 2, a.shoulder[1] - 1.5]);
+  const shFB: MotionPt = b.shoulderF ?? (frontal ? [b.shoulder[0] + shWB, b.shoulder[1]] : [b.shoulder[0] + 2, b.shoulder[1] - 1.5]);
 
   const shoulderN: MotionPt = a.shoulderN && b.shoulderN
     ? [
         shoulderCenter[0] + lerp(a.shoulderN[0] - a.shoulder[0], b.shoulderN[0] - b.shoulder[0], t),
         shoulderCenter[1] + lerp(a.shoulderN[1] - a.shoulder[1], b.shoulderN[1] - b.shoulder[1], t),
       ]
-    : view === "front"
+    : frontal
       ? [shoulderCenter[0] - shW, shoulderCenter[1]]
       : shoulderCenter;
   const shoulderF: MotionPt = a.shoulderF && b.shoulderF
@@ -148,21 +184,21 @@ export function solvePose(
         shoulderCenter[0] + lerp(a.shoulderF[0] - a.shoulder[0], b.shoulderF[0] - b.shoulder[0], t),
         shoulderCenter[1] + lerp(a.shoulderF[1] - a.shoulder[1], b.shoulderF[1] - b.shoulder[1], t),
       ]
-    : view === "front"
+    : frontal
       ? [shoulderCenter[0] + shW, shoulderCenter[1]]
       : [shoulderCenter[0] + 2, shoulderCenter[1] - 1.5];
 
-  const hipNA: MotionPt = a.hipN ?? (view === "front" ? [a.hip[0] - a.hipHalfW, a.hip[1]] : a.hip);
-  const hipNB: MotionPt = b.hipN ?? (view === "front" ? [b.hip[0] - b.hipHalfW, b.hip[1]] : b.hip);
-  const hipFA: MotionPt = a.hipF ?? (view === "front" ? [a.hip[0] + a.hipHalfW, a.hip[1]] : [a.hip[0] + 2, a.hip[1] - 1]);
-  const hipFB: MotionPt = b.hipF ?? (view === "front" ? [b.hip[0] + b.hipHalfW, b.hip[1]] : [b.hip[0] + 2, b.hip[1] - 1]);
+  const hipNA: MotionPt = a.hipN ?? (frontal ? [a.hip[0] - a.hipHalfW, a.hip[1]] : a.hip);
+  const hipNB: MotionPt = b.hipN ?? (frontal ? [b.hip[0] - b.hipHalfW, b.hip[1]] : b.hip);
+  const hipFA: MotionPt = a.hipF ?? (frontal ? [a.hip[0] + a.hipHalfW, a.hip[1]] : [a.hip[0] + 2, a.hip[1] - 1]);
+  const hipFB: MotionPt = b.hipF ?? (frontal ? [b.hip[0] + b.hipHalfW, b.hip[1]] : [b.hip[0] + 2, b.hip[1] - 1]);
 
   const hipN: MotionPt = a.hipN && b.hipN
     ? lerpPt(a.hipN, b.hipN, t)
-    : view === "front" ? [hipCenter[0] - hpW, hipCenter[1]] : hipCenter;
+    : frontal ? [hipCenter[0] - hpW, hipCenter[1]] : hipCenter;
   const hipF: MotionPt = a.hipF && b.hipF
     ? lerpPt(a.hipF, b.hipF, t)
-    : view === "front" ? [hipCenter[0] + hpW, hipCenter[1]] : [hipCenter[0] + 2, hipCenter[1] - 1];
+    : frontal ? [hipCenter[0] + hpW, hipCenter[1]] : [hipCenter[0] + 2, hipCenter[1] - 1];
 
   const pinHandN = isPinned(a.handN, b.handN);
   const pinHandF = isPinned(a.handF, b.handF);
@@ -177,20 +213,44 @@ export function solvePose(
   const targetFootN = pickTarget(pinFootN, "footN", hipNA, a.footN, hipNB, b.footN, hipN);
   const targetFootF = pickTarget(pinFootF, "footF", hipFA, a.footF, hipFB, b.footF, hipF);
 
-  const arm1 = lerp(a.armLen[0], b.armLen[0], t);
-  const arm2 = lerp(a.armLen[1], b.armLen[1], t);
-  const leg1 = lerp(a.legLen[0], b.legLen[0], t);
-  const leg2 = lerp(a.legLen[1], b.legLen[1], t);
+  const [elbowHintNA, elbowHintNB] = resolveHintPair(poseA, poseB, "elbowDirN", "elbowBendN", undefined, undefined, 1);
+  const [elbowHintFA, elbowHintFB] = resolveHintPair(poseA, poseB, "elbowDirF", "elbowBendF", "elbowDirN", "elbowBendN", 1);
+  const [kneeHintNA, kneeHintNB] = resolveHintPair(poseA, poseB, "kneeDirN", "kneeBendN", undefined, undefined, -1);
+  const [kneeHintFA, kneeHintFB] = resolveHintPair(poseA, poseB, "kneeDirF", "kneeBendF", "kneeDirN", "kneeBendN", -1);
 
-  const elbowBendN = poseB.elbowBendN ?? poseA.elbowBendN ?? 1;
-  const elbowBendF = poseB.elbowBendF ?? poseB.elbowBendN ?? poseA.elbowBendF ?? poseA.elbowBendN ?? 1;
-  const kneeBendN = poseB.kneeBendN ?? poseA.kneeBendN ?? -1;
-  const kneeBendF = poseB.kneeBendF ?? poseB.kneeBendN ?? poseA.kneeBendF ?? poseA.kneeBendN ?? -1;
-
-  const armN = solveLimbWithOptionalPin({ root: shoulderN, target: targetHandN, l1: arm1, l2: arm2, bend: elbowBendN, pinned: pinHandN, explicitA: a.elbowN, explicitB: b.elbowN, t });
-  const armF = solveLimbWithOptionalPin({ root: shoulderF, target: targetHandF, l1: arm1, l2: arm2, bend: elbowBendF, pinned: pinHandF, explicitA: a.elbowF, explicitB: b.elbowF, t });
-  const legN = solveLimbWithOptionalPin({ root: hipN, target: targetFootN, l1: leg1, l2: leg2, bend: kneeBendN, pinned: pinFootN, explicitA: a.kneeN, explicitB: b.kneeN, t, straight: straightLegs });
-  const legF = solveLimbWithOptionalPin({ root: hipF, target: targetFootF, l1: leg1, l2: leg2, bend: kneeBendF, pinned: pinFootF, explicitA: a.kneeF, explicitB: b.kneeF, t, straight: straightLegs });
+  const seed = opts.seedPose;
+  const armN = solveLimbContinuous({
+    rootA: shNA, rootB: shNB, rootNow: shoulderN,
+    targetA: a.handN, targetB: b.handN, targetNow: targetHandN,
+    l1A: a.armLen[0], l1B: b.armLen[0], l2A: a.armLen[1], l2B: b.armLen[1],
+    hintA: elbowHintNA, hintB: elbowHintNB, fallbackSign: 1, pinned: pinHandN,
+    explicitA: a.elbowN, explicitB: b.elbowN, t, view, facing, side: "N", limb: "arm",
+    centerA: a.shoulder, centerB: b.shoulder, seedJoint: seed?.elbowN,
+  });
+  const armF = solveLimbContinuous({
+    rootA: shFA, rootB: shFB, rootNow: shoulderF,
+    targetA: a.handF, targetB: b.handF, targetNow: targetHandF,
+    l1A: a.armLen[0], l1B: b.armLen[0], l2A: a.armLen[1], l2B: b.armLen[1],
+    hintA: elbowHintFA, hintB: elbowHintFB, fallbackSign: 1, pinned: pinHandF,
+    explicitA: a.elbowF, explicitB: b.elbowF, t, view, facing, side: "F", limb: "arm",
+    centerA: a.shoulder, centerB: b.shoulder, seedJoint: seed?.elbowF,
+  });
+  const legN = solveLimbContinuous({
+    rootA: hipNA, rootB: hipNB, rootNow: hipN,
+    targetA: a.footN, targetB: b.footN, targetNow: targetFootN,
+    l1A: a.legLen[0], l1B: b.legLen[0], l2A: a.legLen[1], l2B: b.legLen[1],
+    hintA: kneeHintNA, hintB: kneeHintNB, fallbackSign: -1, pinned: pinFootN,
+    explicitA: a.kneeN, explicitB: b.kneeN, t, straight: straightLegs, view, facing, side: "N", limb: "leg",
+    centerA: a.hip, centerB: b.hip, seedJoint: seed?.kneeN,
+  });
+  const legF = solveLimbContinuous({
+    rootA: hipFA, rootB: hipFB, rootNow: hipF,
+    targetA: a.footF, targetB: b.footF, targetNow: targetFootF,
+    l1A: a.legLen[0], l1B: b.legLen[0], l2A: a.legLen[1], l2B: b.legLen[1],
+    hintA: kneeHintFA, hintB: kneeHintFB, fallbackSign: -1, pinned: pinFootF,
+    explicitA: a.kneeF, explicitB: b.kneeF, t, straight: straightLegs, view, facing, side: "F", limb: "leg",
+    centerA: a.hip, centerB: b.hip, seedJoint: seed?.kneeF,
+  });
 
   return {
     head,
@@ -209,29 +269,59 @@ export function solvePose(
     torsoMid: lerpPt(hipCenter, shoulderCenter, 0.5),
     shoulderCenter,
     hipCenter,
+    handsMid: lerpPt(armN.end, armF.end, 0.5),
   };
 }
 
-export function evaluateMotionFrame(
-  spec: Pick<
-    ExerciseMotionSpec,
-    "view" | "tempo" | "start" | "peak" | "alt" | "swingLimbs" | "straightLegs" | "facing" | "props" | "dimFrontLegs"
-  >,
-  normalizedTime: number,
-): SolvedPose {
+type EvalSpec = Pick<
+  ExerciseMotionSpec,
+  "view" | "tempo" | "start" | "mid" | "peak" | "alt" | "swingLimbs" | "straightLegs" | "facing" | "props" | "dimFrontLegs"
+>;
+
+interface MotionSegment {
+  poseA: MotionPoseInput;
+  poseB: MotionPoseInput;
+  t: number;
+  seedFrom?: { poseA: MotionPoseInput; poseB: MotionPoseInput };
+}
+
+function resolveMotionSegment(spec: EvalSpec, normalizedTime: number): MotionSegment {
   const effectiveTempo = spec.tempo === "alternate" && !spec.alt ? "rep" : spec.tempo;
-  const w = evaluateTempoWeight(effectiveTempo, normalizedTime);
-  const opts: SolvePoseOptions = {
-    swingLimbs: spec.swingLimbs,
-    straightLegs: spec.straightLegs,
-    facing: spec.facing ?? 1,
-    floorY: resolveSpecFloorY(spec),
-    dimFrontLegs: spec.dimFrontLegs,
-  };
-  if (spec.tempo === "alternate" && spec.alt && w < 0) {
-    return solvePose(spec.start, spec.alt, -w, spec.view, opts);
+  if (effectiveTempo === "cycle") {
+    const waypoints: MotionPoseInput[] = [spec.start, ...(spec.mid ? [spec.mid] : []), spec.peak, ...(spec.alt ? [spec.alt] : [])];
+    const n = waypoints.length;
+    const p = ((normalizedTime % 1) + 1) % 1;
+    const scaled = p * n;
+    const idx = Math.floor(scaled) % n;
+    const nextIdx = (idx + 1) % n;
+    const prevIdx = (idx - 1 + n) % n;
+    return {
+      poseA: waypoints[idx]!,
+      poseB: waypoints[nextIdx]!,
+      t: scaled - Math.floor(scaled),
+      seedFrom: idx > 0 ? { poseA: waypoints[prevIdx]!, poseB: waypoints[idx]! } : undefined,
+    };
   }
-  if (spec.tempo === "hold") {
+
+  const w = evaluateTempoWeight(effectiveTempo, normalizedTime);
+  if (effectiveTempo === "alternate" && spec.alt && w < 0) {
+    return { poseA: spec.start, poseB: spec.alt, t: -w };
+  }
+
+  const clampedW = Math.max(0, w);
+  if (spec.mid && effectiveTempo !== "hold") {
+    if (clampedW <= 0.5) {
+      return { poseA: spec.start, poseB: spec.mid, t: clampedW * 2 };
+    }
+    return {
+      poseA: spec.mid,
+      poseB: spec.peak,
+      t: (clampedW - 0.5) * 2,
+      seedFrom: { poseA: spec.start, poseB: spec.mid },
+    };
+  }
+
+  if (effectiveTempo === "hold") {
     const stillTorso =
       Math.hypot(spec.start.shoulder[0] - spec.peak.shoulder[0], spec.start.shoulder[1] - spec.peak.shoulder[1]) < 0.2 &&
       Math.hypot(spec.start.hip[0] - spec.peak.hip[0], spec.start.hip[1] - spec.peak.hip[1]) < 0.2;
@@ -244,8 +334,35 @@ export function evaluateMotionFrame(
         ...spec.peak,
         shoulder: [spec.peak.shoulder[0] + (-tdy / tLen) * shift, spec.peak.shoulder[1] + (tdx / tLen) * shift],
       };
-      return solvePose(spec.start, breathedPeak, 1, spec.view, opts);
+      return { poseA: spec.start, poseB: breathedPeak, t: 1 };
     }
   }
-  return solvePose(spec.start, spec.peak, Math.max(0, w), spec.view, opts);
+
+  return { poseA: spec.start, poseB: spec.peak, t: clampedW };
+}
+
+export function evaluateMotionFrame(spec: EvalSpec, normalizedTime: number): SolvedPose {
+  const seg = resolveMotionSegment(spec, normalizedTime);
+  const opts: SolvePoseOptions = {
+    swingLimbs: spec.swingLimbs,
+    straightLegs: spec.straightLegs,
+    facing: spec.facing ?? 1,
+    floorY: resolveSpecFloorY(spec),
+    dimFrontLegs: spec.dimFrontLegs,
+  };
+  if (seg.seedFrom) {
+    const seedPose = solvePose(seg.seedFrom.poseA, seg.seedFrom.poseB, 1, spec.view, opts);
+    return solvePose(seg.poseA, seg.poseB, seg.t, spec.view, { ...opts, seedPose });
+  }
+  return solvePose(seg.poseA, seg.poseB, seg.t, spec.view, opts);
+}
+
+/** Evaluates non-positional frame metadata (headYaw, torsoTwist) keeping SolvedPose purely MotionPt. */
+export function evaluateMotionMeta(spec: EvalSpec, normalizedTime: number): MotionFrameMeta {
+  const seg = resolveMotionSegment(spec, normalizedTime);
+  const defaultYaw = spec.view === "side" ? (spec.facing ?? 1) : 0;
+  return {
+    headYaw: lerp(seg.poseA.headYaw ?? defaultYaw, seg.poseB.headYaw ?? defaultYaw, seg.t),
+    torsoTwist: lerp(seg.poseA.torsoTwist ?? 0, seg.poseB.torsoTwist ?? 0, seg.t),
+  };
 }

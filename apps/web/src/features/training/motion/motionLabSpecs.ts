@@ -76,5 +76,7 @@ export const MOTION_LAB_SHOWCASE: readonly MotionLabItem[] = [
   { id: 'lab-kettlebell-swing', title: 'Swing con pesa rusa', tag: 'Prop: kettlebell', spec: KETTLEBELL_SWING_SPEC },
   { id: 'lab-barbell-deadlift', title: 'Peso muerto con barra', tag: 'Prop: barbell', spec: BARBELL_DEADLIFT_SPEC },
   { id: 'lab-dumbbell-curl', title: 'Curl con mancuerna', tag: 'Prop: dumbbell', spec: parseExample('lab-dumbbell-curl', examples.dumbbellCurl!) },
+  { id: 'lab-front-kb-press', title: 'Press frontal con pesa rusa', tag: 'Front + elbowDir out', spec: parseExample('lab-front-kb-press', examples.frontKettlebellPress!) },
+  { id: 'lab-russian-twists', title: 'Russian Twists con pesa rusa', tag: 'headYaw + torsoTwist + handsMid', spec: parseExample('lab-russian-twists', examples.russianTwistsKettlebell!) },
   { id: 'lab-mat-bridge', title: 'Movilidad en colchoneta', tag: 'Prop: mat', spec: parseExample('lab-mat-bridge', examples.floorCoreWithMat!) },
 ];

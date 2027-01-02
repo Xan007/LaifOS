@@ -16,9 +16,12 @@ function Drawing({ scene }: { scene: Scene }) {
     case 'custom': return scene.surface === 'clear' ? null : <Board/>;
     case 'boil': case 'simmer': case 'steam': return <Pot scene={scene}/>;
     case 'sear': case 'flip': case 'saute': return <Skillet scene={scene}/>;
-    case 'knead': case 'roll': case 'slice': case 'peel': case 'grate': return <Prep scene={scene}/>;
-    case 'whisk': case 'mix': case 'pour': case 'season': case 'rinse': case 'drain': return <Bowl scene={scene}/>;
-    case 'chill': case 'airFry': case 'bake': case 'blend': return <Appliance scene={scene}/>;
+    case 'knead': case 'roll': case 'slice': case 'peel': case 'grate': case 'press': case 'crush':
+      return <Prep scene={scene}/>;
+    case 'whisk': case 'mix': case 'pour': case 'season': case 'rinse': case 'drain': case 'sift':
+      return <Bowl scene={scene}/>;
+    case 'chill': case 'airFry': case 'bake': case 'blend': case 'preheat':
+      return <Appliance scene={scene}/>;
     case 'plate': case 'rest': case 'serve': return <Plate scene={scene}/>;
   }
 }
@@ -28,7 +31,7 @@ const Illustration = memo(function Illustration(scene: Scene) {
     transform={scene.hand === 'left' ? 'translate(400 0) scale(-1 1)' : undefined}>
     {(scene.action !== 'custom' || scene.surface !== 'clear') && <Table action={scene.action} vessel={scene.vessel}/>}
     <Drawing scene={scene}/>
-    <SceneLayers layers={scene.layers} seconds={scene.seconds}/>
+    <SceneLayers layers={scene.layers} seconds={scene.seconds} action={scene.action} vessel={scene.vessel} surface={scene.surface}/>
   </g></PaintBox>;
 });
 
@@ -56,7 +59,7 @@ function Sequence({ step, paused, toggle }: Props) {
     const speed = scene.pace === 'gentle' ? 1.42 : scene.pace === 'brisk' ? .78 : 1;
     // Scale the native SVG timeline once, including negative phase offsets.
     for (const el of svg.querySelectorAll('animate, animateTransform')) {
-      if (el.closest('[data-layers]') || el.hasAttribute('data-clock')) continue;
+      if (el.closest('[data-layers]') || el.hasAttribute('data-clock') || el.hasAttribute('data-shot-dur')) continue;
       for (const attr of ['dur', 'begin']) {
         const original = el.getAttribute('data-' + attr) ?? el.getAttribute(attr);
         if (!original) continue;
@@ -64,9 +67,9 @@ function Sequence({ step, paused, toggle }: Props) {
         el.setAttribute(attr, parseFloat(original) * speed + 's');
       }
     }
-    svg.setCurrentTime(0);
+    svg.setCurrentTime?.(0);
     const clock = svg.querySelector('[data-clock]');
-    const advance = () => setIndex(current => (current + 1) % count);
+    const advance = () => setIndex((current) => (current + 1) % count);
     clock?.addEventListener('endEvent', advance);
     return () => clock?.removeEventListener('endEvent', advance);
   }, [key, scene.pace, count]);
@@ -76,20 +79,22 @@ function Sequence({ step, paused, toggle }: Props) {
     if (!svg) return;
     let visible = true;
     const sync = () => {
-      if (paused || document.hidden || !visible) svg.pauseAnimations();
-      else svg.unpauseAnimations();
+      if (paused || document.hidden || !visible) svg.pauseAnimations?.();
+      else svg.unpauseAnimations?.();
     };
-    const observer = new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; sync(); });
-    observer.observe(svg);
+    const observer = typeof IntersectionObserver !== 'undefined'
+      ? new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; sync(); })
+      : null;
+    observer?.observe(svg);
     document.addEventListener('visibilitychange', sync);
     sync();
     return () => {
-      observer.disconnect();
+      observer?.disconnect();
       document.removeEventListener('visibilitychange', sync);
     };
   }, [key, paused]);
 
-  return <div className="cook-illustration" data-action={scene.action}>
+  return <div className="cook-illustration" data-action={scene.action} data-vessel={scene.vessel}>
     <svg key={key} ref={ref} aria-hidden="true" viewBox="0 0 400 216" focusable="false">
       {count > 1 && <animate data-clock="" attributeName="opacity" dur={scene.seconds + 's'}
         values=".78;1;1;.78" keyTimes="0;.04;.96;1"/>}

@@ -4,6 +4,7 @@ export {
   DEFAULT_LEG,
   evaluateHoldBreath,
   evaluateMotionFrame,
+  evaluateMotionMeta,
   evaluateTempoWeight,
   HEAD_RADIUS,
   lerp,
@@ -15,5 +16,6 @@ export {
   solve2Bone,
   solveHead,
   solvePose,
+  type MotionFrameMeta,
   type SolvePoseOptions,
 } from '@laifos/core';

@@ -42,6 +42,8 @@ describe("laifos_training_animation MCP tool & routine variant animations", () =
     expect(Object.keys(guideRes.guide.examples)).toContain("homeWeightedStickRow");
     expect(Object.keys(guideRes.guide.examples)).toContain("ringsRow");
     expect(Object.keys(guideRes.guide.examples)).toContain("jumpRope");
+    expect(Object.keys(guideRes.guide.examples)).toContain("frontKettlebellPress");
+    expect(Object.keys(guideRes.guide.examples)).toContain("russianTwistsKettlebell");
 
     const builtInHit = (await animTool.execute(repo, { exerciseName: "Dominadas" })) as {
       builtInMatch: { matched: boolean; builtInMotionId?: string };
@@ -58,17 +60,19 @@ describe("laifos_training_animation MCP tool & routine variant animations", () =
     const repo = createFakeRepo();
     const examples = getMotionAnimationGuide().examples;
 
-    const validRes = (await animTool.execute(repo, { motionSpec: examples.homeWeightedStickRow })) as {
+    const validRes = (await animTool.execute(repo, { motionSpec: examples.russianTwistsKettlebell })) as {
       mode: string;
       valid: boolean;
       issues: unknown[];
       metrics: { frameCount: number; maxArmReachRatio: number };
+      resolvedKeyframes: Array<{ label: string; head: number[]; elbowN: { tag: string }; elbowF: { tag: string } }>;
       normalizedMotionSpec: unknown;
     };
     expect(validRes.mode).toBe("validate");
     expect(validRes.valid).toBe(true);
     expect(validRes.issues).toHaveLength(0);
     expect(validRes.metrics.frameCount).toBe(11);
+    expect(validRes.resolvedKeyframes.map((k) => k.label)).toEqual(["start", "mid", "peak", "alt"]);
     expect(validRes.normalizedMotionSpec).toBeTruthy();
 
     // Broken spec: giraffe bent neck, impossible arm reach, torso shrinking, foot underground.

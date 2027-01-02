@@ -19,7 +19,7 @@ const trainingAnimationArgsSchema = z
 export const TRAINING_ANIMATION_TOOL: McpToolDef = {
   name: "laifos_training_animation",
   description:
-    "Guía y validador biomecánico de animaciones de ejercicios (sin guardar cambios). Sin motionSpec: devuelve coordenadas (260×156, suelo y=136), alcances, catálogo completo de props nativos (rings, mat, jumpRope, weightedStick, abWheel, dumbbell, kettlebell, barbell, etc.), reglas de cuello neutro y ejemplos JSON listos; si pasas exerciseName comprueba primero si ya existe en builtInMotionCatalog (44 de fábrica). Con motionSpec: simula el ciclo completo (t=0..1), detecta cuellos rotos, brazos/piernas inalcanzables (>105%), torso encogido, suelo atravesado o props desconectados, y devuelve diagnósticos accionables + normalizedMotionSpec listo para guardar con laifos_training_mutate.",
+    "Guía y validador biomecánico de animaciones de ejercicios (sin guardar cambios). Sin motionSpec: devuelve coordenadas (260×156, suelo y=136), alcances, props nativos, direcciones semánticas (elbowDirN/F, kneeDirN/F), nuevas libertades (view:'back', headYaw, torsoTwist, limbLayers, mid, tempo:'cycle', handsMid) y ejemplos JSON listos; si pasas exerciseName comprueba primero si ya existe en builtInMotionCatalog (44 de fábrica). Con motionSpec: simula el ciclo (t=0..1), detecta IK_JOINT_FLIP, FLOOR_PENETRATION (incluyendo rodillas/codos resueltos), FRONT_LIMB_INVERTED, HEAD_PROP_COLLISION, cuellos rotos, alcance >105%, torso encogido o props desconectados, y devuelve diagnostics + resolvedKeyframes (start/mid/peak/alt con etiquetas cortas) + normalizedMotionSpec.",
   action: "read",
   entityType: "training_exercise",
   inputSchema: {
@@ -76,6 +76,7 @@ export const TRAINING_ANIMATION_TOOL: McpToolDef = {
       issues: report.issues,
       fixes: report.fixes,
       ...(report.metrics ? { metrics: report.metrics } : {}),
+      ...(report.resolvedKeyframes ? { resolvedKeyframes: report.resolvedKeyframes } : {}),
       ...(report.normalizedSpec ? { normalizedMotionSpec: report.normalizedSpec } : {}),
       ...(builtInEntry
         ? {

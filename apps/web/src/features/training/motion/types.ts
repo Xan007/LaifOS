@@ -1,9 +1,13 @@
 import type {
   ContactAccent,
   ExerciseMotionSpec as CoreExerciseMotionSpec,
+  LimbLayers,
   MotionAnchor,
+  MotionBendDir,
+  MotionBendHint,
   MotionEndpoint,
   MotionFootMode,
+  MotionFrameMeta,
   MotionGuideSpec,
   MotionJointAnchor,
   MotionPaintTone,
@@ -20,9 +24,14 @@ import type {
 
 export type {
   ContactAccent,
+  LimbLayers,
   MotionAnchor,
+  MotionBendDir,
+  MotionBendHint,
   MotionEndpoint,
   MotionFootMode,
+  MotionFrameMeta,
+  MotionGuideSpec,
   MotionJointAnchor,
   MotionPaintTone,
   MotionShape,
