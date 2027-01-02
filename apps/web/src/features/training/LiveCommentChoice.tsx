@@ -53,8 +53,12 @@ export function LiveCommentChoice({ control }: { control: LiveCommentControl }) 
                 Solo voz local
               </Button>
             )}
-            {!voices && !local && (
-              <p>No hay voz en español configurada ni detectada en el dispositivo.</p>
+            {!local && (
+              <p>
+                {voices
+                  ? 'No se detectó una voz local en español.'
+                  : 'No hay voz en español configurada ni detectada en el dispositivo.'}
+              </p>
             )}
           </div>
 

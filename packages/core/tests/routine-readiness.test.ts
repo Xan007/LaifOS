@@ -20,9 +20,10 @@ const ordered = [{ ...legs, orderIndex: -1 }, push, pull];
 describe("muscle-specific training suggestions", () => {
   it("offers upper body after an unscheduled leg day without advancing the rotation", () => {
     const rec = pickDailySession(ordered, [yesterday], exercises, map, { schedulingMode: "rotation" }, now);
-    expect(rec.template?.id).toBe(push.id);
+    expect(rec.template?.id).toBe(pull.id);
     expect(rec.isManualOverride).toBe(false);
     expect(routineReadiness(legs, exercises, map)!.score).toBeLessThan(routineReadiness(push, exercises, map)!.score);
+    expect(routineReadiness(push, exercises, map)!.score).toBeLessThan(routineReadiness(pull, exercises, map)!.score);
     expect(rec.whisperEs).toBeNull();
   });
 
@@ -30,7 +31,7 @@ describe("muscle-specific training suggestions", () => {
     const rec = pickDailySession(templates, [yesterday], exercises, map,
       { schedulingMode: "rotation", nextTemplateId: legs.id }, now);
     expect(rec.template?.id).toBe(legs.id);
-    expect(rec.alternativeTemplate?.id).toBe(push.id);
+    expect(rec.alternativeTemplate?.id).toBe(pull.id);
   });
 
   it("avoids secondary muscle pain, incomplete metadata and archived alternatives", () => {

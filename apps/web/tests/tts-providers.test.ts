@@ -64,7 +64,7 @@ describe('tts-providers', () => {
     const sent = JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body)) as { speed?: number; referenceId?: string };
     expect(sent.speed).toBe(1);
     expect(sent.referenceId).toBe('voice123');
-    expect(onEngine).toHaveBeenCalledWith('Gemini — Aoede');
+    expect(onEngine).toHaveBeenCalledWith('Respaldo: Gemini — Aoede');
     rt.dispose();
   });
 

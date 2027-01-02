@@ -278,7 +278,9 @@ export function createVoiceRuntime(config: VoiceRuntimeConfig): VoiceRuntime {
     return timeouts?.fishPaid ?? 1800;
   }
 
-  const canStream = (provider: 'fish' | 'gemini') => !config.cachedCloudOnly &&
+  const canStream = (provider: 'fish' | 'gemini', priority: VoiceSpeakPriority = 'normal') =>
+    !config.cachedCloudOnly &&
+    !(priority === 'critical' && !allowDynamicCloud && config.liveTimeoutMs === undefined) &&
     configuredOrder.includes(provider) && !isCoolingDown(provider) &&
     (provider !== 'fish' || fishModel !== 's3-pro-free' || config.allowFreeFishLive || config.liveTimeoutMs !== undefined);
   const schedules = new Map<VoiceSpeakPriority, ReturnType<typeof createVoiceSchedule>>();
@@ -369,7 +371,7 @@ export function createVoiceRuntime(config: VoiceRuntimeConfig): VoiceRuntime {
         }
         if (base.aborted || !isPlaybackGenCurrent(gen)) return true;
 
-        if (canStream(provider)) {
+        if (canStream(provider, priority)) {
           const budget = resolveLiveBudget(provider, priority);
           const schedule = schedules.get(priority) ?? createVoiceSchedule(Math.max(1, Math.floor(budget * .65)), budget * 2);
           schedules.set(priority, schedule);
@@ -383,7 +385,7 @@ export function createVoiceRuntime(config: VoiceRuntimeConfig): VoiceRuntime {
             const candidateKey = cacheKeyFor(candidate, spoken, opts?.style);
             if (candidate !== provider) {
               if (await tryPlayCached(candidateKey, volFor(candidate, volume), signal, gen, labelFor(candidate, candidate !== primaryProvider), cacheSlot ?? '', opts?.onStart, claim)) return true;
-              if (!canStream(candidate)) return false;
+              if (!canStream(candidate, priority)) return false;
             }
             if (signal.aborted || !isPlaybackGenCurrent(gen)) return false;
             return streamCue(candidate, text, candidateKey, volFor(candidate, volume), signal, gen, undefined, opts?.style,

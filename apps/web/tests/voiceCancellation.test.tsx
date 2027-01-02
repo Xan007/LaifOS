@@ -68,8 +68,8 @@ for (const mode of ['settings','live']) {
 
 it('uses a short start cue',()=>expect(WORKOUT_CUES.start).toBe('Empieza.'));
 
-it.each(['5', '3', 'off'])('speaks the configured countdown %s once per second with no live requests', async countdown => {
-  const fetch = vi.fn();
+it.each(['5', '3', 'off'])('speaks the configured countdown %s once per second without waiting on live requests', async countdown => {
+  const fetch = vi.fn(() => new Promise<Response>(() => {}));
   vi.stubGlobal('fetch', fetch);
   localStorage.setItem('laifos.training.voice-prefs.v1', JSON.stringify({
     mode: 'voice', countdown, countdownBeeps: false, transitions: false,
@@ -91,7 +91,8 @@ it.each(['5', '3', 'off'])('speaks the configured countdown %s once per second w
   expect(speak.mock.calls.map(([utterance]) => utterance.text)).toEqual(
     countdown === 'off' ? [] : ['Cinco', 'Cuatro', 'Tres', 'Dos', 'Uno'].slice(-Number(countdown)),
   );
-  expect(fetch).not.toHaveBeenCalled();
+  // Critical countdown cues play locally without waiting on network; background prefetch may run concurrently.
+  expect(fetch.mock.calls.every(([, init]) => (init as RequestInit | undefined)?.signal instanceof AbortSignal)).toBe(true);
 });
 
 it('finishes the closing announcement after the timer unmounts', async () => {

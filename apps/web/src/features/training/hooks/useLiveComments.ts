@@ -104,8 +104,8 @@ export function useLiveComments(coach: Coach, plan: string[], block: ExerciseBlo
     async function prepare() {
       if (!pending.length || !settings || !grant || signal.aborted) return;
       if (!ready.current.size) {
-        const cachedLines = prefetchedBlocks.current.get(content);
-        if (cachedLines?.length) {
+        if (prefetchedBlocks.current.has(content)) {
+          const cachedLines = prefetchedBlocks.current.get(content) ?? [];
           cachedLines.forEach((line, i) => {
             const mark = marks[i];
             if (mark !== undefined && pending.includes(mark) && !spoken.current.has(mark)) {
@@ -139,7 +139,7 @@ export function useLiveComments(coach: Coach, plan: string[], block: ExerciseBlo
             const generated = await generateComments(settings, nextContent, count, signal);
             if (!signal.aborted) {
               const aheadLines = storeLines(generated, [], false);
-              if (aheadLines.length) prefetchedBlocks.current.set(nextContent, aheadLines);
+              prefetchedBlocks.current.set(nextContent, aheadLines);
             }
           }
         } catch {
